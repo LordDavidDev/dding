@@ -15,14 +15,14 @@
 # Kosadeath <kosadeath@gmail.com>, 2026.
 # Кирилл <09plf5@users.noreply.hosted.weblate.org>, 2026.
 # dinos <dinos@users.noreply.hosted.weblate.org>, 2026.
+# Сергей <ser82@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-15 09:43-0400\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
-"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
-"memory@weblate.org>\n"
+"PO-Revision-Date: 2026-10-16 23:08+0000\n"
+"Last-Translator: Сергей <ser82@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/ru/>\n"
 "Language: ru\n"
@@ -901,7 +901,7 @@ msgstr "Вставить"
 
 #: app/desktopMenu.js:994
 msgid "Paste as Link"
-msgstr ""
+msgstr "Вставить как ссылку"
 
 #: app/desktopMenu.js:996 app/shortcuts.js:12
 msgid "Undo"
@@ -1408,7 +1408,7 @@ msgstr "Показать или скрыть «Desktop Icons»"
 
 #: app/shortcuts.js:80
 msgid "Open Folder in New Window"
-msgstr "Открывать файлы в новом окне:"
+msgstr "Открыть папку в новом окне"
 
 #: app/showErrorPopup.js:50
 msgid "More Information"
