@@ -5,14 +5,14 @@
 # Weblate <noreply-mt-weblate@weblate.org>, 2023, 2024, 2025, 2026.
 # Quentin PAGÈS <quentinantonin@free.fr>, 2025, 2026.
 # Anonymous <anonymous@users.noreply.hosted.weblate.org>, 2026.
+# Quentin PAGÈS <quenti@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-15 09:43-0400\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
-"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
-"memory@weblate.org>\n"
+"PO-Revision-Date: 2026-10-16 23:08+0000\n"
+"Last-Translator: Quentin PAGÈS <quenti@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Occitan <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/oc/>\n"
 "Language: oc\n"
@@ -569,14 +569,12 @@ msgid "Link"
 msgstr "Ligam"
 
 #: app/desktopDropOperations.js:391
-#, fuzzy
 msgid "Making SymLink Failed"
-msgstr "Impossible de dobrir lo fichièr"
+msgstr "Impossible de far lo SymLink"
 
 #: app/desktopDropOperations.js:392
-#, fuzzy
 msgid "Could not create symbolic link"
-msgstr "Creacion impossibla del document"
+msgstr "Creacion impossibla del ligam simbolic"
 
 #: app/desktopFileIcon.js:139
 msgid "The Displayed Desktop is writable by others"
@@ -840,7 +838,7 @@ msgstr "Pegar"
 
 #: app/desktopMenu.js:994
 msgid "Paste as Link"
-msgstr ""
+msgstr "Pegar coma ligam"
 
 #: app/desktopMenu.js:996 app/shortcuts.js:12
 msgid "Undo"
@@ -1343,9 +1341,8 @@ msgid "Show Or Hide Desktop Icons"
 msgstr "Paramètres icònas de burèu"
 
 #: app/shortcuts.js:80
-#, fuzzy
 msgid "Open Folder in New Window"
-msgstr "Dobrir lo dossièr"
+msgstr "Dobrir lo dossièr dins una fenèstra novèla"
 
 #: app/showErrorPopup.js:50
 msgid "More Information"
@@ -1404,7 +1401,7 @@ msgstr ""
 
 #: app/widgetManager.js:3082
 msgid "User Installed"
-msgstr "Installador sistèma"
+msgstr "Installacion de l'utilizaire"
 
 #: app/widgetManager.js:3082
 msgid "System Installed"
@@ -1586,11 +1583,11 @@ msgstr "_Dobrir"
 
 #: data/ui/ding-widget-chooser.ui:42
 msgid "Add"
-msgstr "Apondon"
+msgstr "Apondre"
 
 #: data/ui/ding-widget-chooser.ui:83
 msgid "Download Latest"
-msgstr "Telecargar jos"
+msgstr "Telecargar las darrièras donadas"
 
 #: data/com.desktop.ding.desktop.in:5
 #, fuzzy
