@@ -100,6 +100,14 @@ Uses Libretranslate to automatically translate into multiple languages.
 - Fix keyboard navigation with Sushi, arrow keys can navigate icons on desktop while Sushi is open.
 - DbusUtils cleanup to support wayland parent-handle with Gtk > 4.12, remove legacy file operation manager support.
 
+### October 2026
+
+- Drop or paste browser links, text, and images onto the desktop, with link titles and supplied custom icons. Use Paste as Link to create symbolic links to copied local files.
+- Improved file drag actions, placement, and GNOME Shell drag completion, with Nautilus-style item count badges.
+- Open folders in a new window with Shift+Return, configurable in shortcuts, when Nautilus (GNOME Files) is the default `inode/directory` handler.
+- More reliable desktop resizing and startup.
+- Fixed calendar timezone and all-day event handling, missing symbolic-link targets, and single-click pointer scaling. Updated translations.
+
 ## Security
 
 - **Backend-enabled widgets run native code.** If a widget declares a `backend` in `widget.json`, the host will spawn that command with the user’s privileges and pipe JSON over stdin/stdout. That process can read local files, access hardware, and reach the network outside the WebKit sandbox or CSP rules. Review widget bundles before installation and only deploy ones you trust as much as other desktop applications.

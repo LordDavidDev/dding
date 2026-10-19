@@ -1,4 +1,16 @@
 # History of versions #
+* Adw Version 100.30 for Gnome 50, 51
+  * Expand desktop drag and drop to support browser links with titles and supplied custom icons, text, images, and named file contents. Share MIME-specific content reading with clipboard paste, with transfer limits, timeouts, and cancellation. (Sundeep Mediratta)
+  * Expand clipboard paste to support links, text, and images, publish file selections in GNOME, typed file-list, URI-list, and plain-text formats, and add Paste as Link for copied local files. (Sundeep Mediratta)
+  * Preserve file drag actions and desktop placement, fix GNOME Shell drag completion and cursor handling, and add Nautilus-style drag count badges. (Sundeep Mediratta)
+  * Open folders through Gio.AppInfo, and add Open in New Window with a configurable Shift+Return shortcut when Nautilus (GNOME Files) is the default `inode/directory` handler. (Sundeep Mediratta)
+  * Optimize desktop geometry updates and recover after partial layout failures. (Sundeep Mediratta)
+  * Fix symbolic-link refresh when targets are missing, automatic error-dialog closing, and pointer cursor scaling in single-click mode. (Sundeep Mediratta)
+  * Fix desktop startup completion tracking and safely disable partially activated desktop managers. (Sundeep Mediratta)
+  * Fix Today calendar timezone, all-day event, and day-boundary handling, including daylight-saving transitions. (Sundeep Mediratta)
+  * Add regression coverage for clipboard, drag and drop, calendar, lifecycle, geometry, and symbolic-link handling, and run Node.js regression tests in CI. (Sundeep Mediratta)
+  * Weblate translation updates for Chinese (Simplified Han script), Kazakh, Maori, and Norwegian Bokmål. Refresh translation files. (Weblate Authors)
+
 * Adw Version 100.29 for Gnome 50
   * Add support for pinned desktop widgets below applications, with configurable shortcut to move them from this layer back to default above all applications. (Mauro Castaldo)
   * Enable navigation of desktop icons with arrow keys in Gnome Sushi. (Sundeep Mediratta)

@@ -214,6 +214,14 @@ The application functionality and behavior is consistent with the two other very
 
 - [x] Gnome preview navigation with arrow keys on desktop
 
+- [x] Drop or paste browser links, text, and images onto the desktop, preserving link titles and supplied custom icons. Named file contents can also be saved from drag and drop.
+
+- [x] Paste as Link creates symbolic links to copied local files.
+
+- [x] Show Nautilus-style item count badges when dragging multiple files.
+
+- [x] Open folders in a new window with a configurable Shift+Return shortcut when Nautilus (GNOME Files) is the default `inode/directory` handler.
+
 **FIXES**
 
 - [x] Fix Gtk4 Icon Rendering Code to at least render generic correct icons at the correct size.
@@ -447,3 +455,15 @@ The application functionality and behavior is consistent with the two other very
 - [x] Fix desktop cleanup and update reliability by preventing array mutation races, separating proxy wrapper constructors, updating the desktop database when files are removed, and improving icon-cache and missing-directory handling.
 
 - [x] Update dbusUtils for Gtk >= 4.12 for wayland parent-handle and remove legacy code.
+
+- [x] Fix Today calendar timezone, all-day event, and day-boundary handling, including daylight-saving transitions.
+
+- [x] Fix single-click pointer scaling, automatic error-dialog closing, and desktop startup completion and partial shutdown handling.
+
+- [x] Fix MIME-specific clipboard and drop reading with a shared content reader, transfer limits, timeouts, and cancellation. Copy and Cut offer file lists, URI lists, and plain-text paths to other applications.
+
+- [x] Fix file drag actions, dropped icon placement, and GNOME Shell drag completion and cursor handling.
+
+- [x] Fix symbolic-link refresh when the target is missing.
+
+- [x] Optimize desktop geometry updates and recover after partial layout failures.
