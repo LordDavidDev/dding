@@ -8,15 +8,14 @@
   --list-hover: rgba(127,127,127,0.14);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #f3f3f3;
-    --muted: 0.85;
-    --field-bg: rgba(255,255,255,0.10);
-    --field-border: rgba(255,255,255,0.22);
-    --list-bg: rgba(255,255,255,0.08);
-    --list-hover: rgba(255,255,255,0.16);
-  }
+/* Follow the host theme, as provided by the injected Widget API. */
+body[data-theme="dark"] {
+  --text: #f3f3f3;
+  --muted: 0.85;
+  --field-bg: rgba(255,255,255,0.10);
+  --field-border: rgba(255,255,255,0.22);
+  --list-bg: rgba(255,255,255,0.08);
+  --list-hover: rgba(255,255,255,0.16);
 }
 
 html, body {
@@ -27,7 +26,6 @@ html, body {
   background: transparent;
   color: var(--text);
   font-family: system-ui, sans-serif;
-  color-scheme: light dark;
 }
 
 .prefs-root {
