@@ -14,9 +14,8 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-15 09:43-0400\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
-"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
-"memory@weblate.org>\n"
+"PO-Revision-Date: 2026-10-26 04:52+0000\n"
+"Last-Translator: Yassin Omer <yassinomer.work@gmail.com>\n"
 "Language-Team: Arabic <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/ar/>\n"
 "Language: ar\n"
@@ -218,11 +217,11 @@ msgstr "قم بتمييز شبكة الإسقاط"
 #: app/adwPreferencesWindow.js:777
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
-msgstr ""
+msgstr "إبقاء الودجات المثبتة أسفل نوافذ التطبيقات"
 
 #: app/adwPreferencesWindow.js:779
 msgid "Interactive pinned widgets without covering applications."
-msgstr ""
+msgstr "ودجات مثبتة تفاعلية دون أن تغطي التطبيقات."
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:795
@@ -448,7 +447,7 @@ msgstr "السماح بالتشغيل"
 
 #: app/appImageFileItem.js:201 app/appImageFileItem.js:231
 msgid "AppImage Launch Failed"
-msgstr ""
+msgstr "فشل إطلاق AppImage"
 
 #: app/appImageFileItem.js:203
 msgid ""
@@ -456,6 +455,10 @@ msgid ""
 "\n"
 "Launch with <b>--no-sandbox</b>?"
 msgstr ""
+"قد يحتاج ملف AppImage هذا إلى إطلاقه دون وضع الحماية (sandboxing) على هذا "
+"النظام.\n"
+"\n"
+"هل تريد إطلاقه بخيار <b>--no-sandbox</b>؟"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
@@ -468,13 +471,12 @@ msgstr "إلغاء"
 
 #: app/appImageFileItem.js:207
 msgid "Launch with lesser protections"
-msgstr ""
+msgstr "إطلاق بمستوى حماية أقل"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:232
-#, fuzzy
 msgid "This AppImage could not be launched."
-msgstr "هذا الملف غير موثوق به, لا يمكن تشغيله."
+msgstr "تعذّر إطلاق AppImage هذا."
 
 # MT: LibreTranslate
 #: app/askRenamePopup.js:61
@@ -793,7 +795,7 @@ msgstr "تبديل طبقة العنصر"
 
 #: app/desktopGrid.js:2313
 msgid "Add Widget..."
-msgstr "أضف اداة"
+msgstr "إضافة ودجة..."
 
 # MT: LibreTranslate
 #: app/desktopManager.js:216
@@ -1021,7 +1023,7 @@ msgstr "لصق"
 
 #: app/desktopMenu.js:994
 msgid "Paste as Link"
-msgstr ""
+msgstr "لصق كرابط"
 
 # MT: LibreTranslate
 #: app/desktopMenu.js:996 app/shortcuts.js:12
@@ -1573,7 +1575,6 @@ msgid "Preview"
 msgstr "معاينة"
 
 #: app/shortcuts.js:36
-#, fuzzy
 msgid "Toggle Keyboard Selection"
 msgstr "تبديل تحديد لوحة المفاتيح"
 
@@ -1583,7 +1584,7 @@ msgstr "تبديل طبقة العنصر"
 
 #: app/shortcuts.js:41
 msgid "Toggle Pinned Widgets Below Applications"
-msgstr ""
+msgstr "تبديل حالة الودجات المثبتة أسفل التطبيقات"
 
 #: app/shortcuts.js:45 app/widgetManager.js:1698
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
@@ -1642,7 +1643,7 @@ msgstr "عرض مُعاين الاختصارات"
 
 #: app/shortcuts.js:74
 msgid "Force Garbage Collection"
-msgstr ""
+msgstr "فرض جمع المهملات"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:75
@@ -1651,9 +1652,8 @@ msgstr "اعرض أو اخف أيقونات سطح المكتب"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:80
-#, fuzzy
 msgid "Open Folder in New Window"
-msgstr "افتح المجلد"
+msgstr "فتح المجلد في نافذة جديدة"
 
 # MT: LibreTranslate
 #: app/showErrorPopup.js:50
@@ -1706,9 +1706,8 @@ msgid "Pin widget"
 msgstr "ثبّت الويدجت"
 
 #: app/widgetManager.js:2458
-#, fuzzy
 msgid "Reposition widget"
-msgstr "تغيّير موضع الويدجت"
+msgstr "تغيير موضع الودجة"
 
 #: app/widgetManager.js:3074
 msgid "HTML widget"
@@ -1729,11 +1728,11 @@ msgstr "مثبت النظام"
 
 #: app/widgetManager.js:3104
 msgid "Download Latest Widgets from Repository?"
-msgstr ""
+msgstr "هل تريد تنزيل أحدث الودجات من المستودع؟"
 
 #: app/widgetManager.js:3106
 msgid "This will overwrite all widgets in your local widgets folder."
-msgstr ""
+msgstr "سيؤدي هذا إلى الكتابة فوق جميع الودجات في مجلد الودجات المحلي لديك."
 
 #: app/widgetManager.js:3205
 msgid "Widgets updated"
@@ -1741,11 +1740,11 @@ msgstr "حُدِّثت الجسور"
 
 #: app/widgetManager.js:3206
 msgid "The latest widgets were downloaded and installed."
-msgstr ""
+msgstr "نُزّلت أحدث الودجات وثُبّتت."
 
 #: app/widgetManager.js:3214
 msgid "Widgets download failed"
-msgstr ""
+msgstr "فشل تنزيل الودجات"
 
 #: app/widgetManager.js:3320
 msgid "Allow"
@@ -1897,13 +1896,15 @@ msgstr "تفضيلات الويدجت"
 
 #: app/widgetWebContext.js:869
 msgid "Open link in browser?"
-msgstr "فتح الرابط في المتصفح"
+msgstr "هل تريد فتح الرابط في المتصفح؟"
 
 #: app/widgetWebContext.js:870
 msgid ""
 "The widget wants to open this link in your browser:\n"
 "\n"
 msgstr ""
+"تريد الودجة فتح هذا الرابط في متصفحك:\n"
+"\n"
 
 # MT: LibreTranslate
 #: app/utils/dbusUtils.js:67
@@ -1953,7 +1954,7 @@ msgstr "أضف"
 
 #: data/ui/ding-widget-chooser.ui:83
 msgid "Download Latest"
-msgstr ""
+msgstr "تنزيل الأحدث"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:5
@@ -2179,6 +2180,9 @@ msgid ""
 "windows. When disabled, pinned widgets stay above applications. Editing a "
 "pinned widget temporarily raises it regardless of this setting."
 msgstr ""
+"إبقاء الودجات المثبتة فوق أيقونات سطح المكتب ولكن أسفل نوافذ التطبيقات "
+"العادية. عند تعطيل هذا الخيار، ستبقى الودجات المثبتة فوق التطبيقات. يؤدي "
+"تحرير الودجة المثبتة إلى رفعها مؤقتاً بغض النظر عن هذا الإعداد."
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:115
