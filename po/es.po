@@ -19,14 +19,14 @@
 # Deleted User <noreply+113277@weblate.org>, 2026.
 # Deleted User <noreply+36847@weblate.org>, 2026.
 # Anonymous <anonymous@users.noreply.hosted.weblate.org>, 2026.
+# Adolfo Jayme Barrientos <fito@libreoffice.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-15 09:43-0400\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
-"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
-"memory@weblate.org>\n"
+"PO-Revision-Date: 2026-11-02 14:51+0000\n"
+"Last-Translator: Adolfo Jayme Barrientos <fito@libreoffice.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/es/>\n"
 "Language: es\n"
@@ -38,15 +38,15 @@ msgstr ""
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
-msgstr "Anular"
+msgstr "Anulación de CSS"
 
 #: app/adwPreferencesWindow.js:162
 msgid "Customise the appearance of desktop icons with CSS"
-msgstr "Personalice las apariencias de los iconos de escritorio con CSS"
+msgstr "Personalice la apariencia de los iconos del escritorio con CSS"
 
 #: app/adwPreferencesWindow.js:166
 msgid "Warning: This can break the extension if done incorrectly"
-msgstr "Aviso: esto puede romper la extensión si se hizo incorrectamente"
+msgstr "Aviso: si se hace de forma incorrecta, puede romperse la extensión"
 
 #: app/adwPreferencesWindow.js:172
 msgid "Edit CSS Override File..."
@@ -54,11 +54,11 @@ msgstr "Editar archivo de anulación de CSS…"
 
 #: app/adwPreferencesWindow.js:180
 msgid "Apply CSS Changes Now"
-msgstr "Aplicar cambios CSS ahora"
+msgstr "Aplicar ahora los cambios de CSS"
 
 #: app/adwPreferencesWindow.js:181
 msgid "Reload the CSS to apply changes immediately"
-msgstr "Recarga el CSS para aplicar cambios inmediatamente"
+msgstr "Recargar el CSS para aplicar los cambios de inmediato"
 
 #: app/adwPreferencesWindow.js:248 data/com.desktop.ding.desktop.in:29
 msgid "Shortcuts"
@@ -66,19 +66,19 @@ msgstr "Atajos"
 
 #: app/adwPreferencesWindow.js:251
 msgid "Edit Shortcuts..."
-msgstr "Editar accesos directos..."
+msgstr "Editar atajos…"
 
 #: app/adwPreferencesWindow.js:266
 msgid "Edit Application Shortcuts"
-msgstr "Editar atajos de aplicación"
+msgstr "Editar atajos de la aplicación"
 
 #: app/adwPreferencesWindow.js:271
 msgid "Shortcuts Editable only when Extension Enabled..."
-msgstr "Los atajos son editables solo cuando la extensión esté activada…"
+msgstr "Los atajos solo se pueden editar cuando la extensión está activada…"
 
 #: app/adwPreferencesWindow.js:376
 msgid "Help translate in your web browser"
-msgstr "Ayuda a traducir en tu navegador web"
+msgstr "Ayude a traducir en su navegador web"
 
 #: app/adwPreferencesWindow.js:630 app/adwPreferencesWindow.js:631
 msgid "Desktop"
@@ -91,7 +91,7 @@ msgstr "Archivos"
 #: app/adwPreferencesWindow.js:642 app/adwPreferencesWindow.js:643
 #: app/adwPreferencesWindow.js:685
 msgid "Tweaks"
-msgstr "Ajustes"
+msgstr "Retoques"
 
 #: app/adwPreferencesWindow.js:648 app/adwPreferencesWindow.js:649
 msgid "More"
@@ -99,15 +99,15 @@ msgstr "Más"
 
 #: app/adwPreferencesWindow.js:660
 msgid "Desktop Settings"
-msgstr "Configuración de escritorio"
+msgstr "Configuración del escritorio"
 
 #: app/adwPreferencesWindow.js:661
 msgid "Settings for the Desktop Program"
-msgstr "Configuración para el programa de escritorio"
+msgstr "Configuración del programa de escritorio"
 
 #: app/adwPreferencesWindow.js:667
 msgid "Desktop Folder"
-msgstr "Carpeta Escritorio"
+msgstr "Carpeta del escritorio"
 
 #: app/adwPreferencesWindow.js:668
 msgid "Current Desktop: "
@@ -115,15 +115,15 @@ msgstr "Escritorio actual: "
 
 #: app/adwPreferencesWindow.js:678
 msgid "Files Settings"
-msgstr "Ajustes de archivos"
+msgstr "Configuración de Archivos"
 
 #: app/adwPreferencesWindow.js:679
 msgid "Settings shared with Gnome Files"
-msgstr "Configuraciones compartidas con Gnome Files"
+msgstr "Configuración compartida con Archivos de GNOME"
 
 #: app/adwPreferencesWindow.js:686
 msgid "Miscellaneous Tweaks"
-msgstr "Ajustes varios"
+msgstr "Retoques varios"
 
 #: app/adwPreferencesWindow.js:710
 msgid "Size for the desktop icons"
@@ -131,7 +131,7 @@ msgstr "Tamaño de los iconos del escritorio"
 
 #: app/adwPreferencesWindow.js:712
 msgid "Tiny"
-msgstr "Diminuto"
+msgstr "Muy pequeño"
 
 #: app/adwPreferencesWindow.js:713
 msgid "Small"
@@ -147,7 +147,7 @@ msgstr "Grande"
 
 #: app/adwPreferencesWindow.js:721
 msgid "New icons alignment"
-msgstr "Alineamiento de iconos nuevos"
+msgstr "Alineación de los iconos nuevos"
 
 #: app/adwPreferencesWindow.js:723
 msgid "Top left corner"
@@ -159,34 +159,33 @@ msgstr "Esquina superior derecha"
 
 #: app/adwPreferencesWindow.js:725
 msgid "Bottom left corner"
-msgstr "Esquina izquierda inferior"
+msgstr "Esquina inferior izquierda"
 
 #: app/adwPreferencesWindow.js:726
 msgid "Bottom right corner"
-msgstr "Esquina derecha inferior"
+msgstr "Esquina inferior derecha"
 
 #: app/adwPreferencesWindow.js:732
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
-"Agregue nuevos íconos a los monitores secundarios primero, si están "
-"disponibles"
+"Añadir primero los iconos nuevos a los monitores secundarios, si hay alguno"
 
 #: app/adwPreferencesWindow.js:736
 msgid "Snap icons to grid"
-msgstr "Ajustar iconos a la cuadrícula"
+msgstr "Ajustar los iconos a la cuadrícula"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:742
 msgid "Show desktop widgets"
-msgstr "Miniaplicaciones de escritorio"
+msgstr "Mostrar las miniaplicaciones del escritorio"
 
 #: app/adwPreferencesWindow.js:747
 msgid "New Desktop Folder"
-msgstr "Nueva carpeta Escritorio"
+msgstr "Nueva carpeta del escritorio"
 
 #: app/adwPreferencesWindow.js:748
 msgid "Set a new folder for the desktop"
-msgstr "Establecer una nueva carpeta para el escritorio"
+msgstr "Establecer una carpeta nueva para el escritorio"
 
 #: app/adwPreferencesWindow.js:749 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
@@ -195,12 +194,12 @@ msgstr "Elegir"
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:754
 msgid "Set Desktop back to ~/"
-msgstr "Restablecer escritorio a ~/"
+msgstr "Volver a usar ~/ como escritorio"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:756
 msgid "Restore Default Desktop Folder"
-msgstr "Restaurar carpeta predeterminada de escritorio"
+msgstr "Restaurar la carpeta del escritorio predeterminada"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:758
@@ -209,25 +208,26 @@ msgstr "Restaurar"
 
 #: app/adwPreferencesWindow.js:767
 msgid "Highlight the drop grid"
-msgstr "Destacar la rejilla desplegable"
+msgstr "Resaltar la cuadrícula de destino"
 
 #: app/adwPreferencesWindow.js:777
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
+"Mantener las miniaplicaciones fijadas bajo las ventanas de las aplicaciones"
 
 #: app/adwPreferencesWindow.js:779
 msgid "Interactive pinned widgets without covering applications."
-msgstr ""
+msgstr "Miniaplicaciones fijadas interactivas que no cubren las aplicaciones."
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:795
 msgid "Add information emblems for links, encryption"
-msgstr "Añadir emblemas de información para enlaces, cifrado"
+msgstr "Añadir emblemas informativos para enlaces y cifrado"
 
 #: app/adwPreferencesWindow.js:799
 msgid "Use dark text in icon labels"
-msgstr "Utilizar texto oscuro en las etiquetas de los iconos"
+msgstr "Usar texto oscuro en las etiquetas de los iconos"
 
 #: app/adwPreferencesWindow.js:804
 msgid "Show the personal folder on the desktop"
@@ -239,15 +239,15 @@ msgstr "Mostrar el icono de la papelera en el escritorio"
 
 #: app/adwPreferencesWindow.js:814
 msgid "Show external drives on the desktop"
-msgstr "Mostrar unidades externas en el escritorio"
+msgstr "Mostrar las unidades externas en el escritorio"
 
 #: app/adwPreferencesWindow.js:819
 msgid "Show network drives on the desktop"
-msgstr "Mostrar unidades de red en el escritorio"
+msgstr "Mostrar las unidades de red en el escritorio"
 
 #: app/adwPreferencesWindow.js:824
 msgid "Add new drives to the opposite side of the desktop"
-msgstr "Añadir nuevas unidades en el lado opuesto del escritorio"
+msgstr "Añadir las unidades nuevas en el lado opuesto del escritorio"
 
 #: app/adwPreferencesWindow.js:829
 msgid "Action to Open Items"
@@ -279,7 +279,7 @@ msgstr "Nunca"
 
 #: app/adwPreferencesWindow.js:846
 msgid "Show a context menu item to delete permanently"
-msgstr "Permitir borrar permanentemente desde el menú contextual"
+msgstr "Mostrar en el menú contextual una opción para eliminar permanentemente"
 
 #: app/adwPreferencesWindow.js:851
 msgid "Show hidden files"
@@ -288,12 +288,12 @@ msgstr "Mostrar archivos ocultos"
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:856
 msgid "Open folders on drag hover"
-msgstr "Abrir carpetas al arrastrar flotador"
+msgstr "Abrir carpetas al arrastrar sobre ellas"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:860
 msgid "About..."
-msgstr "Acerca de..."
+msgstr "Acerca de…"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:873
@@ -305,8 +305,8 @@ msgstr "Traducción"
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
-"Máquina traducida usando LibreTranslate. Usuario verificado y editado en "
-"Weblate."
+"Traducido automáticamente con LibreTranslate. Verificado y editado por "
+"usuarios en Weblate."
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:879
@@ -316,7 +316,7 @@ msgstr "Editar traducciones"
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:880
 msgid "Verify, add or correct translation in your web browser"
-msgstr "Verificar, agregar o corregir la traducción en su navegador web"
+msgstr "Verificar, añadir o corregir la traducción en su navegador web"
 
 #: app/adwPreferencesWindow.js:881
 msgid "Translate"
@@ -328,7 +328,7 @@ msgstr "Elija una aplicación para abrir <b>{foo}</b>"
 
 #: app/appChooser.js:100
 msgid "Open Items"
-msgstr "Elementos abiertos"
+msgstr "Abrir elementos"
 
 # MT: LibreTranslate
 #: app/appChooser.js:102
@@ -353,7 +353,7 @@ msgstr ""
 # MT: LibreTranslate
 #: app/appImageFileItem.js:63
 msgid "Invalid Permissions on AppImage File"
-msgstr "Permisos no válidos en Archivo AppImage"
+msgstr "Permisos no válidos en el archivo AppImage"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:64
@@ -363,22 +363,22 @@ msgstr "Este archivo AppImage tiene permisos incorrectos."
 # MT: LibreTranslate
 #: app/appImageFileItem.js:65 app/desktopFileIcon.js:167
 msgid "Right Click to edit Properties, then:"
-msgstr "Haga clic derecho para editar Propiedades, entonces:"
+msgstr "Pulse con el botón secundario para editar las propiedades y, después:"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:67 app/desktopFileIcon.js:169
 msgid "Set Permissions, in"
-msgstr "Establecer permisos, en"
+msgstr "Establezca los permisos, en"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:68 app/desktopFileIcon.js:170
 msgid "Others Access"
-msgstr "Otros accesos"
+msgstr "Acceso de otros"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:69 app/desktopFileIcon.js:171
 msgid "Read Only"
-msgstr "Leer sólo"
+msgstr "Solo lectura"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:70 app/desktopFileIcon.js:172
@@ -394,12 +394,12 @@ msgstr "Ninguno"
 # MT: LibreTranslate
 #: app/appImageFileItem.js:72 app/desktopFileIcon.js:174
 msgid "Enable option"
-msgstr "Opción habilitada"
+msgstr "Active la opción"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:73 app/desktopFileIcon.js:175
 msgid "Allow Executing File as a Program"
-msgstr "Permitir ejecutar archivo como un programa"
+msgstr "Permitir ejecutar el archivo como un programa"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:85
@@ -409,27 +409,26 @@ msgstr "Archivo AppImage no confiable"
 # MT: LibreTranslate
 #: app/appImageFileItem.js:87
 msgid "This AppImage file is not trusted, it can not be launched."
-msgstr ""
-"Esta aplicación El archivo de imagen no es confiable, no se puede lanzar."
+msgstr "Este archivo AppImage no es de confianza y no se puede iniciar."
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:88 app/desktopFileIcon.js:190
 msgid "To enable launching, right-click, then:"
-msgstr "Para permitir el lanzamiento, haga clic con el botón derecho, entonces:"
+msgstr "Para permitir el inicio, pulse con el botón secundario y, después:"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:89 app/desktopFileIcon.js:191
 msgid "enable"
-msgstr "habilitación"
+msgstr "active"
 
 #: app/appImageFileItem.js:90 app/desktopFileIcon.js:192
 #: app/fileItemMenu.js:326 app/fileItemMenu.js:340
 msgid "Allow Launching"
-msgstr "Permitir lanzar"
+msgstr "Permitir iniciar"
 
 #: app/appImageFileItem.js:201 app/appImageFileItem.js:231
 msgid "AppImage Launch Failed"
-msgstr ""
+msgstr "Error al iniciar la AppImage"
 
 #: app/appImageFileItem.js:203
 msgid ""
@@ -437,6 +436,10 @@ msgid ""
 "\n"
 "Launch with <b>--no-sandbox</b>?"
 msgstr ""
+"Es posible que esta AppImage deba iniciarse sin aislamiento en este "
+"sistema.\n"
+"\n"
+"¿Quiere iniciarla con <b>--no-sandbox</b>?"
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
 #: app/desktopDropOperations.js:291 app/desktopManager.js:230
@@ -448,14 +451,12 @@ msgstr "Cancelar"
 
 #: app/appImageFileItem.js:207
 msgid "Launch with lesser protections"
-msgstr ""
+msgstr "Iniciar con menos protecciones"
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:232
-#, fuzzy
 msgid "This AppImage could not be launched."
-msgstr ""
-"Esta aplicación El archivo de imagen no es confiable, no se puede lanzar."
+msgstr "No se pudo iniciar esta AppImage."
 
 #: app/askRenamePopup.js:61
 msgid "Folder name"
@@ -463,7 +464,7 @@ msgstr "Nombre de la carpeta"
 
 #: app/askRenamePopup.js:61
 msgid "File name"
-msgstr "Nombre de archivo"
+msgstr "Nombre del archivo"
 
 #: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1363
 #: app/fileItemMenu.js:1026
@@ -472,7 +473,7 @@ msgstr "Aceptar"
 
 #: app/askRenamePopup.js:75
 msgid "Rename"
-msgstr "Renombrar"
+msgstr "Cambiar nombre"
 
 #: app/autoAr.js:71
 msgid "AutoAr is not installed"
@@ -483,8 +484,8 @@ msgid ""
 "To be able to work with compressed files, install file-roller and/or gir-1.2-"
 "gnomeAutoAr"
 msgstr ""
-"Para poder trabajar con archivos comprimidos, instale file-roller y/o gir-"
-"1.2-gnomeAutoAr"
+"Para poder trabajar con archivos comprimidos, instale file-roller o gir-1.2-"
+"gnomeAutoAr"
 
 #: app/autoAr.js:207
 msgid "Extracting files"
@@ -492,23 +493,23 @@ msgstr "Extrayendo archivos"
 
 #: app/autoAr.js:234
 msgid "Compressing files"
-msgstr "Comprimir archivos"
+msgstr "Comprimiendo archivos"
 
 #: app/autoAr.js:325 app/autoAr.js:622
 msgid "Enter a password here"
-msgstr "Introduzca una contraseña aquí"
+msgstr "Introduzca aquí una contraseña"
 
 #: app/autoAr.js:368
 msgid "Removing partial file '${outputFile}'"
-msgstr "Eliminando el archivo parcial '${outputFile}'"
+msgstr "Eliminando el archivo parcial «${outputFile}»"
 
 #: app/autoAr.js:387
 msgid "Creating destination folder"
-msgstr "Creando carpeta de destino"
+msgstr "Creando la carpeta de destino"
 
 #: app/autoAr.js:419
 msgid "Extracting files into '${outputPath}'"
-msgstr "Extrayendo archivos en '${outputPath}'"
+msgstr "Extrayendo archivos en «${outputPath}»"
 
 #: app/autoAr.js:449
 msgid "Extraction completed"
@@ -516,7 +517,7 @@ msgstr "Extracción completada"
 
 #: app/autoAr.js:450
 msgid "Extracting '${fullPathFile}' has been completed."
-msgstr "Se completó la extracción de '${fullPathFile}'."
+msgstr "Se ha completado la extracción de «${fullPathFile}»."
 
 #: app/autoAr.js:456
 msgid "Extraction cancelled"
@@ -524,7 +525,7 @@ msgstr "Extracción cancelada"
 
 #: app/autoAr.js:457
 msgid "Extracting '${fullPathFile}' has been cancelled by the user."
-msgstr "El usuario canceló la extracción de '${fullPathFile}'."
+msgstr "El usuario ha cancelado la extracción de «${fullPathFile}»."
 
 #: app/autoAr.js:467
 msgid "Passphrase required for ${filename}"
@@ -532,11 +533,11 @@ msgstr "Se necesita una contraseña para ${filename}"
 
 #: app/autoAr.js:470
 msgid "Error during extraction"
-msgstr "Error durante extracción"
+msgstr "Error durante la extracción"
 
 #: app/autoAr.js:497
 msgid "Compressing files into '${outputFile}'"
-msgstr "Comprimir archivos en «${outputFile}»"
+msgstr "Comprimiendo archivos en «${outputFile}»"
 
 #: app/autoAr.js:510
 msgid "Compression completed"
@@ -544,7 +545,7 @@ msgstr "Compresión completada"
 
 #: app/autoAr.js:511
 msgid "Compressing files into '${outputFile}' has been completed."
-msgstr "Se ha completado la compresión de archivos en '${outputFile}'."
+msgstr "Se ha completado la compresión de archivos en «${outputFile}»."
 
 #: app/autoAr.js:515 app/autoAr.js:522
 msgid "Cancelled compression"
@@ -552,25 +553,23 @@ msgstr "Compresión cancelada"
 
 #: app/autoAr.js:516
 msgid "The output file '${outputFile}' already exists."
-msgstr "El archivo de salida '${outputFile}' ya existe."
+msgstr "El archivo de salida «${outputFile}» ya existe."
 
 #: app/autoAr.js:523
 msgid "Compressing files into '${outputFile}' has been cancelled by the user."
-msgstr ""
-"La compresión de archivos en «${outputFile}» ha sido cancelada por el "
-"usuario."
+msgstr "El usuario ha cancelado la compresión de archivos en «${outputFile}»."
 
 #: app/autoAr.js:526
 msgid "Error during compression"
-msgstr "Error durante compresión"
+msgstr "Error durante la compresión"
 
 #: app/autoAr.js:561
 msgid "Create archive"
-msgstr "Crear archivo"
+msgstr "Crear archivador"
 
 #: app/autoAr.js:585
 msgid "Archive name"
-msgstr "Nombre del archivo"
+msgstr "Nombre del archivador"
 
 #: app/autoAr.js:618
 msgid "Password"
@@ -586,29 +585,33 @@ msgstr "Compatible con todos los sistemas operativos."
 
 #: app/autoAr.js:728
 msgid "Password protected .zip, must be installed on Windows and Mac."
-msgstr ".zip protegido con contraseña, debe instalarse en Windows y Mac."
+msgstr ""
+"Archivador .zip protegido con contraseña; requiere software instalado en "
+"Windows y Mac."
 
 #: app/autoAr.js:734
 msgid "Smaller archives but Linux and Mac only."
-msgstr "Archivos más pequeños pero compatible sólo con Linux y Mac."
+msgstr "Archivadores más pequeños, pero compatibles solo con Linux y Mac."
 
 #: app/autoAr.js:740
 msgid "Smaller archives but must be installed on Windows and Mac."
-msgstr "Archivos más pequeños pero deben descomprimirse en Windows y Mac."
+msgstr ""
+"Archivadores más pequeños, pero requieren software instalado en Windows y "
+"Mac."
 
 # MT: LibreTranslate
 #: app/desktopDropOperations.js:250
 msgid "Copy/Move Failed"
-msgstr "Copiado/Traslado incorrecto"
+msgstr "Error al copiar o mover"
 
 # MT: LibreTranslate
 #: app/desktopDropOperations.js:251
 msgid "{0} Does not exist"
-msgstr "{0} No existe"
+msgstr "{0} no existe"
 
 #: app/desktopDropOperations.js:290
 msgid "Choose Action for Files"
-msgstr "Elegir acción para archivos"
+msgstr "Elegir acción para los archivos"
 
 #: app/desktopDropOperations.js:291
 msgid "Move"
@@ -620,11 +623,11 @@ msgstr "Copiar"
 
 #: app/desktopDropOperations.js:291
 msgid "Link"
-msgstr "Enlace"
+msgstr "Enlazar"
 
 #: app/desktopDropOperations.js:391
 msgid "Making SymLink Failed"
-msgstr "Creación Incorrecta de Enlace Simbólico"
+msgstr "Error al crear el enlace simbólico"
 
 #: app/desktopDropOperations.js:392
 msgid "Could not create symbolic link"
@@ -633,7 +636,7 @@ msgstr "No se pudo crear el enlace simbólico"
 # MT: LibreTranslate
 #: app/desktopFileIcon.js:139
 msgid "The Displayed Desktop is writable by others"
-msgstr "El Escritorio Exhibido es escribible por otros"
+msgstr "Otros usuarios pueden escribir en el escritorio mostrado"
 
 # MT: LibreTranslate
 #: app/desktopFileIcon.js:142
@@ -644,16 +647,15 @@ msgid ""
 "Please check the permissions of this Desktop Folder, and make sure it is not "
 "writable by others."
 msgstr ""
-"Los archivos .deskop no pueden ser lanzados desde este Escritorio ya que la "
-"Carpeta del Escritorio\n"
-"es escribible por otros usuarios.\n"
+"Los archivos .desktop no se pueden iniciardesde este escritorio porque otros "
+"usuarios pueden escribir en la carpeta del escritorio.\n"
 "\n"
-"Compruebe los permisos de esta Carpeta de Escritorio, y asegúrese que no es "
-"escribible por otros."
+"Compruebe los permisos de la carpeta del escritorio y asegúrese de que otros "
+"usuarios no puedan escribir en ella."
 
 #: app/desktopFileIcon.js:152
 msgid "Broken Desktop File"
-msgstr "Archivo de Escritorio Dañado"
+msgstr "Archivo .desktop dañado"
 
 # MT: LibreTranslate
 #: app/desktopFileIcon.js:155
@@ -666,26 +668,26 @@ msgstr ""
 "Este archivo .desktop tiene errores o apunta a un programa sin permisos. No "
 "se puede ejecutar.\n"
 "\n"
-"Edite el archivo para establecer el Programa ejecutable correcto."
+"Edite el archivo para establecer el programa ejecutable correcto."
 
 #: app/desktopFileIcon.js:165
 msgid "Invalid Permissions on Desktop File"
-msgstr "Permisos no válidos en el Archivo de Escritorio"
+msgstr "Permisos no válidos en el archivo .desktop"
 
 # MT: LibreTranslate
 #: app/desktopFileIcon.js:166
 msgid "This Desktop File has incorrect Permissions."
-msgstr "Este archivo de escritorio tiene Permisiones incorrectas."
+msgstr "Este archivo .desktop tiene permisos incorrectos."
 
 # MT: LibreTranslate
 #: app/desktopFileIcon.js:187
 msgid "Untrusted Desktop File"
-msgstr "Archivo de Escritorio Inconfiable"
+msgstr "Archivo .desktop no confiable"
 
 # MT: LibreTranslate
 #: app/desktopFileIcon.js:189
 msgid "This Desktop file is not trusted, it can not be launched."
-msgstr "Este archivo de escritorio no es confiable, no se puede lanzar."
+msgstr "Este archivo .desktop no es de confianza y no se puede iniciar."
 
 #: app/desktopFileIcon.js:218 app/gnomeShellDragDrop.js:410
 msgid "Could not open File"
@@ -694,56 +696,56 @@ msgstr "No se pudo abrir el archivo"
 # MT: LibreTranslate
 #: app/desktopFileIcon.js:220
 msgid "{appName} can not open files of this Type!"
-msgstr "¡{appName} no puede abrir archivos de este tipo!"
+msgstr "{appName} no puede abrir archivos de este tipo."
 
 # MT: LibreTranslate
 #: app/desktopFolderMonitor.js:101 app/desktopFolderMonitor.js:107
 msgid "Desktop Folder Change Failed"
-msgstr "Cambio de Carpeta de Escritorio Incorrecto"
+msgstr "Error al cambiar la carpeta del escritorio"
 
 # MT: LibreTranslate
 #: app/desktopFolderMonitor.js:102
 msgid "The new Desktop Folder is a Symbolic Link"
-msgstr "La Carpeta Escritorio nueva es un Enlace Simbólico"
+msgstr "La nueva carpeta del escritorio es un enlace simbólico"
 
 # MT: LibreTranslate
 #: app/desktopFolderMonitor.js:109
 msgid "The new Desktop Folder does not exist or is not a Folder!"
-msgstr "¡La Carpeta de Escritorio nueva no existe o no es una carpeta!"
+msgstr "La nueva carpeta del escritorio no existe o no es una carpeta."
 
 # MT: LibreTranslate
 #: app/desktopFolderMonitor.js:120
 msgid "Desktop Folder Changed"
-msgstr "Carpeta de escritorio cambiada"
+msgstr "Carpeta del escritorio cambiada"
 
 # MT: LibreTranslate
 #: app/desktopFolderMonitor.js:121
 msgid "Switching to new Desktop..."
-msgstr "Cambiar a nuevo Escritorio..."
+msgstr "Cambiando al nuevo escritorio…"
 
 # MT: LibreTranslate
 #: app/desktopGrid.js:67 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
-msgstr "Iconos de Escritorio"
+msgstr "Iconos del escritorio"
 
 # MT: LibreTranslate
 #: app/desktopGrid.js:2311
 msgid "Back to Desktop"
-msgstr "Volver a Escritorio"
+msgstr "Volver al escritorio"
 
 #: app/desktopGrid.js:2312 app/widgetManager.js:1762
 msgid "Toggle Widget Grid"
-msgstr "Mostrar/ocultar cuadro de widgets"
+msgstr "Alternar cuadrícula de miniaplicaciones"
 
 #: app/desktopGrid.js:2313
 msgid "Add Widget..."
-msgstr "Agregar Widget..."
+msgstr "Añadir miniaplicación…"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:216
 msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "Escalado del Tampón de Fotogramas del Monitor no está habilitado"
+msgstr "El escalado del búfer de fotogramas por monitor no está activado"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:217
@@ -753,10 +755,10 @@ msgid ""
 "\n"
 "Please enable in Mutter Dconf Settings"
 msgstr ""
-"Múltiples monitores con diferentes ajustes de zoom, recomiendan el escalado "
-"de framebuffer de monitor.\n"
+"Hay varios monitores con distintas configuraciones de zum; se recomienda el "
+"escalado del búfer de fotogramas por monitor.\n"
 "\n"
-"Por favor, active en Ajustes de Dconf Mutter"
+"Actívelo en la configuración de dconf de Mutter"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:228
@@ -765,19 +767,20 @@ msgid ""
 "\n"
 "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
 msgstr ""
-"Múltiples monitores con diferentes configuraciones de zoom.\n"
+"Hay varios monitores con distintas configuraciones de zum.\n"
 "\n"
-"Activar por monitor escalar framebuffer en Ajustes de Dconf Mutter?"
+"¿Activar el escalado del búfer de fotogramas por monitor en la configuración "
+"de dconf de Mutter?"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:231 data/com.desktop.ding.desktop.in:25
 msgid "Enable"
-msgstr "Habilitar"
+msgstr "Activar"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:255 app/desktopManager.js:265
 msgid "Can Not Show the Desktop"
-msgstr "No se puede mostrar el Escritorio"
+msgstr "No se puede mostrar el escritorio"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
@@ -787,9 +790,9 @@ msgid ""
 "\n"
 "Please set the Desktop Folder to a real Folder"
 msgstr ""
-"La carpeta de escritorio {desktop} es un enlace simbólico\n"
+"La carpeta del escritorio {desktop} es un enlace simbólico\n"
 "\n"
-"Por favor, ponga la carpeta de escritorio a una verdadera carpeta"
+"Establezca como carpeta del escritorio una carpeta real"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
@@ -799,34 +802,34 @@ msgid ""
 "\n"
 "Check your xdg-utils installation and set the correct Desktop Folder"
 msgstr ""
-"La carpeta de escritorio {desktop} no existe, o no es un directorio\n"
+"La carpeta del escritorio {desktop} no existe o no es un directorio\n"
 "\n"
-"Compruebe su instalación de xdg-utils y establecer la Carpeta de\n"
-"Escritorio correcta"
+"Compruebe la instalación de xdg-utils y establezca la carpeta del escritorio "
+"correcta"
 
 #: app/desktopManager.js:278
 msgid "GNOME Files not found"
-msgstr "No se encontró GNOME Files"
+msgstr "No se encontró la aplicación Archivos de GNOME"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:279
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
-msgstr "La aplicación GNOME Files se requiere por Gtk4 Desktop Icons NG."
+msgstr "Gtk4 Desktop Icons NG necesita la aplicación Archivos de GNOME."
 
 # MT: LibreTranslate
 #: app/desktopManager.js:286
 msgid "There is no default File Manager"
-msgstr "No hay Gestor de Archivo predeterminado"
+msgstr "No hay un gestor de archivos predeterminado"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:287
 msgid "There is no application that handles mimetype \"inode/directory\""
-msgstr "No hay ninguna aplicación que maneje mimetype «inode/directory»"
+msgstr "No hay ninguna aplicación que gestione el tipo MIME «inode/directory»"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:294
 msgid "Gnome Files is not registered as a File Manager"
-msgstr "Gnome Files no está registrado como un Gestor de Archivo"
+msgstr "Archivos de GNOME no está registrado como gestor de archivos"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:295
@@ -835,21 +838,21 @@ msgid ""
 "Check your xdg-utils installation\n"
 "Check Gnome Files .desktop File installation"
 msgstr ""
-"¡La aplicación GNOME Files no está programada para abrir carpetas!\n"
-"Compruebe su instalación de xdg-utils\n"
-"Compruebe la instalación del Archivo .desktop de GNOME Files"
+"La aplicación Archivos de GNOME no está preparada para abrir carpetas.\n"
+"Compruebe la instalación de xdg-utils\n"
+"Compruebe la instalación del archivo .desktop de Archivos de GNOME"
 
 #: app/desktopManager.js:417
 msgid "Clear current selection before new search"
-msgstr "Vacíe la selección actual antes de comenzar una búsqueda nueva"
+msgstr "Borrar la selección actual antes de una nueva búsqueda"
 
 #: app/desktopManager.js:1367
 msgid "Find Files on Desktop"
-msgstr "Buscar archivos en Escritorio"
+msgstr "Buscar archivos en el escritorio"
 
 #: app/desktopManager.js:1730 app/desktopMenu.js:982 app/shortcuts.js:10
 msgid "New Folder"
-msgstr "Nueva carpeta"
+msgstr "Carpeta nueva"
 
 #: app/desktopManager.js:1764
 msgid "Folder Creation Failed"
@@ -862,7 +865,7 @@ msgstr "No se pudo crear la carpeta"
 # MT: LibreTranslate
 #: app/desktopMenu.js:502
 msgid "Unable to open Desktop in Gnome Files"
-msgstr "Incapaz de abrir Escritorio en Gnome Files"
+msgstr "No se pudo abrir el escritorio en Archivos de GNOME"
 
 #: app/desktopMenu.js:521
 msgid "Preferences Window is Open"
@@ -874,7 +877,7 @@ msgstr "Esta ventana está abierta. Cambie a la ventana activa."
 
 #: app/desktopMenu.js:534 app/desktopMenu.js:1037
 msgid "Settings"
-msgstr "Ajustes"
+msgstr "Configuración"
 
 #: app/desktopMenu.js:824
 msgid "Template Creation Error"
@@ -890,7 +893,7 @@ msgstr "Nombre"
 
 #: app/desktopMenu.js:945
 msgid "Name Z-A"
-msgstr "Nombre Z-A"
+msgstr "Nombre (Z-A)"
 
 #: app/desktopMenu.js:947
 msgid "Modified Time"
@@ -906,7 +909,7 @@ msgstr "Tamaño"
 
 #: app/desktopMenu.js:956
 msgid "Keep Arranged…"
-msgstr "Mantener ordenado…"
+msgstr "Mantener ordenados…"
 
 #: app/desktopMenu.js:961
 msgid "Keep Stacked by Type…"
@@ -914,21 +917,21 @@ msgstr "Mantener apilados por tipo…"
 
 #: app/desktopMenu.js:963
 msgid "Sort Home/Drives/Trash…"
-msgstr "Ordenar Inicio/Unidades/Papelera…"
+msgstr "Ordenar carpeta personal/unidades/papelera…"
 
 # MT: LibreTranslate
 #: app/desktopMenu.js:968
 msgid "Change Desktop"
-msgstr "Cambiar Escritorio"
+msgstr "Cambiar escritorio"
 
 # MT: LibreTranslate
 #: app/desktopMenu.js:973
 msgid "Restore Default Desktop"
-msgstr "Restaurar Escritorio por defecto"
+msgstr "Restaurar escritorio predeterminado"
 
 #: app/desktopMenu.js:977
 msgid "Desktop Icon Settings"
-msgstr "Configuración de iconos de escritorio"
+msgstr "Configuración de los iconos del escritorio"
 
 # MT: LibreTranslate
 #: app/desktopMenu.js:979
@@ -945,7 +948,7 @@ msgstr "Pegar"
 
 #: app/desktopMenu.js:994
 msgid "Paste as Link"
-msgstr ""
+msgstr "Pegar como enlace"
 
 #: app/desktopMenu.js:996 app/shortcuts.js:12
 msgid "Undo"
@@ -957,20 +960,20 @@ msgstr "Rehacer"
 
 #: app/desktopMenu.js:1004 app/shortcuts.js:14
 msgid "Select All"
-msgstr "Seleccionar Todo"
+msgstr "Seleccionar todo"
 
 #: app/desktopMenu.js:1011
 msgid "Arrange Icons"
-msgstr "Ordenar Iconos"
+msgstr "Ordenar iconos"
 
 #: app/desktopMenu.js:1015
 msgid "Arrange By…"
-msgstr "Organizar por…"
+msgstr "Ordenar por…"
 
 # MT: LibreTranslate
 #: app/desktopMenu.js:1023
 msgid "Show Desktop In {0}"
-msgstr "Mostrar Escritorio en {0}"
+msgstr "Mostrar el escritorio en {0}"
 
 # MT: LibreTranslate
 #: app/desktopMenu.js:1028
@@ -979,12 +982,12 @@ msgstr "Abrir en {0}"
 
 #: app/desktopMenu.js:1045
 msgid "Edit Widgets…"
-msgstr "Editar widget…"
+msgstr "Editar miniaplicaciones…"
 
 # MT: LibreTranslate
 #: app/desktopMenu.js:1052
 msgid "Shell Menu…"
-msgstr "Menú Shell…"
+msgstr "Menú de Shell…"
 
 # MT: LibreTranslate
 #: app/fileItemIcon.js:126
@@ -998,27 +1001,27 @@ msgstr "Archivo"
 
 #: app/fileItemIcon.js:373
 msgid "Opening File Failed"
-msgstr "Apertura de Archivo Incorrecta"
+msgstr "Error al abrir el archivo"
 
 # MT: LibreTranslate
 #: app/fileItemIcon.js:379
 msgid "There is no application installed to open \"{fo}\" files."
-msgstr "No hay ninguna aplicación instalada para abrir «{fo}» archivos."
+msgstr "No hay ninguna aplicación instalada para abrir archivos «{fo}»."
 
 #: app/fileItemMenu.js:106
 msgid "New Folder with {0} item"
 msgid_plural "New Folder with {0} items"
-msgstr[0] "Nueva carpeta con {0} elemento"
-msgstr[1] "Nueva carpeta con {0} elementos"
+msgstr[0] "Carpeta nueva con {0} elemento"
+msgstr[1] "Carpeta nueva con {0} elementos"
 
 #: app/fileItemMenu.js:116
 msgid "Open All..."
-msgstr "Abrir todo..."
+msgstr "Abrir todo…"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:124
 msgid "Launch"
-msgstr "Lanzamiento"
+msgstr "Iniciar"
 
 #: app/fileItemMenu.js:137
 msgid "Open with {foo}"
@@ -1034,40 +1037,40 @@ msgstr "Extraer aquí"
 
 #: app/fileItemMenu.js:164
 msgid "Extract To..."
-msgstr "Extraer a..."
+msgstr "Extraer en…"
 
 #: app/fileItemMenu.js:173
 msgid "Open in New Window"
-msgstr "Abrir en una Nueva Ventana"
+msgstr "Abrir en una ventana nueva"
 
 #: app/fileItemMenu.js:180 app/fileItemMenu.js:187
 msgid "Open With..."
-msgstr "Abrir con..."
+msgstr "Abrir con…"
 
 #: app/fileItemMenu.js:186
 msgid "Open All With Other Application..."
-msgstr "Abrir todo con otra aplicación..."
+msgstr "Abrir todo con otra aplicación…"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:194
 msgid "Launch using Integrated Graphics Card"
-msgstr "Lanzar utilizando la Tarjeta Gráfica integrada"
+msgstr "Iniciar con tarjeta gráfica integrada"
 
 #: app/fileItemMenu.js:216
 msgid "Stack This Type"
-msgstr "Agrupar este tipo"
+msgstr "Apilar este tipo"
 
 #: app/fileItemMenu.js:217
 msgid "Unstack This Type"
-msgstr "Desagrupar este tipo"
+msgstr "Desapilar este tipo"
 
 #: app/fileItemMenu.js:241
 msgid "Run as a Program"
-msgstr "Ejecutar como un programa"
+msgstr "Ejecutar como programa"
 
 #: app/fileItemMenu.js:244
 msgid "Scripts"
-msgstr "Scripts"
+msgstr "Secuencias de órdenes"
 
 #: app/fileItemMenu.js:249
 msgid "Cut"
@@ -1075,19 +1078,19 @@ msgstr "Cortar"
 
 #: app/fileItemMenu.js:254
 msgid "Move to..."
-msgstr "Mover a..."
+msgstr "Mover a…"
 
 #: app/fileItemMenu.js:255
 msgid "Copy to..."
-msgstr "Copiar a..."
+msgstr "Copiar en…"
 
 #: app/fileItemMenu.js:259
 msgid "Rename…"
-msgstr "Renombrar…"
+msgstr "Cambiar nombre…"
 
 #: app/fileItemMenu.js:264
 msgid "Create Link..."
-msgstr "Crear enlace..."
+msgstr "Crear enlace…"
 
 #: app/fileItemMenu.js:271
 msgid "Compress {0} folder"
@@ -1103,11 +1106,11 @@ msgstr[1] "Comprimir {0} archivos"
 
 #: app/fileItemMenu.js:286
 msgid "Email to..."
-msgstr "Enviar correo-e a..."
+msgstr "Enviar por correo electrónico a…"
 
 #: app/fileItemMenu.js:296
 msgid "Send to Mobile Device"
-msgstr "Enviar a dispositivo móvil"
+msgstr "Enviar a un dispositivo móvil"
 
 #: app/fileItemMenu.js:304
 msgid "Move to Trash"
@@ -1115,15 +1118,15 @@ msgstr "Mover a la papelera"
 
 #: app/fileItemMenu.js:312
 msgid "Delete permanently"
-msgstr "Borrar permanentemente"
+msgstr "Eliminar permanentemente"
 
 #: app/fileItemMenu.js:325 app/fileItemMenu.js:339
 msgid "Don't Allow Launching"
-msgstr "No conceder lanzado"
+msgstr "No permitir iniciar"
 
 #: app/fileItemMenu.js:349
 msgid "Empty Trash"
-msgstr "Vaciar la papelera"
+msgstr "Vaciar papelera"
 
 #: app/fileItemMenu.js:355
 msgid "Eject"
@@ -1135,7 +1138,7 @@ msgstr "Desmontar"
 
 #: app/fileItemMenu.js:364
 msgid "Common Properties"
-msgstr "Características comunes"
+msgstr "Propiedades comunes"
 
 #: app/fileItemMenu.js:365
 msgid "Properties"
@@ -1167,11 +1170,11 @@ msgstr "Extracción cancelada"
 
 #: app/fileItemMenu.js:879
 msgid "Unable to extract File, no destination folder"
-msgstr "No se puede extraer el archivo, no hay carpeta de destino"
+msgstr "No se puede extraer el archivo: no hay carpeta de destino"
 
 #: app/fileItemMenu.js:935 app/fileItemMenu.js:964
 msgid "Select Destination"
-msgstr "Seleccione el destino"
+msgstr "Seleccionar destino"
 
 #: app/fileItemMenu.js:938 app/fileItemMenu.js:966
 msgid "Select"
@@ -1179,13 +1182,13 @@ msgstr "Seleccionar"
 
 #: app/fileItemMenu.js:1022
 msgid "Can not email a Directory"
-msgstr "No se puede enviar un directorio"
+msgstr "No se puede enviar una carpeta por correo electrónico"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1024
 msgid "Selection includes a Directory, compress to a .zip file first?"
 msgstr ""
-"La selección incluye un Directorio, ¿comprimo a un archivo .zip primero?"
+"La selección incluye una carpeta. ¿Comprimirla primero en un archivador .zip?"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1050 app/fileItemMenu.js:1081 app/fileItemMenu.js:1098
@@ -1196,7 +1199,7 @@ msgstr "Error de correo"
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1052
 msgid "Unable to find zip command, please install the program"
-msgstr "Incapaz de encontrar el comando zip, por favor instale el programa"
+msgstr "No se encuentra la orden zip; instale el programa"
 
 # MT: LibreTranslate
 #. Translators - basename for a zipped archive created for mailing
@@ -1207,42 +1210,42 @@ msgstr "Archivador.zip"
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1082
 msgid "There was an error in creating a zip archive"
-msgstr "Hubo un error en la creación de un archivo zip"
+msgstr "Se produjo un error al crear el archivador zip"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1100
 msgid "Unable to find xdg-email, please install the program"
-msgstr "Incapaz de encontrar xdg-email, por favor instale el programa"
+msgstr "No se encuentra xdg-email; instale el programa"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1118
 msgid "There was an error in emailing Files"
-msgstr "Hubo un error en el correo electrónico Archivos"
+msgstr "Se produjo un error al enviar los archivos por correo electrónico"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1228
 msgid "Can Not open the Working Directory"
-msgstr "No puede abrir el Pupitre"
+msgstr "No se puede abrir el directorio de trabajo"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1279
 msgid "Unable to Open in Gnome Console"
-msgstr "Incapaz de abrir en la consola GNOME"
+msgstr "No se pudo abrir en Consola de GNOME"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1281
 msgid "Please Install Gnome Console or other Terminal Program"
-msgstr "Por favor, instale Gnome Console u otro programa terminal"
+msgstr "Instale Consola de GNOME u otro programa de terminal"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1289
 msgid "Unable to Open {0}"
-msgstr "Incapaz de abrir {0}"
+msgstr "No se pudo abrir {0}"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1291
 msgid "Please Install {0}"
-msgstr "Instala {0}"
+msgstr "Instale {0}"
 
 #: app/fileItemMenu.js:1341
 msgid "Copy Cancelled"
@@ -1250,20 +1253,20 @@ msgstr "Copia cancelada"
 
 #: app/fileItemMenu.js:1342
 msgid "Unable to copy Files, no destination folder"
-msgstr "No se pueden copiar archivos, no hay carpeta de destino"
+msgstr "No se pueden copiar los archivos: no hay carpeta de destino"
 
 #: app/fileItemMenu.js:1365
 msgid "Move Cancelled"
-msgstr "“Mover” cancelado"
+msgstr "Movimiento cancelado"
 
 #: app/fileItemMenu.js:1366
 msgid "Unable to move Files, no destination folder"
-msgstr "No se pueden mover archivos, no hay carpeta de destino"
+msgstr "No se pueden mover los archivos: no hay carpeta de destino"
 
 # MT: LibreTranslate
 #: app/gnomeShellDragDrop.js:411
 msgid "$appName$ can not open files of this Type!"
-msgstr "$appName$ no puede abrir archivos de este tipo!"
+msgstr "$appName$ no puede abrir archivos de este tipo."
 
 # MT: LibreTranslate
 #: app/preferences.js:1090
@@ -1278,17 +1281,17 @@ msgstr "Atajo predeterminado:"
 # MT: LibreTranslate
 #: app/shortcutManager.js:122
 msgid "Type new..."
-msgstr "Tipo nuevo…"
+msgstr "Escriba uno nuevo…"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:138
 msgid "Modifier + Key (e.g. Ctrl + Alt + D)"
-msgstr "Modificador + Tecla (p. ej. Ctrl + Alt + D)"
+msgstr "Modificador + tecla (p. ej., Ctrl + Alt + D)"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:143
 msgid "Reset to Default"
-msgstr "Restaurar por defecto"
+msgstr "Restablecer a los valores predeterminados"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:147
@@ -1303,7 +1306,7 @@ msgstr "Atajos del sistema"
 # MT: LibreTranslate
 #: app/shortcutManager.js:257
 msgid "Common System Defined Keyboard Shortcuts"
-msgstr "Atajos de teclado definidos del sistema usual"
+msgstr "Atajos de teclado habituales definidos por el sistema"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:315
@@ -1313,12 +1316,12 @@ msgstr "Atajos locales"
 # MT: LibreTranslate
 #: app/shortcutManager.js:316
 msgid "Application Keyboard Shortcuts"
-msgstr "Aplicación de Atajos del Teclado"
+msgstr "Atajos de teclado de la aplicación"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:377
 msgid "Global Shortcuts"
-msgstr "Atajos mundiales"
+msgstr "Atajos globales"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:378
@@ -1333,12 +1336,12 @@ msgstr "Atajos de teclado"
 # MT: LibreTranslate
 #: app/shortcutManager.js:706
 msgid "Reset Shortcuts"
-msgstr "Restablecer Atajos"
+msgstr "Restablecer atajos"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:707
 msgid "Reset all shortcuts to Defaults"
-msgstr "Reinicia todos los atajos a Predeterminados"
+msgstr "Restablecer todos los atajos a sus valores predeterminados"
 
 # MT: LibreTranslate
 #: app/shortcutManager.js:710
@@ -1348,7 +1351,7 @@ msgstr "Restablecer todo…"
 # MT: LibreTranslate
 #: app/shortcuts.js:15
 msgid "Show Desktop in Files"
-msgstr "Mostrar Escritorio en Archivos"
+msgstr "Mostrar el escritorio en Archivos"
 
 #: app/shortcuts.js:16
 msgid "Open in Terminal"
@@ -1357,32 +1360,32 @@ msgstr "Abrir en terminal"
 # MT: LibreTranslate
 #: app/shortcuts.js:17
 msgid "Change Background"
-msgstr "Cambiar Fondo"
+msgstr "Cambiar fondo"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:18
 msgid "Change Display Settings"
-msgstr "Cambiar Ajustes de Pantalla"
+msgstr "Cambiar la configuración de pantalla"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:19
 msgid "Change Desktop Icon Settings"
-msgstr "Cambiar Ajustes del Icono del Escritorio"
+msgstr "Cambiar la configuración de los iconos del escritorio"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:20
 msgid "Clean Up Icons"
-msgstr "Purgar iconos"
+msgstr "Limpiar iconos"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:21
 msgid "Keep Arranged"
-msgstr "Mantener organizado"
+msgstr "Mantener ordenados"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:22
 msgid "Keep Stacked"
-msgstr "Mantener apilado"
+msgstr "Mantener apilados"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:23 app/shortcuts.js:24
@@ -1392,27 +1395,27 @@ msgstr "Ordenar carpetas especiales"
 # MT: LibreTranslate
 #: app/shortcuts.js:25
 msgid "Arrange Icons by Name"
-msgstr "Organiza iconos por Nombre"
+msgstr "Ordenar iconos por nombre"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:26
 msgid "Arrange Icons By Descending Name"
-msgstr "Organiza iconos por Nombre Descendente"
+msgstr "Ordenar iconos por nombre descendente"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:27
 msgid "Arrange Icons By Modified Time"
-msgstr "Organiza iconos por Fecha y Hora de Modificación"
+msgstr "Ordenar iconos por fecha de modificación"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:28
 msgid "Arrange Icons By Kind"
-msgstr "Organiza iconos por Tipo"
+msgstr "Ordenar iconos por tipo"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:29
 msgid "Arrange Icons By Size"
-msgstr "Organiza iconos por Tamaño"
+msgstr "Ordenar iconos por tamaño"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:30
@@ -1422,7 +1425,7 @@ msgstr "Buscar archivos"
 # MT: LibreTranslate
 #: app/shortcuts.js:31
 msgid "Update Desktop"
-msgstr "Actualizar escritorio"
+msgstr "Actualizar el escritorio"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:32
@@ -1432,7 +1435,7 @@ msgstr "Mostrar archivos ocultos"
 # MT: LibreTranslate
 #: app/shortcuts.js:33
 msgid "Unselect All"
-msgstr "No Seleccionar Nada"
+msgstr "Deseleccionar todo"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:34
@@ -1441,84 +1444,84 @@ msgstr "Vista previa"
 
 #: app/shortcuts.js:36
 msgid "Toggle Keyboard Selection"
-msgstr "Conmutar Selección de Teclado"
+msgstr "Alternar selección con el teclado"
 
 #: app/shortcuts.js:39
 msgid "Toggle Widget Layer"
-msgstr "Conmutar capa de widget"
+msgstr "Alternar capa de miniaplicaciones"
 
 #: app/shortcuts.js:41
 msgid "Toggle Pinned Widgets Below Applications"
-msgstr ""
+msgstr "Alternar miniaplicaciones fijadas bajo las aplicaciones"
 
 #: app/shortcuts.js:45 app/widgetManager.js:1698
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
-msgstr "Añadir widget"
+msgstr "Añadir miniaplicación"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:48
 msgid "Choose Icon Left"
-msgstr "Elija icono izquierdo"
+msgstr "Seleccionar el icono de la izquierda"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:53
 msgid "Choose Icon Right"
-msgstr "Elegir icono derecho"
+msgstr "Seleccionar el icono de la derecha"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:58
 msgid "Choose Icon Up"
-msgstr "Elija subir icono"
+msgstr "Seleccionar el icono de arriba"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:63
 msgid "Choose Icon Down"
-msgstr "Elija bajar icono"
+msgstr "Seleccionar el icono de abajo"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:67
 msgid "Show Menu"
-msgstr "Mostrar menú"
+msgstr "Mostrar el menú"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:68
 msgid "Display Shell Background Menu"
-msgstr "Exhibir menú de fondo Shell"
+msgstr "Mostrar el menú de fondo de Shell"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:69
 msgid "Create Desktop Shortcut"
-msgstr "Crear acceso directo a escritorio"
+msgstr "Crear acceso directo en el escritorio"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:70
 msgid "Text Entry Accels Turn On"
-msgstr "Activar Aceleradores de Apunte de Texto"
+msgstr "Activar los aceleradores en los campos de texto"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:71
 msgid "Text Entry Accels Turn Off"
-msgstr "Apagar Aceleraciones de Apunte de Texto"
+msgstr "Desactivar los aceleradores en los campos de texto"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:73
 msgid "Show Shortcut Viewer"
-msgstr "Mostrar acceso directo Viewer"
+msgstr "Mostrar el visor de atajos"
 
 #: app/shortcuts.js:74
 msgid "Force Garbage Collection"
-msgstr ""
+msgstr "Forzar la recolección de basura"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:75
 msgid "Show Or Hide Desktop Icons"
-msgstr "Mostrar o ocultar iconos de escritorio"
+msgstr "Mostrar u ocultar los iconos del escritorio"
 
 # MT: LibreTranslate
 #: app/shortcuts.js:80
 msgid "Open Folder in New Window"
-msgstr "Abrir archivos en ventana nueva:"
+msgstr "Abrir carpeta en una ventana nueva"
 
 # MT: LibreTranslate
 #: app/showErrorPopup.js:50
@@ -1547,7 +1550,7 @@ msgstr "Enlace roto"
 
 #: app/symLinkIcon.js:110
 msgid "Can not open this File because it is a Broken Symlink"
-msgstr "No se puede abrir este Archivo porque es un Enlace Roto"
+msgstr "No se puede abrir este archivo porque es un enlace simbólico roto"
 
 # MT: LibreTranslate
 #: app/volumeIcon.js:64
@@ -1557,56 +1560,58 @@ msgstr "Unidad"
 # MT: LibreTranslate
 #: app/widgetManager.js:2428
 msgid "Widget preferences"
-msgstr "Preferencias de Widget"
+msgstr "Preferencias de la miniaplicación"
 
 #: app/widgetManager.js:2440 app/widgetManager.js:2449
 msgid "Unpin widget"
-msgstr "Soltar widget"
+msgstr "Dejar de fijar la miniaplicación"
 
 #: app/widgetManager.js:2440 app/widgetManager.js:2449
 msgid "Pin widget"
-msgstr "Pinchar Widget"
+msgstr "Fijar la miniaplicación"
 
 #: app/widgetManager.js:2458
 msgid "Reposition widget"
-msgstr "Widget de reposición"
+msgstr "Cambiar la posición de la miniaplicación"
 
 #: app/widgetManager.js:3074
 msgid "HTML widget"
-msgstr "Widget HTML"
+msgstr "Miniaplicación HTML"
 
 #: app/widgetManager.js:3076
 msgid "GTK widget"
-msgstr "Widget GTK"
+msgstr "Miniaplicación GTK"
 
 # MT: LibreTranslate
 #: app/widgetManager.js:3082
 msgid "User Installed"
-msgstr "Tiene Instaladores"
+msgstr "Instalada por el usuario"
 
 #: app/widgetManager.js:3082
 msgid "System Installed"
-msgstr "Instalador del sistema"
+msgstr "Instalada en el sistema"
 
 #: app/widgetManager.js:3104
 msgid "Download Latest Widgets from Repository?"
-msgstr ""
+msgstr "¿Quiere descargar las miniaplicaciones más recientes del repositorio?"
 
 #: app/widgetManager.js:3106
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr ""
+"Se sobrescribirán todas las miniaplicaciones de su carpeta local de "
+"miniaplicaciones."
 
 #: app/widgetManager.js:3205
 msgid "Widgets updated"
-msgstr "Puentes actualizados"
+msgstr "Miniaplicaciones actualizadas"
 
 #: app/widgetManager.js:3206
 msgid "The latest widgets were downloaded and installed."
-msgstr ""
+msgstr "Se han descargado e instalado las últimas miniaplicaciones."
 
 #: app/widgetManager.js:3214
 msgid "Widgets download failed"
-msgstr ""
+msgstr "Error al descargar las miniaplicaciones"
 
 #: app/widgetManager.js:3320
 msgid "Allow"
@@ -1626,17 +1631,19 @@ msgid ""
 "\n"
 "This is the safest option and is recommended for most widgets."
 msgstr ""
-"El widget se ejecuta en un entorno web estrictamente aislado.\n"
+"La miniaplicación se ejecuta en un entorno web estrictamente aislado.\n"
 "\n"
 "• No se permiten scripts ni marcos externos.\n"
-"• El acceso a la red está limitado a solicitudes seguras (HTTPS).\n"
-"• Solo se pueden ejecutar los archivos y el código en línea del widget.\n"
+"• El acceso a la red se limita a solicitudes seguras (HTTPS).\n"
+"• Solo pueden ejecutarse los archivos propios de la miniaplicación y el "
+"código en línea.\n"
 "\n"
-"Esta es la opción más segura y se recomienda para la mayoría de los widgets."
+"Es la opción más segura y se recomienda para la mayoría de las "
+"miniaplicaciones."
 
 #: app/widgetManager.js:3398
 msgid "Relaxed"
-msgstr "Relajado"
+msgstr "Permisivo"
 
 #: app/widgetManager.js:3400
 msgid ""
@@ -1648,14 +1655,14 @@ msgid ""
 "\n"
 "Use this only for widgets you trust."
 msgstr ""
-"El widget permite capacidades web más amplias.\n"
+"La miniaplicación tiene permitidas capacidades web más amplias.\n"
 "\n"
-"• Es posible que se carguen scripts, estilos, imágenes y marcos externos de "
-"sitios web confiables.\n"
-"• Se permite el acceso a la red a través de HTTPS, WebSockets y "
-"transmisiones multimedia.\n"
+"• Se pueden cargar scripts, estilos, imágenes y marcos externos de sitios "
+"web de confianza.\n"
+"• Se permite el acceso a la red mediante HTTPS, WebSockets y flujos "
+"multimedia.\n"
 "\n"
-"Solo utilice esto para los widgets que confíe."
+"Utilice esta opción solo con miniaplicaciones de confianza."
 
 #: app/widgetManager.js:3410
 msgid "Development"
@@ -1670,17 +1677,18 @@ msgid ""
 "\n"
 "This mode is intended for development and debugging only."
 msgstr ""
-"El widget funciona con acceso web fácil de usar para desarrollo.\n"
+"La miniaplicación se ejecuta con un acceso web adecuado para el desarrollo.\n"
 "\n"
-"• Se permiten conexiones a servidores de desarrollo locales (localhost).\n"
-"• Se puede permitir el acceso HTTP y WebSocket para pruebas.\n"
+"• Se permiten las conexiones a servidores de desarrollo locales (localhost)"
+".\n"
+"• Se puede permitir el acceso HTTP y WebSocket para hacer pruebas.\n"
 "\n"
-"Este modo está diseñado exclusivamente para desarrollo y depuración."
+"Este modo está pensado únicamente para desarrollo y depuración."
 
 # MT: LibreTranslate
 #: app/widgetManager.js:3421
 msgid "Default"
-msgstr "Por defecto"
+msgstr "Predeterminado"
 
 #: app/widgetManager.js:3423
 msgid ""
@@ -1688,13 +1696,14 @@ msgid ""
 "\n"
 "Web access and capabilities are restricted according to the active policy."
 msgstr ""
-"El widget se ejecuta con una directiva de seguridad web predefinida.\n"
+"La miniaplicación se ejecuta con una directiva de seguridad web "
+"predefinida.\n"
 "\n"
-"El acceso y las funciones web están restringidos según la directiva activa."
+"El acceso y las capacidades web están restringidos según la directiva activa."
 
 #: app/widgetManager.js:3431
 msgid "Allow web content for {widgetId}?"
-msgstr "¿Conceder contenido web para {widgetld}?"
+msgstr "¿Permitir contenido web para {widgetId}?"
 
 #. eslint-disable-next-line prefer-template
 #: app/widgetManager.js:3444
@@ -1702,8 +1711,8 @@ msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
 msgstr ""
-"El widget que está añadiendo puede cargar el contenido de la web desde red "
-"interna.\n"
+"La miniaplicación que está añadiendo puede cargar contenido web de "
+"Internet.\n"
 "\n"
 
 #: app/widgetManager.js:3445
@@ -1711,7 +1720,8 @@ msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
 msgstr ""
-"Este contenido es asunto para la normativa de seguridad del widget:\n"
+"Este contenido está sujeto a la directiva de seguridad de las "
+"miniaplicaciones:\n"
 "\n"
 
 #: app/widgetManager.js:3481
@@ -1719,7 +1729,8 @@ msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
-"Este widget, {widget} se ejecuta en proceso de segundo plano en su equipo.\n"
+"Esta miniaplicación, {widgetId}, ejecuta un proceso en segundo plano en su "
+"equipo.\n"
 "\n"
 
 #: app/widgetManager.js:3483
@@ -1727,8 +1738,8 @@ msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
 msgstr ""
-"El backend se ejecuta con sus permisos de usuario usual, como si cualquiera "
-"de las otras aplicaciones que arranque.\n"
+"El componente de segundo plano se ejecuta con sus permisos de usuario "
+"normales, igual que cualquier otra aplicación que inicie.\n"
 
 #: app/widgetManager.js:3484
 msgid ""
@@ -1736,8 +1747,8 @@ msgid ""
 "your user account permissions.\n"
 "\n"
 msgstr ""
-"Puede acceder a sus archivos, recursos del sistema, y la red según a sus "
-"permisos de cuenta de usuario.\n"
+"Puede acceder a sus archivos, a los recursos del sistema y a la red según "
+"los permisos de su cuenta de usuario.\n"
 "\n"
 
 #: app/widgetManager.js:3487
@@ -1746,50 +1757,50 @@ msgstr "Orden:"
 
 #: app/widgetManager.js:3495
 msgid "Only allow this for widgets you implicitly trust."
-msgstr "Solamente concede esto para widgets de confianza implícita."
+msgstr "Permita esto solo para miniaplicaciones en las que confíe plenamente."
 
 #: app/widgetManager.js:3499
 msgid "Allow widget backend?"
-msgstr "¿Conceder backend de widget?"
+msgstr "¿Permitir el componente de segundo plano de la miniaplicación?"
 
 # MT: LibreTranslate
 #: app/widgetWebContext.js:297
 msgid "Widget Preferences"
-msgstr "Preferencias de widget"
+msgstr "Preferencias de la miniaplicación"
 
 #: app/widgetWebContext.js:869
 msgid "Open link in browser?"
-msgstr "¿Abro el enlace con el explorador?"
+msgstr "¿Abrir el enlace en el navegador?"
 
 #: app/widgetWebContext.js:870
 msgid ""
 "The widget wants to open this link in your browser:\n"
 "\n"
 msgstr ""
-"El widget desea abrir este enlace en su explorado:\n"
+"La miniaplicación quiere abrir este enlace en su navegador:\n"
 "\n"
 
 # MT: LibreTranslate
 #: app/utils/dbusUtils.js:67
 msgid "\"${programName}\" is not available"
-msgstr "\"${programName}\" no está disponible"
+msgstr "«${programName}» no está disponible"
 
 # MT: LibreTranslate
 #: app/utils/dbusUtils.js:70
 msgid ""
 "Install \"${programName}\" to enable Desktop Icons to perform these actions."
 msgstr ""
-"Instala \"${programName}\" para que los iconos de escritorio puedan realizar "
-"estas acciones."
+"Instale «${programName}» para que Iconos del escritorio pueda realizar estas "
+"acciones."
 
 # MT: LibreTranslate
 #: app/utils/desktopFolderUtils.js:84
 msgid "Choose Desktop Folder"
-msgstr "Elegir Carpeta de Escritorio"
+msgstr "Elegir carpeta del escritorio"
 
 #: app/utils/desktopIconsUtil.js:240
 msgid "Command not found"
-msgstr "Comando no encontrado"
+msgstr "Orden no encontrada"
 
 # MT: LibreTranslate
 #: data/ui/ding-app-chooser.ui:47
@@ -1817,19 +1828,18 @@ msgstr "Añadir"
 
 #: data/ui/ding-widget-chooser.ui:83
 msgid "Download Latest"
-msgstr "Descargar Datos Más Recientes"
+msgstr "Descargar las últimas"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:5
 msgid "Display icons on the GNOME desktop"
-msgstr "Exhibir iconos en el escritorio GNOME"
+msgstr "Mostrar iconos en el escritorio de GNOME"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
 msgstr ""
-"escritorio; "
-"iconos;archivos;carpetas;gestor;arrange;ocultar;mostrar;lanzador;enlace;"
+"escritorio;iconos;archivos;carpetas;gestor;ordenar;ocultar;mostrar;lanzador;atajos;"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:21
@@ -1844,7 +1854,7 @@ msgstr "Preferencias"
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:37
 msgid "Disable"
-msgstr "Inhabilitación"
+msgstr "Desactivar"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:25
 msgid "Icon size"
@@ -1860,7 +1870,7 @@ msgstr "Mostrar la carpeta personal"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:31
 msgid "Show the personal folder in the desktop."
-msgstr "Mostrar la carpeta personal en el escritorio."
+msgstr "Muestra la carpeta personal en el escritorio."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:35
 msgid "Show trash icon"
@@ -1868,20 +1878,19 @@ msgstr "Mostrar la papelera"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:36
 msgid "Show the trash icon in the desktop."
-msgstr "Mostrar la papelera en el escritorio."
+msgstr "Muestra la papelera en el escritorio."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:40
 msgid "New icons start corner"
-msgstr "Esquina inicial para iconos nuevos"
+msgstr "Esquina inicial de los iconos nuevos"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:41
 msgid "Set the corner from where the icons will start to be placed."
-msgstr ""
-"Establece la esquina a partir de la cual los nuevos iconos se irán añadiendo."
+msgstr "Establece la esquina desde la que se empezarán a colocar los iconos."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:45
 msgid "Show external drives in the desktop"
-msgstr "Muestra unidades externas en el escritorio"
+msgstr "Mostrar las unidades externas en el escritorio"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:46
 msgid "Show the disk drives connected to the computer."
@@ -1889,47 +1898,47 @@ msgstr "Muestra las unidades de disco conectadas al equipo."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:50
 msgid "Show network drives in the desktop"
-msgstr "Muestra unidades de red en el escritorio"
+msgstr "Mostrar las unidades de red en el escritorio"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:51
 msgid "Show mounted network volumes in the desktop."
-msgstr "Muestra en el escritorio las unidades de red montadas."
+msgstr "Muestra en el escritorio los volúmenes de red montados."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:55
 msgid "Add new drives to the opposite side of the screen"
-msgstr "Añadir nuevas unidades en el lado opuesto de la pantalla"
+msgstr "Añadir las unidades nuevas en el lado opuesto de la pantalla"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:56
 msgid ""
 "When adding drives and volumes to the desktop, add them to the opposite side "
 "of the screen."
 msgstr ""
-"Al añadir unidades y volúmenes al escritorio, añadirlos en el lado opuesto "
+"Al añadir unidades y volúmenes al escritorio, los coloca en el lado opuesto "
 "de la pantalla."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
 msgid "Shows a rectangle in the destination place during DnD"
-msgstr "Muestra un rectángulo en el punto de destino durante DnD"
+msgstr "Mostrar un rectángulo en el lugar de destino al arrastrar y soltar"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:61
 msgid ""
 "When doing a Drag'n'Drop operation, marks the place in the grid where the "
 "icon will be put with a semitransparent rectangle."
 msgstr ""
-"Durante una operación de Arrastrar'y'Soltar, muestra en qué lugar se "
-"depositará el icono."
+"Al arrastrar y soltar, marca con un rectángulo semitransparente el lugar de "
+"la cuadrícula donde se colocará el icono."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:65
 msgid "Sort Special Folders - Home/Trash Drives."
-msgstr "Ordenar carpetas especiales - Home/Papelera/Unidades."
+msgstr "Ordenar carpetas especiales: carpeta personal, papelera y unidades."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:66
 msgid ""
 "When arranging Icons on desktop, to sort and change the position of the "
 "Home, Trash and mounted Network or External Drives"
 msgstr ""
-"Al ordenar los iconos en el escritorio, cambiar la posición de Home, "
-"papelera y unidades externas y de red"
+"Al ordenar los iconos del escritorio, ordena y cambia la posición de la "
+"carpeta personal, la papelera y las unidades externas o de red montadas"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:70
 msgid "Keep Icons Arranged"
@@ -1937,15 +1946,15 @@ msgstr "Mantener los iconos ordenados"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:71
 msgid "Always keep Icons Arranged by the last arranged order"
-msgstr "Mantener los iconos ordenados según la última opción utilizada"
+msgstr "Mantener siempre los iconos ordenados según el último criterio usado"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:75
 msgid "Arrange Order"
-msgstr "Ordenar pedido"
+msgstr "Criterio de ordenación"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:76
 msgid "Icons Arranged by this property"
-msgstr "Iconos ordenados por esta propiedad"
+msgstr "Propiedad por la que se ordenan los iconos"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:80
 msgid "Keep Icons Stacked"
@@ -1953,15 +1962,15 @@ msgstr "Mantener los iconos apilados"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:81
 msgid "Always keep Icons Stacked, Similar types are grouped"
-msgstr "Mantener los iconos apilados, tipos similares se agruparán"
+msgstr "Mantener siempre los iconos apilados; los tipos similares se agrupan"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:85
 msgid "Type of Files to not Stack"
-msgstr "Tipos de ficheros que no se deben apilar"
+msgstr "Tipos de archivo que no se apilan"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:86
 msgid "An Array of strings types, Don't Stack these types of files"
-msgstr "Una matriz de los tipos de cadenas, No apile estos tipos de archivos"
+msgstr "Matriz de cadenas de tipos; los archivos de estos tipos no se apilan"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:90
 msgid "Add an emblem to links"
@@ -1969,37 +1978,36 @@ msgstr "Añadir un emblema a los enlaces"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:91
 msgid "Add an emblem to allow to identify soft links."
-msgstr "Añadir un emblema para identificar los enlaces simbólicos."
+msgstr "Añade un emblema para identificar los enlaces simbólicos."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:95
 msgid "Use black for label text"
-msgstr "Utilizar negro para el texto de las etiquetas"
+msgstr "Usar negro en el texto de las etiquetas"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:96
 msgid ""
 "Paint the label text in black instead of white. Useful when using light "
 "backgrounds."
 msgstr ""
-"Pintar el texto de las etiquetas en negro en lugar de blanco. Útil cuando se "
-"utilizan fondos de color claro."
+"Pinta el texto de las etiquetas en negro en lugar de blanco. Resulta útil "
+"con fondos claros."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:100
 msgid "Show new icons on non primary monitor if connected"
-msgstr ""
-"Mostrar primero nuevos íconos en el monitor secundario si está conectado"
+msgstr "Mostrar los iconos nuevos en el monitor secundario, si está conectado"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:101
 msgid ""
 "If a second monitor is connected, new icons are placed on the non primary "
 "monitor"
 msgstr ""
-"Si hay un monitor secundario conectado, se añadirán los iconos nuevos en el "
-"monitor no primario"
+"Si hay un segundo monitor conectado, los iconos nuevos se colocan en el "
+"monitor secundario"
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:105
 msgid "Icons can be positioned anywhere on Desktop"
-msgstr "Los iconos se pueden colocar en cualquier lugar del Escritorio"
+msgstr "Los iconos se pueden colocar en cualquier lugar del escritorio"
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:106
@@ -2007,8 +2015,8 @@ msgid ""
 "Icons are not on a rectangular grid but can be postioned anywhere "
 "independent of grid"
 msgstr ""
-"Los iconos no están en una cuadrícula rectangular pero se pueden colocar en "
-"cualquier lugar independiente de la cuadrícula"
+"Los iconos no siguen una cuadrícula rectangular, sino que se pueden colocar "
+"en cualquier lugar con independencia de ella"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:111
 msgid ""
@@ -2016,26 +2024,32 @@ msgid ""
 "windows. When disabled, pinned widgets stay above applications. Editing a "
 "pinned widget temporarily raises it regardless of this setting."
 msgstr ""
+"Mantiene las miniaplicaciones fijadas por encima de los iconos del "
+"escritorio, pero por debajo de las ventanas normales de las aplicaciones. Si "
+"se desactiva, las miniaplicaciones fijadas permanecen por encima de las "
+"aplicaciones. Al editar una miniaplicación fijada, esta se eleva "
+"temporalmente sin importar esta configuración."
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:115
 msgid "Show Desktop Widgets"
-msgstr "Miniaplicaciones de escritorio"
+msgstr "Mostrar las miniaplicaciones del escritorio"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:116
 msgid "Displays Widgets in a layer below the icons if installed"
 msgstr ""
-"Exhibir los Widget en una capa por debajo de los iconos si están instalados"
+"Muestra las miniaplicaciones, si están instaladas, en una capa por debajo de "
+"los iconos"
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:120
 msgid "Hide/Show all desktop windows"
-msgstr "Ocultar/Mostrar todas las ventanas del escritorio"
+msgstr "Ocultar o mostrar todas las ventanas del escritorio"
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:121
 msgid "Show the icons on the desktop, or hide them all"
-msgstr "Mostrar los iconos en el escritorio, o ocultarlos todos"
+msgstr "Muestra los iconos en el escritorio o los oculta todos"
 
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:125
@@ -2046,8 +2060,8 @@ msgstr "Atajos de aplicación del usuario"
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
 msgstr ""
-"Anulación para atajos de aplicación predeterminados establecidos por el "
-"Usuario"
+"Sustituye los atajos de aplicación predeterminados por los definidos por el "
+"usuario"
 
 #~ msgid "User"
 #~ msgstr "Usuario"

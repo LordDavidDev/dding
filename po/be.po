@@ -15,9 +15,8 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-15 09:43-0400\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
-"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
-"memory@weblate.org>\n"
+"PO-Revision-Date: 2026-11-04 22:51+0000\n"
+"Last-Translator: Yauhen <bugomol@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Belarusian <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/be/>\n"
 "Language: be\n"
@@ -26,7 +25,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.11.1.dev0\n"
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
@@ -168,7 +167,7 @@ msgstr "Выраўноўванне значкоў па сетцы"
 
 #: app/adwPreferencesWindow.js:742
 msgid "Show desktop widgets"
-msgstr "Віджэты стальніцы"
+msgstr "Віджэты працоўнага стала"
 
 #: app/adwPreferencesWindow.js:747
 msgid "New Desktop Folder"
@@ -201,11 +200,11 @@ msgstr "Пазначаць сетку пры перацягванні"
 #: app/adwPreferencesWindow.js:777
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
-msgstr ""
+msgstr "Трымаць прымацаваныя віджэты ніжэй за вокны праграм"
 
 #: app/adwPreferencesWindow.js:779
 msgid "Interactive pinned widgets without covering applications."
-msgstr ""
+msgstr "Інтэрактыўныя прымацаваныя віджэты, якія не перакрываюць праграмы."
 
 #: app/adwPreferencesWindow.js:795
 msgid "Add information emblems for links, encryption"
@@ -342,7 +341,7 @@ msgstr "Націсніце правай кнопкай мышы, каб змян
 
 #: app/appImageFileItem.js:67 app/desktopFileIcon.js:169
 msgid "Set Permissions, in"
-msgstr ""
+msgstr "Задаць дазволы, у"
 
 #: app/appImageFileItem.js:68 app/desktopFileIcon.js:170
 msgid "Others Access"
@@ -392,7 +391,7 @@ msgstr "Дазволіць выкананне"
 
 #: app/appImageFileItem.js:201 app/appImageFileItem.js:231
 msgid "AppImage Launch Failed"
-msgstr ""
+msgstr "Не ўдалося запусціць AppImage"
 
 #: app/appImageFileItem.js:203
 msgid ""
@@ -400,6 +399,9 @@ msgid ""
 "\n"
 "Launch with <b>--no-sandbox</b>?"
 msgstr ""
+"Магчыма, на гэтай сістэме неабходна запусціць AppImage не ў «пясочніцы».\n"
+"\n"
+"Запусціць з параметрам <b>--no-sandbox</b>?"
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
 #: app/desktopDropOperations.js:291 app/desktopManager.js:230
@@ -411,7 +413,7 @@ msgstr "Скасаваць"
 
 #: app/appImageFileItem.js:207
 msgid "Launch with lesser protections"
-msgstr ""
+msgstr "Запуск з меншым узроўнем бяспекі"
 
 #: app/appImageFileItem.js:232
 msgid "This AppImage could not be launched."
@@ -724,6 +726,9 @@ msgid ""
 "\n"
 "Please set the Desktop Folder to a real Folder"
 msgstr ""
+"Папка працоўнага стала {desktop} — сімвалічная спасылка.\n"
+"\n"
+"Задайце сапраўдную папку"
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
 #: app/desktopManager.js:267
@@ -732,6 +737,9 @@ msgid ""
 "\n"
 "Check your xdg-utils installation and set the correct Desktop Folder"
 msgstr ""
+"Папка працоўнага стала {desktop} не існуе або не з'яўляецца каталогам\n"
+"\n"
+"Праверце ўсталяванне xdg-utils і задайце правільную папку"
 
 #: app/desktopManager.js:278
 msgid "GNOME Files not found"
@@ -867,7 +875,7 @@ msgstr "Уставіць"
 
 #: app/desktopMenu.js:994
 msgid "Paste as Link"
-msgstr ""
+msgstr "Уставіць як спасылку"
 
 #: app/desktopMenu.js:996 app/shortcuts.js:12
 msgid "Undo"
@@ -899,7 +907,7 @@ msgstr "Адкрыць праз «{0}»"
 
 #: app/desktopMenu.js:1045
 msgid "Edit Widgets…"
-msgstr ""
+msgstr "Рэдагаваць віджэты…"
 
 #: app/desktopMenu.js:1052
 msgid "Shell Menu…"
@@ -1306,7 +1314,7 @@ msgstr "Перадпрагляд"
 
 #: app/shortcuts.js:36
 msgid "Toggle Keyboard Selection"
-msgstr ""
+msgstr "Пераключыцца на выбар з клавіятуры"
 
 #: app/shortcuts.js:39
 msgid "Toggle Widget Layer"
@@ -1314,7 +1322,7 @@ msgstr "Пераключыцца на віджэты"
 
 #: app/shortcuts.js:41
 msgid "Toggle Pinned Widgets Below Applications"
-msgstr ""
+msgstr "Пераключыцца на прымацаваныя віджэты пад праграмамі"
 
 #: app/shortcuts.js:45 app/widgetManager.js:1698
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
@@ -1363,16 +1371,15 @@ msgstr "Паказаць акно са спалучэннямі клавіш"
 
 #: app/shortcuts.js:74
 msgid "Force Garbage Collection"
-msgstr ""
+msgstr "Прымусовая ачыстка смецця"
 
 #: app/shortcuts.js:75
 msgid "Show Or Hide Desktop Icons"
 msgstr "Схаваць або паказаць значкі працоўнага стала"
 
 #: app/shortcuts.js:80
-#, fuzzy
 msgid "Open Folder in New Window"
-msgstr "Адкрыць папку"
+msgstr "Адкрыць папку ў новым акне"
 
 #: app/showErrorPopup.js:50
 msgid "More Information"
@@ -1474,10 +1481,17 @@ msgid ""
 "\n"
 "This is the safest option and is recommended for most widgets."
 msgstr ""
+"Віджэт працуе толькі ў ізаляваным сеткавым асяроддзі.\n"
+"\n"
+"• Знешнія скрыпты і фрэймы забаронены.\n"
+"• Сеткавы доступ толькі праз абароненыя запыты (HTTPS).\n"
+"• Можна выконваць толькі файлы віджэта і ўбудаваны код.\n"
+"\n"
+"Гэта самы бяспечны варыянт, які рэкамендуецца для большасці віджэтаў."
 
 #: app/widgetManager.js:3398
 msgid "Relaxed"
-msgstr "Павольны"
+msgstr "Мяккі"
 
 #: app/widgetManager.js:3400
 msgid ""
@@ -1489,10 +1503,17 @@ msgid ""
 "\n"
 "Use this only for widgets you trust."
 msgstr ""
+"Віджэт мае шырокія сеткавыя магчымасці.\n"
+"\n"
+"• Можна загружаць знешнія скрыпты, стылі, відарысы фрэймы з давераных "
+"сайтаў.\n"
+"• Сеткавы доступ праз HTTPS, WebSockets і медыяпатокі.\n"
+"\n"
+"Выкарыстоўвайце толькі для віджэтаў, якім вы давяраеце."
 
 #: app/widgetManager.js:3410
 msgid "Development"
-msgstr "Распрацоўка"
+msgstr "Для распрацоўкі"
 
 #: app/widgetManager.js:3412
 msgid ""
@@ -1503,10 +1524,16 @@ msgid ""
 "\n"
 "This mode is intended for development and debugging only."
 msgstr ""
+"Віджэт працуе з сеткавым доступам, зручным для распрацоўкі.\n"
+"\n"
+"• Дазволена злучэнне з лакальнымі серверамі распрацоўкі (localhost).\n"
+"• Дзеля тэстаў можна дазволіць доступ праз пратаколы HTTP і WebSocket.\n"
+"\n"
+"Рэжым прызначаны толькі для распрацоўкі і адладкі."
 
 #: app/widgetManager.js:3421
 msgid "Default"
-msgstr "Па змаўчанні"
+msgstr "Звычайны"
 
 #: app/widgetManager.js:3423
 msgid ""
@@ -1514,10 +1541,13 @@ msgid ""
 "\n"
 "Web access and capabilities are restricted according to the active policy."
 msgstr ""
+"Віджэт працуе з загадзя вызначанай палітыкай бяспекі для сеткі.\n"
+"\n"
+"Доступ да сеткі і магчымасці адпавядаюць актыўнай палітыцы."
 
 #: app/widgetManager.js:3431
 msgid "Allow web content for {widgetId}?"
-msgstr ""
+msgstr "Дазволіць вэб-кантэнт для {widgetId}?"
 
 #. eslint-disable-next-line prefer-template
 #: app/widgetManager.js:3444
@@ -1525,6 +1555,8 @@ msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
 msgstr ""
+"Віджэт, які вы дадаяце, можа загружаць змесціва з інтэрнэту.\n"
+"\n"
 
 #: app/widgetManager.js:3445
 msgid ""
@@ -1537,6 +1569,8 @@ msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
+"Віджэт {widgetId}, запускае фонавы працэс на вашым камп'ютары.\n"
+"\n"
 
 #: app/widgetManager.js:3483
 msgid ""
@@ -1557,7 +1591,7 @@ msgstr "Каманда:"
 
 #: app/widgetManager.js:3495
 msgid "Only allow this for widgets you implicitly trust."
-msgstr ""
+msgstr "Дазваляйце гэта толькі для віджэтаў, якім вы цалкам давяраеце."
 
 #: app/widgetManager.js:3499
 msgid "Allow widget backend?"
@@ -1809,6 +1843,10 @@ msgid ""
 "windows. When disabled, pinned widgets stay above applications. Editing a "
 "pinned widget temporarily raises it regardless of this setting."
 msgstr ""
+"Трымаць прымацаваныя віджэты над значкамі працоўнага стала, але ніжэй за "
+"вокны звычайных праграм. Калі адключана, віджэты будуць над праграмамі. Пры "
+"рэдагаванні, прымацаваны віджэт часова падымаецца незалежна ад гэтага "
+"параметра."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:115
 msgid "Show Desktop Widgets"
@@ -1816,7 +1854,7 @@ msgstr "Віджэты працоўнага стала"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:116
 msgid "Displays Widgets in a layer below the icons if installed"
-msgstr ""
+msgstr "Калі ўсталяваны віджэты, паказваць іх ў слое пад значкамі"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:120
 msgid "Hide/Show all desktop windows"
