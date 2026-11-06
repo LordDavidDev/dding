@@ -147,19 +147,11 @@ const adWDingApp = GObject.registerClass(
                     this.desktops = this.newdesktops;
                     const windowManager = this.desktopManager.windowManager;
                     windowManager.updateGridWindows(
-                        new GLib.Variant('av', this.newDesktopsVariants)
+                        new GLib.Variant('av', [
+                            new GLib.Variant('av', this.newDesktopsVariants),
+                            new GLib.Variant('a{iaa{sv}}', {}),
+                        ])
                     ).catch(e => logError(e));
-                // If testing Dbus activations, comment the above
-                // and uncomment the following -
-                // or get remote actions from the app and activate
-                // this.desktopVariants = this.newDesktopsVariants;
-                // this.remoteDingActions.activate_action('updateGridWindows',
-                //    new GLib.Variant('av', this.desktopVariants));
-                // OR smiply activate the app action directly
-                // app.activate_action(
-                //     'updateGridWindows',
-                //     new GLib.Variant('av', this.desktopVariants)
-                // );
                 } else {
                     this._finishStartUp(app);
                     app.activate();

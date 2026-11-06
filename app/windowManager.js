@@ -49,6 +49,8 @@ const WindowManager = class {
         this._pendingGridWindowsUpdate = null;
         this._gridWindowsUpdatePromise = null;
         this._lastAppliedGeometry = null;
+        this._lastReceivedDesktopUpdate = null;
+        this._monitorMembers = {};
         this._geometryNeedsRecovery = false;
 
         this._registerWidgetLayerAction();
@@ -133,19 +135,29 @@ const WindowManager = class {
                     await this._desktopManager.runSerializedDesktopMutation(
                         async () => {
                             if (!this._geometryNeedsRecovery &&
-                                this._lastAppliedGeometry?.equal(nextUpdate))
+                                this._lastReceivedDesktopUpdate?.equal(nextUpdate))
                                 return;
 
-                            const desktopList = nextUpdate.recursiveUnpack();
+                            const {geometry, monitorMembers} =
+                                this._decodeDesktopUpdate(nextUpdate);
+                            // Identity-only updates refresh the snapshot without
+                            // clearing grids or recomputing icon/widget placement.
+                            this._monitorMembers = monitorMembers;
+                            if (!this._geometryNeedsRecovery &&
+                                this._lastAppliedGeometry?.equal(geometry)) {
+                                this._lastReceivedDesktopUpdate = nextUpdate;
+                                return;
+                            }
                             try {
-                                await this._applyGridWindowsUpdate(desktopList);
+                                await this._applyGridWindowsUpdate(geometry.recursiveUnpack());
                             } catch (e) {
                                 this._lastAppliedGeometry = null;
                                 this._geometryNeedsRecovery = true;
                                 throw e;
                             }
                             this._geometryNeedsRecovery = false;
-                            this._lastAppliedGeometry = nextUpdate;
+                            this._lastAppliedGeometry = geometry;
+                            this._lastReceivedDesktopUpdate = nextUpdate;
                         }
                     );
                     lastError = null;
@@ -167,6 +179,18 @@ const WindowManager = class {
 
         if (this._pendingGridWindowsUpdate != null)
             await this.updateGridWindows(this._pendingGridWindowsUpdate);
+    }
+
+    _decodeDesktopUpdate(updateData) {
+        // av [geometry: av of a{sd}, members: a{iaa{sv}}]. Extract the
+        // existing geometry Variant directly; unpack only after it differs.
+        const geometry = updateData.get_child_value(0).get_variant();
+        const monitorMembers = updateData.get_child_value(1).get_variant().recursiveUnpack();
+        return {geometry, monitorMembers};
+    }
+
+    get monitorMembers() {
+        return this._monitorMembers;
     }
 
     async _applyGridWindowsUpdate(newdesktoplist) {
