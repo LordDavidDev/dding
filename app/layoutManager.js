@@ -7,6 +7,8 @@ export class LayoutManager {
         this._profile = null;
         this._namespace = null;
         this._profiles = new Map();
+        this._gridGeometries = new Map();
+        this._gridOccupancy = new Map();
         this._pendingSave = null;
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
@@ -100,6 +102,222 @@ export class LayoutManager {
         this._registerCurrentProfile();
     }
 
+    updateGridGeometry(gridIndex, surfaceMeasurements) {
+        // Runtime surface indices identify live grids, never saved profiles.
+        const gridGeometry = Object.freeze(
+            this.calculateGridDimensions(surfaceMeasurements)
+        );
+
+        this._gridGeometries.set(gridIndex, gridGeometry);
+    }
+
+    getGridGeometry(gridIndex) {
+        return this._gridGeometries.get(gridIndex);
+    }
+
+    removeGridGeometry(gridIndex) {
+        this._gridGeometries.delete(gridIndex);
+        this._gridOccupancy.delete(gridIndex);
+    }
+
+    resetGridOccupancy(gridIndex) {
+        const {columnCount, rowCount} = this.getGridGeometry(gridIndex);
+        const occupiedCells = new Map();
+
+        for (let row = 0; row < rowCount; row++) {
+
+            for (let column = 0; column < columnCount; column++)
+                occupiedCells.set(row * columnCount + column, new Set());
+
+        }
+
+        this._gridOccupancy.set(gridIndex, occupiedCells);
+    }
+
+    isCellEmpty(gridIndex, column, row) {
+        return this._getCellItems(gridIndex, column, row).size === 0;
+    }
+
+    getItemAtCell(gridIndex, column, row) {
+        const cellItems = this._getCellItems(gridIndex, column, row);
+
+        for (const item of cellItems)
+            return item;
+
+        return null;
+    }
+
+    hasAvailableCell(gridIndex) {
+
+        for (const cellItems of this._gridOccupancy.get(gridIndex).values()) {
+
+            if (!cellItems.size)
+                return true;
+
+        }
+
+        return false;
+    }
+
+    occupyCell(gridIndex, column, row, item) {
+        this._getCellItems(gridIndex, column, row).add(item);
+    }
+
+    occupyOverlappingCells(gridIndex, item, column, row,
+        bottomRightColumn, bottomRightRow) {
+        // Extend the already occupied origin cell using the original corner
+        // bookkeeping. Preserve gaps and the original insertion order.
+        if (bottomRightColumn !== column && bottomRightRow !== row) {
+            this.occupyCell(gridIndex, bottomRightColumn,
+                bottomRightRow, item);
+            this.occupyCell(gridIndex, column, bottomRightRow, item);
+            this.occupyCell(gridIndex, bottomRightColumn, row, item);
+
+            return;
+        }
+
+        if (bottomRightColumn === column && bottomRightRow !== row) {
+            this.occupyCell(gridIndex, column, bottomRightRow, item);
+
+            return;
+        }
+
+        if (bottomRightColumn !== column && bottomRightRow === row)
+            this.occupyCell(gridIndex, bottomRightColumn, row, item);
+
+    }
+
+    removeItemFromGrid(gridIndex, item) {
+        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
+            cellItems.delete(item));
+    }
+
+    calculateGridDimensions({
+        width, height, scaleDivisor,
+        marginTop, marginBottom, marginLeft, marginRight,
+        desiredCellWidth, desiredCellHeight, spacing,
+    }) {
+        // Inputs are the usable extents and margins before DesktopGrid's
+        // scaling step. Preserve each floor operation and its original order.
+        const scaledWidth = Math.floor(width / scaleDivisor);
+        const scaledHeight = Math.floor(height / scaleDivisor);
+        const scaledMarginTop = Math.floor(marginTop / scaleDivisor);
+        const scaledMarginBottom = Math.floor(marginBottom / scaleDivisor);
+        const scaledMarginLeft = Math.floor(marginLeft / scaleDivisor);
+        const scaledMarginRight = Math.floor(marginRight / scaleDivisor);
+
+        // Preserve the existing floor-based grid calculation, including its
+        // zero-capacity behavior. This extraction adds no minimum cell count.
+        const columnCount =
+            Math.floor(scaledWidth / (desiredCellWidth + 4 * spacing));
+
+        const rowCount =
+            Math.floor(scaledHeight / (desiredCellHeight + 4 * spacing));
+
+        return {
+            width: scaledWidth,
+            height: scaledHeight,
+            marginTop: scaledMarginTop,
+            marginBottom: scaledMarginBottom,
+            marginLeft: scaledMarginLeft,
+            marginRight: scaledMarginRight,
+            columnCount,
+            rowCount,
+            cellWidth: Math.floor(scaledWidth / columnCount),
+            cellHeight: Math.floor(scaledHeight / rowCount),
+        };
+    }
+
+    getCellAtPosition(gridIndex, localX, localY) {
+        const {columnCount, rowCount, cellWidth, cellHeight} =
+            this.getGridGeometry(gridIndex);
+
+        const requestedColumn = Math.floor(localX / cellWidth);
+        const requestedRow = Math.floor(localY / cellHeight);
+
+        // Same clamp order as DesktopIconsUtil.clamp, even for empty grids.
+        const column = Math.max(Math.min(requestedColumn, columnCount - 1), 0);
+        const row = Math.max(Math.min(requestedRow, rowCount - 1), 0);
+
+        return [column, row];
+    }
+
+    getCellLocalPosition(gridIndex, column, row) {
+        const {width, height, columnCount, rowCount} =
+            this.getGridGeometry(gridIndex);
+
+        // Use the full extent instead of rounded cell size, preserving the
+        // existing distribution of remainder pixels. All arithmetic is O(1).
+        const localX = Math.floor(width * column / columnCount);
+        const localY = Math.floor(height * row / rowCount);
+
+        return [localX, localY];
+    }
+
+    findAvailableCell(gridIndex, localX, localY, {
+        startCorner, reverseHorizontal, assignNewPosition,
+    }) {
+        const {columnCount, rowCount, cellWidth, cellHeight} =
+            this.getGridGeometry(gridIndex);
+
+        const reverseColumns = reverseHorizontal
+            ? !startCorner[0] : startCorner[0];
+
+        const reverseRows = startCorner[1];
+        const [requestedColumn, requestedRow] =
+            this.getCellAtPosition(gridIndex, localX, localY);
+
+        if (this.isCellEmpty(gridIndex, requestedColumn, requestedRow) &&
+            !assignNewPosition)
+            return [requestedColumn, requestedRow];
+
+        let closestColumn = null;
+        let closestRow = null;
+        let minimumDistance = Infinity;
+        let foundAvailableCell = false;
+
+        // Preserve column-first greedy traversal. ASSIGN takes the first empty
+        // cell; other modes minimize squared distance to rounded cell origins.
+        // Strict improvement preserves corner-based ties. O(columns * rows)
+        // time and O(1) space; occupancy is queried, not changed here.
+        for (let columnOffset = 0; columnOffset < columnCount;
+            columnOffset++) {
+            const column = reverseColumns
+                ? columnCount - columnOffset - 1 : columnOffset;
+
+            for (let rowOffset = 0; rowOffset < rowCount; rowOffset++) {
+                const row = reverseRows
+                    ? rowCount - rowOffset - 1 : rowOffset;
+
+                if (!this.isCellEmpty(gridIndex, column, row))
+                    continue;
+
+                const proposedX = column * cellWidth;
+                const proposedY = row * cellHeight;
+
+                if (assignNewPosition)
+                    return [column, row];
+
+                const distance = Math.pow(proposedX - localX, 2) +
+                    Math.pow(proposedY - localY, 2);
+
+                if (distance < minimumDistance) {
+                    foundAvailableCell = true;
+                    minimumDistance = distance;
+                    closestColumn = column;
+                    closestRow = row;
+                }
+
+            }
+
+        }
+
+        if (!foundAvailableCell)
+            throw new Error('No available space on the monitor');
+
+        return [closestColumn, closestRow];
+    }
+
     stopLayoutManager() {
         this.savePendingProfiles().catch(error => console.error(error,
             'Failed to save layout profiles during shutdown'));
@@ -115,6 +333,12 @@ export class LayoutManager {
         }
 
         await this._savingProfiles;
+    }
+
+    _getCellItems(gridIndex, column, row) {
+        const {columnCount} = this.getGridGeometry(gridIndex);
+        return this._gridOccupancy.get(gridIndex)
+            .get(row * columnCount + column);
     }
 
     _initializeProfiles() {
