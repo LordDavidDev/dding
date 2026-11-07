@@ -41,7 +41,10 @@ function fixture() {
     manager._pendingGridWindowsUpdate = null;
     manager._gridWindowsUpdatePromise = null;
     manager._lastAppliedGeometry = null;
-    manager._desktopManager = {runSerializedDesktopMutation: callback => Promise.resolve().then(callback)};
+    manager._desktopManager = {
+        runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
+        layoutManager: {updateMonitorConfiguration() {}},
+    };
     const applied = [];
     manager._applyGridWindowsUpdate = data => Promise.resolve(applied.push(...data));
     return {manager, applied};
@@ -159,7 +162,7 @@ function snapshot(geometry, members = {}) {
     }]);
 }
 
-test('identity-only updates refresh membership without unpacking geometry', async () => {
+test('identity-only updates refresh membership without relayout', async () => {
     const {manager, applied} = fixture();
     const geometry = [{monitorIndex: 0, width: 1920, height: 1080}];
     await manager.updateGridWindows(snapshot(geometry));
@@ -168,7 +171,7 @@ test('identity-only updates refresh membership without unpacking geometry', asyn
     await manager.updateGridWindows(update);
     assert.equal(applied.length, 1);
     assert.equal(manager.monitorMembers, members);
-    assert.equal(update.value[0].unpackCount, 0);
+    assert.equal(update.value[0].unpackCount, 1);
     assert.equal('monitorMembers' in applied[0], false);
     const duplicate = snapshot(geometry, members);
     await manager.updateGridWindows(duplicate);

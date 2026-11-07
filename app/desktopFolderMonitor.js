@@ -27,6 +27,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     constructor(desktopManager) {
         super();
         this.desktopManager = desktopManager;
+        this.desktopManager.layoutManager.setNamespace(this._desktopDir.get_uri());
         this.mainApp = desktopManager.mainApp;
         this.DesktopIconsUtil = desktopManager.DesktopIconsUtil;
         this.desktopActions = desktopManager.desktopActions;
@@ -122,6 +123,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this.dbusManager.doNotify(header, text);
 
         this._desktopDir = newDesktopDir;
+        this.desktopManager.layoutManager.setNamespace(newDesktopDir.get_uri());
 
         this.restoreDefaultDesktopAction
         .set_enabled(!this.isDefaultDesktop);

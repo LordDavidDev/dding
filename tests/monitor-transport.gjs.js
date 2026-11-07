@@ -8,8 +8,12 @@ const assert = (value, message) => {
 
 // Load production methods without starting Shell, GTK, or desktop windows.
 const source = read('app/windowManager.js');
-const Manager = eval(`(${source.slice(source.indexOf('const WindowManager = class'))
-    .replace('const WindowManager = ', '').trim().replace(/;$/, '')})`);
+const profileErrors = [];
+const Manager = new Function('GLib', 'console',
+    `return (${source.slice(source.indexOf('const WindowManager = class'))
+        .replace('const WindowManager = ', '').trim().replace(/;$/, '')});`)(
+    GLib, {error: (...args) => profileErrors.push(args)}
+);
 const shellSource = read('dingManager.js');
 const methodStart = shellSource.indexOf('    _getDesktopGeometry() {');
 const methodEnd = shellSource.indexOf('\n    /**', methodStart);
@@ -40,7 +44,26 @@ producer.visibleArea = {getMonitorGeometry: () => ({
 })};
 
 const manager = Object.create(Manager.prototype);
-manager._desktopManager = {runSerializedDesktopMutation: callback => Promise.resolve().then(callback)};
+const Layout = eval(`(${read('app/layoutManager.js').replace(/^import .*;\n/gm, '').replace('export class LayoutManager', 'class LayoutManager')})`);
+let finishStorageRead;
+const storageRead = new Promise(resolve => { finishStorageRead = resolve; });
+let finishStorageWrite;
+const storageWrite = new Promise(resolve => { finishStorageWrite = resolve; });
+let storageReadFinished = false;
+const layoutManager = new Layout({
+    getLayoutsStateFile: () => 'test-layouts.json',
+    readJsonFile: async () => {
+        const state = await storageRead;
+        storageReadFinished = true;
+        return state;
+    },
+    writeJsonFile: () => storageWrite,
+});
+const storageReady = layoutManager._loadProfilesPromise;
+manager._desktopManager = {
+    runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
+    layoutManager,
+};
 const applied = [];
 manager._applyGridWindowsUpdate = async data => applied.push(data);
 const snapshot = producer._getDesktopGeometry();
@@ -88,15 +111,14 @@ const loop = new GLib.MainLoop(null, false);
 let failure = null;
 (async () => {
     await manager.updateGridWindows(withoutMembers);
-    manager._decodeDesktopUpdate = update => {
-        const result = Manager.prototype._decodeDesktopUpdate.call(manager, update);
-        result.geometry.recursiveUnpack = () => { throw new Error('unchanged geometry unpacked'); };
-        return result;
-    };
     await manager.updateGridWindows(snapshot);
-    delete manager._decodeDesktopUpdate;
     assert(applied.length === 1, 'identity-only update recomputed geometry');
     assert(manager.monitorMembers[0].length === 2, 'identity-only update was discarded');
+    assert(layoutManager.activeProfile.monitors[0].members.length === 2, 'layout manager missed identity-only update');
+    assert(!storageReadFinished, 'Geometry waited for disk read');
+    finishStorageRead({version: 1, profiles: []});
+    await storageReady;
+    const pendingWrite = layoutManager.savePendingProfiles();
     const changed = new GLib.Variant('av', [
         new GLib.Variant('av', [new GLib.Variant('a{sd}', {
             ...desktopList[0], width: 1280,
@@ -130,6 +152,20 @@ let failure = null;
     manager._applyGridWindowsUpdate = async () => { recovered = manager._geometryNeedsRecovery; };
     await manager.updateGridWindows(snapshot);
     assert(recovered && !manager._geometryNeedsRecovery, 'failed geometry not recovered');
+    const previousProfile = layoutManager.activeProfile;
+    layoutManager.updateMonitorConfiguration = () => {
+        throw new Error('profile failed');
+    };
+    let rendered = false;
+    manager._applyGridWindowsUpdate = async () => { rendered = true; };
+    await manager.updateGridWindows(changed);
+    assert(rendered, 'profile failure blocked geometry');
+    assert(profileErrors.some(args => args[0].message === 'profile failed'),
+        'profile failure was not reported');
+    assert(layoutManager.activeProfile === previousProfile, 'profile failure discarded prior state');
+    assert(!manager._geometryNeedsRecovery, 'profile failure triggered geometry recovery');
+    finishStorageWrite();
+    await pendingWrite;
 })().catch(error => { failure = error; }).finally(() => loop.quit());
 loop.run();
 if (failure)

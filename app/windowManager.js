@@ -143,13 +143,25 @@ const WindowManager = class {
                             // Identity-only updates refresh the snapshot without
                             // clearing grids or recomputing icon/widget placement.
                             this._monitorMembers = monitorMembers;
-                            if (!this._geometryNeedsRecovery &&
-                                this._lastAppliedGeometry?.equal(geometry)) {
+                            const geometryChanged = this._geometryNeedsRecovery ||
+                                !this._lastAppliedGeometry?.equal(geometry);
+                            const desktopList = geometry.recursiveUnpack();
+
+                            try {
+                                this._desktopManager.layoutManager
+                                    .updateMonitorConfiguration(
+                                        desktopList, monitorMembers);
+                            } catch (error) {
+                                console.error(error,
+                                    'Failed to update layout profile');
+                            }
+
+                            if (!geometryChanged) {
                                 this._lastReceivedDesktopUpdate = nextUpdate;
                                 return;
                             }
                             try {
-                                await this._applyGridWindowsUpdate(geometry.recursiveUnpack());
+                                await this._applyGridWindowsUpdate(desktopList);
                             } catch (e) {
                                 this._lastAppliedGeometry = null;
                                 this._geometryNeedsRecovery = true;

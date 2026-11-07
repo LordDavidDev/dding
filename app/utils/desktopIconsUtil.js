@@ -159,6 +159,17 @@ const DesktopIconsUtil = class {
     }
 
     /**
+     * Layout state file under the app data dir:
+     *   $XDG_DATA_HOME/<app-id>/layouts.json
+     *
+     * @returns {Gio.File}
+     */
+    getLayoutsStateFile() {
+        const appDir = this.getAppUserDataDir();
+        return appDir.get_child('layouts.json');
+    }
+
+    /**
      *
      * @param {float} value number
      * @param {integer}  min number
@@ -968,22 +979,26 @@ const DesktopIconsUtil = class {
     }
 
     /**
-     * Read JSON from a file. Returns parsed object or null on error.
+     * Read JSON asynchronously. Strict mode propagates read/parse errors.
      *
      * @param {Gio.File} file File to read JSON from.
      * @param {Gio.Cancellable?} cancellable Optional cancellable for the read.
+     * @param {boolean} strict Propagate errors instead of returning null.
      * @returns {Promise<object|null>}
      */
-    async readJsonFile(file, cancellable = null) {
+    async readJsonFile(file, cancellable = null, strict = false) {
         try {
-            const text = await this.readFileContentsAsync(file, cancellable);
-            if (!text)
-                return null;
+            const [contents] = await file.load_contents_async(cancellable);
 
-            return JSON.parse(text);
-        } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                console.error(`readJsonFile(${file.get_path?.() ?? '??'}):`, e);
+            return JSON.parse(new TextDecoder().decode(contents));
+        } catch (error) {
+
+            if (strict)
+                throw error;
+
+            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                console.error(`readJsonFile(${file.get_path?.() ?? '??'}):`,
+                    error);
 
             return null;
         }

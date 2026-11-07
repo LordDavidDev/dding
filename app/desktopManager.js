@@ -38,6 +38,7 @@ import {
 
 import {Adw, Gtk, Gdk, Gio, GLib, GLibUnix} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
+import {LayoutManager} from './layoutManager.js';
 
 export {DesktopManager};
 
@@ -76,12 +77,20 @@ const DesktopManager = class {
             new DesktopDropOperations.DesktopDropOperations(this);
         this.dragManager = new DragManager.DragManager(this);
         this.clipboardManager = new ClipboardManager(this);
+        this.layoutManager = new LayoutManager(this.DesktopIconsUtil);
         this.windowManager = new WindowManager.WindowManager(this,
             desktopList,
             asDesktop,
             primaryIndex
         );
         this.desktopMonitor = new DesktopMonitor.DesktopMonitor(this);
+
+        try {
+            this.layoutManager.updateMonitorConfiguration(desktopList, {});
+        } catch (error) {
+            console.error(error, 'Failed to initialize layout profile');
+        }
+
         this.autoAr = new AutoAr.AutoAr(this);
         this.fileItemMenu = new FileItemMenu.FileItemMenu(this);
         this.fileItemActions = new FileItemMenu.FileItemActions(this);
@@ -321,6 +330,8 @@ const DesktopManager = class {
     }
 
     terminateProgram() {
+        this.layoutManager.stopLayoutManager();
+        this._stopWidgetDisplay();
         this.windowManager.stopDragHandling();
         this.clipboardManager.destroy();
         this.dragManager.destroy();
@@ -340,7 +351,6 @@ const DesktopManager = class {
             this._displayList.forEach(f => f.onDestroy());
         }
 
-        this._stopWidgetDisplay();
         this.windowManager.destroyDesktops();
     }
 
