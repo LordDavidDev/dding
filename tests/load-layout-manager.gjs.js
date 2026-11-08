@@ -17,5 +17,8 @@ const testGLib = {
     timeout_add: () => 0,
 };
 
-export const LayoutManager = new Function('Gio', 'GLib',
-    `return (${source});`)(Gio, testGLib);
+export const LayoutManager = new Function('Gio', 'GLib', 'console',
+    `return (${source});`)(Gio, testGLib, {
+    log() {},
+    error: (...args) => console.error(...args),
+});

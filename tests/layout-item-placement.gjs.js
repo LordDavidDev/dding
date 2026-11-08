@@ -1,0 +1,244 @@
+// Run from repository root: gjs -m tests/layout-item-placement.gjs.js
+import Gio from 'gi://Gio';
+import {LayoutManager} from './load-layout-manager.gjs.js';
+
+// Preserve original renderer methods as a behavioral oracle for extraction.
+const originalMethods = {
+    _addFileItemToGrid(fileItem, column, row, coordinatesAction) {
+        if (this._destroying)
+            return;
+
+        let [localX, localY] = this._getLocalCoordinatesForGrid(column, row);
+
+        localX += this.elementSpacing;
+        localY += this.elementSpacing;
+
+        const [X, Y] = this.coordinatesLocalToGlobal(localX, localY);
+
+        fileItem.setCoordinates(
+            X,
+            Y,
+            this._elementWidth - 2 * this.elementSpacing,
+            this._elementHeight - 2 * this.elementSpacing,
+            this.elementSpacing,
+            this
+        );
+
+        this._container.put(fileItem.container, localX, localY);
+        this._setGridUse(column, row, fileItem);
+
+        fileItem.column = column;
+        fileItem.row = row;
+
+        this._fileItems.set(fileItem, [localX, localY]);
+
+        /* If this file is new in the Desktop and hasn't yet
+         * fixed coordinates, store the new position to ensure
+         * that the next time it will be shown in the same position.
+         * Also store the new position if it has been moved by the user,
+         * and not triggered by a screen change.
+         */
+        if ((fileItem.savedCoordinates === null) ||
+            (coordinatesAction === this.Enums.StoredCoordinates.OVERWRITE)) {
+            const [normalizedX, normalizedY] =
+                this.getNormalizedCoordinates(localX, localY);
+
+            const array = [X, Y, normalizedX, normalizedY, this._monitor];
+
+            fileItem.writeSavedCoordinates(array);
+        }
+    },
+    _placeIntoPosition(
+        fileItem,
+        X, Y,
+        x, y,
+        emptycolumn,
+        emptyrow,
+        coordinatesAction
+    ) {
+        // For sanpping to grid
+        if (fileItem.savedCoordinates == null ||
+            (fileItem.savedCoordinates[0] === 0 &&
+            fileItem.savedCoordinates[1] === 0) ||
+            !this.Prefs.freePositionIcons ||
+            this.Prefs.keepArranged ||
+            this.Prefs.keepStacked
+        ) {
+            this._addFileItemToGrid(
+                fileItem,
+                emptycolumn,
+                emptyrow,
+                coordinatesAction
+            );
+
+            return;
+        }
+
+        if (this._destroying)
+            return;
+
+        // For free placement
+
+        // Make sure the icon lands inside the grid and does not protrude out
+        const [currentColumn, currentRow] = this._getColumnRowFromLocal(x, y);
+        let translocated = false;
+
+        if (currentColumn === this._maxColumns - 1 &&
+            x + this._elementWidth > this._width
+        ) {
+            x = this._width - this._elementWidth;
+            translocated = true;
+        }
+
+        if (currentRow === this._maxRows - 1 &&
+            y + this._elementHeight > this._height
+        ) {
+            y = this._height - this._elementHeight;
+            translocated = true;
+        }
+
+        if (x < 0) {
+            x = 0;
+            translocated = true;
+        }
+
+        if (y < 0) {
+            y = 0;
+            translocated = true;
+        }
+
+        // Recompute global coordinates after translocation.
+        if (translocated)
+            [X, Y] = this.coordinatesLocalToGlobal(x, y);
+
+        fileItem.setCoordinates(X,
+            Y,
+            this._elementWidth - 2 * this.elementSpacing,
+            this._elementHeight - 2 * this.elementSpacing,
+            this.elementSpacing,
+            this);
+
+        this._container.put(fileItem.container, x, y);
+        this._fileItems.set(fileItem, [x, y]);
+
+        // set column row being used for all four vertices
+        this._setUseColumnRowOverlappingThis(
+            fileItem,
+            currentColumn,
+            currentRow,
+            X, Y
+        );
+
+        /* If this file is new in the Desktop and hasn't yet
+         * fixed coordinates, store the new position to ensure
+         * that the next time it will be shown in the same position.
+         * Also store the new position if it has been moved by the user,
+         * and not triggered by a screen change.
+         */
+        if ((fileItem.savedCoordinates === null) ||
+            (coordinatesAction === this.Enums.StoredCoordinates.OVERWRITE)
+        ) {
+            const [normalizedX, normalizedY] =
+                this.getNormalizedCoordinates(x, y);
+
+            const array = [X, Y, normalizedX, normalizedY, this._monitor];
+
+            fileItem.writeSavedCoordinates(array);
+            fileItem.column = null;
+            fileItem.row = null;
+        }
+    }
+};
+
+const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
+    .load_contents(null);
+const source = new TextDecoder().decode(sourceBytes);
+const methodSource = ['_addFileItemToGrid', '_placeIntoPosition'].map(name => {
+    const start = source.indexOf(`    ${name}(`);
+    const end = source.indexOf('\n    }', start) + '\n    }'.length;
+    return source.slice(start, end);
+}).join(',\n');
+const migratedMethods = new Function(`return ({${methodSource}});`)();
+const manager = Object.create(LayoutManager.prototype);
+manager._gridGeometries = new Map([[0, {
+    width: 301, height: 203, columnCount: 3, rowCount: 2,
+    cellWidth: 100, cellHeight: 101,
+}]]);
+
+function exercise(methods, options) {
+    const operations = [];
+    const item = {
+        savedCoordinates: options.savedCoordinates,
+        column: 8, row: 9, container: {},
+        setCoordinates: (...args) => operations.push(['coordinates',
+            ...args.slice(0, -1)]),
+        writeSavedCoordinates: position =>
+            operations.push(['saved', position]),
+    };
+    const grid = {
+        ...methods,
+        _desktopManager: {layoutManager: manager}, _desktopIndex: 0,
+        _width: 301, _height: 203, _maxColumns: 3, _maxRows: 2,
+        _elementWidth: 100, _elementHeight: 101, elementSpacing: 2,
+        _monitor: 5, _destroying: options.destroying,
+        _fileItems: new Map(),
+        Prefs: {
+            freePositionIcons: options.freePositionIcons,
+            keepArranged: options.keepArranged,
+            keepStacked: options.keepStacked,
+        },
+        Enums: {StoredCoordinates: {OVERWRITE: 1}},
+        _getLocalCoordinatesForGrid: (column, row) =>
+            manager.getCellLocalPosition(0, column, row),
+        _getColumnRowFromLocal: (x, y) =>
+            manager.getCellAtPosition(0, x, y),
+        coordinatesLocalToGlobal: (x, y) => {
+            operations.push(['convert', x, y]);
+            return [x + 500, y + 300];
+        },
+        getNormalizedCoordinates: (x, y) => [x / 301, y / 203],
+        _container: {put: (_actor, x, y) => operations.push(['put', x, y])},
+        _setGridUse: (column, row) =>
+            operations.push(['occupy', column, row]),
+        _setUseColumnRowOverlappingThis: (_item, column, row, x, y) =>
+            operations.push(['overlap', column, row, x, y]),
+    };
+    grid._placeIntoPosition(item, options.x + 500, options.y + 300,
+        options.x, options.y, 2, 1, options.coordinatesAction);
+    return JSON.stringify({operations, column: item.column, row: item.row,
+        rendered: grid._fileItems.get(item)});
+}
+
+let comparisons = 0;
+
+for (const savedCoordinates of [null, [0, 0], [10, 20]]) {
+    for (const freePositionIcons of [false, true]) {
+        for (const keepArranged of [false, true]) {
+            for (const keepStacked of [false, true]) {
+                for (const destroying of [false, true]) {
+                    for (const coordinatesAction of [0, 1, 2]) {
+                        for (const [x, y] of [
+                            [0, 0], [-20, -10], [30.5, 40.5], [99, 100],
+                            [200, 101], [300, 202], [999, 999],
+                        ]) {
+                            const options = {
+                                savedCoordinates, freePositionIcons,
+                                keepArranged, keepStacked, destroying,
+                                coordinatesAction, x, y,
+                            };
+                            const expected =
+                                exercise(originalMethods, options);
+                            const actual = exercise(migratedMethods, options);
+
+                            if (actual !== expected)
+                                throw new Error('Placement behavior changed');
+
+                            comparisons++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+print(`${comparisons} placement, rendering and metadata sequences passed`);

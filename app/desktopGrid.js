@@ -849,23 +849,20 @@ const DisplayGrid = class {
 
     // Finally the actual code that places and removes icons on the desktop
 
-    _addFileItemToGrid(fileItem, column, row, coordinatesAction) {
+    _addFileItemToGrid(fileItem, column, row, coordinatesAction, placement) {
         if (this._destroying)
             return;
 
-        let [localX, localY] = this._getLocalCoordinatesForGrid(column, row);
-
-        localX += this.elementSpacing;
-        localY += this.elementSpacing;
+        const {localX, localY, width, height, spacing} = placement;
 
         const [X, Y] = this.coordinatesLocalToGlobal(localX, localY);
 
         fileItem.setCoordinates(
             X,
             Y,
-            this._elementWidth - 2 * this.elementSpacing,
-            this._elementHeight - 2 * this.elementSpacing,
-            this.elementSpacing,
+            width,
+            height,
+            spacing,
             this
         );
 
@@ -913,66 +910,45 @@ const DisplayGrid = class {
         emptyrow,
         coordinatesAction
     ) {
-        // For sanpping to grid
-        if (fileItem.savedCoordinates == null ||
-            (fileItem.savedCoordinates[0] === 0 &&
-            fileItem.savedCoordinates[1] === 0) ||
-            !this.Prefs.freePositionIcons ||
-            this.Prefs.keepArranged ||
-            this.Prefs.keepStacked
-        ) {
+        if (this._destroying)
+            return;
+
+        const placement =
+            this._desktopManager.layoutManager.calculateItemPlacement(
+                this._desktopIndex, {
+                    localX: x,
+                    localY: y,
+                    column: emptycolumn,
+                    row: emptyrow,
+                    savedCoordinates: fileItem.savedCoordinates,
+                    freePositionIcons: this.Prefs.freePositionIcons,
+                    keepArranged: this.Prefs.keepArranged,
+                    keepStacked: this.Prefs.keepStacked,
+                    spacing: this.elementSpacing,
+                }
+            );
+
+        if (placement.snappedToGrid) {
             this._addFileItemToGrid(
-                fileItem,
-                emptycolumn,
-                emptyrow,
-                coordinatesAction
+                fileItem, placement.column, placement.row,
+                coordinatesAction, placement
             );
 
             return;
         }
 
-        if (this._destroying)
-            return;
-
-        // For free placement
-
-        // Make sure the icon lands inside the grid and does not protrude out
-        const [currentColumn, currentRow] = this._getColumnRowFromLocal(x, y);
-        let translocated = false;
-
-        if (currentColumn === this._maxColumns - 1 &&
-            x + this._elementWidth > this._width
-        ) {
-            x = this._width - this._elementWidth;
-            translocated = true;
-        }
-
-        if (currentRow === this._maxRows - 1 &&
-            y + this._elementHeight > this._height
-        ) {
-            y = this._height - this._elementHeight;
-            translocated = true;
-        }
-
-        if (x < 0) {
-            x = 0;
-            translocated = true;
-        }
-
-        if (y < 0) {
-            y = 0;
-            translocated = true;
-        }
+        x = placement.localX;
+        y = placement.localY;
 
         // recompute global coordinates from the translocatedd local coordinates
-        if (translocated)
+        if (placement.positionAdjusted)
             [X, Y] = this.coordinatesLocalToGlobal(x, y);
 
         fileItem.setCoordinates(X,
             Y,
-            this._elementWidth - 2 * this.elementSpacing,
-            this._elementHeight - 2 * this.elementSpacing,
-            this.elementSpacing,
+            placement.width,
+            placement.height,
+            placement.spacing,
             this);
 
         this._container.put(fileItem.container, x, y);
@@ -981,8 +957,8 @@ const DisplayGrid = class {
         // set column row being used for all four vertices
         this._setUseColumnRowOverlappingThis(
             fileItem,
-            currentColumn,
-            currentRow,
+            placement.column,
+            placement.row,
             X, Y
         );
 

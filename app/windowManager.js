@@ -676,39 +676,10 @@ const WindowManager = class {
     }
 
     _getPreferredDisplayDesktop() {
-        if (!this._desktops.length)
-            return null;
-
-        if (this._desktops.length === 1)
-            return this._desktops[0];
-
-        if (!this._Prefs.showOnSecondaryMonitor &&
-            this._primaryMonitorIndex !== null) {
-            return this._desktops.filter(d => {
-                return d.monitorIndex === this._primaryMonitorIndex;
-            })[0];
-        }
-
-        const tempDesktops = this._desktops.filter((desktop, index) =>
-            index !== this._primaryMonitorIndex
+        return this._desktopManager.layoutManager.getPreferredDesktop(
+            this._desktops, this._primaryMonitorIndex,
+            this._Prefs.showOnSecondaryMonitor
         );
-
-        if (this._desktops.length > 1) {
-            if (tempDesktops.length === 1)
-                return tempDesktops[0];
-
-            // Positional algorithms here depending on new geomertry
-            // of the placed monitors, -FIX ME- currently rudimentary
-            // only going by position in the index, not by placement geometry.
-
-            if (tempDesktops.length <= this._primaryMonitorIndex)
-                return tempDesktops[0];
-            else
-                return tempDesktops[tempDesktops.length - 1];
-        }
-
-        // Catch All if everything fails
-        return this._desktops[0];
     }
 
     stopDragHandling() {
@@ -728,22 +699,9 @@ const WindowManager = class {
     }
 
     getClosestDesktop(itempositionX) {
-        let closestDesktop = null;
-        let closestDistance = 100000000000;
-
-        for (let desktop of this._desktops) {
-            if (!desktop.isAvailable())
-                continue;
-
-            const distance = desktop.getDistance(itempositionX);
-
-            if (distance < closestDistance) {
-                closestDesktop = desktop;
-                closestDistance = distance;
-            }
-        }
-
-        return closestDesktop;
+        return this._desktopManager.layoutManager.getClosestDesktop(
+            this._desktops, itempositionX
+        );
     }
 
     get desktops() {

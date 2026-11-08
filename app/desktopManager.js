@@ -632,248 +632,33 @@ const DesktopManager = class {
     }
 
     _recomputeGridPositions(fileList) {
-        if (!fileList)
-            fileList = this._displayList;
-
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates === null)
-                return;
-
-            if (fileItem._monitorIndex == null)
-                return;
-
-            const column = fileItem.column;
-            const row = fileItem.row;
-
-            if (column == null || row == null)
-                return;
-
-            const index = fileItem._monitorIndex;
-            const [desktop] = this._desktops.filter(d => {
-                return d.monitorIndex === index;
-            });
-
-            if (!desktop)
-                return;
-
-            const [newGlobalX, newGlobalY] =
-                desktop.recomputeGridPosition(column, row);
-
-            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
-        });
+        this.layoutManager.recomputeGridPositions(
+            fileList || this._displayList, this._desktops
+        );
     }
 
     _recomputeWindowPositions(fileList) {
-        if (!fileList)
-            fileList = this._displayList;
-
-        if (!this._desktops.length)
-            return;
-
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates == null)
-                return;
-            if (fileItem._normalCoordinates == null) {
-                fileItem.savedCoordinates = null;
-                return;
-            }
-            if (fileItem._monitorIndex == null)
-                return;
-
-            const itemMonitorIndex = fileItem._monitorIndex;
-            let desktop;
-
-            // reassign to monitors
-            // if on primary monitor, reassign to new primary
-            if (itemMonitorIndex === this._priorPrimaryMonitorIndex &&
-                this._primaryMonitorIndex != null) {
-                if (!this.Prefs.showOnSecondaryMonitor) {
-                    [desktop] = this._desktops.filter(d => {
-                        return d.monitorIndex === this._primaryMonitorIndex;
-                    });
-                } else {
-                    desktop = this.preferredDisplayDesktop;
-                }
-            }
-
-            // reassign not on primary monitor to prior monitor if
-            // if the prior monitor is still in index
-            if (!desktop) {
-                [desktop] = this._desktops.filter(d => {
-                    return d.monitorIndex === itemMonitorIndex;
-                });
-            }
-
-            // reassingn to new monitor, prior monitor not available
-            if (!desktop)
-                desktop = this.preferredDisplayDesktop;
-
-            // if any error, leave unmapped to new monitor, placement algorithm
-            //  will find placement from the old global position
-            if (!desktop)
-                return;
-
-            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
-
-            // recompute coordinates for the new monitor
-            const x = fileItem._normalCoordinates[0];
-            const y = fileItem._normalCoordinates[1];
-            const [newlocalX, newlocalY] =
-                desktop.setNormalizedCoordinates(x, y);
-            const [newGlobalX, newGlobalY] =
-                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
-            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
-        });
+        this.layoutManager.recomputeWindowPositions(
+            fileList || this._displayList, this._getIconPlacementContext()
+        );
     }
 
     _addFilesToDesktop(fileList, storeMode) {
-        let preferredDesktop = this.preferredDisplayDesktop;
-        if (!preferredDesktop)
-            return;
-        let outOfDesktops = [];
-        let notAssignedYet = [];
-        let droppedFiles = [];
-
-        // First, add those icons that have saved coordinates
-        // and fit in the current desktops
-        for (let fileItem of fileList) {
-            if (fileItem.savedCoordinates === null) {
-                if (fileItem.dropCoordinates !== null)
-                    droppedFiles.push(fileItem);
-                else
-                    notAssignedYet.push(fileItem);
-                continue;
-            }
-
-            if (fileItem.dropCoordinates !== null)
-                fileItem.dropCoordinates = null;
-
-            let [itemX, itemY] = fileItem.savedCoordinates;
-            let addedToDesktop = false;
-
-            for (let desktop of this._desktops) {
-                if (desktop
-                    .coordinatesBelongToThisGridWindow(itemX, itemY) &&
-                    desktop.isAvailable()) {
-                    addedToDesktop = true;
-                    desktop
-                    .addFileItemCloseTo(fileItem, itemX, itemY, storeMode);
-                    break;
-                }
-            }
-
-            if (!addedToDesktop)
-                outOfDesktops.push(fileItem);
-        }
-
-        // Now, assign icons that have landed in changed margins, belong to
-        // monitor and the window, however no longer fit on the grid as
-        // they overlap margins.
-
-        if (outOfDesktops.length) {
-            this._addFilesCloseToAssignedDesktop(
-                outOfDesktops,
-                storeMode,
-                preferredDesktop
-            );
-        }
-
-        outOfDesktops = [];
-
-        // Now assign those icons that have dropped coordinates
-        for (let fileItem of droppedFiles) {
-            let [x, y] = fileItem.dropCoordinates;
-            storeMode = this.Enums.StoredCoordinates.OVERWRITE;
-            let addedToDesktop = false;
-
-            for (let desktop of this._desktops) {
-                if (desktop.coordinatesBelongToThisGrid(x, y) &&
-                    desktop.isAvailable()) {
-                    fileItem.dropCoordinates = null;
-                    desktop.addFileItemCloseTo(fileItem, x, y, storeMode);
-                    addedToDesktop = true;
-                    break;
-                }
-            }
-
-            if (!addedToDesktop)
-                outOfDesktops.push(fileItem);
-        }
-
-        // Now, try again assign those icons that had dropped coordinates and
-        // did not fit on dropped desktop, to the preferred or closest desktop
-        if (outOfDesktops.length) {
-            this._addFilesCloseToAssignedDesktop(
-                outOfDesktops,
-                storeMode,
-                preferredDesktop
-            );
-            outOfDesktops = [];
-        }
-
-        // Finally, assign coordinates of preferred desktop to those new icons
-        // that still don't have coordinates and place on preferred desktop or
-        // the next closest one
-        for (let fileItem of notAssignedYet) {
-            let x = preferredDesktop.gridGlobalRectangle.x;
-            let y = preferredDesktop.gridGlobalRectangle.y;
-            storeMode = this.Enums.StoredCoordinates.ASSIGN;
-
-            // try first in the designated desktop
-            let assigned = false;
-            if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
-                preferredDesktop.isAvailable()) {
-                preferredDesktop.addFileItemCloseTo(fileItem, x, y, storeMode);
-                assigned = true;
-            }
-
-            if (!assigned)
-                outOfDesktops.push(fileItem);
-        }
-
-        // if there was no space in the preferred desktop, place on the
-        // desktop closest to preferred
-        if (outOfDesktops.length) {
-            this._addFilesCloseToAssignedDesktop(
-                outOfDesktops,
-                storeMode,
-                preferredDesktop
-            );
-        }
+        this.layoutManager.placeFilesOnDesktop(
+            fileList, storeMode, this._getIconPlacementContext()
+        );
     }
 
-    _addFilesCloseToAssignedDesktop(fileList, storeMode, preferredDesktop) {
-        for (let fileItem of fileList) {
-            let desktopX;
-            let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
-            let desktopY = preferredDesktop.gridGlobalRectangle.y;
-
-            if (fileItem.savedCoordinates) {
-                x = fileItem.savedCoordinates[0];
-                storeMode = this.Enums.StoredCoordinates.ASSIGN;
-            } else if (fileItem.droppedCoordinates) {
-                x = fileItem.droppedCoordinates[0];
-                storeMode = this.Enums.StoredCoordinates.OVERWRITE;
-            }
-
-            // Find the closest desktop to given position, is null
-            // if not available
-            const newDesktop = this.windowManager.getClosestDesktop(x);
-
-            if (newDesktop) {
-                desktopX = newDesktop.gridGlobalRectangle.x;
-                desktopY = newDesktop.gridGlobalRectangle.y;
-
-                if (fileItem.droppedCoordinates)
-                    fileItem.droppedCoordinates = null;
-
-                newDesktop
-                .addFileItemCloseTo(fileItem, desktopX, desktopY, storeMode);
-            } else {
-                console.log('Not enough space to add icons');
-                fileItem.iconCannotBeShown();
-            }
-        }
+    _getIconPlacementContext() {
+        // Temporary renderer adapters while ordinary placement migrates.
+        return {
+            desktops: this._desktops,
+            preferredDesktop: this.preferredDisplayDesktop,
+            priorPrimaryMonitorIndex: this._priorPrimaryMonitorIndex,
+            primaryMonitorIndex: this._primaryMonitorIndex,
+            showOnSecondaryMonitor: this.Prefs.showOnSecondaryMonitor,
+            storedCoordinates: this.Enums.StoredCoordinates,
+        };
     }
 
     _unstack() {
