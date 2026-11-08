@@ -38,12 +38,13 @@ layoutManager.updateMonitorConfiguration([
         marginLeft: 40, marginRight: 10, marginTop: 20, marginBottom: 50},
 ], {7: [hdmiMonitor, displayPortMonitor]});
 const reorderedMirroredProfile = layoutManager.activeProfile;
+const mirroredConfiguration = layoutManager.currentMonitorConfiguration;
 
 assert(reorderedMirroredProfile.key === mirroredProfile.key,
     'Member order, index, origins, margins, or primary affected key');
-assert(reorderedMirroredProfile.monitors[0].monitorIndex === 7,
+assert(mirroredConfiguration.monitors[0].monitorIndex === 7,
     'Live monitor index was changed');
-assert(reorderedMirroredProfile.monitors[0].members[0].connector === 'HDMI-1',
+assert(mirroredConfiguration.monitors[0].members[0].connector === 'HDMI-1',
     'Live physical member order was changed');
 
 layoutManager.updateMonitorConfiguration([
@@ -59,7 +60,8 @@ const reorderedExtendedProfile = layoutManager.activeProfile;
 
 assert(reorderedExtendedProfile.key === extendedProfile.key,
     'Logical enumeration or spatial order affected key');
-assert(reorderedExtendedProfile.monitors[0].monitorIndex === 8,
+assert(layoutManager.currentMonitorConfiguration
+    .monitors[0].monitorIndex === 8,
     'Live logical monitor order was changed');
 assert(extendedProfile.key !== mirroredProfile.key,
     'Extended and mirrored configurations share a key');
@@ -190,7 +192,8 @@ assert((profileRegistry.activeProfile?.key ?? null) === originalProfile.key,
     'Return to original geometry did not activate its key');
 assert(profileRegistry._profiles.get(originalProfile.key) === originalProfile,
     'Return to original geometry overwrote history');
-assert(profileRegistry.activeProfile.monitors[0].monitorIndex === 9,
+assert(profileRegistry.currentMonitorConfiguration
+    .monitors[0].monitorIndex === 9,
     'Current snapshot restored a historical monitor index');
 assert(profileRegistry._profiles.size === 2,
     'Renumbering registered a new profile');
@@ -223,4 +226,9 @@ assert((profileRegistry.activeProfile?.key ?? null) === originalProfile.key,
     'Invalid snapshot changed the active key');
 assert(profileRegistry._profiles.size === profileCountBeforeFailure,
     'Invalid snapshot changed the registry');
+
+assert(profileRegistry.activeProfile ===
+    profileRegistry._profiles.get(profileRegistry.activeProfile.key),
+    'Active profile must resolve to remembered profile data');
+
 print('Deterministic profile keys, grouping, scaling, and namespaces passed');

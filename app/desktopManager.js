@@ -691,15 +691,8 @@ const DesktopManager = class {
     }
 
     _saveStackInitialCoordinates() {
-        this.stackInitialCoordinates = [];
-        for (let fileItem of this._displayList) {
-            this.stackInitialCoordinates.push({
-                fileName: fileItem.fileName,
-                savedCoordinates: fileItem.savedCoordinates,
-                _normalCoordinates: fileItem._normalCoordinates,
-                _monitorIndex: fileItem._monitorIndex,
-            });
-        }
+        this.stackInitialCoordinates =
+            this.layoutManager.captureStackCoordinates(this._displayList);
     }
 
     _transformSavedStackInitialCoordinates() {
@@ -714,19 +707,9 @@ const DesktopManager = class {
     }
 
     _restoreStackInitialCoordinates() {
-        if (this.stackInitialCoordinates &&
-            this.stackInitialCoordinates.length) {
-            this._compositeStackList.forEach(fileItem => {
-                this.stackInitialCoordinates.forEach(savedItem => {
-                    if (savedItem.fileName === fileItem.fileName) {
-                        fileItem.savedCoordinates = savedItem.savedCoordinates;
-                        fileItem._normalCoordinates =
-                            savedItem._normalCoordinates;
-                        fileItem._monitorIndex = savedItem._monitorIndex;
-                    }
-                });
-            });
-        }
+        this.layoutManager.restoreStackCoordinates(
+            this._compositeStackList, this.stackInitialCoordinates
+        );
 
         this.stackInitialCoordinates = null;
     }

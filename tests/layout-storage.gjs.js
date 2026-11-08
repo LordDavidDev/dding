@@ -74,6 +74,12 @@ assert((manager.activeProfile?.key ?? null) === activeKeyDuringRead,
 assert(manager._profiles.size === 2, 'Startup configurations lost in merge');
 assert(manager._profiles.get(savedProfile.key).placements.iconA.x === 20,
     'Startup snapshot overwrote saved positions');
+configure(manager);
+assert(manager.activeProfile === manager._profiles.get(savedProfile.key),
+    'Returning configuration did not select the loaded profile');
+assert(manager.activeProfile.placements.iconA.x === 20,
+    'Active profile did not expose saved positions');
+configure(manager, 1280);
 const flushing = manager.savePendingProfiles();
 await Promise.resolve();
 await Promise.resolve();

@@ -804,11 +804,17 @@ const DisplayGrid = class {
 
     _setUseColumnRowOverlappingThis(fileItem, column, row, X, Y) {
         this._setGridUse(column, row, fileItem);
-        const Xr = X + this._elementWidth - 2;
-        const Yr = Y + this._elementHeight - 2;
-        const [xr, yr] = this._coordinatesGlobalToLocal(Xr, Yr);
+
+        const [cornerGlobalX, cornerGlobalY] =
+            this._desktopManager.layoutManager.getItemOverlapCorner(
+                this._desktopIndex, X, Y
+            );
+
+        const [cornerLocalX, cornerLocalY] =
+            this._coordinatesGlobalToLocal(cornerGlobalX, cornerGlobalY);
+
         const [bottomRightColumn, bottomRightRow] =
-            this._getColumnRowFromLocal(xr, yr);
+            this._getColumnRowFromLocal(cornerLocalX, cornerLocalY);
 
         this._desktopManager.layoutManager.occupyOverlappingCells(
             this._desktopIndex, fileItem, column, row,
@@ -1336,11 +1342,15 @@ const ControlGrid = class extends DrawGrid {
     receiveMotion(x, y, global) {
         let X;
         let Y;
+
         if (!global) {
-            x = this._elementWidth * Math.floor(x / this._elementWidth);
-            y = this._elementHeight * Math.floor(y / this._elementHeight);
+            [x, y] = this._desktopManager.layoutManager.snapDragPosition(
+                this._desktopIndex, x, y
+            );
+
             [X, Y] = this.coordinatesLocalToGlobal(x, y);
         }
+
         this._dragManager.onDragMotion(X, Y);
     }
 
