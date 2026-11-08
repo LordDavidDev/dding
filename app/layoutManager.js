@@ -432,6 +432,442 @@ export class LayoutManager {
         return closestDesktop;
     }
 
+    groupFilesForStacking(fileList) {
+        const specialFiles = [];
+        const directoryFiles = [];
+        const validDesktopFiles = [];
+        const otherFiles = [];
+        const stackedFiles = [];
+
+        this.sortFilesByName(fileList);
+
+        for (const fileItem of fileList) {
+
+            if (fileItem.isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem.isDirectory) {
+                directoryFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isValidDesktopFile) {
+                validDesktopFiles.push(fileItem);
+                continue;
+            } else {
+                const contentType = fileItem.attributeContentType;
+                let hasRepresentative = false;
+
+                for (const representativeFile of otherFiles) {
+
+                    if (contentType ===
+                        representativeFile.attributeContentType) {
+                        stackedFiles.push(fileItem);
+                        hasRepresentative = true;
+                    }
+                }
+
+                if (!hasRepresentative) {
+                    fileItem.isStackTop = true;
+                    otherFiles.push(fileItem);
+                }
+
+                continue;
+            }
+        }
+
+        for (const representativeFile of otherFiles) {
+            let hasStackMembers = false;
+
+            for (const stackedFile of stackedFiles) {
+
+                if (stackedFile.attributeContentType ===
+                    representativeFile.attributeContentType) {
+                    hasStackMembers = true;
+                    break;
+                }
+            }
+
+            if (!hasStackMembers)
+                representativeFile.stackUnique = true;
+
+            continue;
+        }
+
+        return {
+            specialFiles, directoryFiles, validDesktopFiles,
+            otherFiles, stackedFiles,
+        };
+    }
+
+    orderStackedFiles(stackGroups, stackTopMarkerFolderList,
+        unstackList, sortOrder, sortOrders) {
+        const {
+            specialFiles, directoryFiles, validDesktopFiles, stackedFiles,
+        } = stackGroups;
+
+        function updateMarkerSortAttributes() {
+
+            for (const visibleFile of otherFiles) {
+
+                if (visibleFile.isStackMarker) {
+
+                    for (const stackMember of stackedFiles) {
+
+                        if (visibleFile.attributeContentType ===
+                            stackMember.attributeContentType) {
+                            visibleFile.size = stackMember.fileSize;
+                            visibleFile.time = stackMember.modifiedTime;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        const otherFiles = [];
+        const orderedFiles = [];
+        this.sortFilesByName(specialFiles);
+        this.sortFilesByName(directoryFiles);
+        this.sortFilesByName(validDesktopFiles);
+        this.sortFilesByKindThenName(stackedFiles);
+        this.sortFilesByKindThenName(stackTopMarkerFolderList);
+        otherFiles.push(...specialFiles);
+        otherFiles.push(...validDesktopFiles);
+        otherFiles.push(...directoryFiles);
+        otherFiles.push(...stackTopMarkerFolderList);
+
+        switch (sortOrder) {
+        case sortOrders.NAME:
+            this.sortFilesByName(otherFiles);
+            break;
+        case sortOrders.DESCENDINGNAME:
+            this.sortFilesByName(otherFiles);
+            otherFiles.reverse();
+            this.sortFilesByName(stackedFiles);
+            stackedFiles.reverse();
+            break;
+        case sortOrders.MODIFIEDTIME:
+            this.sortFilesByModifiedTime(stackedFiles);
+            updateMarkerSortAttributes();
+            this.sortFilesByModifiedTime(otherFiles);
+            break;
+        case sortOrders.KIND:
+            break;
+        case sortOrders.SIZE:
+            this.sortFilesBySize(stackedFiles);
+            updateMarkerSortAttributes();
+            this.sortFilesBySize(otherFiles);
+            break;
+        default:
+            break;
+        }
+
+        for (const visibleFile of otherFiles) {
+            orderedFiles.push(visibleFile);
+            const contentType = visibleFile.attributeContentType;
+
+            for (const stackMember of stackedFiles) {
+
+                if (unstackList.includes(stackMember.attributeContentType) &&
+                    (stackMember.attributeContentType === contentType))
+                    orderedFiles.push(stackMember);
+            }
+        }
+
+        return orderedFiles;
+    }
+
+    prepareFilesForReassignment(fileList, sortSpecialFolders,
+        storedCoordinates) {
+        const specialFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (!sortSpecialFolders && fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            fileItem.temporarySavedPosition = null;
+            fileItem.dropCoordinates = null;
+            otherFiles.push(fileItem);
+        }
+
+        // Preserve the live list when all files are reassigned. Otherwise,
+        // special files keep their coordinates and precede ordinary files.
+        return {
+            fileList: sortSpecialFolders ? fileList :
+                [...specialFiles, ...otherFiles],
+            storeMode: sortSpecialFolders ? storedCoordinates.ASSIGN :
+                storedCoordinates.PRESERVE,
+        };
+    }
+
+    groupAndSortFilesByKind(fileList) {
+        const specialFiles = [];
+        const directoryFiles = [];
+        const desktopLauncherFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isDirectory) {
+                directoryFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isValidDesktopFile) {
+                desktopLauncherFiles.push(fileItem);
+                continue;
+            }
+
+            otherFiles.push(fileItem);
+        }
+
+        this.sortFilesByName(specialFiles);
+        this.sortFilesByName(directoryFiles);
+        this.sortFilesByName(desktopLauncherFiles);
+        this.sortFilesByKindThenName(otherFiles);
+
+        return [
+            ...specialFiles,
+            ...desktopLauncherFiles,
+            ...directoryFiles,
+            ...otherFiles,
+        ];
+    }
+
+    sortFilesByName(fileList) {
+        /**
+         * @param {string} firstFile fileItem filename for A
+         * @param {string} secondFile fileItem filename for B
+         */
+        function byName(firstFile, secondFile) {
+            // sort by label name instead of the the fileName or displayName so
+            // that the "Home" folder is sorted in the correct order
+            // alphabetical sort taking into account accent characters &
+            // locale, natural language sort for numbers.
+            // other options for locale are best fit, or by specifying directly
+            // in function below for translators
+            return firstFile.labelText
+                .localeCompare(
+                    secondFile.labelText,
+                    {
+                        sensitivity: 'accent',
+                        numeric: 'true',
+                        localeMatcher: 'lookup',
+                    }
+                );
+        }
+        fileList.sort(byName);
+    }
+
+    sortFilesByKindThenName(fileList) {
+        /**
+         * Sort by Kind, then by name
+         *
+         * @param {string} firstFile fileItem
+         * @param {string} secondFile fileItem
+         */
+        function byKindByName(firstFile, secondFile) {
+            return (
+                firstFile.attributeContentType
+                    .localeCompare(secondFile.attributeContentType) ||
+                firstFile.labelText
+                    .localeCompare(
+                        secondFile.labelText,
+                        {
+                            sensitivity: 'accent',
+                            numeric: 'true',
+                            localeMatcher: 'lookup',
+                        }
+                    )
+            );
+        }
+        fileList.sort(byKindByName);
+    }
+
+    sortFilesByOriginalPosition(fileList, startCorner) {
+        const cornerInversion = startCorner;
+
+        if (!cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return -1;
+
+                if (firstFile.X > secondFile.X)
+                    return 1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return -1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return 1;
+
+                if (firstFile.X > secondFile.X)
+                    return -1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return 1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return -1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return 1;
+
+                if (firstFile.X > secondFile.X)
+                    return -1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return -1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (!cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return -1;
+
+                if (firstFile.X > secondFile.X)
+                    return 1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return 1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return -1;
+
+                return 0;
+            });
+        }
+    }
+
+    sortFilesByCurrentPosition(fileList, startCorner) {
+        const cornerInversion = startCorner;
+
+        if (!cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return -1;
+
+                if (firstFile.x > secondFile.x)
+                    return 1;
+
+                if (firstFile.y < secondFile.y)
+                    return -1;
+
+                if (firstFile.y > secondFile.y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return 1;
+
+                if (firstFile.x > secondFile.x)
+                    return -1;
+
+                if (firstFile.y < secondFile.y)
+                    return 1;
+
+                if (firstFile.y > secondFile.y)
+                    return -1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return 1;
+
+                if (firstFile.x > secondFile.x)
+                    return -1;
+
+                if (firstFile.y < secondFile.y)
+                    return -1;
+
+                if (firstFile.y > secondFile.y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (!cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return -1;
+
+                if (firstFile.x > secondFile.x)
+                    return 1;
+
+                if (firstFile.y < secondFile.y)
+                    return 1;
+
+                if (firstFile.y > secondFile.y)
+                    return -1;
+
+                return 0;
+            });
+        }
+    }
+
+    sortFilesByModifiedTime(fileList) {
+        fileList.sort((firstFile, secondFile) =>
+            firstFile._modifiedTime - secondFile._modifiedTime
+        );
+    }
+
+    sortFilesBySize(fileList) {
+        fileList.sort((firstFile, secondFile) =>
+            firstFile.fileSize - secondFile.fileSize
+        );
+    }
+
     recomputeGridPositions(fileList, desktops) {
         fileList.forEach(fileItem => {
             if (fileItem.savedCoordinates === null)
