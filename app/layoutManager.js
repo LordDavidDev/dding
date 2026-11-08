@@ -15,16 +15,29 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+/*
+ * Preserve the user's sense of where icons belong when monitors change.
+ *
+ * Treat the desktop as one arrangement across all monitors. Preserve familiar
+ * groups, ordering and relationships to edges. Respect manual placement.
+ *
+ * Profiles remember established arrangements. Temporary adjustments must not
+ * overwrite them or create unnecessary profiles.
+ *
+ * This manager decides icon positions and manages layout memory.
+ * DesktopGrid displays the result; DesktopManager coordinates app operations.
+ * See Layout_Manager_Design.md for the design goals and remaining work.
+ */
+
 import {Gio, GLib} from '../dependencies/gi.js';
 
-// Own icon layout decisions, live grid geometry and occupancy, arrangement,
-// stacking and profile storage. DesktopGrid applies positions to actors;
-// DesktopManager coordinates lifecycle and user-interface operations.
 export class LayoutManager {
     constructor(desktopUtilities) {
         this._currentMonitorConfiguration = null;
         this._namespace = null;
         this._profiles = new Map();
+        // Runtime arrangements stay outside the version-1 configuration writer.
+        this._rememberedLayouts = new Map();
         this._gridGeometries = new Map();
         this._gridOccupancy = new Map();
         this._pendingSave = null;
@@ -37,6 +50,7 @@ export class LayoutManager {
 
     // Profile configuration
     // Build the current monitor snapshot and deterministic profile key.
+    // Refreshing this snapshot must not replace a remembered profile's data.
 
     setNamespace(desktopNamespace) {
         this._namespace = desktopNamespace;
@@ -121,6 +135,229 @@ export class LayoutManager {
         });
 
         this._registerCurrentProfile();
+    }
+
+    // Layout capture
+    // Observe effective positions without changing authoritative profiles.
+
+    /*
+     * Return an observation, not an authoritative profile or a disk save.
+     * Shape:
+     * {
+     *     key: '<profile key>', namespace: 'file:///home/user/Desktop',
+     *     monitors: {
+     *         m0: {
+     *             members: [{connector, vendor, product, serial}],
+     *             width: 1920, height: 1080,
+     *             usableWidth: 1920, usableHeight: 1040,
+     *         },
+     *     },
+     *     placements: {
+     *         icons: {'file:///desktop/file': {monitor: 'm0', x: 10, y: 20}},
+     *         widgets: {'<instanceId>': {
+     *             monitor: 'm0', x: -12, y: 100, width: 320, height: 240,
+     *         }},
+     *     },
+     * }
+     * Monitor width/height are full logical dimensions used in profile keys.
+     * Usable dimensions are the normalization basis after desktop margins.
+     * X/Y are local pixels, including negatives; aligned icon/widget
+     * containers have numerically corresponding positions. No global or
+     * normalized coordinates are stored. Widget width/height are its size.
+     * Monitor references are snapshot-local, not GNOME indices or slot IDs.
+     * Mirrored members share one entry. Mode-specific capture supplies the
+     * original positions, including hidden stacked files, never stack markers.
+     * Authority is assigned only when accepting edits.
+     * Returns null until a current monitor configuration is available.
+     */
+    captureLayout(desktops, widgetPlacements, originalIcons = null,
+        savedStackCoordinates = null) {
+
+        if (!this._currentMonitorConfiguration)
+            return null;
+
+        const logicalMonitors =
+            this._currentMonitorConfiguration.monitors;
+
+        // Saved stack positions precede the effective positions of stack tops.
+        const originalPositions = originalIcons?.map(fileItem => {
+            const savedPosition = savedStackCoordinates?.find(position =>
+                position.fileName === fileItem.fileName) ?? fileItem;
+
+            return {
+                uri: fileItem.uri,
+                savedCoordinates: savedPosition.savedCoordinates,
+                monitorIndex: savedPosition._monitorIndex,
+            };
+        });
+
+        const monitors = {};
+        const monitorReferences = new Map();
+        const icons = {};
+        const widgets = {};
+
+        for (const desktop of desktops) {
+            const monitor = logicalMonitors.find(logicalMonitor =>
+                logicalMonitor.monitorIndex === desktop.monitorIndex);
+
+            if (!monitor)
+                continue;
+
+            const monitorReference = `m${monitorReferences.size}`;
+            monitorReferences.set(desktop.monitorIndex, monitorReference);
+            monitors[monitorReference] = {
+                ...this._copyLayoutMonitor(monitor),
+                usableWidth: desktop.normalizedWidth,
+                usableHeight: desktop.normalizedHeight,
+            };
+
+            const iconPlacements =
+                desktop.exportIconPlacements(originalPositions);
+
+            for (const [iconUri, position] of Object.entries(iconPlacements)) {
+                icons[iconUri] = {
+                    monitor: monitorReference,
+                    x: position.x,
+                    y: position.y,
+                };
+            }
+        }
+
+        // Never retain a partial composition when an original is unavailable.
+        if (originalPositions?.some(position =>
+            !Object.hasOwn(icons, position.uri)))
+            throw new Error('An original icon position could not be captured');
+
+        for (const [instanceId, placement] of
+            Object.entries(widgetPlacements)) {
+            const monitorReference =
+                monitorReferences.get(placement.monitorIndex);
+
+            if (monitorReference === undefined)
+                continue;
+
+            widgets[instanceId] = {
+                monitor: monitorReference,
+                x: placement.x,
+                y: placement.y,
+                width: placement.width,
+                height: placement.height,
+            };
+        }
+
+        return {
+            key: this._currentMonitorConfiguration.key,
+            namespace: this._namespace,
+            monitors,
+            placements: {icons, widgets},
+        };
+    }
+
+    // Layout memory
+    // Explicitly retain an initial arrangement without saving it to disk.
+
+    rememberLayout(snapshot) {
+
+        if (!snapshot ||
+            snapshot.key !== this._currentMonitorConfiguration?.key ||
+            snapshot.namespace !== this._namespace)
+            throw new Error('Layout does not match the current configuration');
+
+        // Repeated capture must not replace an established arrangement with
+        // temporary adaptations. Intentional edits will have their own path.
+        if (this._rememberedLayouts.has(snapshot.key))
+            return;
+
+        const rememberedLayout = JSON.parse(JSON.stringify(snapshot));
+
+        for (const placements of Object.values(rememberedLayout.placements)) {
+            for (const placement of Object.values(placements))
+                placement.authority = 'baseline';
+        }
+
+        this._rememberedLayouts.set(snapshot.key,
+            this._freezeSavedValue(rememberedLayout));
+    }
+
+    // Exact restoration planning
+    // Resolve remembered monitors without moving actors or adapting positions.
+
+    createRestorePlan(desktops) {
+        const rememberedLayout = this.rememberedLayout;
+
+        if (!rememberedLayout)
+            return null;
+
+        const monitorDestinations = new Map();
+        const unresolvedMonitors = [];
+
+        for (const [reference, savedMonitor] of
+            Object.entries(rememberedLayout.monitors)) {
+            const savedMonitorKey = this._createProfileKey('', [savedMonitor]);
+
+            const matches = this._currentMonitorConfiguration.monitors.filter(
+                monitor => this._createProfileKey('', [monitor]) ===
+                    savedMonitorKey
+            );
+
+            const desktop = matches.length === 1
+                ? desktops.find(surface =>
+                    surface.monitorIndex === matches[0].monitorIndex)
+                : null;
+
+            // Changed margins need a separate adaptation policy. Do not claim
+            // exact restoration when the original usable area is unavailable.
+            if (!desktop ||
+                desktop.normalizedWidth !== savedMonitor.usableWidth ||
+                desktop.normalizedHeight !== savedMonitor.usableHeight) {
+                unresolvedMonitors.push(reference);
+                continue;
+            }
+
+            monitorDestinations.set(reference, desktop.monitorIndex);
+        }
+
+        const icons = {};
+        const widgets = {};
+
+        for (const [kind, destination] of Object.entries({icons, widgets})) {
+            for (const [identity, placement] of
+                Object.entries(rememberedLayout.placements[kind])) {
+                const monitorIndex =
+                    monitorDestinations.get(placement.monitor);
+
+                if (monitorIndex === undefined)
+                    continue;
+
+                const frame = {monitorIndex, x: placement.x, y: placement.y};
+
+                if (kind === 'widgets') {
+                    frame.width = placement.width;
+                    frame.height = placement.height;
+                }
+
+                destination[identity] = frame;
+            }
+        }
+
+        // Only the plan uses live indices. Remembered positions stay intact.
+        return {icons, widgets, unresolvedMonitors};
+    }
+
+    calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+        const [column, row] = this.getCellAtPosition(gridIndex, x, y);
+
+        // Exact restoration neither snaps nor clamps remembered coordinates.
+        return {
+            localX: x,
+            localY: y,
+            width: cellWidth - 2 * spacing,
+            height: cellHeight - 2 * spacing,
+            spacing,
+            column,
+            row,
+        };
     }
 
     // Runtime grid geometry
@@ -1199,6 +1436,17 @@ export class LayoutManager {
             'Failed to save layout profiles during shutdown'));
     }
 
+    // Private layout capture helpers
+    // Copy monitor descriptions without retaining runtime indices or aliases.
+
+    _copyLayoutMonitor(monitor) {
+        return {
+            width: monitor.width,
+            height: monitor.height,
+            members: monitor.members.map(member => ({...member})),
+        };
+    }
+
     // Private placement and occupancy helpers
     // Apply fallback placement and access the cells held by live grids.
 
@@ -1249,8 +1497,9 @@ export class LayoutManager {
     _registerCurrentProfile() {
         const profileKey = this._currentMonitorConfiguration.key;
 
-        // Remember the first snapshot for each exact key. Live monitor order
-        // and indices stay in the current configuration, outside history.
+        // Seed unseen configurations only. Returning to a known key retains
+        // its remembered data, including placements loaded from disk.
+        // Live order and indices continue to update in the current snapshot.
         // Saved monitor indices are historical, not rendering destinations.
         if (!this._profiles.has(profileKey)) {
             this._profiles.set(profileKey, this._currentMonitorConfiguration);
@@ -1467,12 +1716,23 @@ export class LayoutManager {
     // Expose remembered profile data separately from live monitor indices.
 
     get activeProfile() {
+        // Resolve on access so an asynchronous load or registry replacement
+        // exposes the remembered data without caching a stale profile object.
         const profileKey = this._currentMonitorConfiguration?.key;
 
         return this._profiles.get(profileKey) ?? null;
     }
 
     get currentMonitorConfiguration() {
+        // Use this snapshot for current monitor order and runtime indices.
+        // The active profile may describe an earlier enumeration of the same
+        // configuration and must not supply live rendering destinations.
         return this._currentMonitorConfiguration;
+    }
+
+    get rememberedLayout() {
+        return this._rememberedLayouts.get(
+            this._currentMonitorConfiguration?.key
+        ) ?? null;
     }
 }

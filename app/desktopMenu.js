@@ -41,6 +41,44 @@ const DesktopActions = class {
         this._createMenuActionGroup();
     }
 
+    // Temporary test-app actions; remove after automatic integration.
+    _createLayoutTestActions() {
+        const remember = Gio.SimpleAction.new('testRememberLayout', null);
+        remember.connect('activate', () => {
+            this._desktopManager.runSerializedDesktopMutation(() => {
+                const manager = this._desktopManager;
+                const existing = manager.layoutManager.rememberedLayout;
+                manager.rememberLayout();
+                const layout = manager.layoutManager.rememberedLayout;
+                console.log(existing
+                    ? '[Layout test] Existing baseline retained'
+                    : '[Layout test] Baseline remembered in memory');
+                console.log(JSON.stringify(layout, null, 2));
+            }).catch(error => console.error(error,
+                '[Layout test] Remember failed'));
+        });
+        this._mainApp.add_action(remember);
+
+        const restore = Gio.SimpleAction.new('testRestoreLayout', null);
+        restore.connect('activate', () => {
+
+            if (!this._desktopManager.layoutManager.rememberedLayout) {
+                console.log('[Layout test] Remember a layout first');
+                return;
+            }
+
+            console.log('[Layout test] Restoring remembered layout');
+            this._desktopManager.restoreLayout().then(() => {
+                console.log('[Layout test] Restoration completed');
+                console.log(JSON.stringify(
+                    this._desktopManager.captureLayout(), null, 2
+                ));
+            }).catch(error => console.error(error,
+                '[Layout test] Restore failed'));
+        });
+        this._mainApp.add_action(restore);
+    }
+
     _getSushiActivationToken(file) {
         try {
             const display = Gdk.Display.get_default();
@@ -63,6 +101,10 @@ const DesktopActions = class {
     // for the actions
 
     _createMenuActionGroup() {
+
+        if (!this._mainApp.asDesktop)
+            this._createLayoutTestActions();
+
         const newFolder = Gio.SimpleAction.new('doNewFolder', null);
         newFolder.connect('activate', () => {
             this._desktopManager.doNewFolder().catch(e => console.error(e));
@@ -1038,6 +1080,15 @@ const DesktopBackgroundMenu = class {
         settingsMenu.append_item(settingSubMenuItem);
 
         this.desktopBackgroundGioMenu.append_section(null, settingsMenu);
+
+        if (!this._mainApp.asDesktop) {
+            const layoutTestMenu = Gio.Menu.new();
+            layoutTestMenu.append(
+                _('Remember Layout (Test)'), 'app.testRememberLayout');
+            layoutTestMenu.append(
+                _('Restore Layout (Test)'), 'app.testRestoreLayout');
+            this.desktopBackgroundGioMenu.append_section(null, layoutTestMenu);
+        }
 
         if (this._Prefs.showDesktopWidgets) {
             const widgetLayerMenu = Gio.Menu.new();

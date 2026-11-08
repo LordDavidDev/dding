@@ -389,6 +389,10 @@ const DesktopIconItem = class {
         this._parseSavedCoordinates([]);
     }
 
+    setSavedCoordinatesInMemory(coordinates) {
+        this._parseSavedCoordinates(coordinates);
+    }
+
     forgetSavedCoordinates() {
         // Update only the in-memory state. Drop placement will immediately
         // replace it and persist the resulting desktop position.

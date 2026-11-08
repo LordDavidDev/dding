@@ -649,6 +649,83 @@ const DesktopManager = class {
         );
     }
 
+    captureLayout() {
+        const originalIcons = this._compositeStackList ??
+            (this.Prefs.keepArranged ? this._displayList : null);
+
+        return this.layoutManager.captureLayout(
+            this._desktops, this.widgetManager.exportPlacements(),
+            originalIcons, this.stackInitialCoordinates
+        );
+    }
+
+    rememberLayout() {
+        this.layoutManager.rememberLayout(this.captureLayout());
+    }
+
+    async restoreLayout() {
+        await this.runSerializedDesktopMutation(() => {
+
+            const plan = this.layoutManager.createRestorePlan(this._desktops);
+
+            if (!plan)
+                return;
+
+            if (plan.unresolvedMonitors.length)
+                throw new Error('Exact restoration has unresolved monitors');
+
+            const originalFiles = this._compositeStackList ?? this._displayList;
+
+            // Until fallback placement is connected, do not restore onto
+            // positions that new icons may now occupy.
+            if (originalFiles.some(item =>
+                !Object.hasOwn(plan.icons, item.uri)))
+                throw new Error('New icons require fallback placement first');
+
+            const placements = [];
+
+            for (const fileItem of originalFiles) {
+                const position = plan.icons[fileItem.uri];
+
+                if (!position)
+                    continue;
+
+                const desktop = this._desktops.find(surface =>
+                    surface.monitorIndex === position.monitorIndex);
+
+                placements.push({fileItem, desktop, position});
+            }
+
+            // Remove the current presentation, including generated markers.
+            // Keep the original file objects, even when they were hidden.
+            for (const fileItem of new Set([
+                ...this._displayList, ...originalFiles,
+            ])) {
+                fileItem.removeFromGrid({callOnDestroy: false});
+
+                if (!originalFiles.includes(fileItem) && fileItem.isStackMarker)
+                    fileItem.onDestroy();
+            }
+
+            this._displayList = originalFiles;
+            this._compositeStackList = null;
+            this.stackInitialCoordinates = null;
+
+            for (const {fileItem, desktop, position} of placements)
+                desktop.restoreIconPlacement(fileItem, position.x, position.y);
+
+            // Stack initialization now saves the restored original positions.
+            // Arrangement affects presentation, never the remembered snapshot.
+            if (this.Prefs.keepStacked)
+                this._doStacks({redisplay: true});
+            else if (this.Prefs.keepArranged)
+                this._doSorts({redisplay: true});
+
+            this.widgetManager.restorePlacements(plan.widgets);
+
+        });
+    }
+
     _getIconPlacementContext() {
         // Temporary renderer adapters while ordinary placement migrates.
         return {

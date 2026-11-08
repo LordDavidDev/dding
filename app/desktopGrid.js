@@ -1007,6 +1007,65 @@ const DisplayGrid = class {
         );
     }
 
+    restoreIconPlacement(fileItem, x, y) {
+        const placement = this._desktopManager.layoutManager
+            .calculateRestoredIconPlacement(
+                this._desktopIndex, x, y, this.elementSpacing
+            );
+
+        const [globalX, globalY] = this.coordinatesLocalToGlobal(x, y);
+        fileItem.setCoordinates(globalX, globalY,
+            placement.width, placement.height, placement.spacing, this);
+        this._container.put(fileItem.container, x, y);
+        this._fileItems.set(fileItem, [x, y]);
+        this._setUseColumnRowOverlappingThis(
+            fileItem, placement.column, placement.row, globalX, globalY
+        );
+        fileItem.column = placement.column;
+        fileItem.row = placement.row;
+        const [normalizedX, normalizedY] = this.getNormalizedCoordinates(x, y);
+        fileItem.setSavedCoordinatesInMemory([
+            globalX, globalY, normalizedX, normalizedY, this._monitor,
+        ]);
+        // Seed the restored underlying arrangement without writing GVfs.
+        // Stacking can now retain it for a later unstack operation.
+    }
+
+    exportIconPlacements(originalPositions = null) {
+        const placements = {};
+
+        if (originalPositions) {
+            for (const position of originalPositions) {
+                const coordinates = position.savedCoordinates;
+
+                if (!coordinates)
+                    continue;
+
+                const belongs = position.monitorIndex != null
+                    ? position.monitorIndex === this.monitorIndex
+                    : this.coordinatesBelongToThisGridWindow(...coordinates);
+
+                if (!belongs)
+                    continue;
+
+                const [x, y] = this._coordinatesGlobalToLocal(...coordinates);
+                placements[position.uri] = {x, y};
+            }
+
+            return placements;
+        }
+
+        for (const [fileItem, [x, y]] of this._fileItems) {
+
+            if (fileItem.isStackMarker)
+                continue;
+
+            placements[fileItem.uri] = {x, y};
+        }
+
+        return placements;
+    }
+
     makeTopLayerOnGrid(fileItem) {
         if (!this.Prefs.freePositionIcons)
             return;
