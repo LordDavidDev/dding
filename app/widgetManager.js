@@ -207,6 +207,9 @@ const WidgetManager = class {
         this._detachInstancesWithoutSurface();
         await this._reattachAllInstances(changeInfo);
         this._stopWebkitIfUnneeded();
+        // Surfaces and actors are ready; known adapted frames stay effective
+        // only, while newly loaded widgets can establish their baselines.
+        this._desktopManager.reconcileLayout();
     }
 
     handleWidgetContainerLayerChange(monitorIndex, onTop) {
@@ -417,6 +420,12 @@ const WidgetManager = class {
         // Persist creation
         this._stateChanged();
 
+        const explicitlyPositioned = Number.isFinite(opts.x) &&
+            Number.isFinite(opts.y);
+
+        this._desktopManager.reconcileLayout([], explicitlyPositioned
+            ? [instance.instanceId] : []);
+
         return instance;
     }
 
@@ -424,6 +433,8 @@ const WidgetManager = class {
         this._removeActor(instanceId);
         this._stateChanged();
         this._stopWebkitIfUnneeded();
+        // Reconciliation preserves absent records without recreating widgets.
+        this._desktopManager.reconcileLayout();
     }
 
     deleteSelectedInstance() {
@@ -553,6 +564,16 @@ const WidgetManager = class {
             this._pinnedWindowManager.refreshInstance(inst);
 
         this._stateChanged();
+
+        // Use the same accepted-position boundary as widget state saving.
+        // DING-requested moves are suppressed by the existing window tracker;
+        // accepted feedback establishes a position without claiming its cause.
+        // Loading/restoration must not promote temporary positions to memory.
+        if (!this._suppressStateEvents) {
+            this._desktopManager.reconcileLayout(
+                [], [instanceId], 'established'
+            );
+        }
     }
 
     /*
@@ -933,6 +954,8 @@ const WidgetManager = class {
                 await this.loadState(pending);
             }
         }
+
+        this._desktopManager.reconcileLayout();
     }
 
     async _loadStateInner(state) {
@@ -1196,6 +1219,8 @@ const WidgetManager = class {
 
 
         this._stateChanged();
+        // Pinning changes presentation, not the authority of the position.
+        this._desktopManager.reconcileLayout();
     }
 
     beginPinnedEdit(instanceId, editing = true) {

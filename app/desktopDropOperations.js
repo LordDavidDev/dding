@@ -143,11 +143,10 @@ const DesktopDropOperations = class {
             info.set_attribute_string('metadata::desktop-icon-position', '');
 
             if (dropCoordinates !== null) {
+                // Retain intent in app memory as well as GVfs coordinates.
+                this._registerIncomingFilePosition(file, dropCoordinates);
+
                 if (filesWillBeCopied) {
-                    this._registerIncomingFilePosition(
-                        file,
-                        dropCoordinates
-                    );
                     return;
                 }
 

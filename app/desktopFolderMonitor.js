@@ -560,6 +560,8 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
     _checkBasenameInPending(fileItem, basename) {
         if (basename in this._positionsForExistingFiles) {
+            fileItem.pendingPlacementReason = 'recovered';
+
             if (fileItem.savedCoordinates === null) {
                 fileItem.savedCoordinates =
                     this._positionsForExistingFiles[basename];
@@ -575,6 +577,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             // discard it so the current drop position takes precedence.
             fileItem.forgetSavedCoordinates();
             fileItem.dropCoordinates = this._positionsForNewFiles[basename];
+            fileItem.pendingPlacementReason = 'user-drop';
             delete this._positionsForNewFiles[basename];
             return;
         }
@@ -593,6 +596,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         fileItem.forgetSavedCoordinates();
         fileItem.dropCoordinates =
             this._positionsForNewFiles[expectedCopyName];
+        fileItem.pendingPlacementReason = 'user-drop';
         delete this._positionsForNewFiles[expectedCopyName];
     }
 

@@ -67,6 +67,8 @@ const DesktopIconItem = class {
         this._keyboardSelected = false;
         this._savedCoordinates = null;
         this._dropCoordinates = null;
+        // Set by pending placement; cleared after settled reconciliation.
+        this.pendingPlacementReason = null;
         this._normalCoordinates = null;
         this._monitorIndex = null;
         this._destroying = false;

@@ -223,8 +223,11 @@ fails rather than retaining an incomplete arrangement.
 
 An explicit `rememberLayout()` call retains the first arrangement in memory,
 with each position marked as a baseline. Repeating it leaves that arrangement
-intact. Later manual-edit tracking and disk saving are still separate work.
-Widget settings, permissions and pinning mode remain with widget state rather
+intact. Completed ordinary icon drags and desktop-widget drags now update only
+those items in existing layout memory, marking their positions as user-chosen.
+Restore retains those edits rather than undoing them. Pinned-window moves,
+resizing and arrangement commands still need their own intent hooks; disk
+saving remains separate work. Widget settings, permissions and pinning mode remain with widget state rather
 than being copied into every profile.
 
 ## Remembering why a position matters
@@ -330,3 +333,51 @@ the current sorting policy. Neither mode changes the remembered snapshot.
 For now, restoration refuses unresolved monitors, changed usable dimensions
 and new icons needing fallback placement. Deleted items are not recreated.
 Widget settings and pinning mode remain unchanged.
+
+## Reconciling a settled desktop read
+
+I want the remembered layout to follow the result of placement, rather than
+be rebuilt for each coordinate write. Icon reads now reconcile once positions
+have been assigned, before waiting for thumbnails or painting. The first read
+establishes a baseline. Later reads add newly placed items, retain missing ones
+for undo or reconnection, and leave known positions and their authority intact.
+Completed intentional moves use the same merge, naming only the changed items.
+An unchanged read does not replace the remembered object or queue a disk save.
+
+Ordinary reads now start known icons from remembered positions, translated to
+the current surface. This updates only their in-memory coordinate state and
+saved unstack positions before the existing placement algorithm runs. Pending
+drop destinations take precedence; unknown items keep the existing placement
+path. Unresolved monitors or changed usable areas are not forced into exact
+restoration, and geometry transitions keep their current adaptation behavior.
+
+Carrying drop/undo intent through pending placement and reconciling widget
+creation after its own loading completes remain separate steps. Existing
+placement and metadata saving still run normally after the positions are seeded.
+
+Pending placement now carries a small reason until the settled read is
+reconciled. An incoming drop or copy has an explicit user destination; a file
+returning through undo recovers its existing position and authority. Native
+incoming moves keep the destination in app memory as well as GVfs metadata.
+The final placed coordinates are accepted, not the raw pointer coordinates,
+and the pending reason is cleared only after reconciliation succeeds.
+
+Widget loading and attachment now reconcile after their asynchronous work
+finishes. Creation establishes a baseline at the final frame, or user authority
+when an explicit X/Y destination was supplied. Removal leaves its old record
+dormant; it cannot recreate a deleted instance. Pin/unpin also reconciles, but
+changing presentation alone does not establish a new user position. Existing
+widget state saving continues separately.
+
+Pinned widgets now use their existing position-feedback path. Once WidgetManager
+accepts a changed frame and saves widget state, it reconciles that widget into
+layout memory. Duplicate positions, missing surfaces and suppressed updates do
+not establish new authority. The existing window controller already suppresses
+DING-requested moves; no extra Shell signals or actions are introduced.
+
+For pinned widgets, I consider the accepted position established whether the
+user or compositor moved the window. These records use `authority: 'established'`
+rather than claiming manual intent. Position feedback can arrive throughout a
+move; the latest accepted position wins. Explicit drags still use `user`, and
+initial automatic placement uses `baseline`. Our own suppressed temporary
+adaptations must not replace the remembered arrangement.

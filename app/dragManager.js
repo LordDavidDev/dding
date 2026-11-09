@@ -476,6 +476,12 @@ const DragManager = class {
             fileItems,
             this._Enums.StoredCoordinates.OVERWRITE
         );
+
+        if (!keepArranged) {
+            this._desktopManager.reconcileLayout(
+                fileItems.map(item => item.uri)
+            );
+        }
     }
 
     // Drag Motion

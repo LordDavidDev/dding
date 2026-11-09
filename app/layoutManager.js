@@ -254,7 +254,7 @@ export class LayoutManager {
     }
 
     // Layout memory
-    // Explicitly retain an initial arrangement without saving it to disk.
+    // Merge settled placements without saving temporary adaptations to disk.
 
     rememberLayout(snapshot) {
 
@@ -277,6 +277,88 @@ export class LayoutManager {
 
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(rememberedLayout));
+    }
+
+    // A settled observation adds baselines for new items. Only explicitly
+    // named edits replace known positions; absence never deletes memory.
+    // Effective adaptations of known items are deliberately ignored.
+    // Explicit drags use 'user'; accepted pinned feedback uses 'established'
+    // without claiming whether the compositor or the user initiated the move.
+    reconcileLayout(snapshot, iconUris = [], widgetIds = [],
+        placementAuthority = 'user') {
+
+        if (!snapshot)
+            return;
+
+        if (snapshot.key !== this._currentMonitorConfiguration?.key ||
+            snapshot.namespace !== this._namespace)
+            throw new Error('Layout belongs to another configuration');
+
+        this.rememberLayout(snapshot);
+        const rememberedLayout = this.rememberedLayout;
+        const changes = [];
+
+        for (const [kind, identities] of
+            Object.entries({icons: iconUris, widgets: widgetIds})) {
+            const intentionalItems = new Set(identities);
+
+            for (const [identity, position] of
+                Object.entries(snapshot.placements[kind])) {
+
+                const isNew = !Object.hasOwn(
+                    rememberedLayout.placements[kind], identity
+                );
+
+                if (isNew || intentionalItems.has(identity)) {
+                    changes.push({
+                        kind, identity, position,
+                        authority: intentionalItems.has(identity)
+                            ? placementAuthority : 'baseline',
+                    });
+                }
+
+            }
+        }
+
+        if (!changes.length)
+            return;
+
+        const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
+
+        for (const {kind, identity, position, authority} of changes) {
+
+            const sourceMonitor = snapshot.monitors[position.monitor];
+            const sourceKey = this._createProfileKey('', [sourceMonitor]);
+
+            const matches = Object.entries(updatedLayout.monitors).filter(
+                ([, monitor]) => this._createProfileKey('', [monitor]) ===
+                    sourceKey
+            );
+
+            // Do not guess which indistinguishable monitor owns an edit.
+            if (matches.length !== 1)
+                throw new Error('Layout monitor is ambiguous');
+
+            const [monitorReference, rememberedMonitor] = matches[0];
+
+            // Changing margins needs adaptation, not a new source area
+            // applied to every other remembered position on this monitor.
+            if (rememberedMonitor.usableWidth !==
+                sourceMonitor.usableWidth ||
+                rememberedMonitor.usableHeight !==
+                sourceMonitor.usableHeight)
+                throw new Error('Layout usable area has changed');
+
+            updatedLayout.placements[kind][identity] = {
+                ...position,
+                monitor: monitorReference,
+                authority,
+            };
+        }
+
+        // Replace atomically; retain unedited items and the input snapshot.
+        this._rememberedLayouts.set(snapshot.key,
+            this._freezeSavedValue(updatedLayout));
     }
 
     // Exact restoration planning
@@ -342,6 +424,48 @@ export class LayoutManager {
 
         // Only the plan uses live indices. Remembered positions stay intact.
         return {icons, widgets, unresolvedMonitors};
+    }
+
+    applyRememberedIconPositions(fileList, desktops, savedStackPositions) {
+        const plan = this.createRestorePlan(desktops);
+
+        if (!plan)
+            return;
+
+        for (const fileItem of fileList) {
+            const position = plan.icons[fileItem.uri];
+
+            // An explicit incoming destination takes priority over memory.
+            // Unknown items and unresolved surfaces keep the existing path.
+            if (!position || fileItem.dropCoordinates != null)
+                continue;
+
+            const desktop = desktops.find(surface =>
+                surface.monitorIndex === position.monitorIndex);
+
+            const [globalX, globalY] = desktop.coordinatesLocalToGlobal(
+                position.x, position.y
+            );
+
+            const [normalizedX, normalizedY] = desktop.getNormalizedCoordinates(
+                position.x, position.y
+            );
+
+            fileItem.setSavedCoordinatesInMemory([
+                globalX, globalY, normalizedX, normalizedY,
+                position.monitorIndex,
+            ]);
+
+            const stackPosition = savedStackPositions?.find(savedPosition =>
+                savedPosition.fileName === fileItem.fileName);
+
+            if (stackPosition) {
+                stackPosition.savedCoordinates = fileItem.savedCoordinates;
+                stackPosition._normalCoordinates = fileItem._normalCoordinates;
+                stackPosition._monitorIndex = position.monitorIndex;
+            }
+
+        }
     }
 
     calculateRestoredIconPlacement(gridIndex, x, y, spacing) {

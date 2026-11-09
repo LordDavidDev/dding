@@ -395,3 +395,273 @@ assert(restoredFile._savedCoordinates[0] === 110 &&
     restoredFile._monitorIndex === 7,
     'Renderer did not update underlying saved coordinates');
 print('Restoration seeds stack coordinates without GVfs writes');
+
+// Intentional edits replace only named items, remapping snapshot references.
+const editManager = Object.create(LayoutManager.prototype);
+editManager._namespace = 'desktop';
+editManager._currentMonitorConfiguration = {key: 'edits'};
+editManager._rememberedLayouts = new Map();
+const baseline = {
+    key: 'edits', namespace: 'desktop',
+    monitors: {m0: {...firstMonitor, usableWidth: 1000, usableHeight: 760}},
+    placements: {
+        icons: {a: {monitor: 'm0', x: 10, y: 20},
+            b: {monitor: 'm0', x: 30, y: 40}},
+        widgets: {w: {monitor: 'm0', x: 50, y: 60, width: 100, height: 80}},
+    },
+};
+editManager.rememberLayout(baseline);
+const originalBaseline = editManager.rememberedLayout;
+const edits = {
+    key: 'edits', namespace: 'desktop',
+    monitors: {m9: baseline.monitors.m0},
+    placements: {
+        icons: {a: {monitor: 'm9', x: 110, y: 120},
+            b: {monitor: 'm9', x: 999, y: 999}},
+        widgets: {w: {monitor: 'm9', x: 150, y: 160, width: 120, height: 90}},
+    },
+};
+editManager.reconcileLayout(edits, ['a'], ['w']);
+const edited = editManager.rememberedLayout;
+assert(edited.placements.icons.a.x === 110 &&
+    edited.placements.icons.a.authority === 'user' &&
+    edited.placements.icons.a.monitor === 'm0', 'Icon edit not retained');
+assert(edited.placements.widgets.w.x === 150 &&
+    edited.placements.widgets.w.authority === 'user', 'Widget edit not retained');
+assert(edited.placements.icons.b.x === 30 &&
+    edited.placements.icons.b.authority === 'baseline',
+    'Unedited icon was overwritten by an observed position');
+assert(originalBaseline.placements.icons.a.x === 10 &&
+    edits.placements.icons.a.monitor === 'm9', 'Edit mutated input data');
+assert(Object.isFrozen(edited.placements.icons.a), 'Edit is mutable');
+assert(editManager._pendingSave === undefined, 'Edit queued a disk write');
+print('Per-item intentional edits preserve baseline, references and immutability');
+
+// Settled reads add new items, preserve absent ones and do not adopt adaptations.
+const settledRead = JSON.parse(JSON.stringify(edits));
+delete settledRead.placements.icons.a;
+settledRead.placements.icons.b.x = 888;
+settledRead.placements.icons.c = {monitor: 'm9', x: 70, y: 80};
+editManager.reconcileLayout(settledRead);
+const reconciled = editManager.rememberedLayout;
+assert(reconciled.placements.icons.a.x === 110 &&
+    reconciled.placements.icons.a.authority === 'user',
+    'Missing item lost its remembered intentional placement');
+assert(reconciled.placements.icons.b.x === 30,
+    'Read promoted automatic placement over an existing position');
+assert(reconciled.placements.icons.c.x === 70 &&
+    reconciled.placements.icons.c.authority === 'baseline' &&
+    reconciled.placements.icons.c.monitor === 'm0',
+    'New item did not establish a baseline on the remembered monitor');
+settledRead.placements.icons.a = {monitor: 'm9', x: 777, y: 777};
+editManager.reconcileLayout(settledRead);
+assert(editManager.rememberedLayout === reconciled,
+    'Returning item or unchanged read replaced memory');
+assert(editManager._pendingSave === undefined,
+    'Read reconciliation queued disk saving');
+
+// The initial read establishes memory after placement, before paint completion.
+const drawDesktop = loadMethod('app/desktopManager.js', '_drawDesktop');
+const readEvents = [];
+const readItem = {uri: 'file:///new', iconPlaced: Promise.resolve(),
+    async updateIcon() {readEvents.push('load-icon');}};
+const readManager = {
+    layoutManager: {applyRememberedIconPositions() {
+        readEvents.push('recover');
+    }},
+    getCurrentSelectionAsUri: () => null,
+    _clearAllFilesFromGrids() {},
+    _placeAllFilesOnGrids() {readEvents.push('place');},
+    reconcileLayout() {readEvents.push('reconcile');},
+    _refreshMenus() {},
+};
+await drawDesktop.call(readManager, [readItem]);
+assert(readEvents.join(',') === 'recover,place,reconcile,load-icon',
+    'Reconciliation did not follow settled placement');
+const initialManager = Object.create(LayoutManager.prototype);
+initialManager._namespace = 'desktop';
+initialManager._currentMonitorConfiguration = {key: 'edits'};
+initialManager._rememberedLayouts = new Map();
+initialManager.reconcileLayout(baseline);
+assert(initialManager.rememberedLayout.placements.icons.a.authority ===
+    'baseline', 'Startup reconciliation did not establish a baseline');
+print('Settled reads reconcile new, absent and returning items before painting');
+
+// Ordinary reads prefer layout memory, but never override pending destinations.
+const recoveryManager = Object.create(LayoutManager.prototype);
+recoveryManager._rememberedLayouts = editManager._rememberedLayouts;
+recoveryManager._currentMonitorConfiguration = {
+    key: 'edits', monitors: [firstMonitor],
+};
+const recoveryDesktop = {
+    monitorIndex: 7, normalizedWidth: 1000, normalizedHeight: 760,
+    coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
+    getNormalizedCoordinates: (x, y) => [x / 1000, y / 760],
+};
+const returningFile = {
+    uri: 'a', fileName: 'a', dropCoordinates: null,
+    setSavedCoordinatesInMemory: restoredFile.setSavedCoordinatesInMemory,
+    _parseSavedCoordinates: restoredFile._parseSavedCoordinates,
+    get savedCoordinates() { return this._savedCoordinates; },
+};
+const pendingFile = {uri: 'b', dropCoordinates: [300, 400],
+    setSavedCoordinatesInMemory() {
+        throw new Error('Memory replaced a pending destination');
+    }};
+const newFile = {uri: 'new', dropCoordinates: null,
+    setSavedCoordinatesInMemory() {
+        throw new Error('Memory assigned an unknown item');
+    }};
+const savedStack = [{fileName: 'a', savedCoordinates: [999, 999]}];
+recoveryManager.applyRememberedIconPositions(
+    [returningFile, pendingFile, newFile], [recoveryDesktop], savedStack
+);
+assert(returningFile._savedCoordinates[0] === -890 &&
+    returningFile._savedCoordinates[1] === 160 &&
+    returningFile._monitorIndex === 7,
+    'Read did not recover local memory into current global coordinates');
+assert(savedStack[0].savedCoordinates[0] === -890 &&
+    savedStack[0]._normalCoordinates[0] === 0.11,
+    'Saved unstack position did not follow recovered memory');
+const originalMemory = recoveryManager.rememberedLayout;
+recoveryManager.applyRememberedIconPositions([], [recoveryDesktop], []);
+assert(recoveryManager.rememberedLayout === originalMemory,
+    'Recovery changed remembered authority');
+print('Read recovery preserves pending destinations, new items and stack originals');
+
+// Pending destinations carry intent through enumeration and final placement.
+const consumePending = loadMethod(
+    'app/desktopFolderMonitor.js', '_checkBasenameInPending'
+);
+const pendingMonitor = {
+    _positionsForExistingFiles: {returned: [100, 200, 0.1, 0.2, 7]},
+    _positionsForNewFiles: {incoming: [300, 400], 'copyCOPYEXPECTED': [500, 600]},
+    DesktopIconsUtil: {getBasenameBeforeCopySuffix: () => 'copy'},
+};
+const incomingItem = {savedCoordinates: [999, 999],
+    forgetSavedCoordinates() {this.savedCoordinates = null;}};
+consumePending.call(pendingMonitor, incomingItem, 'incoming');
+assert(incomingItem.pendingPlacementReason === 'user-drop' &&
+    incomingItem.dropCoordinates[0] === 300 &&
+    incomingItem.savedCoordinates === null,
+    'Incoming placement lost its explicit destination reason');
+const returningItem = {savedCoordinates: null};
+consumePending.call(pendingMonitor, returningItem, 'returned');
+assert(returningItem.pendingPlacementReason === 'recovered' &&
+    returningItem.savedCoordinates[0] === 100,
+    'Undo recovery was confused with a new intentional destination');
+const copiedItem = {forgetSavedCoordinates() {}};
+consumePending.call(pendingMonitor, copiedItem, 'copy (copy)');
+assert(copiedItem.pendingPlacementReason === 'user-drop' &&
+    copiedItem.dropCoordinates[0] === 500, 'Copy collision lost drop intent');
+readItem.pendingPlacementReason = 'user-drop';
+readManager._placeAllFilesOnGrids = () => {readItem.dropCoordinates = null;};
+readManager.reconcileLayout = iconUris => {
+    assert(iconUris.length === 1 && iconUris[0] === readItem.uri &&
+        readItem.dropCoordinates === null,
+        'Settled read lost intent when placement consumed drop coordinates');
+    return true;
+};
+await drawDesktop.call(readManager, [readItem]);
+assert(readItem.pendingPlacementReason === null,
+    'Successful reconciliation left pending intent active');
+print('Pending drop/copy intent and undo recovery survive settled placement');
+
+// Widget lifecycle hooks observe settled instances, not each frame update.
+const widgetEvents = [];
+const lifecycleManager = {
+    _desktopManager: {reconcileLayout(...args) {
+        assert(args.length === 0, 'Presentation change claimed manual placement');
+        widgetEvents.push('reconcile');
+    }},
+    _rebuildSurfacesFrom() {widgetEvents.push('surfaces');},
+    _detachInstancesWithoutSurface() {},
+    async _reattachAllInstances() {widgetEvents.push('attached');},
+    _stopWebkitIfUnneeded() {},
+    _loadStatePromise: null, _pendingLoadState: null,
+    async _loadStateInner() {widgetEvents.push('loaded');},
+    _removeActor() {widgetEvents.push('removed');},
+    _stateChanged() {widgetEvents.push('widget-save');},
+};
+await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
+    lifecycleManager, [], {redisplay: true}
+);
+assert(widgetEvents.join(',') === 'surfaces,attached,reconcile',
+    'Widget baseline was reconciled before attachment completed');
+widgetEvents.length = 0;
+await loadMethod('app/widgetManager.js', 'loadState').call(
+    lifecycleManager, {instances: []}
+);
+assert(widgetEvents.join(',') === 'loaded,reconcile',
+    'Widget loading was not reconciled after completion');
+widgetEvents.length = 0;
+loadMethod('app/widgetManager.js', 'removeInstance').call(lifecycleManager, 'w');
+assert(widgetEvents.join(',') === 'removed,widget-save,reconcile',
+    'Widget removal was not reconciled after removal');
+const pinnableInstance = {instanceId: 'w', pinnable: true, pinned: false,
+    kind: 'native', actor: {}, monitorIndex: 7};
+lifecycleManager._instances = new Map([['w', pinnableInstance]]);
+lifecycleManager._surfaces = new Map();
+lifecycleManager._pinnedWindowManager = {unpinInstance() {}};
+lifecycleManager.getInstanceGlobalFrame = () => ({x: 10, y: 20});
+lifecycleManager._attachInstanceToCorrectLayer = () => {};
+const setPinned = loadMethod('app/widgetManager.js', 'setInstancePinned');
+widgetEvents.length = 0;
+setPinned.call(lifecycleManager, 'w', true);
+setPinned.call(lifecycleManager, 'w', false);
+assert(widgetEvents.filter(event => event === 'reconcile').length === 2,
+    'Pin/unpin was not reconciled or claimed user-move authority');
+print('Widget loading, attachment, removal and pin transitions reconcile');
+
+// Pinned feedback reuses the existing state-save acceptance boundary.
+const updatePinnedPosition = loadMethod(
+    'app/widgetManager.js', 'updatePinnedWindowPosition'
+);
+const pinnedFeedback = [];
+const feedbackInstance = {pinned: true, monitorIndex: 7,
+    pinnedGlobalX: 100, pinnedGlobalY: 200};
+const feedbackManager = {
+    _instances: new Map([['pinned', feedbackInstance]]),
+    _surfaces: new Map([[7, {monitorIndex: 7, grid: {
+        coordinatesBelongToThisGridWindow: () => true,
+        _coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
+    }}]]),
+    _suppressStateEvents: false,
+    getInstanceFrame: () => ({x: 0, y: 160}),
+    setInstanceFrame(instanceId, x, y) {
+        pinnedFeedback.push(['frame', instanceId, x, y]);
+    },
+    _pinnedWindowManager: {refreshInstance() {}},
+    _stateChanged() {pinnedFeedback.push('save');},
+    _desktopManager: {reconcileLayout(icons, widgets, authority) {
+        assert(authority === 'established',
+            'Pinned feedback claimed manual intent');
+        assert(icons.length === 0 && widgets[0] === 'pinned',
+            'Pinned feedback reconciled unrelated positions');
+        pinnedFeedback.push('reconcile');
+    }},
+};
+updatePinnedPosition.call(feedbackManager, 'pinned', 130, 240);
+assert(pinnedFeedback[0][2] === 30 && pinnedFeedback[0][3] === 200 &&
+    pinnedFeedback.slice(1).join(',') === 'save,reconcile',
+    'Pinned reconciliation did not follow accepted position and save');
+pinnedFeedback.length = 0;
+updatePinnedPosition.call(feedbackManager, 'pinned', 130, 240);
+assert(pinnedFeedback.length === 0, 'Unchanged pinned position was reconciled');
+feedbackManager._suppressStateEvents = true;
+updatePinnedPosition.call(feedbackManager, 'pinned', 150, 260);
+assert(!pinnedFeedback.includes('reconcile'),
+    'Suppressed positioning established user authority');
+pinnedFeedback.length = 0;
+feedbackManager._suppressStateEvents = false;
+feedbackManager._surfaces.clear();
+updatePinnedPosition.call(feedbackManager, 'pinned', 180, 300);
+assert(pinnedFeedback.join(',') === 'save',
+    'Missing surface established a remembered local position');
+print('Pinned feedback reconciles accepted frames, skips unchanged/suppressed');
+
+editManager.reconcileLayout(edits, [], ['w'], 'established');
+assert(editManager.rememberedLayout.placements.widgets.w.authority ===
+    'established', 'Accepted feedback did not retain established authority');
+assert(editManager.rememberedLayout.placements.icons.a.authority === 'user',
+    'Pinned feedback changed unrelated user authority');
