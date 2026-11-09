@@ -477,11 +477,18 @@ const DragManager = class {
             this._Enums.StoredCoordinates.OVERWRITE
         );
 
-        if (!keepArranged) {
-            this._desktopManager.reconcileLayout(
-                fileItems.map(item => item.uri)
-            );
+        // Special icons may remain movable in arranged and stacked modes.
+        // Accept their settled positions in the underlying composition too.
+        if (this._desktopManager.stackInitialCoordinates) {
+            this._desktopManager.stackInitialCoordinates =
+                this._desktopManager.layoutManager.updateStackCoordinates(
+                    fileItems, this._desktopManager.stackInitialCoordinates
+                );
         }
+
+        this._desktopManager.reconcileLayout(
+            fileItems.map(item => item.uri)
+        );
     }
 
     // Drag Motion

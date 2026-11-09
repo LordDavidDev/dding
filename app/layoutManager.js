@@ -223,8 +223,11 @@ export class LayoutManager {
             }
         }
 
-        // Never retain a partial composition when an original is unavailable.
+        // New stacked files deliberately have no original position yet. They
+        // enter layout memory only after unstacking assigns one. A known
+        // original that cannot be resolved is still an error.
         if (originalPositions?.some(position =>
+            position.savedCoordinates != null &&
             !Object.hasOwn(icons, position.uri)))
             throw new Error('An original icon position could not be captured');
 
@@ -1483,17 +1486,48 @@ export class LayoutManager {
         return orderedFiles;
     }
 
+    extendStackCoordinates(fileList, savedStackCoordinates) {
+        const knownNames = new Set(savedStackCoordinates.map(position =>
+            position.fileName));
+
+        const newFiles = fileList.filter(fileItem =>
+            !knownNames.has(fileItem.fileName));
+
+        if (!newFiles.length)
+            return savedStackCoordinates;
+
+        // Preserve null positions before stacking assigns display positions.
+        return [
+            ...savedStackCoordinates,
+            ...this.captureStackCoordinates(newFiles),
+        ];
+    }
+
+    updateStackCoordinates(fileList, savedStackCoordinates) {
+        const movedPositions = this.captureStackCoordinates(fileList);
+
+        return savedStackCoordinates.map(originalPosition =>
+            movedPositions.find(position =>
+                position.fileName === originalPosition.fileName) ??
+            originalPosition);
+    }
+
     captureStackCoordinates(fileList) {
         const savedStackCoordinates = [];
 
         // Keep coordinate references, as the original stack snapshot did.
         for (const fileItem of fileList) {
-            savedStackCoordinates.push({
+            const coordinates = {
                 fileName: fileItem.fileName,
                 savedCoordinates: fileItem.savedCoordinates,
                 _normalCoordinates: fileItem._normalCoordinates,
                 _monitorIndex: fileItem._monitorIndex,
-            });
+            };
+
+            if (fileItem.dropCoordinates != null)
+                coordinates.dropCoordinates = [...fileItem.dropCoordinates];
+
+            savedStackCoordinates.push(coordinates);
         }
 
         return savedStackCoordinates;
@@ -1514,6 +1548,11 @@ export class LayoutManager {
                     fileItem._normalCoordinates =
                         savedCoordinates._normalCoordinates;
                     fileItem._monitorIndex = savedCoordinates._monitorIndex;
+
+                    if (savedCoordinates.dropCoordinates != null) {
+                        fileItem.dropCoordinates =
+                            [...savedCoordinates.dropCoordinates];
+                    }
                 }
 
             }
