@@ -2,7 +2,8 @@
 import Gio from 'gi://Gio';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
-// Original multi-pass placement and transformations retained as the oracle.
+// Original placement oracle, with the deliberate established-monitor policy
+// update in window transformation. New-item and arrangement preference remain.
 const originalMethods = {
     _recomputeGridPositions(fileList) {
         if (!fileList)
@@ -53,29 +54,10 @@ const originalMethods = {
             if (fileItem._monitorIndex == null)
                 return;
 
+            // Policy update: retain an existing monitor before fallback.
             const itemMonitorIndex = fileItem._monitorIndex;
-            let desktop;
-
-            // reassign to monitors
-            // if on primary monitor, reassign to new primary
-            if (itemMonitorIndex === this._priorPrimaryMonitorIndex &&
-                this._primaryMonitorIndex != null) {
-                if (!this.Prefs.showOnSecondaryMonitor) {
-                    [desktop] = this._desktops.filter(d => {
-                        return d.monitorIndex === this._primaryMonitorIndex;
-                    });
-                } else {
-                    desktop = this.preferredDisplayDesktop;
-                }
-            }
-
-            // reassign not on primary monitor to prior monitor if
-            // if the prior monitor is still in index
-            if (!desktop) {
-                [desktop] = this._desktops.filter(d => {
-                    return d.monitorIndex === itemMonitorIndex;
-                });
-            }
+            let [desktop] = this._desktops.filter(d =>
+                d.monitorIndex === itemMonitorIndex);
 
             // reassingn to new monitor, prior monitor not available
             if (!desktop)
@@ -393,3 +375,40 @@ let comparisons = 0;
     }
 }
 print(`${comparisons} desktop placement and transformation sequences passed`);
+
+// Secondary preference affects unpositioned icons, not established monitors.
+for (const secondary of [false, true]) {
+    const manager = fixture(migratedMethods, 10, 2, secondary, 0);
+    manager._recomputeWindowPositions();
+    const existing = manager._displayList.find(item => item.id === 'saved');
+    const other = manager._displayList.find(item => item.id === 'secondary');
+
+    if (existing._monitorIndex !== 0 || other._monitorIndex !== 1)
+        throw new Error('Preference transferred an established icon');
+
+    const missing = manager._displayList.find(item => item.id === 'outside');
+
+    if (missing._monitorIndex !== (secondary ? 1 : 0))
+        throw new Error('Missing-monitor fallback ignored preferred monitor');
+
+    manager._addFilesToDesktop(manager._displayList, 0);
+    const newPlacement = manager.events.find(event =>
+        event[0] === 'place' && event[1] === 'new');
+
+    if (newPlacement[2] !== (secondary ? 1 : 0))
+        throw new Error('New item ignored preferred monitor');
+
+    const arranged = fixture(migratedMethods, 10, 2, secondary, 0);
+
+    for (const item of arranged._displayList) {
+        item.savedCoordinates = null;
+        item.dropCoordinates = null;
+    }
+
+    arranged._addFilesToDesktop(arranged._displayList, 2);
+    const firstPlacement = arranged.events.find(event => event[0] === 'place');
+
+    if (firstPlacement[2] !== (secondary ? 1 : 0))
+        throw new Error('Explicit arrangement ignored preferred monitor');
+}
+print('Established monitors retained; new/arranged items use preference');

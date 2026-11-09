@@ -351,17 +351,11 @@ const Preferences = class {
                 this.showOnSecondaryMonitor =
                     this.desktopSettings.get_boolean('show-second-monitor');
 
-                // The initialRead parameter insures tha grid positions are
-                // recalculated and remapped to new monitors. Recaculated
-                //  postions of all fileItems will be re-written to disk with
-                // write mode 'OVERWRITE'
-                if (this.showOnSecondaryMonitor) {
-                    this._desktopManager.refreshDesktop();
-                } else {
-                    const mainApp = this._desktopManager.mainApp;
-                    mainApp.lookup_action('cleanUpIcons').activate(null);
-                }
-
+                // Prefer this monitor for new icons without a position and
+                // as the starting monitor for explicit Arrange/Clean Up.
+                // Toggling does not transfer existing icons or create a
+                // profile. Known icons recover their remembered positions;
+                // explicit drop destinations continue to take precedence.
                 return;
             }
 

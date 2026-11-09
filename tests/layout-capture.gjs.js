@@ -665,3 +665,94 @@ assert(editManager.rememberedLayout.placements.widgets.w.authority ===
     'established', 'Accepted feedback did not retain established authority');
 assert(editManager.rememberedLayout.placements.icons.a.authority === 'user',
     'Pinned feedback changed unrelated user authority');
+
+// Explicit arrangement accepts rendered positions; special icons can be exempt.
+editManager._currentMonitorConfiguration.monitors = [firstMonitor];
+const arrangedItem = {uri: 'a', isSpecial: false,
+    setSavedCoordinatesInMemory: restoredFile.setSavedCoordinatesInMemory,
+    _parseSavedCoordinates: restoredFile._parseSavedCoordinates};
+const arrangedSpecial = {uri: 'b', isSpecial: true};
+const arrangementManager = {
+    Prefs: {keepStacked: false, sortSpecialFolders: false},
+    _compositeStackList: null,
+    _displayList: [arrangedItem, arrangedSpecial],
+    _desktops: [{...recoveryDesktop,
+        exportIconPlacements: () => ({a: {x: 640, y: 300},
+            b: {x: 999, y: 999}})}],
+    layoutManager: editManager,
+    widgetManager: {exportPlacements: () => ({})},
+};
+const rememberArrangement = loadMethod(
+    'app/desktopManager.js', '_rememberArrangedLayout'
+);
+rememberArrangement.call(arrangementManager);
+assert(editManager.rememberedLayout.placements.icons.a.x === 640 &&
+    editManager.rememberedLayout.placements.icons.a.authority === 'user',
+    'Explicit arrangement did not establish rendered coordinates');
+assert(arrangedItem._savedCoordinates[0] === -360,
+    'Arrangement did not update the underlying in-memory position');
+assert(editManager.rememberedLayout.placements.icons.b.x === 30,
+    'Arrangement replaced an exempt special icon');
+const beforeStackedSort = editManager.rememberedLayout;
+arrangementManager.Prefs.keepStacked = true;
+rememberArrangement.call(arrangementManager);
+assert(editManager.rememberedLayout === beforeStackedSort,
+    'Stack presentation replaced original positions');
+
+const cleanUp = loadMethod(
+    'app/desktopManager.js', 'sortAllFilesFromGridsByPosition'
+);
+const commandEvents = [];
+const cleanUpManager = {
+    Prefs: {keepArranged: false},
+    async runSerializedDesktopMutation(callback) {callback();},
+    _sortAllFilesFromGridsByPosition() {commandEvents.push('place');},
+    _rememberArrangedLayout() {commandEvents.push('remember');},
+};
+await cleanUp.call(cleanUpManager);
+assert(commandEvents.join(',') === 'place,remember',
+    'Manual cleanup did not accept the final arrangement');
+const applySortOrder = loadMethod(
+    'app/desktopManager.js', '_applySortOrderChange'
+);
+commandEvents.length = 0;
+const sortCommandManager = {
+    Prefs: {keepStacked: false},
+    _doSorts() {commandEvents.push('sort');},
+    _rememberArrangedLayout() {commandEvents.push('remember');},
+};
+applySortOrder.call(sortCommandManager);
+assert(commandEvents.join(',') === 'sort,remember',
+    'Requested sort did not accept its settled result');
+print('Arrangement commands establish positions; stacked/automatic modes do not');
+
+// Toggling the preference changes no live positions and invokes no cleanup.
+const [, preferencesBytes] = Gio.File.new_for_path('app/preferences.js')
+    .load_contents(null);
+const preferencesSource = new TextDecoder().decode(preferencesBytes);
+const settingsStart = preferencesSource.indexOf('    _monitorDesktopSettings(');
+const settingsEnd = preferencesSource.indexOf('        // Gtk Settings',
+    settingsStart);
+// Run the desktop-settings registration without GTK/theme initialization.
+const monitorSettings = new Function(
+    `return ({${preferencesSource.slice(settingsStart, settingsEnd)} }});`
+)()._monitorDesktopSettings;
+let settingsCallback;
+let secondaryPreference = false;
+const policyPreferences = {
+    _desktopManager: new Proxy({}, {get() {
+        throw new Error('Preference toggle invoked desktop movement');
+    }}),
+    desktopSettings: {
+        connect(signal, callback) {settingsCallback = callback;},
+        get_boolean: () => secondaryPreference,
+    },
+};
+monitorSettings.call(policyPreferences);
+for (const value of [true, false, true]) {
+    secondaryPreference = value;
+    settingsCallback(null, 'show-second-monitor');
+    assert(policyPreferences.showOnSecondaryMonitor === value,
+        'Preference value was not updated');
+}
+print('Secondary-monitor toggle updates policy without moving icons');

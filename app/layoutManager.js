@@ -875,8 +875,7 @@ export class LayoutManager {
     }
 
     recomputeWindowPositions(fileList, {
-        desktops, preferredDesktop, priorPrimaryMonitorIndex,
-        primaryMonitorIndex, showOnSecondaryMonitor,
+        desktops, preferredDesktop,
     }) {
         if (!desktops.length)
             return;
@@ -891,29 +890,10 @@ export class LayoutManager {
             if (fileItem._monitorIndex == null)
                 return;
 
-            const itemMonitorIndex = fileItem._monitorIndex;
-            let desktop;
-
-            // reassign to monitors
-            // if on primary monitor, reassign to new primary
-            if (itemMonitorIndex === priorPrimaryMonitorIndex &&
-                primaryMonitorIndex != null) {
-                if (!showOnSecondaryMonitor) {
-                    [desktop] = desktops.filter(d => {
-                        return d.monitorIndex === primaryMonitorIndex;
-                    });
-                } else {
-                    desktop = preferredDesktop;
-                }
-            }
-
-            // reassign not on primary monitor to prior monitor if
-            // if the prior monitor is still in index
-            if (!desktop) {
-                [desktop] = desktops.filter(d => {
-                    return d.monitorIndex === itemMonitorIndex;
-                });
-            }
+            // Existing icons belong to their established monitor. Secondary
+            // preference and primary designation do not relocate them.
+            let desktop = desktops.find(surface =>
+                surface.monitorIndex === fileItem._monitorIndex);
 
             // reassingn to new monitor, prior monitor not available
             if (!desktop)

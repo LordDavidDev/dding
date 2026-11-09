@@ -381,3 +381,19 @@ rather than claiming manual intent. Position feedback can arrive throughout a
 move; the latest accepted position wins. Explicit drags still use `user`, and
 initial automatic placement uses `baseline`. Our own suppressed temporary
 adaptations must not replace the remembered arrangement.
+
+Explicit sorting, Clean Up and enabling Keep Arranged now accept their settled
+positions as a user-established arrangement. They update the underlying
+in-memory coordinates too, so a later read or stack operation starts there.
+Special icons remain exempt when the sorting policy excludes them. Sorting a
+stacked view still changes its presentation without replacing the individual
+original positions. Ordinary automatic sort reapplication uses no acceptance
+hook.
+
+The secondary-monitor option selects the preferred destination for new icons
+without a position and the starting monitor for explicit Arrange/Clean Up.
+Toggling it leaves existing icons in place. Known or returning icons recover
+their remembered positions, and explicit drops keep their chosen destinations.
+Refreshes retain an icon's existing monitor while it is available; fallback
+uses the preferred monitor when necessary. This preference does not create a
+second profile or change the disk representation.

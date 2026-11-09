@@ -761,9 +761,6 @@ const DesktopManager = class {
         return {
             desktops: this._desktops,
             preferredDesktop: this.preferredDisplayDesktop,
-            priorPrimaryMonitorIndex: this._priorPrimaryMonitorIndex,
-            primaryMonitorIndex: this._primaryMonitorIndex,
-            showOnSecondaryMonitor: this.Prefs.showOnSecondaryMonitor,
             storedCoordinates: this.Enums.StoredCoordinates,
         };
     }
@@ -1047,9 +1044,39 @@ const DesktopManager = class {
         if (this.Prefs.keepArranged)
             return;
 
-        await this.runSerializedDesktopMutation(
-            this._sortAllFilesFromGridsByPosition.bind(this)
-        );
+        await this.runSerializedDesktopMutation(() => {
+            this._sortAllFilesFromGridsByPosition();
+
+            this._rememberArrangedLayout();
+        });
+    }
+
+    _rememberArrangedLayout() {
+
+        if (this.Prefs.keepStacked || this._compositeStackList)
+            return;
+
+        try {
+            const arrangedFiles = this._displayList.filter(item =>
+                this.Prefs.sortSpecialFolders || !item.isSpecial);
+
+            // Explicit arrangement accepts rendered positions. Ordinary
+            // capture continues to use the underlying original composition.
+            const snapshot = this.layoutManager.captureLayout(
+                this._desktops, this.widgetManager.exportPlacements()
+            );
+
+            if (!snapshot)
+                return;
+
+            this.layoutManager.reconcileLayout(snapshot,
+                arrangedFiles.map(item => item.uri));
+            this.layoutManager.applyRememberedIconPositions(
+                arrangedFiles, this._desktops, null
+            );
+        } catch (error) {
+            console.error(error, 'Failed to remember requested arrangement');
+        }
     }
 
     _sortAllFilesFromGridsByPosition() {
@@ -1370,9 +1397,10 @@ const DesktopManager = class {
 
     async onKeepArrangedChanged() {
         if (this.Prefs.keepArranged) {
-            await this.runSerializedDesktopMutation(
-                this._doSorts.bind(this, {redisplay: true})
-            );
+            await this.runSerializedDesktopMutation(() => {
+                this._doSorts({redisplay: true});
+                this._rememberArrangedLayout();
+            });
         }
     }
 
@@ -1418,6 +1446,8 @@ const DesktopManager = class {
             this._doStacks({redisplay: true});
         else
             this._doSorts({redisplay: true});
+
+        this._rememberArrangedLayout();
     }
 
     _applyKeepStackedChange() {
