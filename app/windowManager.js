@@ -698,12 +698,6 @@ const WindowManager = class {
         this.requestGeometryUpdate();
     }
 
-    getClosestDesktop(itempositionX) {
-        return this._desktopManager.layoutManager.getClosestDesktop(
-            this._desktops, itempositionX
-        );
-    }
-
     get desktops() {
         return this._desktops;
     }

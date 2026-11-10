@@ -6,6 +6,11 @@ const assert = (value, message) => {
         throw new Error(message);
 };
 
+// Inspect registry state without adding a production accessor for tests.
+function getRegisteredProfile(manager) {
+    return manager._profiles.get(manager._currentMonitorConfiguration?.key);
+}
+
 // Load production methods without starting Shell, GTK, or desktop windows.
 const source = read('app/windowManager.js');
 const profileErrors = [];
@@ -114,11 +119,11 @@ let failure = null;
     await manager.updateGridWindows(snapshot);
     assert(applied.length === 1, 'identity-only update recomputed geometry');
     assert(manager.monitorMembers[0].length === 2, 'identity-only update was discarded');
-    assert(layoutManager.activeProfile.monitors[0].members.length === 2, 'layout manager missed identity-only update');
+    assert(getRegisteredProfile(layoutManager).monitors[0].members.length === 2, 'layout manager missed identity-only update');
     assert(!storageReadFinished, 'Geometry waited for disk read');
     finishStorageRead({version: 1, profiles: []});
     await storageReady;
-    const pendingWrite = layoutManager.savePendingProfiles();
+    const pendingWrite = layoutManager._savePendingProfiles();
     const changed = new GLib.Variant('av', [
         new GLib.Variant('av', [new GLib.Variant('a{sd}', {
             ...desktopList[0], width: 1280,
@@ -152,7 +157,7 @@ let failure = null;
     manager._applyGridWindowsUpdate = async () => { recovered = manager._geometryNeedsRecovery; };
     await manager.updateGridWindows(snapshot);
     assert(recovered && !manager._geometryNeedsRecovery, 'failed geometry not recovered');
-    const previousProfile = layoutManager.activeProfile;
+    const previousProfile = getRegisteredProfile(layoutManager);
     layoutManager.updateMonitorConfiguration = () => {
         throw new Error('profile failed');
     };
@@ -162,7 +167,7 @@ let failure = null;
     assert(rendered, 'profile failure blocked geometry');
     assert(profileErrors.some(args => args[0].message === 'profile failed'),
         'profile failure was not reported');
-    assert(layoutManager.activeProfile === previousProfile, 'profile failure discarded prior state');
+    assert(getRegisteredProfile(layoutManager) === previousProfile, 'profile failure discarded prior state');
     assert(!manager._geometryNeedsRecovery, 'profile failure triggered geometry recovery');
     finishStorageWrite();
     await pendingWrite;

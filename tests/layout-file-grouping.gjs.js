@@ -1,5 +1,6 @@
 // Run: gjs -m tests/layout-file-grouping.gjs.js
 import Gio from 'gi://Gio';
+import {SortOrder} from '../app/enums.js';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
 // Original methods preserve the pre-migration behavior for comparison.
@@ -50,7 +51,7 @@ const originalMethods = {
             this.Enums.StoredCoordinates.PRESERVE
         );
     },
-    _sortAllFilesFromGridsByKind() {
+    _doSorts() {
         let specialFiles = [];
         let directoryFiles = [];
         let validDesktopFiles = [];
@@ -95,7 +96,7 @@ const layoutManager = Object.create(LayoutManager.prototype);
 const delegates = {};
 
 for (const methodName of [
-    '_reassignFilesToDesktop', '_sortAllFilesFromGridsByKind',
+    '_reassignFilesToDesktop', '_doSorts',
 ]) {
     const start = source.indexOf(`    ${methodName}(`);
     const end = source.indexOf('\n    }', start) + 6;
@@ -105,17 +106,24 @@ for (const methodName of [
 }
 
 function makeDesktopManager(files, sortSpecialFolders, methods) {
-    return {
+    const desktopManager = {
         ...methods,
-        layoutManager,
-        Prefs: {sortSpecialFolders},
-        Enums: {StoredCoordinates: {ASSIGN: 1, PRESERVE: 2}},
+        layoutManager: Object.assign(Object.create(LayoutManager.prototype), {
+            placeFilesOnDesktop(fileList) {
+                desktopManager.placement = {fileList};
+            },
+        }),
+        _getIconPlacementContext() {
+            return {preferences: {sortSpecialFolders}};
+        },
+        Prefs: {sortSpecialFolders, sortOrder: SortOrder.KIND},
+        Enums: {SortOrder, StoredCoordinates: {ASSIGN: 1, PRESERVE: 2}},
         _displayList: files.map(file => ({...file})),
         _sortByName(fileList) {
-            layoutManager.sortFilesByName(fileList);
+            layoutManager._sortFilesByName(fileList);
         },
         _sortByKindByName(fileList) {
-            layoutManager.sortFilesByKindThenName(fileList);
+            layoutManager._sortFilesByKindThenName(fileList);
         },
         _addFilesToDesktop(fileList, storeMode) {
             if (fileList !== this._displayList)
@@ -124,6 +132,7 @@ function makeDesktopManager(files, sortSpecialFolders, methods) {
             this.placement = {fileList};
         },
     };
+    return desktopManager;
 }
 
 let comparisons = 0;
@@ -172,3 +181,34 @@ for (const sortSpecialFolders of [false, true]) {
 }
 
 print(`Passed ${comparisons} grouping and reassignment comparisons`);
+
+// No-sort mode must not clear established or pending coordinates.
+const noSortManager = makeDesktopManager([{
+    temporarySavedPosition: [10, 20], dropCoordinates: [30, 40],
+}], false, delegates);
+noSortManager.Prefs.sortOrder = SortOrder.ORDER;
+noSortManager._reassignFilesToDesktop = () => {
+    throw new Error('No-sort mode requested reassignment');
+};
+noSortManager._doSorts();
+if (JSON.stringify(noSortManager.placement.fileList[0]) !==
+    JSON.stringify({temporarySavedPosition: [10, 20],
+        dropCoordinates: [30, 40]}))
+    throw new Error('No-sort mode changed coordinate intent');
+
+// Cleanup orders before reassignment and preserves special-icon coordinates.
+const cleanupManager = makeDesktopManager([
+    {id: 'later', x: 200, y: 0, temporarySavedPosition: [200, 0]},
+    {id: 'special', x: 100, y: 0, _isSpecial: true,
+        temporarySavedPosition: [100, 0]},
+    {id: 'earlier', x: 0, y: 0, temporarySavedPosition: [0, 0]},
+], false, delegates);
+const cleanedFiles = cleanupManager.layoutManager.cleanUpFilesOnDesktop(
+    cleanupManager._displayList,
+    {preferences: {startCorner: [false, false], sortSpecialFolders: false}}
+);
+if (cleanedFiles.map(file => file.id).join() !== 'special,earlier,later' ||
+    cleanedFiles !== cleanupManager.placement.fileList ||
+    JSON.stringify(cleanedFiles[0].temporarySavedPosition) !== '[100,0]' ||
+    cleanedFiles.slice(1).some(file => file.temporarySavedPosition !== null))
+    throw new Error('Cleanup ordering or special-icon preservation changed');

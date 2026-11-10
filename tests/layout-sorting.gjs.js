@@ -1,5 +1,5 @@
 // Run from repository root: gjs -m tests/layout-sorting.gjs.js
-import Gio from 'gi://Gio';
+import {SortOrder} from '../app/enums.js';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
 // Original DesktopManager methods retained as the behavior oracle.
@@ -186,9 +186,6 @@ const originalMethods = {
     }
 };
 
-const [, contents] = Gio.File.new_for_path('app/desktopManager.js')
-    .load_contents(null);
-const source = new TextDecoder().decode(contents);
 const manager = Object.create(LayoutManager.prototype);
 const methodNames = Object.keys(originalMethods);
 let comparisons = 0;
@@ -224,12 +221,35 @@ for (const reverseInput of [false, true]) {
                     _displayList: [...files],
                     layoutManager: manager,
                 };
-                const methodStart = source.indexOf(`    ${methodName}(`);
-                const methodEnd = source.indexOf('\n    }', methodStart);
-                const methodText = source.slice(methodStart, methodEnd + 6);
-                const delegate = new Function(
-                    `return ({${methodText}});`
-                )()[methodName];
+                const migratedMethods = {
+                    _sortByName(files) {
+                        manager.orderFiles(files, SortOrder.NAME, SortOrder);
+                    },
+                    _sortByKindByName(files) {
+                        manager._sortFilesByKindThenName(files);
+                    },
+                    _sortByOriginalPosition() {
+                        manager._sortFilesByOriginalPosition(
+                            this._displayList, startCorner
+                        );
+                    },
+                    _sortByCurrentPosition() {
+                        manager._sortFilesByCurrentPosition(
+                            this._displayList, startCorner
+                        );
+                    },
+                    _sortAllFilesFromGridsByModifiedTime() {
+                        manager.orderFiles(this._displayList,
+                            SortOrder.MODIFIEDTIME, SortOrder);
+                        this._reassignFilesToDesktop();
+                    },
+                    _sortAllFilesFromGridsBySize() {
+                        manager.orderFiles(this._displayList,
+                            SortOrder.SIZE, SortOrder);
+                        this._reassignFilesToDesktop();
+                    },
+                };
+                const delegate = migratedMethods[methodName];
                 const hasListArgument = methodName === '_sortByName' ||
                     methodName === '_sortByKindByName';
 
@@ -253,3 +273,13 @@ for (const reverseInput of [false, true]) {
 }
 
 print(`Passed ${comparisons} sorting and delegate comparisons`);
+
+const ascendingFiles = [{labelText: 'b'}, {labelText: 'a'}];
+const descendingFiles = manager.orderFiles(
+    ascendingFiles, SortOrder.DESCENDINGNAME, SortOrder
+);
+if (descendingFiles !== ascendingFiles ||
+    descendingFiles.map(file => file.labelText).join() !== 'b,a')
+    throw new Error('Descending ordering or input identity changed');
+if (manager.orderFiles(ascendingFiles, SortOrder.ORDER, SortOrder) !== null)
+    throw new Error('No-sort mode requested reassignment');

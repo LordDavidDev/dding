@@ -114,7 +114,7 @@ for (const scale of [1, 1.25, 2]) {
         elementSpacing: 2,
     });
 
-    const calculatedGrid = layoutManager.calculateGridDimensions({
+    const calculatedGrid = layoutManager._calculateGridDimensions({
         width: 1365, height: 767, scaleDivisor: scale,
         marginTop: 11, marginBottom: 21, marginLeft: 13, marginRight: 23,
         desiredCellWidth: 64, desiredCellHeight: 80, spacing: 2,

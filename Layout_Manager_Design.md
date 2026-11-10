@@ -460,3 +460,20 @@ frame uses its descriptor size and the preferred desktop. Later settings
 reloads cannot restore old positions from `widgets.json`. Moving or clamping
 widgets no longer queues a settings-file write; settled placement still uses
 layout reconciliation.
+
+## Separating calculation from display
+
+LayoutManager now calculates a single icon's cell and frame before passing the
+result to DesktopGrid. Grid/freeform choices and volume traversal use placement
+preferences supplied by DesktopManager. Exact restoration uses the same frame
+application method without snapping or clamping.
+
+DesktopGrid applies coordinates and updates actor records. LayoutManager
+reserves cells after each application, before calculating the next icon. The
+renderer no longer calls back to reserve cells. Hit testing reads the same
+occupancy map; there is no second copy. Monitor selection checks occupancy
+directly in LayoutManager. DesktopGrid owns its destruction guard and reports
+whether it applied a frame; rejected frames do not reserve cells. Removed grids
+leave LayoutManager's geometry and occupancy maps.
+
+Returning a whole placement result remains a later step.

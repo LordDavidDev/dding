@@ -116,7 +116,7 @@ const unknownDesktop = makeDesktop(99, [
 ]);
 const makeSurface = (width, height) => ({grid: {
     coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
-    _coordinatesGlobalToLocal: (x, y) => [x + 1000, y - 40],
+    coordinatesGlobalToLocal: (x, y) => [x + 1000, y - 40],
     coordinatesBelongToThisGridWindow: (x, y) =>
         x >= -1000 && x < -1000 + width && y >= 0 && y < height,
     normalizedWidth: width,
@@ -241,7 +241,7 @@ assert(layoutManager._pendingSave === undefined &&
 snapshot.monitors[widgets.first.monitor].members[0].connector = 'DP-1';
 // Acceptance is explicit, copied, immutable and separate from disk profiles.
 layoutManager._rememberedLayouts = new Map();
-layoutManager.rememberLayout(snapshot);
+layoutManager._rememberLayout(snapshot);
 const remembered = layoutManager.rememberedLayout;
 assert(remembered.placements.icons['file:///desktop/b'].authority ===
     'baseline', 'Initial positions must not invent manual authority');
@@ -250,7 +250,7 @@ assert(Object.isFrozen(remembered.placements.widgets.first),
 snapshot.placements.icons['file:///desktop/b'].x = 999;
 assert(remembered.placements.icons['file:///desktop/b'].x === 234.5,
     'Memory aliases capture');
-layoutManager.rememberLayout(snapshot);
+layoutManager._rememberLayout(snapshot);
 assert(layoutManager.rememberedLayout === remembered,
     'Repeated capture replaced remembered arrangement');
 layoutManager._currentMonitorConfiguration = {
@@ -260,7 +260,7 @@ assert(layoutManager.rememberedLayout === null,
     'Another configuration selected the wrong memory');
 let rejectedStaleCapture = false;
 try {
-    layoutManager.rememberLayout(snapshot);
+    layoutManager._rememberLayout(snapshot);
 } catch (error) {
     rejectedStaleCapture = true;
 }
@@ -335,7 +335,13 @@ const restoreManager = {
         assert(x === 10 && y === 20, 'Icon restoration changed position');
         restorationEvents.push('icon');
     }}],
-    layoutManager: {createRestorePlan: () => restorePlan},
+    layoutManager: {
+        createRestorePlan: () => restorePlan,
+        restoreIconPlacements: LayoutManager.prototype.restoreIconPlacements,
+        _restoreIconPlacement(item, desktop, x, y) {
+            desktop.restoreIconPlacement(item, x, y);
+        },
+    },
     widgetManager: {restorePlacements(placements) {
         assert(placements === restorePlan.widgets, 'Wrong widget plan');
         restorationEvents.push('widget');
@@ -405,7 +411,7 @@ const stackedOriginals = [
     {uri: 'file:///two', fileName: 'two', savedCoordinates: [800, 500],
         _monitorIndex: 7},
 ];
-firstDesktop._coordinatesGlobalToLocal = (x, y) => [x - 100, y - 40];
+firstDesktop.coordinatesGlobalToLocal = (x, y) => [x - 100, y - 40];
 const stackedManager = {
     Prefs: {keepArranged: false}, layoutManager,
     _desktops: [firstDesktop], widgetManager: {exportPlacements: () => ({})},
@@ -486,8 +492,8 @@ assert(restorationEvents.includes('arrange'), 'Arrangement not reapplied');
 print('Stacked/arranged capture, mode reapplication and unstack passed');
 
 // The renderer updates the underlying coordinates without invoking GVfs writes.
-const restoreIconPlacement = loadMethod(
-    'app/desktopGrid.js', 'restoreIconPlacement'
+const applyIconPlacement = loadMethod(
+    'app/desktopGrid.js', 'applyIconPlacement'
 );
 const restoredFile = {
     setCoordinates() {},
@@ -501,21 +507,27 @@ const restoredFile = {
     writeSavedCoordinates() {throw new Error('Restoration wrote GVfs');},
 };
 const restoredGrid = {
+    applyIconPlacement, index: 0,
     _desktopIndex: 0, _monitor: 7, elementSpacing: 2,
     _desktopManager: {layoutManager},
     _container: {put() {}}, _fileItems: new Map(),
     coordinatesLocalToGlobal: (x, y) => [x + 100, y + 40],
     getNormalizedCoordinates: (x, y) => [x / 1000, y / 760],
-    _setUseColumnRowOverlappingThis() {},
+    coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
 };
 layoutManager._gridGeometries = new Map([[0, {
     cellWidth: 80, cellHeight: 100, columnCount: 12, rowCount: 7,
 }]]);
-restoreIconPlacement.call(restoredGrid, restoredFile, 10, 20);
+layoutManager._gridOccupancy = new Map();
+layoutManager.resetGridOccupancy(0);
+layoutManager._restoreIconPlacement(restoredFile, restoredGrid, 10, 20);
 assert(restoredFile._savedCoordinates[0] === 110 &&
     restoredFile._savedCoordinates[1] === 60 &&
     restoredFile._monitorIndex === 7,
     'Renderer did not update underlying saved coordinates');
+assert(layoutManager.getItemAtCell(0, 0, 0) === restoredFile &&
+    layoutManager.getItemAtCell(0, 1, 1) === restoredFile,
+    'Exact restoration did not reserve overlapping cells');
 print('Restoration seeds stack coordinates without GVfs writes');
 
 // Intentional edits replace only named items, remapping snapshot references.
@@ -532,7 +544,7 @@ const baseline = {
         widgets: {w: {monitor: 'm0', x: 50, y: 60, width: 100, height: 80}},
     },
 };
-editManager.rememberLayout(baseline);
+editManager._rememberLayout(baseline);
 const originalBaseline = editManager.rememberedLayout;
 const edits = {
     key: 'edits', namespace: 'desktop',
@@ -753,7 +765,7 @@ const feedbackManager = {
     _instances: new Map([['pinned', feedbackInstance]]),
     _surfaces: new Map([[7, {monitorIndex: 7, grid: {
         coordinatesBelongToThisGridWindow: () => true,
-        _coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
+        coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
     }}]]),
     _suppressStateEvents: false,
     getInstanceFrame: () => ({x: 0, y: 160}),
@@ -897,11 +909,25 @@ print('Secondary-monitor toggle updates policy without moving icons');
 
 // Arrivals while stacked remain positionless until unstack placement settles.
 const deferredMemory = Object.create(LayoutManager.prototype);
+// Whole-list stack recovery uses a rendering fixture; arithmetic is tested
+// separately against the original placement calculations.
+deferredMemory._placeIconOnDesktop = (item, desktop, x, y) => {
+    desktop.addFileItemCloseTo(item, x, y);
+};
 deferredMemory._namespace = 'desktop';
 deferredMemory._currentMonitorConfiguration = {
     key: 'deferred', monitors: [firstMonitor],
 };
 deferredMemory._rememberedLayouts = new Map();
+deferredMemory._hasAvailableCell = () => true;
+deferredMemory._recomputeWindowPositions = records => {
+    for (const record of records) {
+
+        if (record.savedCoordinates != null)
+            record.temporarySavedPosition = record.savedCoordinates;
+
+    }
+};
 const deferredEvents = [];
 const knownFile = {uri: 'file:///known', fileName: 'known',
     savedCoordinates: [110, 60], _normalCoordinates: [0.01, 0.02],
@@ -920,7 +946,6 @@ const deferredDesktop = {
     gridGlobalRectangle: {x: 500, y: 400},
     coordinatesBelongToThisGridWindow: () => true,
     coordinatesBelongToThisGrid: () => true,
-    isAvailable: () => true,
     addFileItemCloseTo(item, x, y) {
         deferredEvents.push(item.uri);
         item.savedCoordinates = [x, y];
@@ -952,11 +977,9 @@ const deferredManager = {
     _transformSavedStackInitialCoordinates: loadMethod(
         'app/desktopManager.js', '_transformSavedStackInitialCoordinates'
     ),
-    _recomputeWindowPositions(records) {
-        for (const record of records) {
-            if (record.savedCoordinates != null)
-                record.temporarySavedPosition = record.savedCoordinates;
-        }
+    _getIconPlacementContext() {
+        return {desktops: [deferredDesktop],
+            preferredDesktop: deferredDesktop};
     },
     _addFilesToDesktop(files) {
         deferredMemory.placeFilesOnDesktop(files, {

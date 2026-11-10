@@ -538,7 +538,7 @@ const WidgetManager = class {
             return;
 
         const [localX, localY] =
-            targetSurface.grid._coordinatesGlobalToLocal(
+            targetSurface.grid.coordinatesGlobalToLocal(
                 roundedGlobalX,
                 roundedGlobalY
             );
@@ -1414,7 +1414,7 @@ const WidgetManager = class {
                     this._surfaces.get(instance.monitorIndex);
 
                 // Convert the effective window position without clamping.
-                [x, y] = grid._coordinatesGlobalToLocal(
+                [x, y] = grid.coordinatesGlobalToLocal(
                     globalFrame.x, globalFrame.y, widgetContainer
                 );
             }

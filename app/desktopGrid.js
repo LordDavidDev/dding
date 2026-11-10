@@ -410,22 +410,6 @@ const DisplayGrid = class {
             .removeGridGeometry(this._desktopIndex);
     }
 
-    recomputeGridPosition(column, row) {
-        if (column > this._maxColumns)
-            return [this._x, this._y];
-
-        if (row > this._maxRows)
-            return [this._x, this._y];
-
-        const [localX, localY] =
-            this._getLocalCoordinatesForGrid(column, row);
-
-        const [newGlobalX, newGlobalY] =
-            this.coordinatesLocalToGlobal(localX, localY);
-
-        return [newGlobalX, newGlobalY];
-    }
-
     // Compute correct position for pop up menus relative to
     // margins to prevent going under/over margins
 
@@ -625,13 +609,7 @@ const DisplayGrid = class {
         );
     }
 
-    getDistance(x) {
-        // Returns the distance to the middle point of this grid from X //
-        return Math.pow(x - (this._x + this._windowWidth * this._sizer / 2), 2) +
-            Math.pow(x - (this._y + this._windowHeight * this._sizer / 2), 2);
-    }
-
-    _coordinatesGlobalToLocal(X, Y, widget = null) {
+    coordinatesGlobalToLocal(X, Y, widget = null) {
         const [windowX, windowY] = this._coordinatesGlobalToWindow(X, Y);
         const sourcePoint = new Graphene.Point({x: windowX, y: windowY});
 
@@ -714,7 +692,7 @@ const DisplayGrid = class {
 
     getGlobaltoLocalRectangle(gdkRectangle) {
         const [X, Y] =
-            this._coordinatesGlobalToLocal(gdkRectangle.x, gdkRectangle.y);
+            this.coordinatesGlobalToLocal(gdkRectangle.x, gdkRectangle.y);
 
         return new Gdk.Rectangle(
             {
@@ -731,7 +709,7 @@ const DisplayGrid = class {
         // of the local grid rectangle top left vertex that contains x, y
 
         if (this.coordinatesBelongToThisGrid(X, Y)) {
-            const [x, y] = this._coordinatesGlobalToLocal(X, Y);
+            const [x, y] = this.coordinatesGlobalToLocal(X, Y);
             const [localX, localY] = this._getGridLocalCoordinates(x, y);
 
             return globalCoordinates
@@ -796,32 +774,6 @@ const DisplayGrid = class {
         return fileItemFound;
     }
 
-    isAvailable() {
-        return this._desktopManager.layoutManager.hasAvailableCell(
-            this._desktopIndex
-        );
-    }
-
-    _setUseColumnRowOverlappingThis(fileItem, column, row, X, Y) {
-        this._setGridUse(column, row, fileItem);
-
-        const [cornerGlobalX, cornerGlobalY] =
-            this._desktopManager.layoutManager.getItemOverlapCorner(
-                this._desktopIndex, X, Y
-            );
-
-        const [cornerLocalX, cornerLocalY] =
-            this._coordinatesGlobalToLocal(cornerGlobalX, cornerGlobalY);
-
-        const [bottomRightColumn, bottomRightRow] =
-            this._getColumnRowFromLocal(cornerLocalX, cornerLocalY);
-
-        this._desktopManager.layoutManager.occupyOverlappingCells(
-            this._desktopIndex, fileItem, column, row,
-            bottomRightColumn, bottomRightRow
-        );
-    }
-
     _isEmptyAt(column, row) {
         return this._desktopManager.layoutManager.isCellEmpty(
             this._desktopIndex, column, row
@@ -836,55 +788,35 @@ const DisplayGrid = class {
         return !this._isEmptyAt(placeX, placeY);
     }
 
-    _setGridUse(column, row, fileItem) {
-        this._desktopManager.layoutManager.occupyCell(
-            this._desktopIndex, column, row, fileItem
-        );
-    }
-
-    _getEmptyPlaceClosestTo(fileItem, x, y, reverseHorizontal) {
-        return this._desktopManager.layoutManager.findAvailableCell(
-            this._desktopIndex, fileItem, x, y, {
-                startCorner: this.Prefs.StartCorner,
-                reverseHorizontal,
-            }
-        );
-    }
-
-    // Finally the actual code that places and removes icons on the desktop
-
-    _addFileItemToGrid(fileItem, column, row, placement) {
+    // Apply calculated frames and track rendered actors. LayoutManager owns
+    // placement decisions and cell reservations.
+    // placement contains local/global coordinates, dimensions, spacing and
+    // an optional cell annotation; no actors or placement preferences.
+    // Return whether the frame was applied, so only accepted frames reserve
+    // cells. Destruction remains this grid's responsibility.
+    applyIconPlacement(fileItem, placement) {
         if (this._destroying)
-            return;
+            return false;
 
-        const {localX, localY, width, height, spacing} = placement;
-
-        const [X, Y] = this.coordinatesLocalToGlobal(localX, localY);
+        const {localX, localY, globalX, globalY, width, height, spacing,
+            cell} = placement;
 
         fileItem.setCoordinates(
-            X,
-            Y,
-            width,
-            height,
-            spacing,
-            this
+            globalX, globalY, width, height, spacing, this
         );
-
         this._container.put(fileItem.container, localX, localY);
-        this._setGridUse(column, row, fileItem);
-
-        fileItem.column = column;
-        fileItem.row = row;
-
         this._fileItems.set(fileItem, [localX, localY]);
 
-        // Keep runtime coordinates current; LayoutManager owns persistence.
+        fileItem.column = cell?.column ?? null;
+        fileItem.row = cell?.row ?? null;
         const [normalizedX, normalizedY] =
             this.getNormalizedCoordinates(localX, localY);
 
         fileItem.savedCoordinates = [
-            X, Y, normalizedX, normalizedY, this._monitor,
+            globalX, globalY, normalizedX, normalizedY, this._monitor,
         ];
+
+        return true;
     }
 
     removeItem(fileItem) {
@@ -896,118 +828,6 @@ const DisplayGrid = class {
         );
 
         this._container.remove(fileItem.container);
-    }
-
-    _placeIntoPosition(
-        fileItem,
-        X, Y,
-        x, y,
-        emptycolumn,
-        emptyrow
-    ) {
-        if (this._destroying)
-            return;
-
-        const placement =
-            this._desktopManager.layoutManager.calculateItemPlacement(
-                this._desktopIndex, {
-                    localX: x,
-                    localY: y,
-                    column: emptycolumn,
-                    row: emptyrow,
-                    savedCoordinates: fileItem.savedCoordinates,
-                    freePositionIcons: this.Prefs.freePositionIcons,
-                    keepArranged: this.Prefs.keepArranged,
-                    keepStacked: this.Prefs.keepStacked,
-                    spacing: this.elementSpacing,
-                }
-            );
-
-        if (placement.snappedToGrid) {
-            this._addFileItemToGrid(
-                fileItem, placement.column, placement.row,
-                placement
-            );
-
-            return;
-        }
-
-        x = placement.localX;
-        y = placement.localY;
-
-        // recompute global coordinates from the translocatedd local coordinates
-        if (placement.positionAdjusted)
-            [X, Y] = this.coordinatesLocalToGlobal(x, y);
-
-        fileItem.setCoordinates(X,
-            Y,
-            placement.width,
-            placement.height,
-            placement.spacing,
-            this);
-
-        this._container.put(fileItem.container, x, y);
-        this._fileItems.set(fileItem, [x, y]);
-
-        // set column row being used for all four vertices
-        this._setUseColumnRowOverlappingThis(
-            fileItem,
-            placement.column,
-            placement.row,
-            X, Y
-        );
-
-        // Keep runtime coordinates current; LayoutManager owns persistence.
-        const [normalizedX, normalizedY] =
-            this.getNormalizedCoordinates(x, y);
-
-        fileItem.savedCoordinates = [
-            X, Y, normalizedX, normalizedY, this._monitor,
-        ];
-        fileItem.column = null;
-        fileItem.row = null;
-    }
-
-    addFileItemCloseTo(fileItem, X, Y) {
-        const addVolumesOpposite = this.Prefs.AddVolumesOpposite;
-        const [x, y] = this._coordinatesGlobalToLocal(X, Y);
-        const [column, row] = this._getEmptyPlaceClosestTo(
-            fileItem,
-            x,
-            y,
-            fileItem.isDrive && addVolumesOpposite
-        );
-        this._placeIntoPosition(
-            fileItem,
-            X, Y,
-            x, y,
-            column,
-            row
-        );
-    }
-
-    restoreIconPlacement(fileItem, x, y) {
-        const placement = this._desktopManager.layoutManager
-            .calculateRestoredIconPlacement(
-                this._desktopIndex, x, y, this.elementSpacing
-            );
-
-        const [globalX, globalY] = this.coordinatesLocalToGlobal(x, y);
-        fileItem.setCoordinates(globalX, globalY,
-            placement.width, placement.height, placement.spacing, this);
-        this._container.put(fileItem.container, x, y);
-        this._fileItems.set(fileItem, [x, y]);
-        this._setUseColumnRowOverlappingThis(
-            fileItem, placement.column, placement.row, globalX, globalY
-        );
-        fileItem.column = placement.column;
-        fileItem.row = placement.row;
-        const [normalizedX, normalizedY] = this.getNormalizedCoordinates(x, y);
-        fileItem.savedCoordinates = [
-            globalX, globalY, normalizedX, normalizedY, this._monitor,
-        ];
-        // Seed the restored underlying arrangement without writing GVfs.
-        // Stacking can now retain it for a later unstack operation.
     }
 
     exportIconPlacements(originalPositions = null) {
@@ -1027,7 +847,7 @@ const DisplayGrid = class {
                 if (!belongs)
                     continue;
 
-                const [x, y] = this._coordinatesGlobalToLocal(...coordinates);
+                const [x, y] = this.coordinatesGlobalToLocal(...coordinates);
                 placements[position.uri] = {x, y};
             }
 
@@ -1086,6 +906,11 @@ const DisplayGrid = class {
 
     get _elementHeight() {
         return this._gridGeometry.cellHeight;
+    }
+
+    // Scale used to convert window dimensions to desktop geometry units.
+    get geometryScale() {
+        return this._sizer;
     }
 
     get normalizedWidth() {
@@ -1198,13 +1023,13 @@ const DrawGrid =  class extends DisplayGrid {
             return;
 
         const [xInit, yInit] =
-            this._coordinatesGlobalToLocal(
+            this.coordinatesGlobalToLocal(
                 this._dragManager.x1,
                 this._dragManager.y1
             );
 
         const [xFin, yFin] =
-            this._coordinatesGlobalToLocal(
+            this.coordinatesGlobalToLocal(
                 this._dragManager.x2,
                 this._dragManager.y2
             );

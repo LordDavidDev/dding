@@ -639,31 +639,8 @@ const DesktopManager = class {
             this._doSorts(opts);
             return;
         }
-        if (opts.redisplay ||
-            opts.initialRead) {
-            this._sortByCurrentPosition();
-            this._recomputeWindowPositions();
-        }
-        if (opts.gridschanged && !this.Prefs.freePositionIcons) {
-            // if snap to grid, recompute column, row for fileItems
-            // so they end up in the same relative grid, otherwise they keep
-            // shifting postions. This keeps them in the same relative grid
-            // position. For snap to grid this will apply the new  global x,y of
-            // the grid assigned
-            this._recomputeGridPositions();
-        }
-        this._addFilesToDesktop(this._displayList);
-    }
-
-    _recomputeGridPositions(fileList) {
-        this.layoutManager.recomputeGridPositions(
-            fileList || this._displayList, this._desktops
-        );
-    }
-
-    _recomputeWindowPositions(fileList) {
-        this.layoutManager.recomputeWindowPositions(
-            fileList || this._displayList, this._getIconPlacementContext()
+        this.layoutManager.placeFilesOnDesktop(
+            this._displayList, this._getIconPlacementContext(), opts
         );
     }
 
@@ -742,20 +719,6 @@ const DesktopManager = class {
                 }
             }
 
-            const placements = [];
-
-            for (const fileItem of originalFiles) {
-                const position = plan.icons[fileItem.uri];
-
-                if (!position)
-                    continue;
-
-                const desktop = this._desktops.find(surface =>
-                    surface.monitorIndex === position.monitorIndex);
-
-                placements.push({fileItem, desktop, position});
-            }
-
             // Remove the current presentation, including generated markers.
             // Keep the original file objects, even when they were hidden.
             for (const fileItem of new Set([
@@ -771,8 +734,9 @@ const DesktopManager = class {
             this._compositeStackList = null;
             this.stackInitialCoordinates = null;
 
-            for (const {fileItem, desktop, position} of placements)
-                desktop.restoreIconPlacement(fileItem, position.x, position.y);
+            this.layoutManager.restoreIconPlacements(
+                originalFiles, this._desktops, plan.icons
+            );
 
             // Occupy remembered positions first; ordinary placement then finds
             // space for newcomers. Stacked newcomers wait until unstacking.
@@ -805,6 +769,14 @@ const DesktopManager = class {
         return {
             desktops: this._desktops,
             preferredDesktop: this.preferredDisplayDesktop,
+            preferences: {
+                startCorner: [...this.Prefs.StartCorner],
+                addVolumesOpposite: this.Prefs.AddVolumesOpposite,
+                freePositionIcons: this.Prefs.freePositionIcons,
+                keepArranged: this.Prefs.keepArranged,
+                keepStacked: this.Prefs.keepStacked,
+                sortSpecialFolders: this.Prefs.sortSpecialFolders,
+            },
         };
     }
 
@@ -857,18 +829,9 @@ const DesktopManager = class {
     }
 
     _transformSavedStackInitialCoordinates() {
-        if (!this.stackInitialCoordinates &&
-            this.stackInitialCoordinates.length)
-            return;
-
-        this._recomputeWindowPositions(this.stackInitialCoordinates);
-
-        this.stackInitialCoordinates.forEach(position => {
-
-            if (position.savedCoordinates != null)
-                position.savedCoordinates = position.temporarySavedPosition;
-
-        });
+        this.layoutManager.transformStackCoordinates(
+            this.stackInitialCoordinates, this._getIconPlacementContext()
+        );
     }
 
     _restoreStackInitialCoordinates() {
@@ -902,7 +865,7 @@ const DesktopManager = class {
 
         const stackGroups =
             this.layoutManager.groupFilesForStacking(this._displayList);
-        const {otherFiles, stackedFiles} = stackGroups;
+        const {otherFiles} = stackGroups;
         const stackTopMarkerFolderList = [];
 
         for (let item of otherFiles) {
@@ -911,8 +874,6 @@ const DesktopManager = class {
                     item.attributeContentType,
                     stackTopMarkerFolderList
                 );
-                item.isStackTop = false;
-                stackedFiles.push(item);
             }
 
             if (item.stackUnique)
@@ -937,43 +898,10 @@ const DesktopManager = class {
     }
 
 
-    _sortByName(fileList) {
-        this.layoutManager.sortFilesByName(fileList);
-    }
-
-    _sortByKindByName(fileList) {
-        this.layoutManager.sortFilesByKindThenName(fileList);
-    }
-
-    _sortAllFilesFromGridsByName(order) {
-        this._sortByName(this._displayList);
-        if (order === this.Enums.SortOrder.DESCENDINGNAME)
-            this._displayList.reverse();
-
-        this._reassignFilesToDesktop();
-    }
-
-    _sortByOriginalPosition() {
-        this.layoutManager.sortFilesByOriginalPosition(
-            this._displayList, this.Prefs.StartCorner
-        );
-    }
-
-    _sortByCurrentPosition() {
-        this.layoutManager.sortFilesByCurrentPosition(
-            this._displayList, this.Prefs.StartCorner
-        );
-    }
-
     _reassignFilesToDesktop() {
-        const fileList =
-            this.layoutManager.prepareFilesForReassignment(
-                this._displayList,
-                this.Prefs.sortSpecialFolders
-            );
-
-        this._displayList = fileList;
-        this._addFilesToDesktop(fileList);
+        this._displayList = this.layoutManager.reassignFilesOnDesktop(
+            this._displayList, this._getIconPlacementContext()
+        );
     }
 
     // Desktop Manager Main methods
@@ -1143,53 +1071,28 @@ const DesktopManager = class {
         this._displayList.forEach(f => f.removeFromGrid({
             callOnDestroy: false,
         }));
-        this._sortByCurrentPosition();
-        this._reassignFilesToDesktop();
-    }
-
-    _sortAllFilesFromGridsByModifiedTime() {
-        this.layoutManager.sortFilesByModifiedTime(this._displayList);
-        this._reassignFilesToDesktop();
-    }
-
-    _sortAllFilesFromGridsBySize() {
-        this.layoutManager.sortFilesBySize(this._displayList);
-        this._reassignFilesToDesktop();
-    }
-
-    _sortAllFilesFromGridsByKind() {
-        this._displayList =
-            this.layoutManager.groupAndSortFilesByKind(this._displayList);
-
-        this._reassignFilesToDesktop();
+        this._displayList = this.layoutManager.cleanUpFilesOnDesktop(
+            this._displayList, this._getIconPlacementContext()
+        );
     }
 
     _doSorts(opts = {redisplay: false}) {
         if (opts.redisplay)
             this._displayList.forEach(f => f.removeFromGrid());
 
-        switch (this.Prefs.sortOrder) {
-        case this.Enums.SortOrder.NAME:
-            this._sortAllFilesFromGridsByName();
-            break;
-        case this.Enums.SortOrder.DESCENDINGNAME:
-            this._sortAllFilesFromGridsByName(
-                this.Enums.SortOrder.DESCENDINGNAME);
-            break;
-        case this.Enums.SortOrder.MODIFIEDTIME:
-            this._sortAllFilesFromGridsByModifiedTime();
-            break;
-        case this.Enums.SortOrder.KIND:
-            this._sortAllFilesFromGridsByKind();
-            break;
-        case this.Enums.SortOrder.SIZE:
-            this._sortAllFilesFromGridsBySize();
-            break;
-        default:
+        const orderedFiles = this.layoutManager.orderFiles(
+            this._displayList, this.Prefs.sortOrder, this.Enums.SortOrder
+        );
+
+        if (orderedFiles === null) {
             this._addFilesToDesktop(this._displayList);
-            break;
+            return;
         }
+
+        this._displayList = orderedFiles;
+        this._reassignFilesToDesktop();
     }
+
 
     _doStacks(opts = {redisplay: false}) {
         if (opts.redisplay) {

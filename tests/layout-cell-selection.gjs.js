@@ -1,5 +1,4 @@
 // Run from the repository root: gjs -m tests/layout-cell-selection.gjs.js
-import Gio from 'gi://Gio';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
 // Original sequential algorithm retained as a behavioral oracle.
@@ -67,15 +66,6 @@ const originalMethods = {
 
 };
 
-const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
-    .load_contents(null);
-const source = new TextDecoder().decode(sourceBytes);
-const methodStart = source.indexOf('    _getEmptyPlaceClosestTo(');
-const methodEnd = source.indexOf('\n    }', methodStart) + '\n    }'.length;
-const delegate = new Function(`return ({${
-    source.slice(methodStart, methodEnd)
-}})._getEmptyPlaceClosestTo;`)();
-
 const layoutManager = Object.create(LayoutManager.prototype);
 layoutManager._gridGeometries = new Map([[0, Object.freeze({
     width: 301, height: 203, columnCount: 3, rowCount: 2,
@@ -98,7 +88,7 @@ for (let occupancyMask = 0; occupancyMask < 64; occupancyMask++) {
     for (let cellIndex = 0; cellIndex < 6; cellIndex++) {
 
         if (occupancyMask & (1 << cellIndex))
-            layoutManager.occupyCell(0, cellIndex % 3,
+            layoutManager._occupyCell(0, cellIndex % 3,
                 Math.floor(cellIndex / 3), 'occupied');
 
     }
@@ -139,14 +129,6 @@ for (let occupancyMask = 0; occupancyMask < 64; occupancyMask++) {
                                 Math.pow(y - targetY, 2),
                         },
                     };
-                    const migratedGrid = {
-                        Prefs: originalGrid.Prefs,
-                        Enums: originalGrid.Enums,
-                        _desktopManager: {layoutManager},
-                        _desktopIndex: 0,
-                        _isEmptyAt: (column, row) =>
-                            isEmpty(migratedQueries, column, row),
-                    };
                     layoutManager.isCellEmpty = (gridIndex, column, row) => {
                         migratedQueries.push([column, row]);
                         return LayoutManager.prototype.isCellEmpty.call(
@@ -163,9 +145,12 @@ for (let occupancyMask = 0; occupancyMask < 64; occupancyMask++) {
                         dropCoordinates: coordinatesAction === 1
                             ? [localX, localY] : null,
                     };
-                    const actual = outcome(() => delegate.call(migratedGrid,
-                        fileItem, localX, localY,
-                        reverseHorizontal));
+                    const actual = outcome(() =>
+                        layoutManager._findAvailableCell(
+                            0, fileItem, localX, localY, {
+                                startCorner, reverseHorizontal,
+                            }
+                        ));
 
                     if (actual !== expected ||
                         JSON.stringify(originalQueries) !==

@@ -153,7 +153,7 @@ const originalMethods = {
 const [, sourceBytes] = Gio.File.new_for_path('app/desktopGrid.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
-const methodSource = ['_addFileItemToGrid', '_placeIntoPosition'].map(name => {
+const methodSource = ['applyIconPlacement'].map(name => {
     const start = source.indexOf(`    ${name}(`);
     const end = source.indexOf('\n    }', start) + '\n    }'.length;
     return source.slice(start, end);
@@ -206,9 +206,35 @@ function exercise(methods, options) {
         _setUseColumnRowOverlappingThis: (_item, column, row, x, y) =>
             operations.push(['overlap', column, row, x, y]),
     };
-    grid._placeIntoPosition(item, options.x + 500, options.y + 300,
-        options.x, options.y, 2, 1, options.coordinatesAction);
-    return JSON.stringify({operations, column: item.column, row: item.row,
+    if (methods === originalMethods) {
+        grid._placeIntoPosition(item, options.x + 500, options.y + 300,
+            options.x, options.y, 2, 1, options.coordinatesAction);
+    } else if (!grid._destroying) {
+        const placement = manager._calculateItemPlacement(0, {
+            localX: options.x, localY: options.y, column: 2, row: 1,
+            savedCoordinates: options.savedCoordinates,
+            ...grid.Prefs, spacing: grid.elementSpacing,
+        });
+        let globalX = options.x + 500;
+        let globalY = options.y + 300;
+
+        if (placement.snappedToGrid || placement.positionAdjusted) {
+            [globalX, globalY] = grid.coordinatesLocalToGlobal(
+                placement.localX, placement.localY
+            );
+        }
+
+        grid.applyIconPlacement(item, {
+            ...placement, globalX, globalY,
+            cell: placement.snappedToGrid
+                ? {column: placement.column, row: placement.row} : null,
+        });
+    }
+    // Occupancy is checked separately through LayoutManager's live pipeline.
+    const renderingOperations = operations.filter(operation =>
+        !['occupy', 'overlap'].includes(operation[0]));
+    return JSON.stringify({operations: renderingOperations,
+        column: item.column, row: item.row,
         rendered: grid._fileItems.get(item)});
 }
 
@@ -247,3 +273,87 @@ for (const savedCoordinates of [null, [0, 0], [10, 20]]) {
     }
 }
 print(`${comparisons} placement, rendering and metadata sequences passed`);
+
+// Exercise calculation -> application with shared occupancy between items.
+manager._gridOccupancy = new Map();
+const renderedPositions = new Map();
+const desktop = {
+    ...migratedMethods, index: 0, _desktopIndex: 0,
+    _monitor: 5, elementSpacing: 2,
+    _fileItems: new Map(), gridGlobalRectangle: {x: 500, y: 300},
+    _container: {put(item, x, y) {renderedPositions.set(item, [x, y]);}},
+    coordinatesGlobalToLocal: (x, y) => [x - 500, y - 300],
+    coordinatesLocalToGlobal: (x, y) => [x + 500, y + 300],
+    getNormalizedCoordinates: (x, y) => [x / 301, y / 203],
+    coordinatesBelongToThisGridWindow: () => true,
+    coordinatesBelongToThisGrid: () => true,
+};
+const preferences = {
+    startCorner: [false, false], addVolumesOpposite: false,
+    freePositionIcons: false, keepArranged: false, keepStacked: false,
+};
+const context = {desktops: [desktop], preferredDesktop: desktop, preferences};
+const makeItem = (position = null, destination = null) => ({
+    container: {}, _position: position, dropCoordinates: destination,
+    get savedCoordinates() {return this._position;},
+    set savedCoordinates(value) {this._position = value.slice(0, 2);},
+    setCoordinates() {},
+});
+manager.resetGridOccupancy(0);
+const firstItem = makeItem();
+const secondItem = makeItem();
+manager.placeFilesOnDesktop([firstItem, secondItem], context);
+if (JSON.stringify(renderedPositions.get(firstItem.container)) !== '[2,2]' ||
+    JSON.stringify(renderedPositions.get(secondItem.container)) !== '[2,103]')
+    throw new Error('Sequential placement failed to reserve earlier results');
+manager.resetGridOccupancy(0);
+preferences.freePositionIcons = true;
+const freeItem = makeItem([530, 340]);
+manager.placeFilesOnDesktop([freeItem], context);
+if (JSON.stringify(renderedPositions.get(freeItem.container)) !== '[30,40]' ||
+    freeItem.column !== null || freeItem.row !== null)
+    throw new Error('Freeform placement changed through the common renderer');
+manager.resetGridOccupancy(0);
+const droppedItem = makeItem(null, [710, 410]);
+manager.placeFilesOnDesktop([droppedItem], context);
+if (JSON.stringify(renderedPositions.get(droppedItem.container)) !==
+    '[202,103]' ||
+    droppedItem.dropCoordinates !== null)
+    throw new Error('Drop destination was lost before placement calculation');
+manager.resetGridOccupancy(0);
+preferences.addVolumesOpposite = true;
+const driveItem = makeItem();
+driveItem.isDrive = true;
+manager.placeFilesOnDesktop([driveItem], context);
+if (JSON.stringify(renderedPositions.get(driveItem.container)) !== '[202,2]')
+    throw new Error('Volume traversal preference was lost in placement input');
+print('Sequential reservations, freeform, drops and volume direction passed');
+
+// Rejected frames must not reserve cells, in either placement entry point.
+manager.resetGridOccupancy(0);
+const rejectedDesktop = {
+    ...desktop,
+    get _destroying() {
+        throw new Error('LayoutManager inspected private grid lifecycle');
+    },
+    applyIconPlacement: () => false,
+};
+manager._placeIconOnDesktop(makeItem(), rejectedDesktop, 500, 300,
+    preferences);
+manager._restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
+if ([...manager._gridOccupancy.get(0).values()].some(items => items.size))
+    throw new Error('Rejected application reserved cells');
+
+// DesktopGrid itself rejects frames during destruction without rendering.
+const destroyingDesktop = {...desktop, _destroying: true};
+if (destroyingDesktop.applyIconPlacement(makeItem(), {}) !== false)
+    throw new Error('Destroying grid accepted a frame');
+
+// Removed grids are excluded without calculation or rendering.
+manager.removeGridGeometry(0);
+manager._placeIconOnDesktop(makeItem(), rejectedDesktop, 500, 300,
+    preferences);
+manager._restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
+if (manager._hasAvailableCell(0))
+    throw new Error('Removed grid remained available');
+print('Rejected frames and removed surfaces leave occupancy unchanged');

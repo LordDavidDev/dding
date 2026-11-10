@@ -187,7 +187,7 @@ const [, sourceBytes] = Gio.File.new_for_path('app/desktopManager.js')
     .load_contents(null);
 const source = new TextDecoder().decode(sourceBytes);
 const start = source.indexOf('    _sortAllFilesFromGridsByKindStacked(');
-const end = source.indexOf('\n    _sortByName(', start);
+const end = source.indexOf('\n    }', start) + '\n    }'.length;
 const currentMethods = new Function(
     `return ({${source.slice(start, end)}});`
 )();
@@ -225,10 +225,10 @@ function makeManager(methods, sortOrder, unstackList, redisplay, fileCount) {
         }] : files,
         _compositeStackList: redisplay ? files : null,
         _sortByName(fileList) {
-            layoutManager.sortFilesByName(fileList);
+            layoutManager._sortFilesByName(fileList);
         },
         _sortByKindByName(fileList) {
-            layoutManager.sortFilesByKindThenName(fileList);
+            layoutManager._sortFilesByKindThenName(fileList);
         },
         _makeStackTopMarkerFolder(type, markerList) {
             events.push(['marker', type]);

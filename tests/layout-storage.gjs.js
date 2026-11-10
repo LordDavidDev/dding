@@ -3,6 +3,11 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
+// Inspect registry state without adding a production accessor for tests.
+function getRegisteredProfile(manager) {
+    return manager._profiles.get(manager._currentMonitorConfiguration?.key);
+}
+
 function assert(condition, message) {
 
     if (!condition)
@@ -45,7 +50,7 @@ const sourceManager = new LayoutManager(desktopUtilities({
 sourceManager.setNamespace('file:///desktop');
 configure(sourceManager);
 const savedProfile = {
-    ...sourceManager.activeProfile,
+    ...getRegisteredProfile(sourceManager),
     placements: {iconA: {x: 20, y: 30}},
 };
 const delayedRead = deferred();
@@ -65,22 +70,22 @@ manager.setNamespace('file:///desktop');
 const ready = manager._loadProfilesPromise;
 configure(manager);
 configure(manager, 1280);
-const activeKeyDuringRead = (manager.activeProfile?.key ?? null);
+const activeKeyDuringRead = (getRegisteredProfile(manager)?.key ?? null);
 assert(writes.length === 0, 'Write started before loading completed');
 delayedRead.resolve({version: 1, profiles: [savedProfile]});
 await ready;
-assert((manager.activeProfile?.key ?? null) === activeKeyDuringRead,
+assert((getRegisteredProfile(manager)?.key ?? null) === activeKeyDuringRead,
     'Loading changed active configuration');
 assert(manager._profiles.size === 2, 'Startup configurations lost in merge');
 assert(manager._profiles.get(savedProfile.key).placements.iconA.x === 20,
     'Startup snapshot overwrote saved positions');
 configure(manager);
-assert(manager.activeProfile === manager._profiles.get(savedProfile.key),
+assert(getRegisteredProfile(manager) === manager._profiles.get(savedProfile.key),
     'Returning configuration did not select the loaded profile');
-assert(manager.activeProfile.placements.iconA.x === 20,
+assert(getRegisteredProfile(manager).placements.iconA.x === 20,
     'Active profile did not expose saved positions');
 configure(manager, 1280);
-const flushing = manager.savePendingProfiles();
+const flushing = manager._savePendingProfiles();
 await Promise.resolve();
 await Promise.resolve();
 assert(writes.length === 1, 'Flush did not start a write');
@@ -120,13 +125,13 @@ await failedManager._loadProfilesPromise;
 let writeFailed = false;
 
 try {
-    await failedManager.savePendingProfiles();
+    await failedManager._savePendingProfiles();
 } catch (error) {
     writeFailed = error.message === 'Disk full';
 }
 
 assert(writeFailed, 'Write failure was hidden');
-await failedManager.savePendingProfiles();
+await failedManager._savePendingProfiles();
 assert(failingWrites === 2, 'Dirty state was lost after write failure');
 
 for (const invalidState of [
@@ -141,17 +146,17 @@ for (const invalidState of [
     await freshManager.waitForProfiles();
     freshManager.setNamespace('file:///desktop');
     configure(freshManager);
-    await freshManager.savePendingProfiles();
+    await freshManager._savePendingProfiles();
     assert(writesAfterBadRead === 1,
         'Failed read prevented fresh writes');
 }
 
 // Positions survive restart, including absent items and pinned coordinates.
 const layoutSnapshot = {
-    key: sourceManager.activeProfile.key,
+    key: getRegisteredProfile(sourceManager).key,
     namespace: 'file:///desktop',
     monitors: {m0: {
-        ...sourceManager._copyLayoutMonitor(sourceManager.activeProfile
+        ...sourceManager._copyLayoutMonitor(getRegisteredProfile(sourceManager)
             .monitors[0]), usableWidth: 1920, usableHeight: 1040,
     }},
     placements: {
@@ -166,7 +171,7 @@ let savedLayoutState;
 sourceManager._desktopUtilities.writeJsonFile = async (_file, state) => {
     savedLayoutState = JSON.parse(JSON.stringify(state));
 };
-await sourceManager.savePendingProfiles();
+await sourceManager._savePendingProfiles();
 const positionRead = deferred();
 const positionManager = new LayoutManager(desktopUtilities({
     read: () => positionRead.promise,
@@ -251,7 +256,7 @@ try {
         writeJsonFile: (file, state) => utilities.writeJsonFile(file, state),
     });
     // Flush immediately while constructor-started loading is still pending.
-    await constructorLoadedManager.savePendingProfiles();
+    await constructorLoadedManager._savePendingProfiles();
     assert(constructorLoadedManager._profiles.size === 4,
         'Constructor did not initialize storage with shared app utilities');
     await utilities.replaceFileContentsAsync(stateFile, '{invalid', null);
@@ -311,7 +316,7 @@ terminateProgram.call({
             shutdownOrder.push('layout');
             LayoutManager.prototype.stopLayoutManager.call(this);
         },
-        savePendingProfiles() {
+        _savePendingProfiles() {
             saveRequested = true;
             return pendingShutdownSave.promise;
         },
@@ -349,7 +354,7 @@ positionManager.reconcileLayout({...layoutSnapshot, placements: {
     ...layoutSnapshot.placements,
     icons: {known: {monitor: 'm0', x: 50, y: 60}},
 }}, ['known']);
-const savingPositions = positionManager.savePendingProfiles();
+const savingPositions = positionManager._savePendingProfiles();
 await Promise.resolve();
 await Promise.resolve();
 positionManager.reconcileLayout({...layoutSnapshot, placements: {

@@ -32,14 +32,21 @@
 import {Gio, GLib} from '../dependencies/gi.js';
 
 export class LayoutManager {
+    // Construction and owned state
+
     constructor(desktopUtilities) {
+        // Profile identity and remembered arrangements.
         this._currentMonitorConfiguration = null;
         this._namespace = null;
         this._profiles = new Map();
         // Remembered arrangements are separate from live monitor enumeration.
         this._rememberedLayouts = new Map();
+
+        // Live geometry and occupancy shared with DesktopGrid.
         this._gridGeometries = new Map();
         this._gridOccupancy = new Map();
+
+        // Persistence resources, pending writes and startup readiness.
         this._pendingSave = null;
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
@@ -48,13 +55,8 @@ export class LayoutManager {
 
     }
 
-    async waitForProfiles() {
-        await this._loadProfilesPromise;
-    }
-
-    // Profile configuration
-    // Build the current monitor snapshot and deterministic profile key.
-    // Refreshing this snapshot must not replace a remembered profile's data.
+    // Profile configuration and identity
+    // Track the live monitor configuration and construct deterministic keys.
 
     setNamespace(desktopNamespace) {
         this._namespace = desktopNamespace;
@@ -141,8 +143,57 @@ export class LayoutManager {
         this._registerCurrentProfile();
     }
 
-    // Layout capture
-    // Observe effective positions without changing authoritative profiles.
+    _registerCurrentProfile() {
+        const profileKey = this._currentMonitorConfiguration.key;
+
+        // Seed unseen configurations only. Returning to a known key retains
+        // its remembered data, including placements loaded from disk.
+        // Live order and indices continue to update in the current snapshot.
+        // Saved monitor indices are historical, not rendering destinations.
+        if (!this._profiles.has(profileKey)) {
+            this._profiles.set(profileKey, this._currentMonitorConfiguration);
+            this._queueSave();
+        }
+
+    }
+
+    _createProfileKey(desktopNamespace, logicalMonitors) {
+        // Canonical JSON encoding preserves field boundaries. Sort encoded
+        // physical tuples within each group, then encoded logical groups.
+        // Thus member order and GNOME enumeration cannot affect the key;
+        // group boundaries still distinguish mirrored and extended displays.
+        // Sorting costs O(m log m + sum(k log k)), excluding string lengths,
+        // for m logical monitors with k physical members in each group.
+        // Missing specifications can collide; connector changes change keys.
+        // No speculative identity recovery or persistent slot is introduced.
+        const canonicalLogicalMonitors = logicalMonitors.map(
+            logicalMonitor => {
+                const canonicalPhysicalSpecifications =
+                    logicalMonitor.members.map(physicalSpecification =>
+                        JSON.stringify([
+                            physicalSpecification.connector,
+                            physicalSpecification.vendor,
+                            physicalSpecification.product,
+                            physicalSpecification.serial,
+                        ])).sort();
+
+                return JSON.stringify({
+                    width: logicalMonitor.width,
+                    height: logicalMonitor.height,
+                    members: canonicalPhysicalSpecifications,
+                });
+            }
+        ).sort();
+
+        return JSON.stringify({
+            namespace: desktopNamespace,
+            monitors: canonicalLogicalMonitors,
+        });
+    }
+
+    // Layout capture and memory
+    // Capture settled arrangements and retain accepted positions independently
+    // of temporary display adaptations.
 
     /*
      * Return an observation, not an authoritative profile or a disk save.
@@ -260,33 +311,6 @@ export class LayoutManager {
         };
     }
 
-    // Layout memory
-    // Persist settled placements without accepting temporary adaptations.
-
-    rememberLayout(snapshot) {
-
-        if (!snapshot ||
-            snapshot.key !== this._currentMonitorConfiguration?.key ||
-            snapshot.namespace !== this._namespace)
-            throw new Error('Layout does not match the current configuration');
-
-        // Repeated capture must not replace an established arrangement with
-        // temporary adaptations. Intentional edits will have their own path.
-        if (this._rememberedLayouts.has(snapshot.key))
-            return;
-
-        const rememberedLayout = JSON.parse(JSON.stringify(snapshot));
-
-        for (const placements of Object.values(rememberedLayout.placements)) {
-            for (const placement of Object.values(placements))
-                placement.authority = 'baseline';
-        }
-
-        this._rememberedLayouts.set(snapshot.key,
-            this._freezeSavedValue(rememberedLayout));
-        this._queueSave();
-    }
-
     // A settled observation adds baselines for new items. Only explicitly
     // named edits replace known positions; absence never deletes memory.
     // Effective adaptations of known items are deliberately ignored.
@@ -302,7 +326,7 @@ export class LayoutManager {
             snapshot.namespace !== this._namespace)
             throw new Error('Layout belongs to another configuration');
 
-        this.rememberLayout(snapshot);
+        this._rememberLayout(snapshot);
         const rememberedLayout = this.rememberedLayout;
         const changes = [];
 
@@ -370,1200 +394,64 @@ export class LayoutManager {
         this._queueSave();
     }
 
-    // Exact restoration planning
-    // Resolve remembered monitors without moving actors or adapting positions.
+    _rememberLayout(snapshot) {
 
-    createRestorePlan(desktops) {
-        const rememberedLayout = this.rememberedLayout;
+        if (!snapshot ||
+            snapshot.key !== this._currentMonitorConfiguration?.key ||
+            snapshot.namespace !== this._namespace)
+            throw new Error('Layout does not match the current configuration');
 
-        if (!rememberedLayout)
-            return null;
-
-        const monitorDestinations = new Map();
-        const unresolvedMonitors = [];
-
-        for (const [reference, savedMonitor] of
-            Object.entries(rememberedLayout.monitors)) {
-            const savedMonitorKey = this._createProfileKey('', [savedMonitor]);
-
-            const matches = this._currentMonitorConfiguration.monitors.filter(
-                monitor => this._createProfileKey('', [monitor]) ===
-                    savedMonitorKey
-            );
-
-            const desktop = matches.length === 1
-                ? desktops.find(surface =>
-                    surface.monitorIndex === matches[0].monitorIndex)
-                : null;
-
-            // Changed margins need a separate adaptation policy. Do not claim
-            // exact restoration when the original usable area is unavailable.
-            if (!desktop ||
-                desktop.normalizedWidth !== savedMonitor.usableWidth ||
-                desktop.normalizedHeight !== savedMonitor.usableHeight) {
-                unresolvedMonitors.push(reference);
-                continue;
-            }
-
-            monitorDestinations.set(reference, desktop.monitorIndex);
-        }
-
-        const icons = {};
-        const widgets = {};
-
-        for (const [kind, destination] of Object.entries({icons, widgets})) {
-            for (const [identity, placement] of
-                Object.entries(rememberedLayout.placements[kind])) {
-                const monitorIndex =
-                    monitorDestinations.get(placement.monitor);
-
-                if (monitorIndex === undefined)
-                    continue;
-
-                const frame = {monitorIndex, x: placement.x, y: placement.y};
-
-                if (kind === 'widgets') {
-                    frame.width = placement.width;
-                    frame.height = placement.height;
-                }
-
-                destination[identity] = frame;
-            }
-        }
-
-        // Only the plan uses live indices. Remembered positions stay intact.
-        return {icons, widgets, unresolvedMonitors};
-    }
-
-    applyRememberedIconPositions(fileList, desktops, savedStackPositions) {
-        const plan = this.createRestorePlan(desktops);
-
-        if (!plan)
+        // Repeated capture must not replace an established arrangement with
+        // temporary adaptations. Intentional edits will have their own path.
+        if (this._rememberedLayouts.has(snapshot.key))
             return;
 
-        for (const fileItem of fileList) {
-            const position = plan.icons[fileItem.uri];
+        const rememberedLayout = JSON.parse(JSON.stringify(snapshot));
 
-            // An explicit incoming destination takes priority over memory.
-            // Unknown items and unresolved surfaces keep the existing path.
-            if (!position || fileItem.dropCoordinates != null)
-                continue;
-
-            const desktop = desktops.find(surface =>
-                surface.monitorIndex === position.monitorIndex);
-
-            const [globalX, globalY] = desktop.coordinatesLocalToGlobal(
-                position.x, position.y
-            );
-
-            const [normalizedX, normalizedY] = desktop.getNormalizedCoordinates(
-                position.x, position.y
-            );
-
-            fileItem.savedCoordinates = [
-                globalX, globalY, normalizedX, normalizedY,
-                position.monitorIndex,
-            ];
-
-            const stackPosition = savedStackPositions?.find(savedPosition =>
-                savedPosition.fileName === fileItem.fileName);
-
-            if (stackPosition) {
-                stackPosition.savedCoordinates = fileItem.savedCoordinates;
-                stackPosition._normalCoordinates = fileItem._normalCoordinates;
-                stackPosition._monitorIndex = position.monitorIndex;
-            }
-
+        for (const placements of Object.values(rememberedLayout.placements)) {
+            for (const placement of Object.values(placements))
+                placement.authority = 'baseline';
         }
+
+        this._rememberedLayouts.set(snapshot.key,
+            this._freezeSavedValue(rememberedLayout));
+        this._queueSave();
     }
 
-    calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
-        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
-        const [column, row] = this.getCellAtPosition(gridIndex, x, y);
-
-        // Exact restoration neither snaps nor clamps remembered coordinates.
+    _copyLayoutMonitor(monitor) {
         return {
-            localX: x,
-            localY: y,
-            width: cellWidth - 2 * spacing,
-            height: cellHeight - 2 * spacing,
-            spacing,
-            column,
-            row,
+            width: monitor.width,
+            height: monitor.height,
+            members: monitor.members.map(member => ({...member})),
         };
     }
 
-    // Runtime grid geometry
-    // Register live grids and convert between local positions and cells.
+    _freezeSavedValue(value) {
 
-    updateGridGeometry(gridIndex, surfaceMeasurements) {
-        // Runtime surface indices identify live grids, never saved profiles.
-        const gridGeometry = Object.freeze(
-            this.calculateGridDimensions(surfaceMeasurements)
-        );
+        if (value && typeof value === 'object') {
+            Object.values(value).forEach(child =>
+                this._freezeSavedValue(child));
 
-        this._gridGeometries.set(gridIndex, gridGeometry);
-    }
-
-    getGridGeometry(gridIndex) {
-        return this._gridGeometries.get(gridIndex);
-    }
-
-    removeGridGeometry(gridIndex) {
-        this._gridGeometries.delete(gridIndex);
-        this._gridOccupancy.delete(gridIndex);
-    }
-
-    calculateGridDimensions({
-        width, height, scaleDivisor,
-        marginTop, marginBottom, marginLeft, marginRight,
-        desiredCellWidth, desiredCellHeight, spacing,
-    }) {
-        // Inputs are the usable extents and margins before DesktopGrid's
-        // scaling step. Preserve each floor operation and its original order.
-        const scaledWidth = Math.floor(width / scaleDivisor);
-        const scaledHeight = Math.floor(height / scaleDivisor);
-        const scaledMarginTop = Math.floor(marginTop / scaleDivisor);
-        const scaledMarginBottom = Math.floor(marginBottom / scaleDivisor);
-        const scaledMarginLeft = Math.floor(marginLeft / scaleDivisor);
-        const scaledMarginRight = Math.floor(marginRight / scaleDivisor);
-
-        // Preserve the existing floor-based grid calculation, including its
-        // zero-capacity behavior. This extraction adds no minimum cell count.
-        const columnCount =
-            Math.floor(scaledWidth / (desiredCellWidth + 4 * spacing));
-
-        const rowCount =
-            Math.floor(scaledHeight / (desiredCellHeight + 4 * spacing));
-
-        return {
-            width: scaledWidth,
-            height: scaledHeight,
-            marginTop: scaledMarginTop,
-            marginBottom: scaledMarginBottom,
-            marginLeft: scaledMarginLeft,
-            marginRight: scaledMarginRight,
-            columnCount,
-            rowCount,
-            cellWidth: Math.floor(scaledWidth / columnCount),
-            cellHeight: Math.floor(scaledHeight / rowCount),
-        };
-    }
-
-    getCellAtPosition(gridIndex, localX, localY) {
-        const {columnCount, rowCount, cellWidth, cellHeight} =
-            this.getGridGeometry(gridIndex);
-
-        const requestedColumn = Math.floor(localX / cellWidth);
-        const requestedRow = Math.floor(localY / cellHeight);
-
-        // Same clamp order as DesktopIconsUtil.clamp, even for empty grids.
-        const column = Math.max(Math.min(requestedColumn, columnCount - 1), 0);
-        const row = Math.max(Math.min(requestedRow, rowCount - 1), 0);
-
-        return [column, row];
-    }
-
-    getCellLocalPosition(gridIndex, column, row) {
-        const {width, height, columnCount, rowCount} =
-            this.getGridGeometry(gridIndex);
-
-        // Use the full extent instead of rounded cell size, preserving the
-        // existing distribution of remainder pixels. All arithmetic is O(1).
-        const localX = Math.floor(width * column / columnCount);
-        const localY = Math.floor(height * row / rowCount);
-
-        return [localX, localY];
-    }
-
-    getItemOverlapCorner(gridIndex, globalX, globalY) {
-        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
-
-        // Preserve the original two-pixel inset before widget conversion.
-        return [globalX + cellWidth - 2, globalY + cellHeight - 2];
-    }
-
-    // Grid occupancy
-    // Track which icons occupy each cell on each live grid.
-
-    resetGridOccupancy(gridIndex) {
-        const {columnCount, rowCount} = this.getGridGeometry(gridIndex);
-        const occupiedCells = new Map();
-
-        for (let row = 0; row < rowCount; row++) {
-
-            for (let column = 0; column < columnCount; column++)
-                occupiedCells.set(row * columnCount + column, new Set());
-
+            Object.freeze(value);
         }
 
-        this._gridOccupancy.set(gridIndex, occupiedCells);
+        return value;
     }
 
-    isCellEmpty(gridIndex, column, row) {
-        return this._getCellItems(gridIndex, column, row).size === 0;
+    // Profile persistence and lifecycle
+    // Load and validate layout files, expose readiness, and queue asynchronous
+    // writes. Storage does not decide item placement.
+
+    async waitForProfiles() {
+        await this._loadProfilesPromise;
     }
 
-    getItemAtCell(gridIndex, column, row) {
-        const cellItems = this._getCellItems(gridIndex, column, row);
-
-        for (const item of cellItems)
-            return item;
-
-        return null;
+    stopLayoutManager() {
+        this._savePendingProfiles().catch(error => console.error(error,
+            'Failed to save layout profiles during shutdown'));
     }
 
-    hasAvailableCell(gridIndex) {
-
-        for (const cellItems of this._gridOccupancy.get(gridIndex).values()) {
-
-            if (!cellItems.size)
-                return true;
-
-        }
-
-        return false;
-    }
-
-    occupyCell(gridIndex, column, row, item) {
-        this._getCellItems(gridIndex, column, row).add(item);
-    }
-
-    occupyOverlappingCells(gridIndex, item, column, row,
-        bottomRightColumn, bottomRightRow) {
-        // Extend the already occupied origin cell using the original corner
-        // bookkeeping. Preserve gaps and the original insertion order.
-        if (bottomRightColumn !== column && bottomRightRow !== row) {
-            this.occupyCell(gridIndex, bottomRightColumn,
-                bottomRightRow, item);
-            this.occupyCell(gridIndex, column, bottomRightRow, item);
-            this.occupyCell(gridIndex, bottomRightColumn, row, item);
-
-            return;
-        }
-
-        if (bottomRightColumn === column && bottomRightRow !== row) {
-            this.occupyCell(gridIndex, column, bottomRightRow, item);
-
-            return;
-        }
-
-        if (bottomRightColumn !== column && bottomRightRow === row)
-            this.occupyCell(gridIndex, bottomRightColumn, row, item);
-
-    }
-
-    removeItemFromGrid(gridIndex, item) {
-        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
-            cellItems.delete(item));
-    }
-
-    // Icon positioning
-    // Choose cells and calculate snapped or free positions and bounds.
-    // Corner preferences and volume direction affect cell traversal.
-
-    snapDragPosition(gridIndex, localX, localY) {
-        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
-
-        // Drag previews use rounded cell sizes without clamping. Placement
-        // uses its existing bounds checks separately.
-        return [
-            cellWidth * Math.floor(localX / cellWidth),
-            cellHeight * Math.floor(localY / cellHeight),
-        ];
-    }
-
-    findAvailableCell(gridIndex, fileItem, localX, localY, {
-        startCorner, reverseHorizontal,
-    }) {
-        // The current algorithm scans from the configured corner only for
-        // unpositioned items. Remembered positions and drops seek nearby cells.
-        const searchFromCorner = fileItem.savedCoordinates === null &&
-            fileItem.dropCoordinates === null;
-
-        const {columnCount, rowCount, cellWidth, cellHeight} =
-            this.getGridGeometry(gridIndex);
-
-        const reverseColumns = reverseHorizontal
-            ? !startCorner[0] : startCorner[0];
-
-        const reverseRows = startCorner[1];
-        const [requestedColumn, requestedRow] =
-            this.getCellAtPosition(gridIndex, localX, localY);
-
-        if (this.isCellEmpty(gridIndex, requestedColumn, requestedRow) &&
-            !searchFromCorner)
-            return [requestedColumn, requestedRow];
-
-        let closestColumn = null;
-        let closestRow = null;
-        let minimumDistance = Infinity;
-        let foundAvailableCell = false;
-
-        // Preserve column-first traversal. Corner search takes the first empty
-        // cell; otherwise minimize distance to rounded cell origins.
-        // Strict improvement preserves corner-based ties. O(columns * rows)
-        // time and O(1) space; occupancy is queried, not changed here.
-        for (let columnOffset = 0; columnOffset < columnCount;
-            columnOffset++) {
-            const column = reverseColumns
-                ? columnCount - columnOffset - 1 : columnOffset;
-
-            for (let rowOffset = 0; rowOffset < rowCount; rowOffset++) {
-                const row = reverseRows
-                    ? rowCount - rowOffset - 1 : rowOffset;
-
-                if (!this.isCellEmpty(gridIndex, column, row))
-                    continue;
-
-                const proposedX = column * cellWidth;
-                const proposedY = row * cellHeight;
-
-                if (searchFromCorner)
-                    return [column, row];
-
-                const distance = Math.pow(proposedX - localX, 2) +
-                    Math.pow(proposedY - localY, 2);
-
-                if (distance < minimumDistance) {
-                    foundAvailableCell = true;
-                    minimumDistance = distance;
-                    closestColumn = column;
-                    closestRow = row;
-                }
-
-            }
-
-        }
-
-        if (!foundAvailableCell)
-            throw new Error('No available space on the monitor');
-
-        return [closestColumn, closestRow];
-    }
-
-    calculateItemPlacement(gridIndex, {
-        localX, localY, column, row, savedCoordinates,
-        freePositionIcons, keepArranged, keepStacked, spacing,
-    }) {
-        const {width, height, cellWidth, cellHeight, columnCount, rowCount} =
-            this.getGridGeometry(gridIndex);
-
-        const snappedToGrid = savedCoordinates == null ||
-            (savedCoordinates[0] === 0 && savedCoordinates[1] === 0) ||
-            !freePositionIcons || keepArranged || keepStacked;
-
-        let positionAdjusted = false;
-
-        if (snappedToGrid) {
-            [localX, localY] =
-                this.getCellLocalPosition(gridIndex, column, row);
-            localX += spacing;
-            localY += spacing;
-        } else {
-            // Preserve the original pre-clamp cell for occupancy bookkeeping.
-            // Clamp axes in the original order; do not add collision handling.
-            [column, row] = this.getCellAtPosition(gridIndex, localX, localY);
-
-            if (column === columnCount - 1 && localX + cellWidth > width) {
-                localX = width - cellWidth;
-                positionAdjusted = true;
-            }
-
-            if (row === rowCount - 1 && localY + cellHeight > height) {
-                localY = height - cellHeight;
-                positionAdjusted = true;
-            }
-
-            if (localX < 0) {
-                localX = 0;
-                positionAdjusted = true;
-            }
-
-            if (localY < 0) {
-                localY = 0;
-                positionAdjusted = true;
-            }
-
-        }
-
-        // O(1) arithmetic; cell extents include the same spacing as before.
-        return {
-            localX,
-            localY,
-            width: cellWidth - 2 * spacing,
-            height: cellHeight - 2 * spacing,
-            spacing,
-            column,
-            row,
-            snappedToGrid,
-            positionAdjusted,
-        };
-    }
-
-    // Monitor selection and layout transformation
-    // Select destination desktops and transform existing icon coordinates.
-
-    getPreferredDesktop(desktops, primaryMonitorIndex,
-        showOnSecondaryMonitor) {
-
-        if (!desktops.length)
-            return null;
-
-        if (desktops.length === 1)
-            return desktops[0];
-
-        if (!showOnSecondaryMonitor && primaryMonitorIndex !== null)
-            return desktops.filter(desktop =>
-                desktop.monitorIndex === primaryMonitorIndex)[0];
-
-        // Preserve the existing array-index-based secondary policy. Array
-        // position and monitorIndex are deliberately not interchanged here.
-        const secondaryDesktops = desktops.filter((_desktop, arrayIndex) =>
-            arrayIndex !== primaryMonitorIndex);
-
-        if (desktops.length > 1) {
-
-            if (secondaryDesktops.length === 1)
-                return secondaryDesktops[0];
-
-            if (secondaryDesktops.length <= primaryMonitorIndex)
-                return secondaryDesktops[0];
-
-            return secondaryDesktops[secondaryDesktops.length - 1];
-        }
-
-        return desktops[0];
-    }
-
-    getClosestDesktop(desktops, itemPositionX) {
-        let closestDesktop = null;
-        let closestDistance = 100000000000;
-
-        // Preserve the original distance cap, strict tie-breaking and surface
-        // distance function; do not replace it with a new spatial heuristic.
-        for (const desktop of desktops) {
-
-            if (!desktop.isAvailable())
-                continue;
-
-            const distance = desktop.getDistance(itemPositionX);
-
-            if (distance < closestDistance) {
-                closestDesktop = desktop;
-                closestDistance = distance;
-            }
-
-        }
-
-        return closestDesktop;
-    }
-
-    recomputeGridPositions(fileList, desktops) {
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates === null)
-                return;
-
-            if (fileItem._monitorIndex == null)
-                return;
-
-            const column = fileItem.column;
-            const row = fileItem.row;
-
-            if (column == null || row == null)
-                return;
-
-            const index = fileItem._monitorIndex;
-            const [desktop] = desktops.filter(d => {
-                return d.monitorIndex === index;
-            });
-
-            if (!desktop)
-                return;
-
-            const [newGlobalX, newGlobalY] =
-                desktop.recomputeGridPosition(column, row);
-
-            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
-        });
-    }
-
-    recomputeWindowPositions(fileList, {
-        desktops, preferredDesktop,
-    }) {
-        if (!desktops.length)
-            return;
-
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates == null)
-                return;
-            if (fileItem._normalCoordinates == null) {
-                fileItem.savedCoordinates = null;
-                return;
-            }
-            if (fileItem._monitorIndex == null)
-                return;
-
-            // Existing icons belong to their established monitor. Secondary
-            // preference and primary designation do not relocate them.
-            let desktop = desktops.find(surface =>
-                surface.monitorIndex === fileItem._monitorIndex);
-
-            // reassingn to new monitor, prior monitor not available
-            if (!desktop)
-                desktop = preferredDesktop;
-
-            // if any error, leave unmapped to new monitor, placement algorithm
-            //  will find placement from the old global position
-            if (!desktop)
-                return;
-
-            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
-
-            // recompute coordinates for the new monitor
-            const x = fileItem._normalCoordinates[0];
-            const y = fileItem._normalCoordinates[1];
-            const [newlocalX, newlocalY] =
-                desktop.setNormalizedCoordinates(x, y);
-            const [newGlobalX, newGlobalY] =
-                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
-            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
-        });
-    }
-
-    // Desktop placement and reassignment
-    // Place saved, dropped and new icons in sequence; preserve special files.
-
-    placeFilesOnDesktop(fileList, placementContext) {
-        const {desktops, preferredDesktop} =
-            placementContext;
-
-        if (!preferredDesktop)
-            return;
-        let outOfDesktops = [];
-        let notAssignedYet = [];
-        let droppedFiles = [];
-
-        // First, add those icons that have saved coordinates
-        // and fit in the current desktops
-        for (let fileItem of fileList) {
-            if (fileItem.savedCoordinates === null) {
-                if (fileItem.dropCoordinates !== null)
-                    droppedFiles.push(fileItem);
-                else
-                    notAssignedYet.push(fileItem);
-                continue;
-            }
-
-            if (fileItem.dropCoordinates !== null)
-                fileItem.dropCoordinates = null;
-
-            let [itemX, itemY] = fileItem.savedCoordinates;
-            let addedToDesktop = false;
-
-            for (let desktop of desktops) {
-                if (desktop
-                    .coordinatesBelongToThisGridWindow(itemX, itemY) &&
-                    desktop.isAvailable()) {
-                    addedToDesktop = true;
-                    desktop
-                    .addFileItemCloseTo(fileItem, itemX, itemY);
-                    break;
-                }
-            }
-
-            if (!addedToDesktop)
-                outOfDesktops.push(fileItem);
-        }
-
-        // Now, assign icons that have landed in changed margins, belong to
-        // monitor and the window, however no longer fit on the grid as
-        // they overlap margins.
-
-        if (outOfDesktops.length) {
-            this._placeFilesOnFallbackDesktop(
-                outOfDesktops,
-                preferredDesktop,
-                placementContext
-            );
-        }
-
-        outOfDesktops = [];
-
-        // Now assign those icons that have dropped coordinates
-        for (let fileItem of droppedFiles) {
-            let [x, y] = fileItem.dropCoordinates;
-            let addedToDesktop = false;
-
-            for (let desktop of desktops) {
-                if (desktop.coordinatesBelongToThisGrid(x, y) &&
-                    desktop.isAvailable()) {
-                    desktop.addFileItemCloseTo(fileItem, x, y);
-                    fileItem.dropCoordinates = null;
-                    addedToDesktop = true;
-                    break;
-                }
-            }
-
-            if (!addedToDesktop)
-                outOfDesktops.push(fileItem);
-        }
-
-        // Now, try again assign those icons that had dropped coordinates and
-        // did not fit on dropped desktop, to the preferred or closest desktop
-        if (outOfDesktops.length) {
-            this._placeFilesOnFallbackDesktop(
-                outOfDesktops,
-                preferredDesktop,
-                placementContext
-            );
-            outOfDesktops = [];
-        }
-
-        // Finally, assign coordinates of preferred desktop to those new icons
-        // that still don't have coordinates and place on preferred desktop or
-        // the next closest one
-        for (let fileItem of notAssignedYet) {
-            let x = preferredDesktop.gridGlobalRectangle.x;
-            let y = preferredDesktop.gridGlobalRectangle.y;
-
-            // try first in the designated desktop
-            let assigned = false;
-            if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
-                preferredDesktop.isAvailable()) {
-                preferredDesktop.addFileItemCloseTo(fileItem, x, y);
-                assigned = true;
-            }
-
-            if (!assigned)
-                outOfDesktops.push(fileItem);
-        }
-
-        // if there was no space in the preferred desktop, place on the
-        // desktop closest to preferred
-        if (outOfDesktops.length) {
-            this._placeFilesOnFallbackDesktop(
-                outOfDesktops,
-                preferredDesktop,
-                placementContext
-            );
-        }
-    }
-
-    prepareFilesForReassignment(fileList, sortSpecialFolders) {
-        const specialFiles = [];
-        const otherFiles = [];
-
-        for (const fileItem of fileList) {
-
-            if (!sortSpecialFolders && fileItem._isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-
-            fileItem.temporarySavedPosition = null;
-            fileItem.dropCoordinates = null;
-            otherFiles.push(fileItem);
-        }
-
-        // Preserve the live list when all files are reassigned. Otherwise,
-        // special files keep their coordinates and precede ordinary files.
-        return sortSpecialFolders
-            ? fileList : [...specialFiles, ...otherFiles];
-    }
-
-    // Arrangement and sorting
-    // Order files by kind, name, size, modification time or position.
-
-    groupAndSortFilesByKind(fileList) {
-        const specialFiles = [];
-        const directoryFiles = [];
-        const desktopLauncherFiles = [];
-        const otherFiles = [];
-
-        for (const fileItem of fileList) {
-
-            if (fileItem._isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-
-            if (fileItem._isDirectory) {
-                directoryFiles.push(fileItem);
-                continue;
-            }
-
-            if (fileItem._isValidDesktopFile) {
-                desktopLauncherFiles.push(fileItem);
-                continue;
-            }
-
-            otherFiles.push(fileItem);
-        }
-
-        this.sortFilesByName(specialFiles);
-        this.sortFilesByName(directoryFiles);
-        this.sortFilesByName(desktopLauncherFiles);
-        this.sortFilesByKindThenName(otherFiles);
-
-        return [
-            ...specialFiles,
-            ...desktopLauncherFiles,
-            ...directoryFiles,
-            ...otherFiles,
-        ];
-    }
-
-    sortFilesByName(fileList) {
-        /**
-         * @param {string} firstFile fileItem filename for A
-         * @param {string} secondFile fileItem filename for B
-         */
-        function byName(firstFile, secondFile) {
-            // sort by label name instead of the the fileName or displayName so
-            // that the "Home" folder is sorted in the correct order
-            // alphabetical sort taking into account accent characters &
-            // locale, natural language sort for numbers.
-            // other options for locale are best fit, or by specifying directly
-            // in function below for translators
-            return firstFile.labelText
-                .localeCompare(
-                    secondFile.labelText,
-                    {
-                        sensitivity: 'accent',
-                        numeric: 'true',
-                        localeMatcher: 'lookup',
-                    }
-                );
-        }
-        fileList.sort(byName);
-    }
-
-    sortFilesByKindThenName(fileList) {
-        /**
-         * Sort by Kind, then by name
-         *
-         * @param {string} firstFile fileItem
-         * @param {string} secondFile fileItem
-         */
-        function byKindByName(firstFile, secondFile) {
-            return (
-                firstFile.attributeContentType
-                    .localeCompare(secondFile.attributeContentType) ||
-                firstFile.labelText
-                    .localeCompare(
-                        secondFile.labelText,
-                        {
-                            sensitivity: 'accent',
-                            numeric: 'true',
-                            localeMatcher: 'lookup',
-                        }
-                    )
-            );
-        }
-        fileList.sort(byKindByName);
-    }
-
-    sortFilesByOriginalPosition(fileList, startCorner) {
-        const cornerInversion = startCorner;
-
-        if (!cornerInversion[0] && !cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.X < secondFile.X)
-                    return -1;
-
-                if (firstFile.X > secondFile.X)
-                    return 1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return -1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return 1;
-
-                return 0;
-            });
-        }
-
-        if (cornerInversion[0] && cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.X < secondFile.X)
-                    return 1;
-
-                if (firstFile.X > secondFile.X)
-                    return -1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return 1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return -1;
-
-                return 0;
-            });
-        }
-
-        if (cornerInversion[0] && !cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.X < secondFile.X)
-                    return 1;
-
-                if (firstFile.X > secondFile.X)
-                    return -1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return -1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return 1;
-
-                return 0;
-            });
-        }
-
-        if (!cornerInversion[0] && cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.X < secondFile.X)
-                    return -1;
-
-                if (firstFile.X > secondFile.X)
-                    return 1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return 1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return -1;
-
-                return 0;
-            });
-        }
-    }
-
-    sortFilesByCurrentPosition(fileList, startCorner) {
-        const cornerInversion = startCorner;
-
-        if (!cornerInversion[0] && !cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.x < secondFile.x)
-                    return -1;
-
-                if (firstFile.x > secondFile.x)
-                    return 1;
-
-                if (firstFile.y < secondFile.y)
-                    return -1;
-
-                if (firstFile.y > secondFile.y)
-                    return 1;
-
-                return 0;
-            });
-        }
-
-        if (cornerInversion[0] && cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.x < secondFile.x)
-                    return 1;
-
-                if (firstFile.x > secondFile.x)
-                    return -1;
-
-                if (firstFile.y < secondFile.y)
-                    return 1;
-
-                if (firstFile.y > secondFile.y)
-                    return -1;
-
-                return 0;
-            });
-        }
-
-        if (cornerInversion[0] && !cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.x < secondFile.x)
-                    return 1;
-
-                if (firstFile.x > secondFile.x)
-                    return -1;
-
-                if (firstFile.y < secondFile.y)
-                    return -1;
-
-                if (firstFile.y > secondFile.y)
-                    return 1;
-
-                return 0;
-            });
-        }
-
-        if (!cornerInversion[0] && cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-
-                if (firstFile.x < secondFile.x)
-                    return -1;
-
-                if (firstFile.x > secondFile.x)
-                    return 1;
-
-                if (firstFile.y < secondFile.y)
-                    return 1;
-
-                if (firstFile.y > secondFile.y)
-                    return -1;
-
-                return 0;
-            });
-        }
-    }
-
-    sortFilesByModifiedTime(fileList) {
-        fileList.sort((firstFile, secondFile) =>
-            firstFile._modifiedTime - secondFile._modifiedTime
-        );
-    }
-
-    sortFilesBySize(fileList) {
-        fileList.sort((firstFile, secondFile) =>
-            firstFile.fileSize - secondFile.fileSize
-        );
-    }
-
-    // Stacking
-    // Group and order stacks and capture or restore original coordinates.
-
-    groupFilesForStacking(fileList) {
-        const specialFiles = [];
-        const directoryFiles = [];
-        const validDesktopFiles = [];
-        const otherFiles = [];
-        const stackedFiles = [];
-
-        this.sortFilesByName(fileList);
-
-        for (const fileItem of fileList) {
-
-            if (fileItem.isSpecial) {
-                specialFiles.push(fileItem);
-                continue;
-            }
-
-            if (fileItem.isDirectory) {
-                directoryFiles.push(fileItem);
-                continue;
-            }
-
-            if (fileItem._isValidDesktopFile) {
-                validDesktopFiles.push(fileItem);
-                continue;
-            } else {
-                const contentType = fileItem.attributeContentType;
-                let hasRepresentative = false;
-
-                for (const representativeFile of otherFiles) {
-
-                    if (contentType ===
-                        representativeFile.attributeContentType) {
-                        stackedFiles.push(fileItem);
-                        hasRepresentative = true;
-                    }
-                }
-
-                if (!hasRepresentative) {
-                    fileItem.isStackTop = true;
-                    otherFiles.push(fileItem);
-                }
-
-                continue;
-            }
-        }
-
-        for (const representativeFile of otherFiles) {
-            let hasStackMembers = false;
-
-            for (const stackedFile of stackedFiles) {
-
-                if (stackedFile.attributeContentType ===
-                    representativeFile.attributeContentType) {
-                    hasStackMembers = true;
-                    break;
-                }
-            }
-
-            if (!hasStackMembers)
-                representativeFile.stackUnique = true;
-
-            continue;
-        }
-
-        return {
-            specialFiles, directoryFiles, validDesktopFiles,
-            otherFiles, stackedFiles,
-        };
-    }
-
-    orderStackedFiles(stackGroups, stackTopMarkerFolderList,
-        unstackList, sortOrder, sortOrders) {
-        const {
-            specialFiles, directoryFiles, validDesktopFiles, stackedFiles,
-        } = stackGroups;
-
-        function updateMarkerSortAttributes() {
-
-            for (const visibleFile of otherFiles) {
-
-                if (visibleFile.isStackMarker) {
-
-                    for (const stackMember of stackedFiles) {
-
-                        if (visibleFile.attributeContentType ===
-                            stackMember.attributeContentType) {
-                            visibleFile.size = stackMember.fileSize;
-                            visibleFile.time = stackMember.modifiedTime;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-
-        const otherFiles = [];
-        const orderedFiles = [];
-        this.sortFilesByName(specialFiles);
-        this.sortFilesByName(directoryFiles);
-        this.sortFilesByName(validDesktopFiles);
-        this.sortFilesByKindThenName(stackedFiles);
-        this.sortFilesByKindThenName(stackTopMarkerFolderList);
-        otherFiles.push(...specialFiles);
-        otherFiles.push(...validDesktopFiles);
-        otherFiles.push(...directoryFiles);
-        otherFiles.push(...stackTopMarkerFolderList);
-
-        switch (sortOrder) {
-        case sortOrders.NAME:
-            this.sortFilesByName(otherFiles);
-            break;
-        case sortOrders.DESCENDINGNAME:
-            this.sortFilesByName(otherFiles);
-            otherFiles.reverse();
-            this.sortFilesByName(stackedFiles);
-            stackedFiles.reverse();
-            break;
-        case sortOrders.MODIFIEDTIME:
-            this.sortFilesByModifiedTime(stackedFiles);
-            updateMarkerSortAttributes();
-            this.sortFilesByModifiedTime(otherFiles);
-            break;
-        case sortOrders.KIND:
-            break;
-        case sortOrders.SIZE:
-            this.sortFilesBySize(stackedFiles);
-            updateMarkerSortAttributes();
-            this.sortFilesBySize(otherFiles);
-            break;
-        default:
-            break;
-        }
-
-        for (const visibleFile of otherFiles) {
-            orderedFiles.push(visibleFile);
-            const contentType = visibleFile.attributeContentType;
-
-            for (const stackMember of stackedFiles) {
-
-                if (unstackList.includes(stackMember.attributeContentType) &&
-                    (stackMember.attributeContentType === contentType))
-                    orderedFiles.push(stackMember);
-            }
-        }
-
-        return orderedFiles;
-    }
-
-    extendStackCoordinates(fileList, savedStackCoordinates) {
-        const knownNames = new Set(savedStackCoordinates.map(position =>
-            position.fileName));
-
-        const newFiles = fileList.filter(fileItem =>
-            !knownNames.has(fileItem.fileName));
-
-        if (!newFiles.length)
-            return savedStackCoordinates;
-
-        // Preserve null positions before stacking assigns display positions.
-        return [
-            ...savedStackCoordinates,
-            ...this.captureStackCoordinates(newFiles),
-        ];
-    }
-
-    updateStackCoordinates(fileList, savedStackCoordinates) {
-        const movedPositions = this.captureStackCoordinates(fileList);
-
-        return savedStackCoordinates.map(originalPosition =>
-            movedPositions.find(position =>
-                position.fileName === originalPosition.fileName) ??
-            originalPosition);
-    }
-
-    captureStackCoordinates(fileList) {
-        const savedStackCoordinates = [];
-
-        // Keep coordinate references, as the original stack snapshot did.
-        for (const fileItem of fileList) {
-            const coordinates = {
-                fileName: fileItem.fileName,
-                savedCoordinates: fileItem.savedCoordinates,
-                _normalCoordinates: fileItem._normalCoordinates,
-                _monitorIndex: fileItem._monitorIndex,
-            };
-
-            if (fileItem.dropCoordinates != null)
-                coordinates.dropCoordinates = [...fileItem.dropCoordinates];
-
-            savedStackCoordinates.push(coordinates);
-        }
-
-        return savedStackCoordinates;
-    }
-
-    restoreStackCoordinates(fileList, savedStackCoordinates) {
-
-        if (!savedStackCoordinates || !savedStackCoordinates.length)
-            return;
-
-        // Preserve sequential filename matching, including repeated names.
-        for (const fileItem of fileList) {
-            for (const savedCoordinates of savedStackCoordinates) {
-
-                if (savedCoordinates.fileName === fileItem.fileName) {
-                    fileItem.savedCoordinates =
-                        savedCoordinates.savedCoordinates;
-                    fileItem._normalCoordinates =
-                        savedCoordinates._normalCoordinates;
-                    fileItem._monitorIndex = savedCoordinates._monitorIndex;
-
-                    if (savedCoordinates.dropCoordinates != null) {
-                        fileItem.dropCoordinates =
-                            [...savedCoordinates.dropCoordinates];
-                    }
-                }
-
-            }
-        }
-    }
-
-    // Profile saving and shutdown
-    // Expose asynchronous saving and best-effort shutdown saving.
-
-    async savePendingProfiles() {
+    async _savePendingProfiles() {
         await this._loadProfilesPromise;
 
         if (!this._savingProfiles) {
@@ -1574,117 +462,6 @@ export class LayoutManager {
 
         await this._savingProfiles;
     }
-
-    stopLayoutManager() {
-        this.savePendingProfiles().catch(error => console.error(error,
-            'Failed to save layout profiles during shutdown'));
-    }
-
-    // Private layout capture helpers
-    // Copy monitor descriptions without retaining runtime indices or aliases.
-
-    _copyLayoutMonitor(monitor) {
-        return {
-            width: monitor.width,
-            height: monitor.height,
-            members: monitor.members.map(member => ({...member})),
-        };
-    }
-
-    // Private placement and occupancy helpers
-    // Apply fallback placement and access the cells held by live grids.
-
-    _placeFilesOnFallbackDesktop(fileList, preferredDesktop,
-        {desktops}) {
-        for (let fileItem of fileList) {
-            let desktopX;
-            let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
-            let desktopY = preferredDesktop.gridGlobalRectangle.y;
-
-            if (fileItem.savedCoordinates) {
-                x = fileItem.savedCoordinates[0];
-            } else if (fileItem.dropCoordinates) {
-                x = fileItem.dropCoordinates[0];
-            }
-
-            // Find the closest desktop to given position, is null
-            // if not available
-            const newDesktop = this.getClosestDesktop(desktops, x);
-
-            if (newDesktop) {
-                desktopX = newDesktop.gridGlobalRectangle.x;
-                desktopY = newDesktop.gridGlobalRectangle.y;
-
-                newDesktop.addFileItemCloseTo(
-                    fileItem, desktopX, desktopY
-                );
-                fileItem.dropCoordinates = null;
-            } else {
-                console.log('Not enough space to add icons');
-                fileItem.iconCannotBeShown();
-            }
-        }
-    }
-
-    _getCellItems(gridIndex, column, row) {
-        const {columnCount} = this.getGridGeometry(gridIndex);
-        return this._gridOccupancy.get(gridIndex)
-            .get(row * columnCount + column);
-    }
-
-    // Private profile registration and key construction
-    // Remember configurations and canonicalize monitor specifications.
-
-    _registerCurrentProfile() {
-        const profileKey = this._currentMonitorConfiguration.key;
-
-        // Seed unseen configurations only. Returning to a known key retains
-        // its remembered data, including placements loaded from disk.
-        // Live order and indices continue to update in the current snapshot.
-        // Saved monitor indices are historical, not rendering destinations.
-        if (!this._profiles.has(profileKey)) {
-            this._profiles.set(profileKey, this._currentMonitorConfiguration);
-            this._queueSave();
-        }
-
-    }
-
-    _createProfileKey(desktopNamespace, logicalMonitors) {
-        // Canonical JSON encoding preserves field boundaries. Sort encoded
-        // physical tuples within each group, then encoded logical groups.
-        // Thus member order and GNOME enumeration cannot affect the key;
-        // group boundaries still distinguish mirrored and extended displays.
-        // Sorting costs O(m log m + sum(k log k)), excluding string lengths,
-        // for m logical monitors with k physical members in each group.
-        // Missing specifications can collide; connector changes change keys.
-        // No speculative identity recovery or persistent slot is introduced.
-        const canonicalLogicalMonitors = logicalMonitors.map(
-            logicalMonitor => {
-                const canonicalPhysicalSpecifications =
-                    logicalMonitor.members.map(physicalSpecification =>
-                        JSON.stringify([
-                            physicalSpecification.connector,
-                            physicalSpecification.vendor,
-                            physicalSpecification.product,
-                            physicalSpecification.serial,
-                        ])).sort();
-
-                return JSON.stringify({
-                    width: logicalMonitor.width,
-                    height: logicalMonitor.height,
-                    members: canonicalPhysicalSpecifications,
-                });
-            }
-        ).sort();
-
-        return JSON.stringify({
-            namespace: desktopNamespace,
-            monitors: canonicalLogicalMonitors,
-        });
-    }
-
-    // Private profile loading, validation and saving
-    // Load and validate stored profiles and serialize asynchronous writes.
 
     async _initializeProfiles() {
         try {
@@ -1863,18 +640,6 @@ export class LayoutManager {
         }
     }
 
-    _freezeSavedValue(value) {
-
-        if (value && typeof value === 'object') {
-            Object.values(value).forEach(child =>
-                this._freezeSavedValue(child));
-
-            Object.freeze(value);
-        }
-
-        return value;
-    }
-
     _queueSave() {
         // Keep the latest request, as in the widget-state writer.
         this._pendingSave = {profiles: this._profiles};
@@ -1884,7 +649,7 @@ export class LayoutManager {
 
         // Build and write snapshots outside the desktop serializer.
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
-            this.savePendingProfiles().catch(error => console.error(error,
+            this._savePendingProfiles().catch(error => console.error(error,
                 'Failed to save layout profiles'));
             return GLib.SOURCE_REMOVE;
         });
@@ -1926,23 +691,1466 @@ export class LayoutManager {
 
     }
 
-    // Public getters
-    // Expose remembered profile data separately from live monitor indices.
+    // Exact restoration
+    // Resolve remembered surfaces and positions without selecting a new layout.
 
-    get activeProfile() {
-        // Resolve on access so an asynchronous load or registry replacement
-        // exposes the remembered data without caching a stale profile object.
-        const profileKey = this._currentMonitorConfiguration?.key;
+    createRestorePlan(desktops) {
+        const rememberedLayout = this.rememberedLayout;
 
-        return this._profiles.get(profileKey) ?? null;
+        if (!rememberedLayout)
+            return null;
+
+        const monitorDestinations = new Map();
+        const unresolvedMonitors = [];
+
+        for (const [reference, savedMonitor] of
+            Object.entries(rememberedLayout.monitors)) {
+            const savedMonitorKey = this._createProfileKey('', [savedMonitor]);
+
+            const matches = this._currentMonitorConfiguration.monitors.filter(
+                monitor => this._createProfileKey('', [monitor]) ===
+                    savedMonitorKey
+            );
+
+            const desktop = matches.length === 1
+                ? desktops.find(surface =>
+                    surface.monitorIndex === matches[0].monitorIndex)
+                : null;
+
+            // Changed margins need a separate adaptation policy. Do not claim
+            // exact restoration when the original usable area is unavailable.
+            if (!desktop ||
+                desktop.normalizedWidth !== savedMonitor.usableWidth ||
+                desktop.normalizedHeight !== savedMonitor.usableHeight) {
+                unresolvedMonitors.push(reference);
+                continue;
+            }
+
+            monitorDestinations.set(reference, desktop.monitorIndex);
+        }
+
+        const icons = {};
+        const widgets = {};
+
+        for (const [kind, destination] of Object.entries({icons, widgets})) {
+            for (const [identity, placement] of
+                Object.entries(rememberedLayout.placements[kind])) {
+                const monitorIndex =
+                    monitorDestinations.get(placement.monitor);
+
+                if (monitorIndex === undefined)
+                    continue;
+
+                const frame = {monitorIndex, x: placement.x, y: placement.y};
+
+                if (kind === 'widgets') {
+                    frame.width = placement.width;
+                    frame.height = placement.height;
+                }
+
+                destination[identity] = frame;
+            }
+        }
+
+        // Only the plan uses live indices. Remembered positions stay intact.
+        return {icons, widgets, unresolvedMonitors};
     }
 
-    get currentMonitorConfiguration() {
-        // Use this snapshot for current monitor order and runtime indices.
-        // The active profile may describe an earlier enumeration of the same
-        // configuration and must not supply live rendering destinations.
-        return this._currentMonitorConfiguration;
+    applyRememberedIconPositions(fileList, desktops, savedStackPositions) {
+        const plan = this.createRestorePlan(desktops);
+
+        if (!plan)
+            return;
+
+        for (const fileItem of fileList) {
+            const position = plan.icons[fileItem.uri];
+
+            // An explicit incoming destination takes priority over memory.
+            // Unknown items and unresolved surfaces keep the existing path.
+            if (!position || fileItem.dropCoordinates != null)
+                continue;
+
+            const desktop = desktops.find(surface =>
+                surface.monitorIndex === position.monitorIndex);
+
+            const [globalX, globalY] = desktop.coordinatesLocalToGlobal(
+                position.x, position.y
+            );
+
+            const [normalizedX, normalizedY] = desktop.getNormalizedCoordinates(
+                position.x, position.y
+            );
+
+            fileItem.savedCoordinates = [
+                globalX, globalY, normalizedX, normalizedY,
+                position.monitorIndex,
+            ];
+
+            const stackPosition = savedStackPositions?.find(savedPosition =>
+                savedPosition.fileName === fileItem.fileName);
+
+            if (stackPosition) {
+                stackPosition.savedCoordinates = fileItem.savedCoordinates;
+                stackPosition._normalCoordinates = fileItem._normalCoordinates;
+                stackPosition._monitorIndex = position.monitorIndex;
+            }
+
+        }
     }
+
+    // Apply resolved icon positions in file order. Actor removal and display
+    // mode changes remain the caller's responsibility.
+    restoreIconPlacements(fileList, desktops, iconPositions) {
+        for (const fileItem of fileList) {
+            const position = iconPositions[fileItem.uri];
+
+            if (!position)
+                continue;
+
+            const desktop = desktops.find(surface =>
+                surface.monitorIndex === position.monitorIndex);
+
+            this._restoreIconPlacement(
+                fileItem, desktop, position.x, position.y
+            );
+        }
+    }
+
+    _restoreIconPlacement(fileItem, desktop, localX, localY) {
+
+        if (!this._gridGeometries.has(desktop.index))
+            return;
+
+        const placement = this._calculateRestoredIconPlacement(
+            desktop.index, localX, localY, desktop.elementSpacing
+        );
+        const [globalX, globalY] = desktop.coordinatesLocalToGlobal(
+            localX, localY
+        );
+
+        const applied = desktop.applyIconPlacement(fileItem, {
+            ...placement, globalX, globalY,
+            cell: {column: placement.column, row: placement.row},
+        });
+
+        if (applied) {
+            this._reserveIconPlacement(fileItem, desktop, {
+                ...placement, globalX, globalY,
+            });
+        }
+
+    }
+
+    _calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+        const [column, row] = this.getCellAtPosition(gridIndex, x, y);
+
+        // Exact restoration neither snaps nor clamps remembered coordinates.
+        return {
+            localX: x,
+            localY: y,
+            width: cellWidth - 2 * spacing,
+            height: cellHeight - 2 * spacing,
+            spacing,
+            column,
+            row,
+        };
+    }
+
+    // Shared grid geometry
+    // Register usable surface geometry and provide coordinate and cell arithmetic.
+    // These services do not choose placement order or search policy.
+
+    updateGridGeometry(gridIndex, surfaceMeasurements) {
+        // Runtime surface indices identify live grids, never saved profiles.
+        const gridGeometry = Object.freeze(
+            this._calculateGridDimensions(surfaceMeasurements)
+        );
+
+        this._gridGeometries.set(gridIndex, gridGeometry);
+    }
+
+    getGridGeometry(gridIndex) {
+        return this._gridGeometries.get(gridIndex);
+    }
+
+    removeGridGeometry(gridIndex) {
+        this._gridGeometries.delete(gridIndex);
+        this._gridOccupancy.delete(gridIndex);
+    }
+
+    getCellAtPosition(gridIndex, localX, localY) {
+        const {columnCount, rowCount, cellWidth, cellHeight} =
+            this.getGridGeometry(gridIndex);
+
+        const requestedColumn = Math.floor(localX / cellWidth);
+        const requestedRow = Math.floor(localY / cellHeight);
+
+        // Same clamp order as DesktopIconsUtil.clamp, even for empty grids.
+        const column = Math.max(Math.min(requestedColumn, columnCount - 1), 0);
+        const row = Math.max(Math.min(requestedRow, rowCount - 1), 0);
+
+        return [column, row];
+    }
+
+    getCellLocalPosition(gridIndex, column, row) {
+        const {width, height, columnCount, rowCount} =
+            this.getGridGeometry(gridIndex);
+
+        // Use the full extent instead of rounded cell size, preserving the
+        // existing distribution of remainder pixels. All arithmetic is O(1).
+        const localX = Math.floor(width * column / columnCount);
+        const localY = Math.floor(height * row / rowCount);
+
+        return [localX, localY];
+    }
+
+    snapDragPosition(gridIndex, localX, localY) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+
+        // Drag previews use rounded cell sizes without clamping. Placement
+        // uses its existing bounds checks separately.
+        return [
+            cellWidth * Math.floor(localX / cellWidth),
+            cellHeight * Math.floor(localY / cellHeight),
+        ];
+    }
+
+    _calculateGridDimensions({
+        width, height, scaleDivisor,
+        marginTop, marginBottom, marginLeft, marginRight,
+        desiredCellWidth, desiredCellHeight, spacing,
+    }) {
+        // Inputs are the usable extents and margins before DesktopGrid's
+        // scaling step. Preserve each floor operation and its original order.
+        const scaledWidth = Math.floor(width / scaleDivisor);
+        const scaledHeight = Math.floor(height / scaleDivisor);
+        const scaledMarginTop = Math.floor(marginTop / scaleDivisor);
+        const scaledMarginBottom = Math.floor(marginBottom / scaleDivisor);
+        const scaledMarginLeft = Math.floor(marginLeft / scaleDivisor);
+        const scaledMarginRight = Math.floor(marginRight / scaleDivisor);
+
+        // Preserve the existing floor-based grid calculation, including its
+        // zero-capacity behavior. This extraction adds no minimum cell count.
+        const columnCount =
+            Math.floor(scaledWidth / (desiredCellWidth + 4 * spacing));
+
+        const rowCount =
+            Math.floor(scaledHeight / (desiredCellHeight + 4 * spacing));
+
+        return {
+            width: scaledWidth,
+            height: scaledHeight,
+            marginTop: scaledMarginTop,
+            marginBottom: scaledMarginBottom,
+            marginLeft: scaledMarginLeft,
+            marginRight: scaledMarginRight,
+            columnCount,
+            rowCount,
+            cellWidth: Math.floor(scaledWidth / columnCount),
+            cellHeight: Math.floor(scaledHeight / rowCount),
+        };
+    }
+
+    _getItemOverlapCorner(gridIndex, globalX, globalY) {
+        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+
+        // Preserve the original two-pixel inset before widget conversion.
+        return [globalX + cellWidth - 2, globalY + cellHeight - 2];
+    }
+
+    // Shared grid occupancy
+    // Own live cell reservations, overlaps and removal. Rendering does not
+    // reserve cells; hit testing queries the same reservations.
+
+    resetGridOccupancy(gridIndex) {
+        const {columnCount, rowCount} = this.getGridGeometry(gridIndex);
+        const occupiedCells = new Map();
+
+        for (let row = 0; row < rowCount; row++) {
+
+            for (let column = 0; column < columnCount; column++)
+                occupiedCells.set(row * columnCount + column, new Set());
+
+        }
+
+        this._gridOccupancy.set(gridIndex, occupiedCells);
+    }
+
+    isCellEmpty(gridIndex, column, row) {
+        return this._getCellItems(gridIndex, column, row).size === 0;
+    }
+
+    getItemAtCell(gridIndex, column, row) {
+        const cellItems = this._getCellItems(gridIndex, column, row);
+
+        for (const item of cellItems)
+            return item;
+
+        return null;
+    }
+
+    removeItemFromGrid(gridIndex, item) {
+        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
+            cellItems.delete(item));
+    }
+
+    _hasAvailableCell(gridIndex) {
+        const occupiedCells = this._gridOccupancy.get(gridIndex);
+
+        // Removed surfaces cannot participate in monitor selection.
+        if (!occupiedCells)
+            return false;
+
+        for (const cellItems of occupiedCells.values()) {
+
+            if (!cellItems.size)
+                return true;
+
+        }
+
+        return false;
+    }
+
+    _reserveIconPlacement(fileItem, desktop, placement) {
+        const {column, row, globalX, globalY, snappedToGrid} = placement;
+        const gridIndex = desktop.index;
+        this._occupyCell(gridIndex, column, row, fileItem);
+
+        if (snappedToGrid)
+            return;
+
+        // Preserve the original global-to-local conversion and inset for
+        // free placement and exact restoration, including their rounding.
+        const [cornerGlobalX, cornerGlobalY] = this._getItemOverlapCorner(
+            gridIndex, globalX, globalY
+        );
+        const [cornerLocalX, cornerLocalY] = desktop.coordinatesGlobalToLocal(
+            cornerGlobalX, cornerGlobalY
+        );
+        const [bottomRightColumn, bottomRightRow] = this.getCellAtPosition(
+            gridIndex, cornerLocalX, cornerLocalY
+        );
+        this._occupyOverlappingCells(
+            gridIndex, fileItem, column, row, bottomRightColumn, bottomRightRow
+        );
+    }
+
+    _occupyCell(gridIndex, column, row, item) {
+        this._getCellItems(gridIndex, column, row).add(item);
+    }
+
+    _occupyOverlappingCells(gridIndex, item, column, row,
+        bottomRightColumn, bottomRightRow) {
+        // Extend the already occupied origin cell using the original corner
+        // bookkeeping. Preserve gaps and the original insertion order.
+        if (bottomRightColumn !== column && bottomRightRow !== row) {
+            this._occupyCell(gridIndex, bottomRightColumn,
+                bottomRightRow, item);
+            this._occupyCell(gridIndex, column, bottomRightRow, item);
+            this._occupyCell(gridIndex, bottomRightColumn, row, item);
+
+            return;
+        }
+
+        if (bottomRightColumn === column && bottomRightRow !== row) {
+            this._occupyCell(gridIndex, column, bottomRightRow, item);
+
+            return;
+        }
+
+        if (bottomRightColumn !== column && bottomRightRow === row)
+            this._occupyCell(gridIndex, bottomRightColumn, row, item);
+
+    }
+
+    _getCellItems(gridIndex, column, row) {
+        const {columnCount} = this.getGridGeometry(gridIndex);
+        return this._gridOccupancy.get(gridIndex)
+            .get(row * columnCount + column);
+    }
+
+    // Arrangement and sorting
+    // Order and group files for the existing arrangement commands.
+
+    // Return the ordered list, or null when this mode requests no sorting.
+    // Kind grouping creates a list; the other orders sort the input in place.
+    orderFiles(fileList, sortOrder, sortOrders) {
+        switch (sortOrder) {
+        case sortOrders.NAME:
+            this._sortFilesByName(fileList);
+            break;
+        case sortOrders.DESCENDINGNAME:
+            this._sortFilesByName(fileList);
+            fileList.reverse();
+            break;
+        case sortOrders.MODIFIEDTIME:
+            this._sortFilesByModifiedTime(fileList);
+            break;
+        case sortOrders.KIND:
+            return this._groupAndSortFilesByKind(fileList);
+        case sortOrders.SIZE:
+            this._sortFilesBySize(fileList);
+            break;
+        default:
+            return null;
+        }
+
+        return fileList;
+    }
+
+    _sortFilesByCurrentPosition(fileList, startCorner) {
+        const cornerInversion = startCorner;
+
+        if (!cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return -1;
+
+                if (firstFile.x > secondFile.x)
+                    return 1;
+
+                if (firstFile.y < secondFile.y)
+                    return -1;
+
+                if (firstFile.y > secondFile.y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return 1;
+
+                if (firstFile.x > secondFile.x)
+                    return -1;
+
+                if (firstFile.y < secondFile.y)
+                    return 1;
+
+                if (firstFile.y > secondFile.y)
+                    return -1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return 1;
+
+                if (firstFile.x > secondFile.x)
+                    return -1;
+
+                if (firstFile.y < secondFile.y)
+                    return -1;
+
+                if (firstFile.y > secondFile.y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (!cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.x < secondFile.x)
+                    return -1;
+
+                if (firstFile.x > secondFile.x)
+                    return 1;
+
+                if (firstFile.y < secondFile.y)
+                    return 1;
+
+                if (firstFile.y > secondFile.y)
+                    return -1;
+
+                return 0;
+            });
+        }
+    }
+
+    _groupAndSortFilesByKind(fileList) {
+        const specialFiles = [];
+        const directoryFiles = [];
+        const desktopLauncherFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isDirectory) {
+                directoryFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isValidDesktopFile) {
+                desktopLauncherFiles.push(fileItem);
+                continue;
+            }
+
+            otherFiles.push(fileItem);
+        }
+
+        this._sortFilesByName(specialFiles);
+        this._sortFilesByName(directoryFiles);
+        this._sortFilesByName(desktopLauncherFiles);
+        this._sortFilesByKindThenName(otherFiles);
+
+        return [
+            ...specialFiles,
+            ...desktopLauncherFiles,
+            ...directoryFiles,
+            ...otherFiles,
+        ];
+    }
+
+    _sortFilesByName(fileList) {
+        /**
+         * @param {string} firstFile fileItem filename for A
+         * @param {string} secondFile fileItem filename for B
+         */
+        function byName(firstFile, secondFile) {
+            // sort by label name instead of the the fileName or displayName so
+            // that the "Home" folder is sorted in the correct order
+            // alphabetical sort taking into account accent characters &
+            // locale, natural language sort for numbers.
+            // other options for locale are best fit, or by specifying directly
+            // in function below for translators
+            return firstFile.labelText
+                .localeCompare(
+                    secondFile.labelText,
+                    {
+                        sensitivity: 'accent',
+                        numeric: 'true',
+                        localeMatcher: 'lookup',
+                    }
+                );
+        }
+        fileList.sort(byName);
+    }
+
+    _sortFilesByKindThenName(fileList) {
+        /**
+         * Sort by Kind, then by name
+         *
+         * @param {string} firstFile fileItem
+         * @param {string} secondFile fileItem
+         */
+        function byKindByName(firstFile, secondFile) {
+            return (
+                firstFile.attributeContentType
+                    .localeCompare(secondFile.attributeContentType) ||
+                firstFile.labelText
+                    .localeCompare(
+                        secondFile.labelText,
+                        {
+                            sensitivity: 'accent',
+                            numeric: 'true',
+                            localeMatcher: 'lookup',
+                        }
+                    )
+            );
+        }
+        fileList.sort(byKindByName);
+    }
+
+    _sortFilesByOriginalPosition(fileList, startCorner) {
+        const cornerInversion = startCorner;
+
+        if (!cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return -1;
+
+                if (firstFile.X > secondFile.X)
+                    return 1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return -1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return 1;
+
+                if (firstFile.X > secondFile.X)
+                    return -1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return 1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return -1;
+
+                return 0;
+            });
+        }
+
+        if (cornerInversion[0] && !cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return 1;
+
+                if (firstFile.X > secondFile.X)
+                    return -1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return -1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return 1;
+
+                return 0;
+            });
+        }
+
+        if (!cornerInversion[0] && cornerInversion[1]) {
+            fileList.sort((firstFile, secondFile) => {
+
+                if (firstFile.X < secondFile.X)
+                    return -1;
+
+                if (firstFile.X > secondFile.X)
+                    return 1;
+
+                if (firstFile.Y < secondFile.Y)
+                    return 1;
+
+                if (firstFile.Y > secondFile.Y)
+                    return -1;
+
+                return 0;
+            });
+        }
+    }
+
+    _sortFilesByModifiedTime(fileList) {
+        fileList.sort((firstFile, secondFile) =>
+            firstFile._modifiedTime - secondFile._modifiedTime
+        );
+    }
+
+    _sortFilesBySize(fileList) {
+        fileList.sort((firstFile, secondFile) =>
+            firstFile.fileSize - secondFile.fileSize
+        );
+    }
+
+    // Stacking and original positions
+    // Build the stack presentation while retaining individual original positions
+    // for capture, explicit edits and unstacking.
+
+    groupFilesForStacking(fileList) {
+        const specialFiles = [];
+        const directoryFiles = [];
+        const validDesktopFiles = [];
+        const otherFiles = [];
+        const stackedFiles = [];
+
+        this._sortFilesByName(fileList);
+
+        for (const fileItem of fileList) {
+
+            if (fileItem.isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem.isDirectory) {
+                directoryFiles.push(fileItem);
+                continue;
+            }
+
+            if (fileItem._isValidDesktopFile) {
+                validDesktopFiles.push(fileItem);
+                continue;
+            } else {
+                const contentType = fileItem.attributeContentType;
+                let hasRepresentative = false;
+
+                for (const representativeFile of otherFiles) {
+
+                    if (contentType ===
+                        representativeFile.attributeContentType) {
+                        stackedFiles.push(fileItem);
+                        hasRepresentative = true;
+                    }
+                }
+
+                if (!hasRepresentative) {
+                    fileItem.isStackTop = true;
+                    otherFiles.push(fileItem);
+                }
+
+                continue;
+            }
+        }
+
+        for (const representativeFile of otherFiles) {
+            let hasStackMembers = false;
+
+            for (const stackedFile of stackedFiles) {
+
+                if (stackedFile.attributeContentType ===
+                    representativeFile.attributeContentType) {
+                    hasStackMembers = true;
+                    break;
+                }
+            }
+
+            if (!hasStackMembers)
+                representativeFile.stackUnique = true;
+
+            continue;
+        }
+
+        // Non-unique representatives belong to their own stacks too. The
+        // caller creates marker actors; membership is complete before that.
+        for (const representativeFile of otherFiles) {
+
+            if (!representativeFile.stackUnique) {
+                representativeFile.isStackTop = false;
+                stackedFiles.push(representativeFile);
+            }
+
+        }
+
+        return {
+            specialFiles, directoryFiles, validDesktopFiles,
+            otherFiles, stackedFiles,
+        };
+    }
+
+    orderStackedFiles(stackGroups, stackTopMarkerFolderList,
+        unstackList, sortOrder, sortOrders) {
+        const {
+            specialFiles, directoryFiles, validDesktopFiles, stackedFiles,
+        } = stackGroups;
+
+        function updateMarkerSortAttributes() {
+
+            for (const visibleFile of otherFiles) {
+
+                if (visibleFile.isStackMarker) {
+
+                    for (const stackMember of stackedFiles) {
+
+                        if (visibleFile.attributeContentType ===
+                            stackMember.attributeContentType) {
+                            visibleFile.size = stackMember.fileSize;
+                            visibleFile.time = stackMember.modifiedTime;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        const otherFiles = [];
+        const orderedFiles = [];
+        this._sortFilesByName(specialFiles);
+        this._sortFilesByName(directoryFiles);
+        this._sortFilesByName(validDesktopFiles);
+        this._sortFilesByKindThenName(stackedFiles);
+        this._sortFilesByKindThenName(stackTopMarkerFolderList);
+        otherFiles.push(...specialFiles);
+        otherFiles.push(...validDesktopFiles);
+        otherFiles.push(...directoryFiles);
+        otherFiles.push(...stackTopMarkerFolderList);
+
+        switch (sortOrder) {
+        case sortOrders.NAME:
+            this._sortFilesByName(otherFiles);
+            break;
+        case sortOrders.DESCENDINGNAME:
+            this._sortFilesByName(otherFiles);
+            otherFiles.reverse();
+            this._sortFilesByName(stackedFiles);
+            stackedFiles.reverse();
+            break;
+        case sortOrders.MODIFIEDTIME:
+            this._sortFilesByModifiedTime(stackedFiles);
+            updateMarkerSortAttributes();
+            this._sortFilesByModifiedTime(otherFiles);
+            break;
+        case sortOrders.KIND:
+            break;
+        case sortOrders.SIZE:
+            this._sortFilesBySize(stackedFiles);
+            updateMarkerSortAttributes();
+            this._sortFilesBySize(otherFiles);
+            break;
+        default:
+            break;
+        }
+
+        for (const visibleFile of otherFiles) {
+            orderedFiles.push(visibleFile);
+            const contentType = visibleFile.attributeContentType;
+
+            for (const stackMember of stackedFiles) {
+
+                if (unstackList.includes(stackMember.attributeContentType) &&
+                    (stackMember.attributeContentType === contentType))
+                    orderedFiles.push(stackMember);
+            }
+        }
+
+        return orderedFiles;
+    }
+
+    extendStackCoordinates(fileList, savedStackCoordinates) {
+        const knownNames = new Set(savedStackCoordinates.map(position =>
+            position.fileName));
+
+        const newFiles = fileList.filter(fileItem =>
+            !knownNames.has(fileItem.fileName));
+
+        if (!newFiles.length)
+            return savedStackCoordinates;
+
+        // Preserve null positions before stacking assigns display positions.
+        return [
+            ...savedStackCoordinates,
+            ...this.captureStackCoordinates(newFiles),
+        ];
+    }
+
+    updateStackCoordinates(fileList, savedStackCoordinates) {
+        const movedPositions = this.captureStackCoordinates(fileList);
+
+        return savedStackCoordinates.map(originalPosition =>
+            movedPositions.find(position =>
+                position.fileName === originalPosition.fileName) ??
+            originalPosition);
+    }
+
+    captureStackCoordinates(fileList) {
+        const savedStackCoordinates = [];
+
+        // Keep coordinate references, as the original stack snapshot did.
+        for (const fileItem of fileList) {
+            const coordinates = {
+                fileName: fileItem.fileName,
+                savedCoordinates: fileItem.savedCoordinates,
+                _normalCoordinates: fileItem._normalCoordinates,
+                _monitorIndex: fileItem._monitorIndex,
+            };
+
+            if (fileItem.dropCoordinates != null)
+                coordinates.dropCoordinates = [...fileItem.dropCoordinates];
+
+            savedStackCoordinates.push(coordinates);
+        }
+
+        return savedStackCoordinates;
+    }
+
+    transformStackCoordinates(savedCoordinates, placementContext) {
+        this._recomputeWindowPositions(savedCoordinates, placementContext);
+
+        // Accept transformed originals without assigning individual positions
+        // to files that arrived while stacked and still have no coordinates.
+        for (const position of savedCoordinates) {
+
+            if (position.savedCoordinates != null)
+                position.savedCoordinates = position.temporarySavedPosition;
+
+        }
+    }
+
+    restoreStackCoordinates(fileList, savedStackCoordinates) {
+
+        if (!savedStackCoordinates || !savedStackCoordinates.length)
+            return;
+
+        // Preserve sequential filename matching, including repeated names.
+        for (const fileItem of fileList) {
+            for (const savedCoordinates of savedStackCoordinates) {
+
+                if (savedCoordinates.fileName === fileItem.fileName) {
+                    fileItem.savedCoordinates =
+                        savedCoordinates.savedCoordinates;
+                    fileItem._normalCoordinates =
+                        savedCoordinates._normalCoordinates;
+                    fileItem._monitorIndex = savedCoordinates._monitorIndex;
+
+                    if (savedCoordinates.dropCoordinates != null) {
+                        fileItem.dropCoordinates =
+                            [...savedCoordinates.dropCoordinates];
+                    }
+                }
+
+            }
+        }
+    }
+
+    // Current placement algorithm — sequential placement
+    // Place known, dropped and new icons in sequence. Keep monitor selection,
+    // transformations, cell search, snapping and freeform decisions together.
+    // Apply and reserve each result before calculating the next item.
+    // This sequential order is not required of future algorithms.
+
+    // Cleanup preserves current spatial order before sequential reassignment.
+    cleanUpFilesOnDesktop(fileList, placementContext) {
+        this._sortFilesByCurrentPosition(
+            fileList, placementContext.preferences.startCorner
+        );
+        return this.reassignFilesOnDesktop(fileList, placementContext);
+    }
+
+    // Reassignment clears positions according to the special-icon policy,
+    // then uses the same sequential placement as ordinary placement requests.
+    reassignFilesOnDesktop(fileList, placementContext) {
+        const preparedFiles = this._prepareFilesForReassignment(
+            fileList, placementContext.preferences.sortSpecialFolders
+        );
+        this.placeFilesOnDesktop(preparedFiles, placementContext);
+
+        return preparedFiles;
+    }
+
+    // Transition flags come from the existing window update path. Calls
+    // without them, including drag placement, skip geometry preparation.
+    placeFilesOnDesktop(fileList, placementContext, transition = {}) {
+        const {desktops, preferredDesktop, preferences} = placementContext;
+
+        if (transition.redisplay || transition.initialRead) {
+            this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
+            this._recomputeWindowPositions(fileList, placementContext);
+        }
+
+        // Preserve relative cells when grid sizing changes in snapped mode.
+        if (transition.gridschanged && !preferences.freePositionIcons)
+            this._recomputeGridPositions(fileList, desktops);
+
+        if (!preferredDesktop)
+            return;
+        let outOfDesktops = [];
+        let notAssignedYet = [];
+        let droppedFiles = [];
+
+        // First, add those icons that have saved coordinates
+        // and fit in the current desktops
+        for (let fileItem of fileList) {
+            if (fileItem.savedCoordinates === null) {
+                if (fileItem.dropCoordinates !== null)
+                    droppedFiles.push(fileItem);
+                else
+                    notAssignedYet.push(fileItem);
+                continue;
+            }
+
+            if (fileItem.dropCoordinates !== null)
+                fileItem.dropCoordinates = null;
+
+            let [itemX, itemY] = fileItem.savedCoordinates;
+            let addedToDesktop = false;
+
+            for (let desktop of desktops) {
+                if (desktop
+                    .coordinatesBelongToThisGridWindow(itemX, itemY) &&
+                    this._hasAvailableCell(desktop.index)) {
+                    addedToDesktop = true;
+                    this._placeIconOnDesktop(
+                        fileItem, desktop, itemX, itemY, preferences
+                    );
+                    break;
+                }
+            }
+
+            if (!addedToDesktop)
+                outOfDesktops.push(fileItem);
+        }
+
+        // Now, assign icons that have landed in changed margins, belong to
+        // monitor and the window, however no longer fit on the grid as
+        // they overlap margins.
+
+        if (outOfDesktops.length) {
+            this._placeFilesOnFallbackDesktop(
+                outOfDesktops,
+                preferredDesktop,
+                placementContext
+            );
+        }
+
+        outOfDesktops = [];
+
+        // Now assign those icons that have dropped coordinates
+        for (let fileItem of droppedFiles) {
+            let [x, y] = fileItem.dropCoordinates;
+            let addedToDesktop = false;
+
+            for (let desktop of desktops) {
+                if (desktop.coordinatesBelongToThisGrid(x, y) &&
+                    this._hasAvailableCell(desktop.index)) {
+                    this._placeIconOnDesktop(
+                        fileItem, desktop, x, y, preferences
+                    );
+                    fileItem.dropCoordinates = null;
+                    addedToDesktop = true;
+                    break;
+                }
+            }
+
+            if (!addedToDesktop)
+                outOfDesktops.push(fileItem);
+        }
+
+        // Now, try again assign those icons that had dropped coordinates and
+        // did not fit on dropped desktop, to the preferred or closest desktop
+        if (outOfDesktops.length) {
+            this._placeFilesOnFallbackDesktop(
+                outOfDesktops,
+                preferredDesktop,
+                placementContext
+            );
+            outOfDesktops = [];
+        }
+
+        // Finally, assign coordinates of preferred desktop to those new icons
+        // that still don't have coordinates and place on preferred desktop or
+        // the next closest one
+        for (let fileItem of notAssignedYet) {
+            let x = preferredDesktop.gridGlobalRectangle.x;
+            let y = preferredDesktop.gridGlobalRectangle.y;
+
+            // try first in the designated desktop
+            let assigned = false;
+            if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
+                this._hasAvailableCell(preferredDesktop.index)) {
+                this._placeIconOnDesktop(
+                    fileItem, preferredDesktop, x, y, preferences
+                );
+                assigned = true;
+            }
+
+            if (!assigned)
+                outOfDesktops.push(fileItem);
+        }
+
+        // if there was no space in the preferred desktop, place on the
+        // desktop closest to preferred
+        if (outOfDesktops.length) {
+            this._placeFilesOnFallbackDesktop(
+                outOfDesktops,
+                preferredDesktop,
+                placementContext
+            );
+        }
+    }
+
+    getPreferredDesktop(desktops, primaryMonitorIndex,
+        showOnSecondaryMonitor) {
+
+        if (!desktops.length)
+            return null;
+
+        if (desktops.length === 1)
+            return desktops[0];
+
+        if (!showOnSecondaryMonitor && primaryMonitorIndex !== null)
+            return desktops.filter(desktop =>
+                desktop.monitorIndex === primaryMonitorIndex)[0];
+
+        // Preserve the existing array-index-based secondary policy. Array
+        // position and monitorIndex are deliberately not interchanged here.
+        const secondaryDesktops = desktops.filter((_desktop, arrayIndex) =>
+            arrayIndex !== primaryMonitorIndex);
+
+        if (desktops.length > 1) {
+
+            if (secondaryDesktops.length === 1)
+                return secondaryDesktops[0];
+
+            if (secondaryDesktops.length <= primaryMonitorIndex)
+                return secondaryDesktops[0];
+
+            return secondaryDesktops[secondaryDesktops.length - 1];
+        }
+
+        return desktops[0];
+    }
+
+    _getClosestDesktop(desktops, itemPositionX) {
+        let closestDesktop = null;
+        let closestDistance = 100000000000;
+
+        // Preserve the original distance cap, strict tie-breaking and surface
+        // distance function; do not replace it with a new spatial heuristic.
+        for (const desktop of desktops) {
+
+            if (!this._hasAvailableCell(desktop.index))
+                continue;
+
+            const distance = this._getDesktopDistance(desktop, itemPositionX);
+
+            if (distance < closestDistance) {
+                closestDesktop = desktop;
+                closestDistance = distance;
+            }
+
+        }
+
+        return closestDesktop;
+    }
+
+    _getDesktopDistance(desktop, itemPositionX) {
+        const {x, y, width, height} = desktop.windowGlobalRectangle;
+        const geometryScale = desktop.geometryScale;
+
+        // Preserve the original metric, including X in both terms and the
+        // multiplication after window dimensions have already been floored.
+        return Math.pow(itemPositionX - (x + width * geometryScale / 2), 2) +
+            Math.pow(itemPositionX - (y + height * geometryScale / 2), 2);
+    }
+
+    _prepareFilesForReassignment(fileList, sortSpecialFolders) {
+        const specialFiles = [];
+        const otherFiles = [];
+
+        for (const fileItem of fileList) {
+
+            if (!sortSpecialFolders && fileItem._isSpecial) {
+                specialFiles.push(fileItem);
+                continue;
+            }
+
+            fileItem.temporarySavedPosition = null;
+            fileItem.dropCoordinates = null;
+            otherFiles.push(fileItem);
+        }
+
+        // Preserve the live list when all files are reassigned. Otherwise,
+        // special files keep their coordinates and precede ordinary files.
+        return sortSpecialFolders
+            ? fileList : [...specialFiles, ...otherFiles];
+    }
+
+    _recomputeWindowPositions(fileList, {
+        desktops, preferredDesktop,
+    }) {
+        if (!desktops.length)
+            return;
+
+        fileList.forEach(fileItem => {
+            if (fileItem.savedCoordinates == null)
+                return;
+            if (fileItem._normalCoordinates == null) {
+                fileItem.savedCoordinates = null;
+                return;
+            }
+            if (fileItem._monitorIndex == null)
+                return;
+
+            // Existing icons belong to their established monitor. Secondary
+            // preference and primary designation do not relocate them.
+            let desktop = desktops.find(surface =>
+                surface.monitorIndex === fileItem._monitorIndex);
+
+            // reassingn to new monitor, prior monitor not available
+            if (!desktop)
+                desktop = preferredDesktop;
+
+            // if any error, leave unmapped to new monitor, placement algorithm
+            //  will find placement from the old global position
+            if (!desktop)
+                return;
+
+            fileItem.temporaryMonitorIndex = desktop.monitorIndex;
+
+            // recompute coordinates for the new monitor
+            const x = fileItem._normalCoordinates[0];
+            const y = fileItem._normalCoordinates[1];
+            const [newlocalX, newlocalY] =
+                desktop.setNormalizedCoordinates(x, y);
+            const [newGlobalX, newGlobalY] =
+                desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
+            fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
+        });
+    }
+
+    _recomputeGridPositions(fileList, desktops) {
+        fileList.forEach(fileItem => {
+            if (fileItem.savedCoordinates === null)
+                return;
+
+            if (fileItem._monitorIndex == null)
+                return;
+
+            const column = fileItem.column;
+            const row = fileItem.row;
+
+            if (column == null || row == null)
+                return;
+
+            const index = fileItem._monitorIndex;
+            const [desktop] = desktops.filter(d => {
+                return d.monitorIndex === index;
+            });
+
+            if (!desktop)
+                return;
+
+            const [newGlobalX, newGlobalY] =
+                this._recomputeGridPosition(desktop, column, row);
+
+            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
+        });
+    }
+
+    _recomputeGridPosition(desktop, column, row) {
+        const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
+
+        // Preserve the strict bounds check and window-origin fallback.
+        // Equality and negative indices retain the original cell arithmetic.
+        if (column > columnCount || row > rowCount) {
+            const {x, y} = desktop.windowGlobalRectangle;
+            return [x, y];
+        }
+
+        const [localX, localY] = this.getCellLocalPosition(
+            desktop.index, column, row
+        );
+        return desktop.coordinatesLocalToGlobal(localX, localY);
+    }
+
+    _placeIconOnDesktop(fileItem, desktop, globalX, globalY, preferences) {
+        if (!this._gridGeometries.has(desktop.index))
+            return;
+
+        const placement = this._calculateIconPlacement(
+            fileItem, desktop, globalX, globalY, preferences
+        );
+        const applied = desktop.applyIconPlacement(fileItem, placement);
+
+        if (applied)
+            this._reserveIconPlacement(fileItem, desktop, placement);
+
+    }
+
+    _calculateIconPlacement(fileItem, desktop, globalX, globalY, preferences) {
+        const [localX, localY] = desktop.coordinatesGlobalToLocal(
+            globalX, globalY
+        );
+        const [column, row] = this._findAvailableCell(
+            desktop.index, fileItem, localX, localY, {
+                startCorner: preferences.startCorner,
+                reverseHorizontal: fileItem.isDrive &&
+                    preferences.addVolumesOpposite,
+            }
+        );
+        const placement = this._calculateItemPlacement(desktop.index, {
+            localX, localY, column, row,
+            savedCoordinates: fileItem.savedCoordinates,
+            freePositionIcons: preferences.freePositionIcons,
+            keepArranged: preferences.keepArranged,
+            keepStacked: preferences.keepStacked,
+            spacing: desktop.elementSpacing,
+        });
+
+        if (placement.snappedToGrid || placement.positionAdjusted) {
+            [globalX, globalY] = desktop.coordinatesLocalToGlobal(
+                placement.localX, placement.localY
+            );
+        }
+
+        // The renderer receives the frame and optional cell annotation.
+        // Cell reservation stays here, outside the rendering operation.
+        return {
+            ...placement, globalX, globalY,
+            cell: placement.snappedToGrid
+                ? {column: placement.column, row: placement.row} : null,
+        };
+    }
+
+    _findAvailableCell(gridIndex, fileItem, localX, localY, {
+        startCorner, reverseHorizontal,
+    }) {
+        // The current algorithm scans from the configured corner only for
+        // unpositioned items. Remembered positions and drops seek nearby cells.
+        const searchFromCorner = fileItem.savedCoordinates === null &&
+            fileItem.dropCoordinates === null;
+
+        const {columnCount, rowCount, cellWidth, cellHeight} =
+            this.getGridGeometry(gridIndex);
+
+        const reverseColumns = reverseHorizontal
+            ? !startCorner[0] : startCorner[0];
+
+        const reverseRows = startCorner[1];
+        const [requestedColumn, requestedRow] =
+            this.getCellAtPosition(gridIndex, localX, localY);
+
+        if (this.isCellEmpty(gridIndex, requestedColumn, requestedRow) &&
+            !searchFromCorner)
+            return [requestedColumn, requestedRow];
+
+        let closestColumn = null;
+        let closestRow = null;
+        let minimumDistance = Infinity;
+        let foundAvailableCell = false;
+
+        // Preserve column-first traversal. Corner search takes the first empty
+        // cell; otherwise minimize distance to rounded cell origins.
+        // Strict improvement preserves corner-based ties. O(columns * rows)
+        // time and O(1) space; occupancy is queried, not changed here.
+        for (let columnOffset = 0; columnOffset < columnCount;
+            columnOffset++) {
+            const column = reverseColumns
+                ? columnCount - columnOffset - 1 : columnOffset;
+
+            for (let rowOffset = 0; rowOffset < rowCount; rowOffset++) {
+                const row = reverseRows
+                    ? rowCount - rowOffset - 1 : rowOffset;
+
+                if (!this.isCellEmpty(gridIndex, column, row))
+                    continue;
+
+                const proposedX = column * cellWidth;
+                const proposedY = row * cellHeight;
+
+                if (searchFromCorner)
+                    return [column, row];
+
+                const distance = Math.pow(proposedX - localX, 2) +
+                    Math.pow(proposedY - localY, 2);
+
+                if (distance < minimumDistance) {
+                    foundAvailableCell = true;
+                    minimumDistance = distance;
+                    closestColumn = column;
+                    closestRow = row;
+                }
+
+            }
+
+        }
+
+        if (!foundAvailableCell)
+            throw new Error('No available space on the monitor');
+
+        return [closestColumn, closestRow];
+    }
+
+    _calculateItemPlacement(gridIndex, {
+        localX, localY, column, row, savedCoordinates,
+        freePositionIcons, keepArranged, keepStacked, spacing,
+    }) {
+        const {width, height, cellWidth, cellHeight, columnCount, rowCount} =
+            this.getGridGeometry(gridIndex);
+
+        const snappedToGrid = savedCoordinates == null ||
+            (savedCoordinates[0] === 0 && savedCoordinates[1] === 0) ||
+            !freePositionIcons || keepArranged || keepStacked;
+
+        let positionAdjusted = false;
+
+        if (snappedToGrid) {
+            [localX, localY] =
+                this.getCellLocalPosition(gridIndex, column, row);
+            localX += spacing;
+            localY += spacing;
+        } else {
+            // Preserve the original pre-clamp cell for occupancy bookkeeping.
+            // Clamp axes in the original order; do not add collision handling.
+            [column, row] = this.getCellAtPosition(gridIndex, localX, localY);
+
+            if (column === columnCount - 1 && localX + cellWidth > width) {
+                localX = width - cellWidth;
+                positionAdjusted = true;
+            }
+
+            if (row === rowCount - 1 && localY + cellHeight > height) {
+                localY = height - cellHeight;
+                positionAdjusted = true;
+            }
+
+            if (localX < 0) {
+                localX = 0;
+                positionAdjusted = true;
+            }
+
+            if (localY < 0) {
+                localY = 0;
+                positionAdjusted = true;
+            }
+
+        }
+
+        // O(1) arithmetic; cell extents include the same spacing as before.
+        return {
+            localX,
+            localY,
+            width: cellWidth - 2 * spacing,
+            height: cellHeight - 2 * spacing,
+            spacing,
+            column,
+            row,
+            snappedToGrid,
+            positionAdjusted,
+        };
+    }
+
+    _placeFilesOnFallbackDesktop(fileList, preferredDesktop,
+        {desktops, preferences}) {
+        for (let fileItem of fileList) {
+            let desktopX;
+            let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
+            let desktopY = preferredDesktop.gridGlobalRectangle.y;
+
+            if (fileItem.savedCoordinates) {
+                x = fileItem.savedCoordinates[0];
+            } else if (fileItem.dropCoordinates) {
+                x = fileItem.dropCoordinates[0];
+            }
+
+            // Find the closest desktop to given position, is null
+            // if not available
+            const newDesktop = this._getClosestDesktop(desktops, x);
+
+            if (newDesktop) {
+                desktopX = newDesktop.gridGlobalRectangle.x;
+                desktopY = newDesktop.gridGlobalRectangle.y;
+
+                this._placeIconOnDesktop(
+                    fileItem, newDesktop, desktopX, desktopY, preferences
+                );
+                fileItem.dropCoordinates = null;
+            } else {
+                console.log('Not enough space to add icons');
+                fileItem.iconCannotBeShown();
+            }
+        }
+    }
+
+    // Getters and setters
+    // Expose remembered profile data separately from live monitor enumeration.
 
     get rememberedLayout() {
         return this._rememberedLayouts.get(
