@@ -8,8 +8,10 @@ function loadMethod(fileName, methodName) {
     const declaration = new RegExp(`^    (?:async )?${methodName}\\(`, 'm');
     const start = source.search(declaration);
     const end = source.indexOf('\n    }', start) + 6;
-    const methods = new Function('Gio',
-        `return ({${source.slice(start, end)}});`)(Gio);
+    const methods = new Function('Gio', 'WIDGETS_STATE_SCHEMA_VERSION',
+        'cloneWidgetConfig', `return ({${source.slice(start, end)}});`)(
+        Gio, 5, value => JSON.parse(JSON.stringify(value))
+    );
     return methodName.startsWith('set ')
         ? Object.getOwnPropertyDescriptor(methods, methodName.slice(4)).set
         : methods[methodName];
@@ -770,11 +772,17 @@ const feedbackManager = {
 };
 updatePinnedPosition.call(feedbackManager, 'pinned', 130, 240);
 assert(pinnedFeedback[0][2] === 30 && pinnedFeedback[0][3] === 200 &&
-    pinnedFeedback.slice(1).join(',') === 'save,reconcile',
-    'Pinned reconciliation did not follow accepted position and save');
+    pinnedFeedback.slice(1).join(',') === 'reconcile',
+    'Pinned feedback wrote settings or failed to reconcile its position');
 pinnedFeedback.length = 0;
 updatePinnedPosition.call(feedbackManager, 'pinned', 130, 240);
 assert(pinnedFeedback.length === 0, 'Unchanged pinned position was reconciled');
+feedbackManager.getInstanceFrame = () => ({x: 40, y: 210});
+updatePinnedPosition.call(feedbackManager, 'pinned', 140, 250);
+assert(pinnedFeedback.includes('reconcile') &&
+    !pinnedFeedback.includes('save'),
+    'Accepted global position matching a local frame was not persisted');
+pinnedFeedback.length = 0;
 feedbackManager._suppressStateEvents = true;
 updatePinnedPosition.call(feedbackManager, 'pinned', 150, 260);
 assert(!pinnedFeedback.includes('reconcile'),
@@ -783,7 +791,7 @@ pinnedFeedback.length = 0;
 feedbackManager._suppressStateEvents = false;
 feedbackManager._surfaces.clear();
 updatePinnedPosition.call(feedbackManager, 'pinned', 180, 300);
-assert(pinnedFeedback.join(',') === 'save',
+assert(pinnedFeedback.length === 0,
     'Missing surface established a remembered local position');
 print('Pinned feedback reconciles accepted frames, skips unchanged/suppressed');
 
@@ -987,7 +995,7 @@ assert(deferredMemory.rememberedLayout.placements.icons[automaticFile.uri]
     .authority === 'baseline', 'New automatic placement was not a baseline');
 print('Stack arrivals defer originals and reconcile only after unstack placement');
 
-// Startup seeds widget frames before attachment and waits for profile input.
+// Startup waits for profiles before loading settings and attaching actors.
 const startWidgets = loadMethod('app/widgetManager.js', 'startWidgetDisplay');
 const startupWidgetEvents = [];
 let releaseProfiles;
@@ -1004,9 +1012,9 @@ const startupWidgets = {
     }},
     async loadState(state) {
         const instance = state.instances[0];
-        assert(instance.normX === -0.1 && instance.pinnedGlobalX === 90 &&
+        assert(state === startupWidgetState &&
             instance.config.keep && instance.pinned,
-        'Startup lost widget frame or settings');
+        'Startup replaced widget settings with position data');
         startupWidgetEvents.push('load');
     },
     async applyLayoutChange() {startupWidgetEvents.push('attach');},
@@ -1079,3 +1087,103 @@ assert(pendingIncoming._positionsForNewFiles['existing.txtCOPYEXPECTED']
     .join(',') === '50,60' &&
     pendingIncoming._positionsForNewFiles['new.txt'].join(',') === '50,60',
     'Incoming native/remote drop destinations were not retained in memory');
+
+// Widget settings never supply frames, even if an old file contains them.
+const widgetDesktop = {
+    monitorIndex: 7, normalizedWidth: 1000, normalizedHeight: 800,
+    getNormalizedCoordinates: (x, y) => [x / 1000, y / 800],
+    coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
+};
+const widgetProfileFrame = {monitorIndex: 7, x: -30, y: 70,
+    width: 300, height: 160};
+let currentWidgetPlan = {widgets: {w: widgetProfileFrame}};
+const settingsLoader = {
+    _instances: new Map(), _surfaces: new Map(), _preferences: {},
+    _desktopManager: {
+        _desktops: [widgetDesktop], preferredDisplayDesktop: widgetDesktop,
+        layoutManager: {
+            async waitForProfiles() {},
+            createRestorePlan: () => currentWidgetPlan,
+        },
+    },
+    _widgetRegistry: {async getDescriptor() {
+        return {defaultWidth: 250, defaultHeight: 180};
+    }},
+    _normalizeChromePolicy: value => value ?? {},
+    _getInitialWidgetPlacement: loadMethod(
+        'app/widgetManager.js', '_getInitialWidgetPlacement'
+    ),
+    selectInstance() {},
+};
+const loadWidgetSettings = loadMethod(
+    'app/widgetManager.js', '_loadStateInner'
+);
+const settingsInput = {version: 5, instances: [{
+    instanceId: 'w', widgetId: 'clock', pinned: true, config: {color: 'blue'},
+    monitorIndex: 99, normX: 0.9, normY: 0.9,
+    pinnedGlobalX: 9000, pinnedGlobalY: 9000, width: 1, height: 1,
+}]};
+await loadWidgetSettings.call(settingsLoader, settingsInput);
+const loadedWidget = settingsLoader._instances.get('w');
+assert(loadedWidget.monitorIndex === 7 && loadedWidget.normX === -0.03 &&
+    loadedWidget.normY === 0.0875 && loadedWidget.pinnedGlobalX === -1030 &&
+    loadedWidget.width === 300 && loadedWidget.config.color === 'blue' &&
+    loadedWidget.pinned, 'Widget settings replaced the profile frame');
+loadedWidget.actor = {};
+currentWidgetPlan = null;
+await loadWidgetSettings.call(settingsLoader, settingsInput);
+assert(loadedWidget.normX === -0.03 && loadedWidget.width === 300,
+    'Settings reload reset an existing runtime placement');
+const fallbackWidget = settingsLoader._getInitialWidgetPlacement(
+    null, {defaultWidth: 250, defaultHeight: 180}
+);
+assert(fallbackWidget.monitorIndex === 7 && fallbackWidget.width === 250 &&
+    fallbackWidget.normX === 0.375,
+    'Unknown widget did not use descriptor size and preferred surface');
+const exportWidgetSettings = loadMethod('app/widgetManager.js', 'exportState');
+settingsLoader._computeZIndexByInstanceId = () => new Map();
+settingsLoader._sortedInstancesForExport = () => [loadedWidget];
+const settingsOutput = exportWidgetSettings.call(settingsLoader);
+const positionFields = ['monitorIndex', 'normX', 'normY', 'width', 'height',
+    'pinnedGlobalX', 'pinnedGlobalY'];
+assert(settingsOutput.version === 5 && positionFields.every(field =>
+    !Object.hasOwn(settingsOutput.instances[0], field)),
+'Widget settings export retained position fields');
+assert(settingsOutput.instances[0].config.color === 'blue' &&
+    settingsOutput.instances[0].pinned,
+    'Settings export lost widget configuration or pinning');
+const migrateWidgetSettings = loadMethod(
+    'app/widgetManager.js', '_migrateToCurrentVersion'
+);
+const migratedSettings = await migrateWidgetSettings.call(settingsLoader, {
+    version: 4, instances: [{...settingsInput.instances[0]}],
+});
+assert(migratedSettings.version === 5 && positionFields.every(field =>
+    !Object.hasOwn(migratedSettings.instances[0], field)),
+'Widget settings migration retained old position fields');
+print('Widget settings omit frames; profiles own placement and dimensions');
+
+// Early settings and geometry updates must not build provisional widgets.
+const deferredWidgetStartup = {
+    _desktopManager: {
+        windowsPromiseResolve() {},
+        layoutManager: {async waitForProfiles() {}},
+    },
+    _rebuildSurfacesFrom() {
+        throw new Error('Startup attached provisional widget surfaces');
+    },
+    _widgetRegistry: {getDescriptor() {
+        throw new Error('Startup loaded widgets before window readiness');
+    }},
+};
+await loadWidgetSettings.call(deferredWidgetStartup, settingsInput);
+await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
+    deferredWidgetStartup, [widgetDesktop], {redisplay: true}
+);
+// The normal ready pass still loads the remembered frame and instance data.
+settingsLoader._desktopManager.windowsPromiseResolve = null;
+currentWidgetPlan = {widgets: {w: widgetProfileFrame}};
+await loadWidgetSettings.call(settingsLoader, settingsInput);
+assert(settingsLoader._instances.get('w').pinnedGlobalX === -1030,
+    'Ready startup pass did not restore the pinned profile frame');
+print('Widget startup defers settings and attachment until windows are ready');

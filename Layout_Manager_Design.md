@@ -435,8 +435,8 @@ Missing files mean first use. Invalid or unreadable layout files are reported,
 then startup continues with fresh layout memory and saving remains enabled.
 Writes run outside the desktop serializer and retain later edits while a write
 is in progress. Pruning missing entries and refining rename handling can follow
-later. GVfs icon-position reads and writes have now been removed. Widget-state
-position fields remain for the next focused change.
+later. GVfs icon-position storage and widget-state position fields have now
+been removed. Layout profiles own both icon and widget frames.
 
 Icon placement no longer takes `PRESERVE`, `OVERWRITE` or `ASSIGN` storage
 modes. The grid updates runtime coordinates; layout reconciliation decides
@@ -448,3 +448,15 @@ originals remain separate from their temporary displayed positions.
 Generic metadata-writing helpers remain available for non-position attributes
 and possible near-term use. Old position attributes are left on existing files
 but are neither read nor written by Adw-DING.
+
+Widget settings use version 5. `widgets.json` retains instance identities,
+configuration, permissions, chrome and pinning mode. Position, monitor and
+size come from layout profiles, not this settings file. Old frame fields are
+removed when earlier widget settings are loaded; no positions are imported.
+
+Widget settings loads wait for layout memory. Known widgets use their profile
+frames, including off-grid pinned positions. A new widget without a remembered
+frame uses its descriptor size and the preferred desktop. Later settings
+reloads cannot restore old positions from `widgets.json`. Moving or clamping
+widgets no longer queues a settings-file write; settled placement still uses
+layout reconciliation.

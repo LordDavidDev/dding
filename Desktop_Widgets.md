@@ -869,7 +869,11 @@ One broken widget can never prevent other widgets from loading.
 
 ### Registry persistence
 
-The application persists widget state in `widgets.json` under the **user** app data directory (not the system dir). Active instances, their default configs, positions, monitor assignments, Z-order, and other per-instance state are stored there and reloaded on startup. The structure of this file is described in comments within `widgetRegistry.js`.
+The application saves widget settings in `widgets.json` under the user app
+data directory. Version 5 retains active instances, configuration, permissions,
+pinning mode and instance order. Positions, monitor assignments and dimensions
+are saved in layout profiles in `layouts.json`. The settings shape is
+documented above `exportState()` in `widgetManager.js`.
 
 ---
 
