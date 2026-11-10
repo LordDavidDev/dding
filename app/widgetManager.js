@@ -675,11 +675,9 @@ const WidgetManager = class {
 
         const surface = this._surfaces.get(inst.monitorIndex);
 
+        // Pinned windows may lie outside the grid. Edit-layer gathering uses
+        // the clamped local frame separately, without losing this position.
         if (inst.pinned &&
-            surface?.grid?.coordinatesBelongToThisGridWindow?.(
-                inst.pinnedGlobalX,
-                inst.pinnedGlobalY
-            ) &&
             Number.isFinite(inst.pinnedGlobalX) &&
             Number.isFinite(inst.pinnedGlobalY)
         ) {

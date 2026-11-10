@@ -130,7 +130,7 @@ const instances = [
         pinnedGlobalX: -900, pinnedGlobalY: 10},
     {instanceId: 'fallback', monitorIndex: 7, pinned: true,
         normX: 0.2, normY: 0.3, width: 100, height: 80,
-        pinnedGlobalX: 99999, pinnedGlobalY: 99999},
+        pinnedGlobalX: null, pinnedGlobalY: null},
     {instanceId: 'missing', monitorIndex: 99},
 ];
 const widgetManager = {
@@ -148,6 +148,42 @@ const manager = {
     layoutManager, widgetManager,
     _desktops: [secondDesktop, unknownDesktop, firstDesktop],
 };
+
+// Pinned positions outside any edge survive capture. Local-frame gathering
+// still clamps independently, and unavailable global coordinates fall back.
+const outsidePinned = instances[4];
+const originalPinned = {...outsidePinned};
+
+for (const [globalX, globalY] of [
+    [-1100, 200], [100, 200], [-900, -100], [-900, 900],
+]) {
+    outsidePinned.pinnedGlobalX = globalX;
+    outsidePinned.pinnedGlobalY = globalY;
+    outsidePinned.normX = -0.2;
+    outsidePinned.normY = 1.2;
+    const globalFrame = widgetManager.getInstanceGlobalFrame('pinned');
+    const localFrame = widgetManager.getInstanceFrame('pinned');
+    const outsideCapture = widgetManager.exportPlacements().pinned;
+    assert(globalFrame.x === globalX && globalFrame.y === globalY,
+        'Outside pinned position fell back to the grid');
+    assert(localFrame.x === 0 && localFrame.y === 720 && localFrame.clamped,
+        'Pinned position change removed edit-layer clamping');
+    assert(outsideCapture.x === globalX + 1000 &&
+        outsideCapture.y === globalY - 40,
+        'Capture lost an outside pinned position');
+    assert(outsidePinned.normX === -0.2 &&
+        outsidePinned.pinnedGlobalX === globalX,
+        'Frame selection changed stored coordinates');
+}
+
+for (const invalidCoordinate of [null, NaN, Infinity]) {
+    outsidePinned.pinnedGlobalX = invalidCoordinate;
+    const fallbackFrame = widgetManager.getInstanceGlobalFrame('pinned');
+    assert(fallbackFrame.x === -1000 && fallbackFrame.y === 760,
+        'Unavailable pinned coordinates did not use the local fallback');
+}
+
+Object.assign(outsidePinned, originalPinned);
 const snapshot = captureLayout.call(manager);
 const {icons, widgets} = snapshot.placements;
 assert(Object.keys(icons).length === 3, 'Eligible icons missing or extras');
