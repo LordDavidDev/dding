@@ -177,7 +177,11 @@ const DesktopManager = class {
         });
 
         // Monitor is attached, windows are created with proper geometry
-        await windowscreated.catch(e => logError(e));
+        // Profile is loaded, now we can proceed.
+        await Promise.all([
+            windowscreated.catch(e => logError(e)),
+            this.layoutManager.waitForProfiles(),
+        ]);
 
         // Now we can actually display errors, so check for them
         // Ensure that there is a 'Desktop' folder set and it exists
@@ -689,9 +693,18 @@ const DesktopManager = class {
     }
 
     reconcileLayout(iconUris = [], widgetIds = [], authority = 'user') {
+
+        if (this.windowsPromiseResolve)
+            return false;
+
         try {
+            const snapshot = this.captureLayout();
+
+            if (!snapshot)
+                return false;
+
             this.layoutManager.reconcileLayout(
-                this.captureLayout(), iconUris, widgetIds, authority
+                snapshot, iconUris, widgetIds, authority
             );
             return true;
         } catch (error) {

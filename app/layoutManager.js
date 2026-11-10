@@ -36,7 +36,7 @@ export class LayoutManager {
         this._currentMonitorConfiguration = null;
         this._namespace = null;
         this._profiles = new Map();
-        // Runtime arrangements stay outside the version-1 configuration writer.
+        // Remembered arrangements are separate from live monitor enumeration.
         this._rememberedLayouts = new Map();
         this._gridGeometries = new Map();
         this._gridOccupancy = new Map();
@@ -46,6 +46,10 @@ export class LayoutManager {
         this._savingProfiles = null;
         this._loadProfilesPromise = this._initializeProfiles();
 
+    }
+
+    async waitForProfiles() {
+        await this._loadProfilesPromise;
     }
 
     // Profile configuration
@@ -257,7 +261,7 @@ export class LayoutManager {
     }
 
     // Layout memory
-    // Merge settled placements without saving temporary adaptations to disk.
+    // Persist settled placements without accepting temporary adaptations.
 
     rememberLayout(snapshot) {
 
@@ -280,6 +284,7 @@ export class LayoutManager {
 
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(rememberedLayout));
+        this._queueSave();
     }
 
     // A settled observation adds baselines for new items. Only explicitly
@@ -362,6 +367,7 @@ export class LayoutManager {
         // Replace atomically; retain unedited items and the input snapshot.
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(updatedLayout));
+        this._queueSave();
     }
 
     // Exact restoration planning
@@ -1688,16 +1694,13 @@ export class LayoutManager {
     // Private profile loading, validation and saving
     // Load and validate stored profiles and serialize asynchronous writes.
 
-    _initializeProfiles() {
-        const loadProfilesPromise = this._loadProfiles();
-
-        loadProfilesPromise.catch(error => {
-            this._desktopUtilities = null;
-            console.error(error,
-                'Failed to load profiles; automatic saving disabled');
-        });
-
-        return loadProfilesPromise;
+    async _initializeProfiles() {
+        try {
+            await this._loadProfiles();
+        } catch (error) {
+            console.error(error, 'Failed to load layouts; starting fresh');
+            this._queueSave();
+        }
     }
 
     async _loadProfiles() {
@@ -1734,8 +1737,22 @@ export class LayoutManager {
 
         }
 
+        const hasRuntimeLayouts = this._rememberedLayouts.size > 0;
         this._profiles = loadedProfiles;
-        if (hasNewProfiles)
+
+        if (savedState?.version === 2) {
+            for (const profile of savedState.profiles) {
+
+                if (profile.placements &&
+                    !this._rememberedLayouts.has(profile.key)) {
+                    this._rememberedLayouts.set(profile.key,
+                        this._freezeSavedValue(profile));
+                }
+
+            }
+        }
+
+        if (hasNewProfiles || hasRuntimeLayouts)
             this._queueSave();
         else
             this._pendingSave = null;
@@ -1748,10 +1765,18 @@ export class LayoutManager {
         if (savedState === null)
             return loadedProfiles;
 
-        if (savedState.version !== 1 || !Array.isArray(savedState.profiles))
+        if (![1, 2].includes(savedState.version) ||
+            !Array.isArray(savedState.profiles))
             throw new Error('Unsupported or invalid layout state');
 
-        for (const savedProfile of savedState.profiles) {
+        for (const storedProfile of savedState.profiles) {
+            const savedProfile = savedState.version === 2
+                ? {...storedProfile,
+                    monitors: Object.values(storedProfile.monitors ?? {})}
+                : storedProfile;
+
+            if (savedState.version === 2)
+                this._validateLayout(storedProfile);
 
             if (!savedProfile || typeof savedProfile.namespace !== 'string' ||
                 !Array.isArray(savedProfile.monitors))
@@ -1799,6 +1824,53 @@ export class LayoutManager {
         return loadedProfiles;
     }
 
+    _validateLayout(profile) {
+
+        if (!profile || !profile.monitors ||
+            typeof profile.monitors !== 'object' ||
+            Array.isArray(profile.monitors))
+            throw new Error('Invalid layout monitors');
+
+        if (profile.placements === undefined)
+            return;
+
+        for (const monitor of Object.values(profile.monitors)) {
+
+            if (!Number.isFinite(monitor?.usableWidth) ||
+                !Number.isFinite(monitor?.usableHeight) ||
+                monitor.usableWidth <= 0 || monitor.usableHeight <= 0)
+                throw new Error('Invalid layout usable dimensions');
+
+        }
+
+        for (const kind of ['icons', 'widgets']) {
+            const placements = profile.placements?.[kind];
+
+            if (!placements || typeof placements !== 'object' ||
+                Array.isArray(placements))
+                throw new Error('Invalid layout placements');
+
+            for (const position of Object.values(placements)) {
+                const monitor = Object.hasOwn(
+                    profile.monitors, position?.monitor
+                ) ? profile.monitors[position.monitor] : null;
+
+                if (!monitor || !Number.isFinite(position.x) ||
+                    !Number.isFinite(position.y) ||
+                    !['baseline', 'user', 'established']
+                        .includes(position.authority))
+                    throw new Error('Invalid layout position');
+
+                if (kind === 'widgets' &&
+                    (!Number.isFinite(position.width) ||
+                        !Number.isFinite(position.height) ||
+                        position.width <= 0 || position.height <= 0))
+                    throw new Error('Invalid widget dimensions');
+
+            }
+        }
+    }
+
     _freezeSavedValue(value) {
 
         if (value && typeof value === 'object') {
@@ -1831,11 +1903,18 @@ export class LayoutManager {
             const pendingSave = this._pendingSave;
 
             const savedState = {
-                version: 1,
+                version: 2,
                 profiles: Array.from(
-                    pendingSave.profiles.values(), profile => ({
-                        ...profile, placements: profile.placements ?? {},
-                    })
+                    pendingSave.profiles.values(), profile =>
+                        this._rememberedLayouts.get(profile.key) ?? {
+                            key: profile.key,
+                            namespace: profile.namespace,
+                            monitors: Object.fromEntries(
+                                profile.monitors.map((monitor, index) =>
+                                    [`m${index}`,
+                                        this._copyLayoutMonitor(monitor)])
+                            ),
+                        }
                 ),
             };
 

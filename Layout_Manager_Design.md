@@ -42,7 +42,9 @@ The physical members within a logical monitor are sorted, and the logical monito
 
 The key deliberately does **not** include monitor X/Y positions, the primary monitor designation, or desktop margins. Moving a monitor from left to right, or changing which one is primary, should not create a different profile key. Changing the resolution, the monitor membership, or switching between mirrored and extended displays does change the key.
 
-For now, the Layout Manager maintains a persistent map of profiles indexed by these keys. A profile contains the namespace, key, and monitor snapshot. It does **not** yet contain icon positions or any layout restoration data. The map lets us save, look up, and recover known configurations across application restarts.
+The Layout Manager keeps monitor configurations and remembered arrangements
+indexed by these keys. The file saves configurations and, once captured, their
+icon and widget placements so they can be recovered across application restarts.
 
 There are limitations. Some monitors do not report complete identifying information, and a connector can change when the same monitor is connected through a different port. This can lead to an ambiguous identity or a different key. I would rather keep the initial implementation simple than add speculative matching rules or a separate database of monitor identities.
 
@@ -227,9 +229,8 @@ An explicit `rememberLayout()` call retains the first arrangement in memory,
 with each position marked as a baseline. Repeating it leaves that arrangement
 intact. Completed ordinary icon drags and desktop-widget drags now update only
 those items in existing layout memory, marking their positions as user-chosen.
-Restore retains those edits rather than undoing them. Pinned-window moves,
-resizing and arrangement commands still need their own intent hooks; disk
-saving remains separate work. Widget settings, permissions and pinning mode remain with widget state rather
+Restore retains those edits rather than undoing them. Accepted pinned-window feedback and explicit arrangement commands also
+update layout memory. Widgets currently do not resize. Widget settings, permissions and pinning mode remain with widget state rather
 than being copied into every profile.
 
 ## Remembering why a position matters
@@ -257,11 +258,12 @@ ordering and useful empty space could belong in a separate `derived` section.
 Previously calculated layouts for other surfaces could be kept separately as
 `adaptations`.
 
-The future file could have this overall shape:
+The layout file now uses version 2 for positions. The optional `derived` and
+`adaptations` sections below are still future work:
 
 ```js
 {
-    version: 2, // Proposed; the current file format has not changed.
+    version: 2, // Current position format; derived data below is future work.
     profiles: [
         {
             key: '<profile key>',
@@ -315,10 +317,9 @@ separate process may be needed later. Accepted results can use our existing
 asynchronous save queue. I would save useful results first rather than build
 an operation replay system.
 
-None of this changes the disk format yet. The existing version-1 reader uses
-a monitor array, so adopting the new monitor table will need an explicit
-migration. I want to establish in-memory acceptance and exact restoration
-before connecting this format to file saving.
+The version-2 writer now saves the monitor table and accepted positions. The
+reader also accepts version-1 monitor configurations without inventing position
+data. Mathematical metadata remains future work.
 
 ## Trying restoration in memory
 
@@ -410,3 +411,27 @@ baselines, or as user placements when there was an explicit drop destination.
 No separate pre-placement pass or new layout algorithm is needed. Explicit
 restoration also leaves unknown stacked files without original positions until
 unstacking. It restores the known files and reapplies the current display mode.
+
+## Reading and writing layout memory
+
+LayoutManager starts reading `layouts.json` in its constructor. Startup waits
+for that read and window creation before the first icon placement. Widgets
+also wait and receive their remembered frames before being attached.
+
+Version 2 saves the remembered arrangement shown above: monitor descriptions,
+usable dimensions, icon and widget positions, and each position's authority.
+Configurations observed without a captured arrangement have monitor records
+but no placements yet. Version 1 configurations can still be read; we do not
+invent positions for them or add a GVfs migration path.
+
+Settled reconciliation queues the existing asynchronous writer. Known positions
+are applied first, new items use ordinary placement, and missing entries remain
+remembered for returning files or undo. New stacked files stay deferred until
+unstacking. Temporary adaptations of known items do not replace their memory.
+
+Missing files mean first use. Invalid or unreadable layout files are reported,
+then startup continues with fresh layout memory and saving remains enabled.
+Writes run outside the desktop serializer and retain later edits while a write
+is in progress. Pruning missing entries and refining rename handling can follow
+later. Existing GVfs and widget-state position storage has not been removed in
+this change.

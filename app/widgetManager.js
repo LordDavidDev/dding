@@ -179,10 +179,38 @@ const WidgetManager = class {
     }
 
     async startWidgetDisplay(desktops, params) {
-        await this.loadState(
-            this._preferences.widgetState
-        );
+        await this._desktopManager.layoutManager.waitForProfiles();
+        const plan = this._desktopManager.layoutManager
+            .createRestorePlan(desktops);
+        const widgetState = this._preferences.widgetState;
 
+        // Seed positions before actors or pinned windows are attached.
+        // Settings and instance membership still come from widget state.
+        const initialState = widgetState?.instances ? {
+            ...widgetState,
+            instances: widgetState.instances.map(instance => {
+                const placement = plan?.widgets[instance.instanceId];
+                const desktop = placement && desktops.find(surface =>
+                    surface.monitorIndex === placement.monitorIndex);
+
+                if (!desktop)
+                    return instance;
+
+                const [normX, normY] = desktop.getNormalizedCoordinates(
+                    placement.x, placement.y
+                );
+
+                const [pinnedGlobalX, pinnedGlobalY] =
+                    desktop.coordinatesLocalToGlobal(placement.x, placement.y);
+
+                return {
+                    ...instance, ...placement, normX, normY,
+                    pinnedGlobalX, pinnedGlobalY,
+                };
+            }),
+        } : widgetState;
+
+        await this.loadState(initialState);
         await this.applyLayoutChange(desktops, params);
     }
 

@@ -92,8 +92,7 @@ await flushing;
 assert(writes.length === 2 && writes[1].profiles.length === 4,
     'Writer did not drain the newest pending state');
 assert(writes[0].profiles.length === 2, 'In-flight snapshot mutated');
-assert(writes[1].profiles.find(profile => profile.key === savedProfile.key)
-    .placements.iconA.x === 20, 'Write discarded saved positions');
+assert(writes[1].version === 2, 'Writer did not use the layout schema');
 const restartedManager = new LayoutManager(desktopUtilities({
     read: async () => JSON.parse(JSON.stringify(writes[1])),
     write: async () => { throw new Error('Unchanged load wrote data'); },
@@ -131,33 +130,84 @@ await failedManager.savePendingProfiles();
 assert(failingWrites === 2, 'Dirty state was lost after write failure');
 
 for (const invalidState of [
-    {version: 2, profiles: []},
+    {version: 99, profiles: []},
     {version: 1, profiles: [{...savedProfile, key: 'incorrect'}]},
 ]) {
-    let blockedManager;
     let writesAfterBadRead = 0;
+    const freshManager = new LayoutManager(desktopUtilities({
+        read: async () => invalidState,
+        write: async () => { writesAfterBadRead++; },
+    }));
+    await freshManager.waitForProfiles();
+    freshManager.setNamespace('file:///desktop');
+    configure(freshManager);
+    await freshManager.savePendingProfiles();
+    assert(writesAfterBadRead === 1,
+        'Failed read prevented fresh writes');
+}
+
+// Positions survive restart, including absent items and pinned coordinates.
+const layoutSnapshot = {
+    key: sourceManager.activeProfile.key,
+    namespace: 'file:///desktop',
+    monitors: {m0: {
+        ...sourceManager._copyLayoutMonitor(sourceManager.activeProfile
+            .monitors[0]), usableWidth: 1920, usableHeight: 1040,
+    }},
+    placements: {
+        icons: {known: {monitor: 'm0', x: 20, y: 30}},
+        widgets: {pinned: {monitor: 'm0', x: -10, y: 40,
+            width: 200, height: 150}},
+    },
+};
+await sourceManager.waitForProfiles();
+sourceManager.reconcileLayout(layoutSnapshot, ['known']);
+let savedLayoutState;
+sourceManager._desktopUtilities.writeJsonFile = async (_file, state) => {
+    savedLayoutState = JSON.parse(JSON.stringify(state));
+};
+await sourceManager.savePendingProfiles();
+const positionRead = deferred();
+const positionManager = new LayoutManager(desktopUtilities({
+    read: () => positionRead.promise,
+    write: async () => {},
+}));
+positionManager.setNamespace('file:///desktop');
+configure(positionManager);
+let positionsReady = false;
+const positionsLoading = positionManager.waitForProfiles().then(() => {
+    positionsReady = true;
+});
+await Promise.resolve();
+assert(!positionsReady, 'Readiness resolved before disk read');
+positionRead.resolve(savedLayoutState);
+await positionsLoading;
+assert(positionManager.rememberedLayout.placements.icons.known.x === 20 &&
+    positionManager.rememberedLayout.placements.icons.known.authority === 'user',
+    'Icon position or authority lost on restart');
+assert(positionManager.rememberedLayout.placements.widgets.pinned.x === -10,
+    'Negative pinned position lost on restart');
+positionManager.reconcileLayout({...layoutSnapshot,
+    placements: {icons: {}, widgets: {}}});
+assert(positionManager.rememberedLayout.placements.icons.known.x === 20,
+    'Missing file was pruned during startup reconciliation');
+for (const invalidProfile of [
+    {...savedLayoutState.profiles[0], placements: {icons: [], widgets: {}}},
+    {...savedLayoutState.profiles[0], placements: {
+        icons: {bad: {monitor: 'unknown', x: 1, y: 2,
+            authority: 'baseline'}}, widgets: {},
+    }},
+]) {
     let rejected = false;
 
     try {
-        blockedManager = new LayoutManager(desktopUtilities({
-            read: async () => invalidState,
-            write: async () => { writesAfterBadRead++; },
-        }));
-        await blockedManager._loadProfilesPromise;
+        positionManager._validateSavedState({version: 2,
+            profiles: [invalidProfile]});
     } catch (_error) {
         rejected = true;
     }
 
-    configure(blockedManager);
-
-    try {
-        await blockedManager.savePendingProfiles();
-    } catch (_error) {
-        // Failed reads keep disk writes disabled.
-    }
-
-    assert(rejected && writesAfterBadRead === 0,
-        'Invalid state was accepted or overwritten');
+    assert(rejected, 'Invalid position data was accepted');
 }
 
 // Exercise the actual utility methods against temporary local files.
@@ -223,7 +273,8 @@ try {
             readJsonFile: (file, cancellable, strict) =>
                 utilities.readJsonFile(file, cancellable, strict),
         });
-        await nullManager._loadProfilesPromise;
+        await nullManager.waitForProfiles();
+        nullRejected = nullManager._rememberedLayouts.size === 0;
     } catch (_error) {
         nullRejected = true;
     }
@@ -283,3 +334,32 @@ pendingShutdownSave.resolve();
 await pendingShutdownSave.promise;
 await Promise.resolve();
 print('Async loading, merging, pending writes, failures and Gio I/O passed');
+
+// Edits made while a position snapshot is writing remain queued.
+const positionWrite = deferred();
+const positionWrites = [];
+positionManager._desktopUtilities.writeJsonFile = async (_file, state) => {
+    positionWrites.push(state);
+
+    if (positionWrites.length === 1)
+        await positionWrite.promise;
+
+};
+positionManager.reconcileLayout({...layoutSnapshot, placements: {
+    ...layoutSnapshot.placements,
+    icons: {known: {monitor: 'm0', x: 50, y: 60}},
+}}, ['known']);
+const savingPositions = positionManager.savePendingProfiles();
+await Promise.resolve();
+await Promise.resolve();
+positionManager.reconcileLayout({...layoutSnapshot, placements: {
+    ...layoutSnapshot.placements,
+    icons: {known: {monitor: 'm0', x: 70, y: 80}},
+}}, ['known']);
+positionWrite.resolve();
+await savingPositions;
+assert(positionWrites.length === 2 &&
+    positionWrites[0].profiles[0].placements.icons.known.x === 50 &&
+    positionWrites[1].profiles[0].placements.icons.known.x === 70,
+    'Concurrent position edit was lost or changed the in-flight snapshot');
+print('Position persistence, readiness, validation and concurrent edits passed');

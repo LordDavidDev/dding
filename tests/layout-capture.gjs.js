@@ -230,8 +230,8 @@ layoutManager._currentMonitorConfiguration = {
 };
 assert(layoutManager.rememberedLayout === remembered,
     'Returning configuration lost its arrangement');
-assert(layoutManager._pendingSave === undefined &&
-    layoutManager._profiles === undefined, 'Acceptance touched persistence');
+assert(layoutManager._pendingSave !== undefined,
+    'Accepted layout did not queue persistence');
 // Restore planning resolves renumbered monitors, not saved enumeration.
 layoutManager._currentMonitorConfiguration = {
     key: 'observed-configuration',
@@ -517,7 +517,8 @@ assert(edited.placements.icons.b.x === 30 &&
 assert(originalBaseline.placements.icons.a.x === 10 &&
     edits.placements.icons.a.monitor === 'm9', 'Edit mutated input data');
 assert(Object.isFrozen(edited.placements.icons.a), 'Edit is mutable');
-assert(editManager._pendingSave === undefined, 'Edit queued a disk write');
+assert(editManager._pendingSave !== undefined,
+    'Accepted edit did not queue persistence');
 print('Per-item intentional edits preserve baseline, references and immutability');
 
 // Settled reads add new items, preserve absent ones and do not adopt adaptations.
@@ -540,8 +541,8 @@ settledRead.placements.icons.a = {monitor: 'm9', x: 777, y: 777};
 editManager.reconcileLayout(settledRead);
 assert(editManager.rememberedLayout === reconciled,
     'Returning item or unchanged read replaced memory');
-assert(editManager._pendingSave === undefined,
-    'Read reconciliation queued disk saving');
+assert(editManager._pendingSave !== undefined,
+    'New-file reconciliation did not queue saving');
 
 // The initial read establishes memory after placement, before paint completion.
 const drawDesktop = loadMethod('app/desktopManager.js', '_drawDesktop');
@@ -944,3 +945,73 @@ assert(arrivingFile.pendingPlacementReason === null,
 assert(deferredMemory.rememberedLayout.placements.icons[automaticFile.uri]
     .authority === 'baseline', 'New automatic placement was not a baseline');
 print('Stack arrivals defer originals and reconcile only after unstack placement');
+
+// Startup seeds widget frames before attachment and waits for profile input.
+const startWidgets = loadMethod('app/widgetManager.js', 'startWidgetDisplay');
+const startupWidgetEvents = [];
+let releaseProfiles;
+const startupProfileRead = new Promise(resolve => {releaseProfiles = resolve;});
+const startupWidgetState = {instances: [{instanceId: 'w', pinned: true,
+    normX: 0, normY: 0, config: {keep: true}}]};
+const startupWidgets = {
+    _preferences: {widgetState: startupWidgetState},
+    _desktopManager: {layoutManager: {
+        waitForProfiles: () => startupProfileRead,
+        createRestorePlan: () => ({widgets: {w: {
+            monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
+        }}}),
+    }},
+    async loadState(state) {
+        const instance = state.instances[0];
+        assert(instance.normX === -0.1 && instance.pinnedGlobalX === 90 &&
+            instance.config.keep && instance.pinned,
+        'Startup lost widget frame or settings');
+        startupWidgetEvents.push('load');
+    },
+    async applyLayoutChange() {startupWidgetEvents.push('attach');},
+};
+const widgetsStarting = startWidgets.call(startupWidgets, [{
+    monitorIndex: 7,
+    getNormalizedCoordinates: (x, y) => [x / 100, y / 100],
+    coordinatesLocalToGlobal: (x, y) => [x + 100, y + 200],
+}], {redisplay: true});
+await Promise.resolve();
+assert(!startupWidgetEvents.length, 'Widget loaded before profile readiness');
+releaseProfiles();
+await widgetsStarting;
+assert(startupWidgetEvents.join(',') === 'load,attach' &&
+    startupWidgetState.instances[0].normX === 0,
+    'Widget startup order changed or persisted settings mutated');
+
+// The first icon draw cannot pass the startup profile read.
+const syncStartup = loadMethod('app/desktopManager.js', '_syncStartupDesktop');
+let finishStartupProfiles;
+const startupProfiles = new Promise(resolve => {
+    finishStartupProfiles = resolve;
+});
+const startupDrawEvents = [];
+const startupDesktop = {
+    layoutManager: {waitForProfiles: () => startupProfiles},
+    windowManager: {
+        async createGridWindows() {
+            startupDesktop.windowsPromiseResolve(true);
+        },
+        requestGeometryUpdate() {}, queue_draw() {},
+    },
+    async _performSanityChecks() {},
+    desktopMonitor: {async getFileList() {return [];}},
+    async _runSerializedDrawDesktop() {
+        assert(startupDesktop.windowsPromiseResolve === null,
+            'First draw started before startup gate opened');
+        startupDrawEvents.push('draw');
+    },
+    _startWidgetDisplay() {startupDrawEvents.push('widgets');},
+};
+const desktopStarting = syncStartup.call(startupDesktop);
+await Promise.resolve();
+await Promise.resolve();
+assert(!startupDrawEvents.length, 'First draw raced profile loading');
+finishStartupProfiles();
+await desktopStarting;
+assert(startupDrawEvents.join(',') === 'draw,widgets',
+    'Startup draw order changed');
