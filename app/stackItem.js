@@ -213,10 +213,6 @@ const StackItem = class extends DesktopIconItem.DesktopIconItem {
         return true;
     }
 
-    get savedCoordinates() {
-        return this._savedCoordinates;
-    }
-
     get unStacked() {
         return this.Prefs.UnstackList.includes(this._attributeContentType);
     }
@@ -243,8 +239,5 @@ const StackItem = class extends DesktopIconItem.DesktopIconItem {
 
     set time(time) {
         this._modifiedTime = time;
-    }
-
-    set savedCoordinates(pos) {
     }
 };

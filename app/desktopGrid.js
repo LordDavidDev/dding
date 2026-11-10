@@ -842,20 +842,18 @@ const DisplayGrid = class {
         );
     }
 
-    _getEmptyPlaceClosestTo(x, y, coordinatesAction, reverseHorizontal) {
+    _getEmptyPlaceClosestTo(fileItem, x, y, reverseHorizontal) {
         return this._desktopManager.layoutManager.findAvailableCell(
-            this._desktopIndex, x, y, {
+            this._desktopIndex, fileItem, x, y, {
                 startCorner: this.Prefs.StartCorner,
                 reverseHorizontal,
-                assignNewPosition:
-                    coordinatesAction === this.Enums.StoredCoordinates.ASSIGN,
             }
         );
     }
 
     // Finally the actual code that places and removes icons on the desktop
 
-    _addFileItemToGrid(fileItem, column, row, coordinatesAction, placement) {
+    _addFileItemToGrid(fileItem, column, row, placement) {
         if (this._destroying)
             return;
 
@@ -880,21 +878,13 @@ const DisplayGrid = class {
 
         this._fileItems.set(fileItem, [localX, localY]);
 
-        /* If this file is new in the Desktop and hasn't yet
-         * fixed coordinates, store the new position to ensure
-         * that the next time it will be shown in the same position.
-         * Also store the new position if it has been moved by the user,
-         * and not triggered by a screen change.
-         */
-        if ((fileItem.savedCoordinates === null) ||
-            (coordinatesAction === this.Enums.StoredCoordinates.OVERWRITE)) {
-            const [normalizedX, normalizedY] =
-                this.getNormalizedCoordinates(localX, localY);
+        // Keep runtime coordinates current; LayoutManager owns persistence.
+        const [normalizedX, normalizedY] =
+            this.getNormalizedCoordinates(localX, localY);
 
-            const array = [X, Y, normalizedX, normalizedY, this._monitor];
-
-            fileItem.writeSavedCoordinates(array);
-        }
+        fileItem.savedCoordinates = [
+            X, Y, normalizedX, normalizedY, this._monitor,
+        ];
     }
 
     removeItem(fileItem) {
@@ -913,8 +903,7 @@ const DisplayGrid = class {
         X, Y,
         x, y,
         emptycolumn,
-        emptyrow,
-        coordinatesAction
+        emptyrow
     ) {
         if (this._destroying)
             return;
@@ -937,7 +926,7 @@ const DisplayGrid = class {
         if (placement.snappedToGrid) {
             this._addFileItemToGrid(
                 fileItem, placement.column, placement.row,
-                coordinatesAction, placement
+                placement
             );
 
             return;
@@ -968,33 +957,24 @@ const DisplayGrid = class {
             X, Y
         );
 
-        /* If this file is new in the Desktop and hasn't yet
-         * fixed coordinates, store the new position to ensure
-         * that the next time it will be shown in the same position.
-         * Also store the new position if it has been moved by the user,
-         * and not triggered by a screen change.
-         */
-        if ((fileItem.savedCoordinates === null) ||
-            (coordinatesAction === this.Enums.StoredCoordinates.OVERWRITE)
-        ) {
-            const [normalizedX, normalizedY] =
-                this.getNormalizedCoordinates(x, y);
+        // Keep runtime coordinates current; LayoutManager owns persistence.
+        const [normalizedX, normalizedY] =
+            this.getNormalizedCoordinates(x, y);
 
-            const array = [X, Y, normalizedX, normalizedY, this._monitor];
-
-            fileItem.writeSavedCoordinates(array);
-            fileItem.column = null;
-            fileItem.row = null;
-        }
+        fileItem.savedCoordinates = [
+            X, Y, normalizedX, normalizedY, this._monitor,
+        ];
+        fileItem.column = null;
+        fileItem.row = null;
     }
 
-    addFileItemCloseTo(fileItem, X, Y, coordinatesAction) {
+    addFileItemCloseTo(fileItem, X, Y) {
         const addVolumesOpposite = this.Prefs.AddVolumesOpposite;
         const [x, y] = this._coordinatesGlobalToLocal(X, Y);
         const [column, row] = this._getEmptyPlaceClosestTo(
+            fileItem,
             x,
             y,
-            coordinatesAction,
             fileItem.isDrive && addVolumesOpposite
         );
         this._placeIntoPosition(
@@ -1002,8 +982,7 @@ const DisplayGrid = class {
             X, Y,
             x, y,
             column,
-            row,
-            coordinatesAction
+            row
         );
     }
 
@@ -1024,9 +1003,9 @@ const DisplayGrid = class {
         fileItem.column = placement.column;
         fileItem.row = placement.row;
         const [normalizedX, normalizedY] = this.getNormalizedCoordinates(x, y);
-        fileItem.setSavedCoordinatesInMemory([
+        fileItem.savedCoordinates = [
             globalX, globalY, normalizedX, normalizedY, this._monitor,
-        ]);
+        ];
         // Seed the restored underlying arrangement without writing GVfs.
         // Stacking can now retain it for a later unstack operation.
     }

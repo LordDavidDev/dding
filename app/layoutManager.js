@@ -460,10 +460,10 @@ export class LayoutManager {
                 position.x, position.y
             );
 
-            fileItem.setSavedCoordinatesInMemory([
+            fileItem.savedCoordinates = [
                 globalX, globalY, normalizedX, normalizedY,
                 position.monitorIndex,
-            ]);
+            ];
 
             const stackPosition = savedStackPositions?.find(savedPosition =>
                 savedPosition.fileName === fileItem.fileName);
@@ -673,9 +673,14 @@ export class LayoutManager {
         ];
     }
 
-    findAvailableCell(gridIndex, localX, localY, {
-        startCorner, reverseHorizontal, assignNewPosition,
+    findAvailableCell(gridIndex, fileItem, localX, localY, {
+        startCorner, reverseHorizontal,
     }) {
+        // The current algorithm scans from the configured corner only for
+        // unpositioned items. Remembered positions and drops seek nearby cells.
+        const searchFromCorner = fileItem.savedCoordinates === null &&
+            fileItem.dropCoordinates === null;
+
         const {columnCount, rowCount, cellWidth, cellHeight} =
             this.getGridGeometry(gridIndex);
 
@@ -687,7 +692,7 @@ export class LayoutManager {
             this.getCellAtPosition(gridIndex, localX, localY);
 
         if (this.isCellEmpty(gridIndex, requestedColumn, requestedRow) &&
-            !assignNewPosition)
+            !searchFromCorner)
             return [requestedColumn, requestedRow];
 
         let closestColumn = null;
@@ -695,8 +700,8 @@ export class LayoutManager {
         let minimumDistance = Infinity;
         let foundAvailableCell = false;
 
-        // Preserve column-first greedy traversal. ASSIGN takes the first empty
-        // cell; other modes minimize squared distance to rounded cell origins.
+        // Preserve column-first traversal. Corner search takes the first empty
+        // cell; otherwise minimize distance to rounded cell origins.
         // Strict improvement preserves corner-based ties. O(columns * rows)
         // time and O(1) space; occupancy is queried, not changed here.
         for (let columnOffset = 0; columnOffset < columnCount;
@@ -714,7 +719,7 @@ export class LayoutManager {
                 const proposedX = column * cellWidth;
                 const proposedY = row * cellHeight;
 
-                if (assignNewPosition)
+                if (searchFromCorner)
                     return [column, row];
 
                 const distance = Math.pow(proposedX - localX, 2) +
@@ -929,8 +934,8 @@ export class LayoutManager {
     // Desktop placement and reassignment
     // Place saved, dropped and new icons in sequence; preserve special files.
 
-    placeFilesOnDesktop(fileList, storeMode, placementContext) {
-        const {desktops, preferredDesktop, storedCoordinates} =
+    placeFilesOnDesktop(fileList, placementContext) {
+        const {desktops, preferredDesktop} =
             placementContext;
 
         if (!preferredDesktop)
@@ -962,7 +967,7 @@ export class LayoutManager {
                     desktop.isAvailable()) {
                     addedToDesktop = true;
                     desktop
-                    .addFileItemCloseTo(fileItem, itemX, itemY, storeMode);
+                    .addFileItemCloseTo(fileItem, itemX, itemY);
                     break;
                 }
             }
@@ -978,7 +983,6 @@ export class LayoutManager {
         if (outOfDesktops.length) {
             this._placeFilesOnFallbackDesktop(
                 outOfDesktops,
-                storeMode,
                 preferredDesktop,
                 placementContext
             );
@@ -989,14 +993,13 @@ export class LayoutManager {
         // Now assign those icons that have dropped coordinates
         for (let fileItem of droppedFiles) {
             let [x, y] = fileItem.dropCoordinates;
-            storeMode = storedCoordinates.OVERWRITE;
             let addedToDesktop = false;
 
             for (let desktop of desktops) {
                 if (desktop.coordinatesBelongToThisGrid(x, y) &&
                     desktop.isAvailable()) {
+                    desktop.addFileItemCloseTo(fileItem, x, y);
                     fileItem.dropCoordinates = null;
-                    desktop.addFileItemCloseTo(fileItem, x, y, storeMode);
                     addedToDesktop = true;
                     break;
                 }
@@ -1011,7 +1014,6 @@ export class LayoutManager {
         if (outOfDesktops.length) {
             this._placeFilesOnFallbackDesktop(
                 outOfDesktops,
-                storeMode,
                 preferredDesktop,
                 placementContext
             );
@@ -1024,13 +1026,12 @@ export class LayoutManager {
         for (let fileItem of notAssignedYet) {
             let x = preferredDesktop.gridGlobalRectangle.x;
             let y = preferredDesktop.gridGlobalRectangle.y;
-            storeMode = storedCoordinates.ASSIGN;
 
             // try first in the designated desktop
             let assigned = false;
             if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
                 preferredDesktop.isAvailable()) {
-                preferredDesktop.addFileItemCloseTo(fileItem, x, y, storeMode);
+                preferredDesktop.addFileItemCloseTo(fileItem, x, y);
                 assigned = true;
             }
 
@@ -1043,15 +1044,13 @@ export class LayoutManager {
         if (outOfDesktops.length) {
             this._placeFilesOnFallbackDesktop(
                 outOfDesktops,
-                storeMode,
                 preferredDesktop,
                 placementContext
             );
         }
     }
 
-    prepareFilesForReassignment(fileList, sortSpecialFolders,
-        storedCoordinates) {
+    prepareFilesForReassignment(fileList, sortSpecialFolders) {
         const specialFiles = [];
         const otherFiles = [];
 
@@ -1069,12 +1068,8 @@ export class LayoutManager {
 
         // Preserve the live list when all files are reassigned. Otherwise,
         // special files keep their coordinates and precede ordinary files.
-        return {
-            fileList: sortSpecialFolders ? fileList :
-                [...specialFiles, ...otherFiles],
-            storeMode: sortSpecialFolders ? storedCoordinates.ASSIGN :
-                storedCoordinates.PRESERVE,
-        };
+        return sortSpecialFolders
+            ? fileList : [...specialFiles, ...otherFiles];
     }
 
     // Arrangement and sorting
@@ -1599,8 +1594,8 @@ export class LayoutManager {
     // Private placement and occupancy helpers
     // Apply fallback placement and access the cells held by live grids.
 
-    _placeFilesOnFallbackDesktop(fileList, storeMode, preferredDesktop,
-        {storedCoordinates, desktops}) {
+    _placeFilesOnFallbackDesktop(fileList, preferredDesktop,
+        {desktops}) {
         for (let fileItem of fileList) {
             let desktopX;
             let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
@@ -1608,10 +1603,8 @@ export class LayoutManager {
 
             if (fileItem.savedCoordinates) {
                 x = fileItem.savedCoordinates[0];
-                storeMode = storedCoordinates.ASSIGN;
-            } else if (fileItem.droppedCoordinates) {
-                x = fileItem.droppedCoordinates[0];
-                storeMode = storedCoordinates.OVERWRITE;
+            } else if (fileItem.dropCoordinates) {
+                x = fileItem.dropCoordinates[0];
             }
 
             // Find the closest desktop to given position, is null
@@ -1622,11 +1615,10 @@ export class LayoutManager {
                 desktopX = newDesktop.gridGlobalRectangle.x;
                 desktopY = newDesktop.gridGlobalRectangle.y;
 
-                if (fileItem.droppedCoordinates)
-                    fileItem.droppedCoordinates = null;
-
-                newDesktop
-                .addFileItemCloseTo(fileItem, desktopX, desktopY, storeMode);
+                newDesktop.addFileItemCloseTo(
+                    fileItem, desktopX, desktopY
+                );
+                fileItem.dropCoordinates = null;
             } else {
                 console.log('Not enough space to add icons');
                 fileItem.iconCannotBeShown();

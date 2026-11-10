@@ -237,23 +237,6 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         );
     }
 
-    async _clearInheritedDesktopPosition(file) {
-        // Finish before enumeration so a late clear cannot erase coordinates
-        // saved during placement. Never follow a link to its target.
-        const info = new Gio.FileInfo();
-        info.set_attribute_string('metadata::desktop-icon-position', '');
-
-        try {
-            await file.set_attributes_async(
-                info,
-                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-                GLib.PRIORITY_LOW,
-                null
-            );
-        } catch (e) {
-            // The file may have been removed before its metadata was cleared.
-        }
-    }
 
     async _updateFileListIfChanged(file, otherFile, eventType) {
         if (eventType === Gio.FileMonitorEvent.CHANGED) {
@@ -269,15 +252,6 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         }
 
         switch (eventType) {
-        case Gio.FileMonitorEvent.MOVED_IN:
-        case Gio.FileMonitorEvent.MOVED_CREATED:
-            // Pending placement already discards inherited coordinates for
-            // DING-managed copies, moves, and links. Only files arriving from
-            // an out-of-band filesystem operation need generic cleanup.
-            if (!this.desktopManager.dropOperations
-                .isPlacementManagedFor(file.get_basename()))
-                await this._clearInheritedDesktopPosition(file);
-            break;
         case Gio.FileMonitorEvent.ATTRIBUTE_CHANGED:
             /* The desktop is what changed, and not a file inside it */
             if (file.get_uri() === this._desktopDir.get_uri()) {

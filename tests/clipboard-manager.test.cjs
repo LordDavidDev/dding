@@ -142,7 +142,7 @@ test('clipboard copy retains pending placement and file operations', async () =>
     assert.equal(manager.canPaste, true);
     await manager.paste();
     assert.deepEqual(serialize(operations), [
-        ['placement', ['file:///one'], [100, 200], {filesWillBeCopied: true}],
+        ['placement', ['file:///one'], [100, 200]],
         ['copy', ['file:///one'], 'file:///desktop'],
     ]);
 });

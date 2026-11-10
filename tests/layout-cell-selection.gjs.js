@@ -157,8 +157,15 @@ for (let occupancyMask = 0; occupancyMask < 64; occupancyMask++) {
                         originalMethods.originalSelection.call(originalGrid,
                             localX, localY, coordinatesAction,
                             reverseHorizontal));
+                    const fileItem = {
+                        savedCoordinates: coordinatesAction === 0
+                            ? [localX, localY] : null,
+                        dropCoordinates: coordinatesAction === 1
+                            ? [localX, localY] : null,
+                    };
                     const actual = outcome(() => delegate.call(migratedGrid,
-                        localX, localY, coordinatesAction, reverseHorizontal));
+                        fileItem, localX, localY,
+                        reverseHorizontal));
 
                     if (actual !== expected ||
                         JSON.stringify(originalQueries) !==

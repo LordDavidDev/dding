@@ -310,6 +310,13 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
             isAvailable: () => available > 0,
             getDistance: () => monitorIndex,
             addFileItemCloseTo: (item, x, y, mode) => {
+                if (methods === migratedMethods) {
+
+                    if (mode !== undefined)
+                        throw new Error('Grid received a search-policy flag');
+
+                }
+
                 events.push(['place', item.id, monitorIndex, x, y, mode]);
                 available--;
             },
@@ -360,8 +367,15 @@ let comparisons = 0;
                                     manager._displayList, mode);
                             }
 
-                            const expected = JSON.stringify(original.events);
-                            const actual = JSON.stringify(migrated.events);
+                            // Compare spatial decisions without storage modes.
+                            const spatialEvents = events => events.filter(
+                                event => event[0] !== 'drop'
+                            ).map(event => event[0] === 'place'
+                                ? event.slice(0, 5) : event);
+                            const expected = JSON.stringify(
+                                spatialEvents(original.events));
+                            const actual = JSON.stringify(
+                                spatialEvents(migrated.events));
 
                             if (expected !== actual)
                                 throw new Error('Placement sequence changed');

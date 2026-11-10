@@ -763,11 +763,10 @@ const DesktopIconsUtil = class {
      * @param {string} text text to write in the file
      * @param {string} destinationDir path
      * @param {string} filename name of file
-     * @param {Array(integer)} dropCoordinates coordiantes for the dropped file
      * @param {Gio.Cancellable} cancellable a Gio.Cancellable
      */
     async writeTextFileToPath(text, destinationDir, filename,
-        dropCoordinates, cancellable = null) {
+        cancellable = null) {
         const file = destinationDir.get_child(filename);
 
         try {
@@ -789,8 +788,6 @@ const DesktopIconsUtil = class {
         }
 
         await this.replaceFileContentsAsync(file, text, cancellable);
-
-        await this.FileUtils.setDropPosition(file, dropCoordinates, cancellable, GLib.PRIORITY_LOW);
     }
 
     /**
@@ -798,11 +795,9 @@ const DesktopIconsUtil = class {
      * @param {string} fileUri The system file URI of the .desktop
      * file of the installed application
      *
-     * @param {Array} dropCoordinates the drop cooordinates of the .desktop file
-     *
      * Makes an executable .desktop file on the desktop with metadata set trusted.
      */
-    copyDesktopFileToDesktop(fileUri, dropCoordinates) {
+    copyDesktopFileToDesktop(fileUri) {
         return new Promise((resolve, reject) => {
             let gioFile = Gio.File.new_for_uri(fileUri);
 
@@ -829,13 +824,6 @@ const DesktopIconsUtil = class {
 
                         if (res) {
                             let info = new Gio.FileInfo();
-
-                            if (dropCoordinates !== null) {
-                                info.set_attribute_string(
-                                    'metadata::nautilus-drop-position',
-                                    `${dropCoordinates[0]},${dropCoordinates[1]}`
-                                );
-                            }
 
                             let newUnixMode =
                                 this.Enums.UnixPermissions.S_IRUSR |

@@ -168,12 +168,15 @@ manager._gridGeometries = new Map([[0, {
 function exercise(methods, options) {
     const operations = [];
     const item = {
-        savedCoordinates: options.savedCoordinates,
         column: 8, row: 9, container: {},
         setCoordinates: (...args) => operations.push(['coordinates',
             ...args.slice(0, -1)]),
         writeSavedCoordinates: position =>
             operations.push(['saved', position]),
+        set savedCoordinates(position) {
+            operations.push(['saved', position]);
+        },
+        get savedCoordinates() {return options.savedCoordinates;},
     };
     const grid = {
         ...methods,
@@ -227,7 +230,9 @@ for (const savedCoordinates of [null, [0, 0], [10, 20]]) {
                                 coordinatesAction, x, y,
                             };
                             const expected =
-                                exercise(originalMethods, options);
+                                exercise(originalMethods, {
+                                    ...options, coordinatesAction: 1,
+                                });
                             const actual = exercise(migratedMethods, options);
 
                             if (actual !== expected)

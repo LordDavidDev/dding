@@ -8,8 +8,11 @@ function loadMethod(fileName, methodName) {
     const declaration = new RegExp(`^    (?:async )?${methodName}\\(`, 'm');
     const start = source.search(declaration);
     const end = source.indexOf('\n    }', start) + 6;
-    return new Function(`return ({${source.slice(start, end)}});`)()
-        [methodName];
+    const methods = new Function('Gio',
+        `return ({${source.slice(start, end)}});`)(Gio);
+    return methodName.startsWith('set ')
+        ? Object.getOwnPropertyDescriptor(methods, methodName.slice(4)).set
+        : methods[methodName];
 }
 
 function assert(condition, message) {
@@ -365,9 +368,6 @@ assert(restorationEvents.join(',') ===
 'Fallback must follow known placement and precede reconciliation');
 restoreManager.Prefs.keepStacked = true;
 newRestoreIcon.fileName = 'new';
-newRestoreIcon.setSavedCoordinatesInMemory = coordinates => {
-    newRestoreIcon.savedCoordinates = coordinates;
-};
 restoreManager.stackInitialCoordinates = [{
     fileName: 'new', savedCoordinates: null, dropCoordinates: [30, 40],
 }];
@@ -489,9 +489,10 @@ const restoreIconPlacement = loadMethod(
 );
 const restoredFile = {
     setCoordinates() {},
-    setSavedCoordinatesInMemory: loadMethod(
-        'app/desktopIconItem.js', 'setSavedCoordinatesInMemory'
-    ),
+    set savedCoordinates(value) {
+        loadMethod('app/desktopIconItem.js', 'set savedCoordinates')
+            .call(this, value);
+    },
     _parseSavedCoordinates: loadMethod(
         'app/desktopIconItem.js', '_parseSavedCoordinates'
     ),
@@ -620,16 +621,19 @@ const recoveryDesktop = {
 };
 const returningFile = {
     uri: 'a', fileName: 'a', dropCoordinates: null,
-    setSavedCoordinatesInMemory: restoredFile.setSavedCoordinatesInMemory,
+    set savedCoordinates(value) {
+        loadMethod('app/desktopIconItem.js', 'set savedCoordinates')
+            .call(this, value);
+    },
     _parseSavedCoordinates: restoredFile._parseSavedCoordinates,
     get savedCoordinates() { return this._savedCoordinates; },
 };
 const pendingFile = {uri: 'b', dropCoordinates: [300, 400],
-    setSavedCoordinatesInMemory() {
+    set savedCoordinates(value) {
         throw new Error('Memory replaced a pending destination');
     }};
 const newFile = {uri: 'new', dropCoordinates: null,
-    setSavedCoordinatesInMemory() {
+    set savedCoordinates(value) {
         throw new Error('Memory assigned an unknown item');
     }};
 const savedStack = [{fileName: 'a', savedCoordinates: [999, 999]}];
@@ -792,7 +796,10 @@ assert(editManager.rememberedLayout.placements.icons.a.authority === 'user',
 // Explicit arrangement accepts rendered positions; special icons can be exempt.
 editManager._currentMonitorConfiguration.monitors = [firstMonitor];
 const arrangedItem = {uri: 'a', isSpecial: false,
-    setSavedCoordinatesInMemory: restoredFile.setSavedCoordinatesInMemory,
+    set savedCoordinates(value) {
+        loadMethod('app/desktopIconItem.js', 'set savedCoordinates')
+            .call(this, value);
+    },
     _parseSavedCoordinates: restoredFile._parseSavedCoordinates};
 const arrangedSpecial = {uri: 'b', isSpecial: true};
 const arrangementManager = {
@@ -943,11 +950,9 @@ const deferredManager = {
                 record.temporarySavedPosition = record.savedCoordinates;
         }
     },
-    Enums: {StoredCoordinates: {OVERWRITE: 1}},
-    _addFilesToDesktop(files, mode) {
-        deferredMemory.placeFilesOnDesktop(files, mode, {
+    _addFilesToDesktop(files) {
+        deferredMemory.placeFilesOnDesktop(files, {
             desktops: [deferredDesktop], preferredDesktop: deferredDesktop,
-            storedCoordinates: {PRESERVE: 0, OVERWRITE: 1, ASSIGN: 2},
         });
     },
     reconcileLayout(iconUris) {
@@ -1051,3 +1056,26 @@ finishStartupProfiles();
 await desktopStarting;
 assert(startupDrawEvents.join(',') === 'draw,widgets',
     'Startup draw order changed');
+
+// Native and remote incoming files use the same pending in-memory placement.
+const pendingIncoming = {
+    _Prefs: {keepArranged: false, keepStacked: false},
+    currentWorkingList: [{fileName: 'existing.txt', savedCoordinates: [10, 20],
+        normalCoordinates: [0.1, 0.2], monitorIndex: 7}],
+};
+for (const methodName of ['_resetPendingFilePositions',
+    '_preserveExistingFilePositions', '_registerIncomingFilePosition']) {
+    pendingIncoming[methodName] = loadMethod(
+        'app/desktopDropOperations.js', methodName
+    );
+}
+await loadMethod('app/desktopDropOperations.js',
+    'prepareIncomingFilePlacement').call(pendingIncoming, [
+    'file:///nonexistent/existing.txt', 'sftp://example.test/new.txt',
+], [50, 60]);
+assert(pendingIncoming._positionsForExistingFiles['existing.txt'].join(',') ===
+    '10,20,0.1,0.2,7', 'Incoming operation lost existing icon recovery');
+assert(pendingIncoming._positionsForNewFiles['existing.txtCOPYEXPECTED']
+    .join(',') === '50,60' &&
+    pendingIncoming._positionsForNewFiles['new.txt'].join(',') === '50,60',
+    'Incoming native/remote drop destinations were not retained in memory');

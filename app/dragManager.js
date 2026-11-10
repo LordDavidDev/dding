@@ -471,11 +471,8 @@ const DragManager = class {
             }
         });
 
-        // Force write the new coordinates
-        this._desktopManager._addFilesToDesktop(
-            fileItems,
-            this._Enums.StoredCoordinates.OVERWRITE
-        );
+        // Place first, then accept the settled coordinates into layout memory.
+        this._desktopManager._addFilesToDesktop(fileItems);
 
         // Special icons may remain movable in arranged and stacked modes.
         // Accept their settled positions in the underlying composition too.

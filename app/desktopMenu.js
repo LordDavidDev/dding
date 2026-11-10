@@ -836,17 +836,13 @@ const DesktopActions = class {
         const destination = this._desktopDir.get_child(finalName);
 
         try {
+            this._dropOperations.setPendingFilePosition(
+                destination, [this._clickX, this._clickY]
+            );
             await file.copy(destination, Gio.FileCopyFlags.NONE, null, null);
 
             try {
                 const info = new Gio.FileInfo();
-                info.set_attribute_string(
-                    'metadata::nautilus-drop-position',
-                    `${this._clickX},${this._clickY}`
-                );
-                info.set_attribute_string(
-                    'metadata::desktop-icon-position', ''
-                );
                 info.set_attribute_uint32(Gio.FILE_ATTRIBUTE_UNIX_MODE, 0o600);
                 await destination.set_attributes_async(
                     info,
@@ -876,13 +872,11 @@ const DesktopActions = class {
 
         await this._dropOperations.prepareIncomingFilePlacement(
             fileList,
-            [X, Y],
-            {filesWillBeCopied: true}
+            [X, Y]
         );
 
         await this._DesktopIconsUtil.copyDesktopFileToDesktop(
-            shortcutinfo.uri,
-            [X, Y]
+            shortcutinfo.uri
         );
     }
 

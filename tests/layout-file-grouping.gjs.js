@@ -121,7 +121,7 @@ function makeDesktopManager(files, sortSpecialFolders, methods) {
             if (fileList !== this._displayList)
                 throw new Error('Placement must see the live file list');
 
-            this.placement = {fileList, storeMode};
+            this.placement = {fileList};
         },
     };
 }

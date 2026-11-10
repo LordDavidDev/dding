@@ -190,9 +190,8 @@ const DesktopManager = class {
         // to handle inode/directory
         this._performSanityChecks().catch(e => logError(e));
 
-        // The initialRead parameter insures tha grid positions are recalculated
-        // and recaculated postions of all fileItems will be re-written to
-        // disk with write mode 'OVERWRITE'
+        // Initial placement recalculates runtime positions before reconciling
+        // new files into the remembered layout.
         const initialRead = true;
 
         // prior fileList, even if triggered through desktopdir changes
@@ -210,8 +209,7 @@ const DesktopManager = class {
         });
         // First intitiation complete, valid file read from
         // desktopdir, even if a prior fileList was read, the
-        // forced new read will recalculate and resave new
-        // normalized coordinates and monitor information.
+        // forced new read reconciles settled positions with layout memory.
 
         this._startWidgetDisplay();
 
@@ -641,11 +639,8 @@ const DesktopManager = class {
             this._doSorts(opts);
             return;
         }
-        let storeMode = this.Enums.StoredCoordinates.PRESERVE;
         if (opts.redisplay ||
             opts.initialRead) {
-            // write the new recomputed positions to metadata when assigned
-            storeMode = this.Enums.StoredCoordinates.OVERWRITE;
             this._sortByCurrentPosition();
             this._recomputeWindowPositions();
         }
@@ -657,7 +652,7 @@ const DesktopManager = class {
             // the grid assigned
             this._recomputeGridPositions();
         }
-        this._addFilesToDesktop(this._displayList, storeMode);
+        this._addFilesToDesktop(this._displayList);
     }
 
     _recomputeGridPositions(fileList) {
@@ -672,9 +667,9 @@ const DesktopManager = class {
         );
     }
 
-    _addFilesToDesktop(fileList, storeMode) {
+    _addFilesToDesktop(fileList) {
         this.layoutManager.placeFilesOnDesktop(
-            fileList, storeMode, this._getIconPlacementContext()
+            fileList, this._getIconPlacementContext()
         );
     }
 
@@ -739,9 +734,7 @@ const DesktopManager = class {
                 if (!originalPosition)
                     continue;
 
-                fileItem.setSavedCoordinatesInMemory(
-                    originalPosition.savedCoordinates
-                );
+                fileItem.savedCoordinates = originalPosition.savedCoordinates;
 
                 if (originalPosition.dropCoordinates != null) {
                     fileItem.dropCoordinates =
@@ -784,9 +777,7 @@ const DesktopManager = class {
             // Occupy remembered positions first; ordinary placement then finds
             // space for newcomers. Stacked newcomers wait until unstacking.
             if (!this.Prefs.keepStacked && newFiles.length) {
-                this._addFilesToDesktop(
-                    newFiles, this.Enums.StoredCoordinates.OVERWRITE
-                );
+                this._addFilesToDesktop(newFiles);
             }
 
             // Stack initialization now saves the restored original positions.
@@ -814,7 +805,6 @@ const DesktopManager = class {
         return {
             desktops: this._desktops,
             preferredDesktop: this.preferredDisplayDesktop,
-            storedCoordinates: this.Enums.StoredCoordinates,
         };
     }
 
@@ -839,10 +829,7 @@ const DesktopManager = class {
             if (this.Prefs.keepArranged) {
                 this._doSorts();
             } else {
-                this._addFilesToDesktop(
-                    this._displayList,
-                    this.Enums.StoredCoordinates.OVERWRITE
-                );
+                this._addFilesToDesktop(this._displayList);
             }
 
             // New files get individual positions only now, after known files.
@@ -979,15 +966,14 @@ const DesktopManager = class {
     }
 
     _reassignFilesToDesktop() {
-        const {fileList, storeMode} =
+        const fileList =
             this.layoutManager.prepareFilesForReassignment(
                 this._displayList,
-                this.Prefs.sortSpecialFolders,
-                this.Enums.StoredCoordinates
+                this.Prefs.sortSpecialFolders
             );
 
         this._displayList = fileList;
-        this._addFilesToDesktop(fileList, storeMode);
+        this._addFilesToDesktop(fileList);
     }
 
     // Desktop Manager Main methods
@@ -1200,10 +1186,7 @@ const DesktopManager = class {
             this._sortAllFilesFromGridsBySize();
             break;
         default:
-            this._addFilesToDesktop(
-                this._displayList,
-                this.Enums.StoredCoordinates.PRESERVE
-            );
+            this._addFilesToDesktop(this._displayList);
             break;
         }
     }
@@ -1374,17 +1357,10 @@ const DesktopManager = class {
             const dir = this.desktopDir.get_child(newName);
 
             try {
+                this.dropOperations.setPendingFilePosition(dir, position);
                 await dir.make_directory_async(GLib.PRIORITY_DEFAULT, null);
 
                 const info = new Gio.FileInfo();
-                info.set_attribute_string(
-                    'metadata::nautilus-drop-position',
-                    `${position.join(',')}`
-                );
-                info.set_attribute_string(
-                    'metadata::desktop-icon-position',
-                    ''
-                );
                 info.set_attribute_uint32(Gio.FILE_ATTRIBUTE_UNIX_MODE, 0o700);
 
                 try {

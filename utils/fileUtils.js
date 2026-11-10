@@ -345,6 +345,8 @@ export function createUniqueSymbolicLink(
 
 /**
  * Write a string attribute and verify its per-attribute result.
+ * Retained for non-position metadata and possible near-term use; icon
+ * positions now belong to layout profiles.
  *
  * @param file
  * @param attribute
@@ -363,20 +365,6 @@ export async function setStringAttribute(file, attribute, value, cancellable = n
         throw new Error(`Could not set ${attribute}`);
 }
 
-/**
- * Store the initial drop position for a newly created file; null leaves it unset.
- *
- * @param file
- * @param coordinates
- * @param cancellable
- * @param priority
- */
-export async function setDropPosition(file, coordinates, cancellable = null,
-    priority = GLib.PRIORITY_DEFAULT) {
-    if (!coordinates)
-        return;
-    await setStringAttribute(file, 'metadata::nautilus-drop-position', coordinates.join(','), cancellable, priority);
-}
 
 /**
  *

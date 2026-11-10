@@ -152,11 +152,14 @@ I would like to develop this incrementally, test it against actual monitor chang
 
 ## Storing icon positions
 
-I also intend to move away from using GVfs metadata to save icon positions. It has worked for the existing placement system, but it is not enough for the layouts and multiple profiles we want to support.
+Icon positions now use layout profiles instead of GVfs metadata. Saving one
+arrangement together supports multiple configurations without writing metadata
+separately for every icon.
 
-Instead, icon positions and their associated profiles will be stored in the application's own configuration under `com.desktop.ding`. This also avoids writing metadata separately for every icon whenever positions change. We can save the complete layout state together in one file, making it easier to keep the profiles consistent and to restore them later.
-
-For now, this will be file-backed storage. We have not decided on the exact file format or structure yet. SQLite may be worth considering in the future if the amount of data or the way we access it justifies a database, but I don't see a reason to introduce that complexity before we need it.
+Positions and profiles are stored under the application's own data directory,
+`com.desktop.ding`, using the version-2 format described below. SQLite remains
+a possible future option if the data or access patterns justify it; there is
+no need for a database now.
 
 ## How I am thinking of storing the arrangement
 
@@ -355,14 +358,13 @@ drop destinations take precedence; unknown items keep the existing placement
 path. Unresolved monitors or changed usable areas are not forced into exact
 restoration, and geometry transitions keep their current adaptation behavior.
 
-Carrying drop/undo intent through pending placement and reconciling widget
-creation after its own loading completes remain separate steps. Existing
-placement and metadata saving still run normally after the positions are seeded.
+Drop and undo destinations use the pending-placement map. Once placement
+settles, reconciliation saves established positions in the layout file.
 
 Pending placement now carries a small reason until the settled read is
 reconciled. An incoming drop or copy has an explicit user destination; a file
 returning through undo recovers its existing position and authority. Native
-incoming moves keep the destination in app memory as well as GVfs metadata.
+incoming moves keep the destination in app memory until placement settles.
 The final placed coordinates are accepted, not the raw pointer coordinates,
 and the pending reason is cleared only after reconciliation succeeds.
 
@@ -433,5 +435,16 @@ Missing files mean first use. Invalid or unreadable layout files are reported,
 then startup continues with fresh layout memory and saving remains enabled.
 Writes run outside the desktop serializer and retain later edits while a write
 is in progress. Pruning missing entries and refining rename handling can follow
-later. Existing GVfs and widget-state position storage has not been removed in
-this change.
+later. GVfs icon-position reads and writes have now been removed. Widget-state
+position fields remain for the next focused change.
+
+Icon placement no longer takes `PRESERVE`, `OVERWRITE` or `ASSIGN` storage
+modes. The grid updates runtime coordinates; layout reconciliation decides
+which positions become remembered. The current algorithm chooses corner
+traversal for unpositioned icons and nearest-cell search for known positions
+or drop destinations. DesktopGrid receives no search-policy flag. Stack
+originals remain separate from their temporary displayed positions.
+
+Generic metadata-writing helpers remain available for non-position attributes
+and possible near-term use. Old position attributes are left on existing files
+but are neither read nor written by Adw-DING.

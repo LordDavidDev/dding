@@ -63,21 +63,23 @@ const metadataCalls = [];
 const metadataFile = {
     set_attributes_async(info, flags, priority, cancellable) {
         metadataCalls.push({info, flags, priority, cancellable});
-        info.set_attribute_status('metadata::nautilus-drop-position', Gio.FileAttributeStatus.SET);
+        info.set_attribute_status(
+            'metadata::ding-test-value', Gio.FileAttributeStatus.SET);
         return Promise.resolve([info]);
     },
 };
 const metadataCancel = new Gio.Cancellable();
-await FileUtils.setDropPosition(metadataFile, null);
-equal(metadataCalls.length, 0);
-await FileUtils.setDropPosition(metadataFile, [0, 25], metadataCancel, GLib.PRIORITY_LOW);
-equal(metadataCalls[0].info.get_attribute_string('metadata::nautilus-drop-position'), '0,25');
+await FileUtils.setStringAttribute(metadataFile, 'metadata::ding-test-value',
+    '0,25', metadataCancel, GLib.PRIORITY_LOW);
+equal(metadataCalls[0].info.get_attribute_string(
+    'metadata::ding-test-value'), '0,25');
 equal(metadataCalls[0].priority, GLib.PRIORITY_LOW);
 assert(metadataCalls[0].cancellable === metadataCancel, 'Metadata preserves cancellation');
 metadataFile.set_attributes_async = info => Promise.resolve([info]);
 let metadataFailed = false;
 try {
-    await FileUtils.setDropPosition(metadataFile, [1, 2]);
+    await FileUtils.setStringAttribute(metadataFile,
+        'metadata::ding-test-value', '1,2');
 } catch (_e) {
     metadataFailed = true;
 }

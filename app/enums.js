@@ -37,12 +37,6 @@ export const FileType = {
     STACK_TOP: 'stack-top',
 };
 
-export const StoredCoordinates = {
-    PRESERVE: 0,
-    OVERWRITE: 1,
-    ASSIGN: 2,
-};
-
 export const Selection = {
     ALONE: 0,
     WITH_SHIFT: 1,
