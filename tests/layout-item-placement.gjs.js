@@ -357,3 +357,52 @@ manager._restoreIconPlacement(makeItem(), rejectedDesktop, 20, 20);
 if (manager._hasAvailableCell(0))
     throw new Error('Removed grid remained available');
 print('Rejected frames and removed surfaces leave occupancy unchanged');
+
+// Exercise rejection through saved, dropped and new-item orchestration.
+const rejectionGeometry = {
+    width: 301, height: 203, columnCount: 3, rowCount: 2,
+    cellWidth: 100, cellHeight: 101,
+};
+manager._gridGeometries.set(0, rejectionGeometry);
+manager._gridGeometries.set(1, rejectionGeometry);
+manager._getDesktopDistance = surface => surface.index;
+const acceptingDesktop = {
+    ...desktop, index: 1, _fileItems: new Map(),
+    coordinatesBelongToThisGrid: () => false,
+    coordinatesBelongToThisGridWindow: () => false,
+};
+for (const kind of ['saved', 'drop', 'new']) {
+    for (const acceptFallback of [false, true]) {
+        manager.resetGridOccupancy(0);
+        manager.resetGridOccupancy(1);
+        const rejectedItem = makeItem(kind === 'saved' ? [530, 340] : null,
+            kind === 'new' ? null : [710, 410]);
+        let hidden = 0;
+        rejectedItem.iconCannotBeShown = () => {hidden++;};
+        const surfaces = acceptFallback
+            ? [rejectedDesktop, acceptingDesktop] : [rejectedDesktop];
+        manager.placeFilesOnDesktop([rejectedItem], {
+            desktops: surfaces, preferredDesktop: rejectedDesktop, preferences,
+        });
+        const reserved = index => [...manager._gridOccupancy.get(index)
+            .values()].some(items => items.has(rejectedItem));
+
+        if (reserved(0))
+            throw new Error('Rejected surface reserved the item');
+
+        if (acceptFallback) {
+            if (hidden || !reserved(1) ||
+                rejectedItem.dropCoordinates !== null)
+                throw new Error('Rejected placement did not reach fallback');
+        } else {
+            const expectedDrop = kind === 'new' ? null : [710, 410];
+
+            const retainedDrop = JSON.stringify(rejectedItem.dropCoordinates);
+
+            if (hidden !== 1 || retainedDrop !== JSON.stringify(expectedDrop))
+                throw new Error('Rejected placement lost intent or hid twice');
+
+        }
+    }
+}
+print('Saved, dropped and new items handle rejection and fallback success');

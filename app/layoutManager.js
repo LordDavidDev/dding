@@ -1646,9 +1646,6 @@ export class LayoutManager {
                 continue;
             }
 
-            if (fileItem.dropCoordinates !== null)
-                fileItem.dropCoordinates = null;
-
             let [itemX, itemY] = fileItem.savedCoordinates;
             let addedToDesktop = false;
 
@@ -1656,11 +1653,13 @@ export class LayoutManager {
                 if (desktop
                     .coordinatesBelongToThisGridWindow(itemX, itemY) &&
                     this._hasAvailableCell(desktop.index)) {
-                    addedToDesktop = true;
-                    this._placeIconOnDesktop(
+                    addedToDesktop = this._placeIconOnDesktop(
                         fileItem, desktop, itemX, itemY, preferences
                     );
-                    break;
+
+                    if (addedToDesktop)
+                        break;
+
                 }
             }
 
@@ -1690,12 +1689,13 @@ export class LayoutManager {
             for (let desktop of desktops) {
                 if (desktop.coordinatesBelongToThisGrid(x, y) &&
                     this._hasAvailableCell(desktop.index)) {
-                    this._placeIconOnDesktop(
+                    addedToDesktop = this._placeIconOnDesktop(
                         fileItem, desktop, x, y, preferences
                     );
-                    fileItem.dropCoordinates = null;
-                    addedToDesktop = true;
-                    break;
+
+                    if (addedToDesktop)
+                        break;
+
                 }
             }
 
@@ -1725,10 +1725,9 @@ export class LayoutManager {
             let assigned = false;
             if (preferredDesktop.coordinatesBelongToThisGrid(x, y) &&
                 this._hasAvailableCell(preferredDesktop.index)) {
-                this._placeIconOnDesktop(
+                assigned = this._placeIconOnDesktop(
                     fileItem, preferredDesktop, x, y, preferences
                 );
-                assigned = true;
             }
 
             if (!assigned)
@@ -1923,15 +1922,19 @@ export class LayoutManager {
 
     _placeIconOnDesktop(fileItem, desktop, globalX, globalY, preferences) {
         if (!this._gridGeometries.has(desktop.index))
-            return;
+            return false;
 
         const placement = this._calculateIconPlacement(
             fileItem, desktop, globalX, globalY, preferences
         );
         const applied = desktop.applyIconPlacement(fileItem, placement);
 
-        if (applied)
-            this._reserveIconPlacement(fileItem, desktop, placement);
+        if (!applied)
+            return false;
+
+        this._reserveIconPlacement(fileItem, desktop, placement);
+        fileItem.dropCoordinates = null;
+        return true;
 
     }
 
@@ -2114,22 +2117,35 @@ export class LayoutManager {
                 x = fileItem.dropCoordinates[0];
             }
 
-            // Find the closest desktop to given position, is null
-            // if not available
-            const newDesktop = this._getClosestDesktop(desktops, x);
+            // Rejected surfaces must not prevent trying another candidate.
+            // Keep the existing distance policy and order on successful paths.
+            let candidates = desktops;
+            let placed = false;
 
-            if (newDesktop) {
+            while (candidates.length) {
+                const newDesktop = this._getClosestDesktop(candidates, x);
+
+                if (!newDesktop)
+                    break;
+
                 desktopX = newDesktop.gridGlobalRectangle.x;
                 desktopY = newDesktop.gridGlobalRectangle.y;
-
-                this._placeIconOnDesktop(
+                placed = this._placeIconOnDesktop(
                     fileItem, newDesktop, desktopX, desktopY, preferences
                 );
-                fileItem.dropCoordinates = null;
-            } else {
+
+                if (placed)
+                    break;
+
+                candidates = candidates.filter(surface =>
+                    surface !== newDesktop);
+            }
+
+            if (!placed) {
                 console.log('Not enough space to add icons');
                 fileItem.iconCannotBeShown();
             }
+
         }
     }
 

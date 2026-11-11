@@ -261,6 +261,8 @@ layoutManager._getDesktopDistance = desktop => desktop.monitorIndex;
 // This fixture tests whole-list ordering, not per-icon calculation/rendering.
 layoutManager._placeIconOnDesktop = (item, desktop, x, y) => {
     desktop.addFileItemCloseTo(item, x, y);
+    item.dropCoordinates = null;
+    return true;
 };
 
 function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
