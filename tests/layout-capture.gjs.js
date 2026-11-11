@@ -50,12 +50,8 @@ for (const keepArranged of [false, true]) {
         isSelected: true, savedCoordinates: [10, 20],
         getCoordinates: () => [10, 20], removeFromGrid() {},
     };
-    const untouchedPosition = {fileName: 'other', savedCoordinates: null};
     const moveManager = {
         layoutManager,
-        stackInitialCoordinates: keepArranged
-            ? [{fileName: 'special', savedCoordinates: [1, 2]},
-                untouchedPosition] : null,
         _addFilesToDesktop(files) {
             files.forEach(item => {
                 item.savedCoordinates = item.temporarySavedPosition;
@@ -65,13 +61,9 @@ for (const keepArranged of [false, true]) {
             assert(identities.join(',') === 'special',
                 'Drag must accept only moved icons');
 
-            if (keepArranged) {
-                assert(this.stackInitialCoordinates[0].savedCoordinates
-                    .join(',') === '15,27',
-                'Stack original did not follow the special-icon drag');
-                assert(this.stackInitialCoordinates[1] === untouchedPosition,
-                    'Drag changed another stack original');
-            }
+            assert(movedIcon.savedCoordinates.join(',') === '15,27',
+                'Reconciliation did not receive the settled move');
+
         },
     };
     moveIcons.call({
@@ -376,12 +368,9 @@ assert(restorationEvents.join(',') ===
 'Fallback must follow known placement and precede reconciliation');
 restoreManager.Prefs.keepStacked = true;
 newRestoreIcon.fileName = 'new';
-restoreManager.stackInitialCoordinates = [{
-    fileName: 'new', savedCoordinates: null, dropCoordinates: [30, 40],
-}];
 restoreManager._doStacks = () => {
     assert(newRestoreIcon.savedCoordinates === null &&
-        newRestoreIcon.dropCoordinates.join(',') === '30,40',
+        newRestoreIcon.dropCoordinates == null,
     'Restore lost deferred original state or its drop destination');
     restorationEvents.push('stack');
 };
@@ -416,14 +405,20 @@ const stackedManager = {
     Prefs: {keepArranged: false}, layoutManager,
     _desktops: [firstDesktop], widgetManager: {exportPlacements: () => ({})},
     _compositeStackList: stackedOriginals,
-    stackInitialCoordinates: [
-        {fileName: 'one', savedCoordinates: [110, 60], _monitorIndex: 7},
-        {fileName: 'two', savedCoordinates: [130, 80], _monitorIndex: 7},
-    ],
+
 };
 layoutManager._currentMonitorConfiguration = {
     key: 'stacked', monitors: [firstMonitor],
 };
+layoutManager._rememberedLayouts.set('stacked', {
+    key: 'stacked', namespace: 'file:///desktop',
+    monitors: {m0: {...firstMonitor, usableWidth: 1000, usableHeight: 760}},
+    placements: {icons: {
+        'file:///one': {monitor: 'm0', x: 10, y: 20},
+        'file:///two': {monitor: 'm0', x: 30, y: 40},
+    }, widgets: {}},
+});
+firstDesktop.coordinatesLocalToGlobal = (x, y) => [x + 100, y + 40];
 const stackedCapture = captureLayout.call(stackedManager);
 assert(Object.keys(stackedCapture.placements.icons).length === 2,
     'Stack capture omitted hidden originals');
@@ -431,7 +426,6 @@ assert(stackedCapture.placements.icons['file:///one'].x === 10 &&
     stackedCapture.placements.icons['file:///two'].y === 40,
     'Stack capture used displayed positions instead of original positions');
 stackedManager._compositeStackList = null;
-stackedManager.stackInitialCoordinates = null;
 stackedManager._displayList = stackedOriginals;
 stackedManager.Prefs.keepArranged = true;
 const arrangedCapture = captureLayout.call(stackedManager);
@@ -454,8 +448,6 @@ restoreManager._desktops[0].restoreIconPlacement = (item, x, y) => {
     restorationEvents.push('icon');
 };
 restoreManager._doStacks = () => {
-    restoreManager.stackInitialCoordinates =
-        layoutManager.captureStackCoordinates(restoreManager._displayList);
     restoreManager._compositeStackList = restoreManager._displayList;
     restoreManager._displayList = [marker];
     restorationEvents.push('stack');
@@ -466,14 +458,10 @@ assert(restorationEvents.indexOf('stack') >
     'Stacking preceded original restoration');
 assert(restorationEvents.includes('destroy-marker'),
     'Old marker not destroyed');
-assert(restoreManager.stackInitialCoordinates[0].savedCoordinates[0] === 10,
-    'Stacking did not retain restored original positions');
 const unstack = loadMethod('app/desktopManager.js', '_unstack');
-restoreManager._restoreStackInitialCoordinates = loadMethod(
-    'app/desktopManager.js', '_restoreStackInitialCoordinates'
-);
-restoreManager.layoutManager.restoreStackCoordinates =
-    layoutManager.restoreStackCoordinates.bind(layoutManager);
+restoreManager.layoutManager.applyRememberedIconPositions = files => {
+    files[0].savedCoordinates = [10, 20];
+};
 restoreManager.Enums = {StoredCoordinates: {OVERWRITE: 2}};
 restoreManager._addFilesToDesktop = files => {
     assert(files[0].savedCoordinates[0] === 10,
@@ -601,7 +589,8 @@ const readEvents = [];
 const readItem = {uri: 'file:///new', iconPlaced: Promise.resolve(),
     async updateIcon() {readEvents.push('load-icon');}};
 const readManager = {
-    layoutManager: {applyRememberedIconPositions() {
+    Prefs: {keepStacked: false},
+    layoutManager: {recordDropPositions() {}, applyRememberedIconPositions() {
         readEvents.push('recover');
     }},
     getCurrentSelectionAsUri: () => null,
@@ -650,22 +639,19 @@ const newFile = {uri: 'new', dropCoordinates: null,
     set savedCoordinates(value) {
         throw new Error('Memory assigned an unknown item');
     }};
-const savedStack = [{fileName: 'a', savedCoordinates: [999, 999]}];
 recoveryManager.applyRememberedIconPositions(
-    [returningFile, pendingFile, newFile], [recoveryDesktop], savedStack
+    [returningFile, pendingFile, newFile], [recoveryDesktop]
 );
 assert(returningFile._savedCoordinates[0] === -890 &&
     returningFile._savedCoordinates[1] === 160 &&
     returningFile._monitorIndex === 7,
     'Read did not recover local memory into current global coordinates');
-assert(savedStack[0].savedCoordinates[0] === -890 &&
-    savedStack[0]._normalCoordinates[0] === 0.11,
-    'Saved unstack position did not follow recovered memory');
+
 const originalMemory = recoveryManager.rememberedLayout;
-recoveryManager.applyRememberedIconPositions([], [recoveryDesktop], []);
+recoveryManager.applyRememberedIconPositions([], [recoveryDesktop]);
 assert(recoveryManager.rememberedLayout === originalMemory,
     'Recovery changed remembered authority');
-print('Read recovery preserves pending destinations, new items and stack originals');
+print('Read recovery preserves pending destinations and unknown items');
 
 // Pending destinations carry intent through enumeration and final placement.
 const consumePending = loadMethod(
@@ -906,117 +892,6 @@ for (const value of [true, false, true]) {
         'Preference value was not updated');
 }
 print('Secondary-monitor toggle updates policy without moving icons');
-
-// Arrivals while stacked remain positionless until unstack placement settles.
-const deferredMemory = Object.create(LayoutManager.prototype);
-// Whole-list stack recovery uses a rendering fixture; arithmetic is tested
-// separately against the original placement calculations.
-deferredMemory._placeIconOnDesktop = (item, desktop, x, y) => {
-    desktop.addFileItemCloseTo(item, x, y);
-};
-deferredMemory._namespace = 'desktop';
-deferredMemory._currentMonitorConfiguration = {
-    key: 'deferred', monitors: [firstMonitor],
-};
-deferredMemory._rememberedLayouts = new Map();
-deferredMemory._hasAvailableCell = () => true;
-deferredMemory._recomputeWindowPositions = records => {
-    for (const record of records) {
-
-        if (record.savedCoordinates != null)
-            record.temporarySavedPosition = record.savedCoordinates;
-
-    }
-};
-const deferredEvents = [];
-const knownFile = {uri: 'file:///known', fileName: 'known',
-    savedCoordinates: [110, 60], _normalCoordinates: [0.01, 0.02],
-    _monitorIndex: 7, dropCoordinates: null, removeFromGrid() {}};
-const arrivingFile = {uri: 'file:///later', fileName: 'later',
-    savedCoordinates: null, _normalCoordinates: null, _monitorIndex: null,
-    dropCoordinates: [300, 400], pendingPlacementReason: 'user-drop',
-    removeFromGrid() {}};
-const automaticFile = {uri: 'file:///automatic', fileName: 'automatic',
-    savedCoordinates: null, _normalCoordinates: null, _monitorIndex: null,
-    dropCoordinates: null, removeFromGrid() {}};
-const deferredMarker = {isStackMarker: true,
-    removeFromGrid() {}, onDestroy() {}};
-const deferredDesktop = {
-    ...firstDesktop, _fileItems: new Map(),
-    gridGlobalRectangle: {x: 500, y: 400},
-    coordinatesBelongToThisGridWindow: () => true,
-    coordinatesBelongToThisGrid: () => true,
-    addFileItemCloseTo(item, x, y) {
-        deferredEvents.push(item.uri);
-        item.savedCoordinates = [x, y];
-        item._monitorIndex = 7;
-        item._normalCoordinates = [(x - 100) / 1000, (y - 40) / 760];
-        this._fileItems.set(item, [x - 100, y - 40]);
-    },
-};
-const deferredManager = {
-    Prefs: {keepStacked: true, keepArranged: false},
-    layoutManager: deferredMemory, _desktops: [deferredDesktop],
-    widgetManager: {exportPlacements: () => ({})},
-    _displayList: [knownFile, arrivingFile, automaticFile],
-    _compositeStackList: [knownFile],
-    stackInitialCoordinates: deferredMemory.captureStackCoordinates([knownFile]),
-    captureLayout,
-    _sortAllFilesFromGridsByKindStacked() {
-        this._compositeStackList = this._displayList;
-        this._displayList = [arrivingFile, deferredMarker];
-    },
-    _reassignFilesToDesktop() {
-        // Even if temporarily displayed, this is not its original position.
-        arrivingFile.savedCoordinates = [900, 600];
-        arrivingFile.dropCoordinates = null;
-    },
-    _restoreStackInitialCoordinates: loadMethod(
-        'app/desktopManager.js', '_restoreStackInitialCoordinates'
-    ),
-    _transformSavedStackInitialCoordinates: loadMethod(
-        'app/desktopManager.js', '_transformSavedStackInitialCoordinates'
-    ),
-    _getIconPlacementContext() {
-        return {desktops: [deferredDesktop],
-            preferredDesktop: deferredDesktop};
-    },
-    _addFilesToDesktop(files) {
-        deferredMemory.placeFilesOnDesktop(files, {
-            desktops: [deferredDesktop], preferredDesktop: deferredDesktop,
-        });
-    },
-    reconcileLayout(iconUris) {
-        deferredMemory.reconcileLayout(this.captureLayout(), iconUris);
-        return true;
-    },
-};
-loadMethod('app/desktopManager.js', '_doStacks').call(
-    deferredManager, {redisplay: false, initialRead: true}
-);
-const deferredCapture = deferredManager.captureLayout();
-assert(!Object.hasOwn(deferredCapture.placements.icons, arrivingFile.uri),
-    'Stack display invented an original position for the arriving file');
-assert(deferredManager.stackInitialCoordinates[1].savedCoordinates === null,
-    'Stacking replaced the arriving file null original');
-deferredMemory.reconcileLayout(deferredCapture);
-assert(arrivingFile.pendingPlacementReason === 'user-drop',
-    'Deferred drop intent was lost before unstacking');
-deferredManager.Prefs.keepStacked = false;
-unstack.call(deferredManager);
-assert(deferredEvents.join(',') ===
-    'file:///known,file:///later,file:///automatic',
-    'New files were not placed after known positions');
-const settledLater = deferredMemory.rememberedLayout.placements.icons[
-    arrivingFile.uri
-];
-assert(settledLater.x === 200 && settledLater.y === 360 &&
-    settledLater.authority === 'user', 'Unstack did not accept final drop position');
-assert(arrivingFile.pendingPlacementReason === null,
-    'Settled unstack did not consume pending intent');
-assert(deferredMemory.rememberedLayout.placements.icons[automaticFile.uri]
-    .authority === 'baseline', 'New automatic placement was not a baseline');
-print('Stack arrivals defer originals and reconcile only after unstack placement');
 
 // Startup waits for profiles before loading settings and attaching actors.
 const startWidgets = loadMethod('app/widgetManager.js', 'startWidgetDisplay');

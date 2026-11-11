@@ -65,7 +65,9 @@ const layoutManager = new Layout({
     writeJsonFile: () => storageWrite,
 });
 const storageReady = layoutManager._loadProfilesPromise;
+let discardedPending = 0;
 manager._desktopManager = {
+    discardPendingDropDestinations: () => {discardedPending++;},
     runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
     layoutManager,
 };
@@ -118,6 +120,8 @@ let failure = null;
     await manager.updateGridWindows(withoutMembers);
     await manager.updateGridWindows(snapshot);
     assert(applied.length === 1, 'identity-only update recomputed geometry');
+    assert(discardedPending === 1,
+        'Identity profile change kept pending drops');
     assert(manager.monitorMembers[0].length === 2, 'identity-only update was discarded');
     assert(getRegisteredProfile(layoutManager).monitors[0].members.length === 2, 'layout manager missed identity-only update');
     assert(!storageReadFinished, 'Geometry waited for disk read');
@@ -146,6 +150,8 @@ let failure = null;
     release();
     await Promise.all([a, b]);
     assert(applied.length === 3 && applied[2][0].width === 1920, 'A-B-A update lost');
+    assert(discardedPending === 3, 'A-B-A profile changes kept pending drops');
+    assert(profileErrors.length === 0, 'Profile transition reported an error');
     manager._applyGridWindowsUpdate = async () => { throw new Error('partial apply'); };
     try {
         await manager.updateGridWindows(changed);

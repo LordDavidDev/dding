@@ -501,32 +501,6 @@ for (const initialRead of [false, true]) {
 }
 print('Transition preparation order and ordinary placement isolation passed');
 
-// Stack originals accept transformed positions; new arrivals stay unpositioned.
-const stackCoordinates = [
-    {savedCoordinates: [10, 20], _normalCoordinates: [0.2, 0.3],
-        _monitorIndex: 0},
-    {savedCoordinates: [30, 40], _normalCoordinates: [0.4, 0.5],
-        _monitorIndex: 9},
-    {savedCoordinates: null, dropCoordinates: [50, 60]},
-];
-const stackSurface = {
-    monitorIndex: 0,
-    setNormalizedCoordinates: (x, y) => [x * 1000, y * 500],
-    coordinatesLocalToGlobal: (x, y) => [x + 100, y + 200],
-};
-const stackContext = {
-    desktops: [stackSurface], preferredDesktop: stackSurface,
-};
-const stackManager = Object.create(LayoutManager.prototype);
-stackManager.transformStackCoordinates(stackCoordinates, stackContext);
-if (JSON.stringify(stackCoordinates.map(position =>
-    position.savedCoordinates)) !== '[[300,350],[500,450],null]' ||
-    stackCoordinates[1].temporaryMonitorIndex !== 0 ||
-    JSON.stringify(stackCoordinates[2].dropCoordinates) !== '[50,60]')
-    throw new Error('Stack transformation changed originals or pending drops');
-stackManager.transformStackCoordinates([], stackContext);
-print('Stack originals transform without positioning pending arrivals');
-
 // Cell recomputation preserves bounds, remainder pixels and window fallback.
 const cellManager = Object.create(LayoutManager.prototype);
 cellManager._gridGeometries = new Map([[0, {

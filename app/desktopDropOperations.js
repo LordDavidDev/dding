@@ -410,9 +410,8 @@ const DesktopDropOperations = class {
     }
 
     _registerNewFilePosition(dropPosition, file) {
-        if (this._Prefs.keepArranged || this._Prefs.keepStacked)
-            return false;
-
+        // Record creation intent regardless of presentation mode. Layout
+        // memory consumes it when the item appears; placement follows later.
         const basename = file.get_basename();
         if (Object.hasOwn(this._positionsForNewFiles, basename))
             return false;

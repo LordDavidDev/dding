@@ -148,9 +148,16 @@ const WindowManager = class {
                             const desktopList = geometry.recursiveUnpack();
 
                             try {
-                                this._desktopManager.layoutManager
+                                const profileChanged =
+                                    this._desktopManager.layoutManager
                                     .updateMonitorConfiguration(
                                         desktopList, monitorMembers);
+
+                                if (profileChanged) {
+                                    this._desktopManager
+                                        .discardPendingDropDestinations();
+                                }
+
                             } catch (error) {
                                 console.error(error,
                                     'Failed to update layout profile');

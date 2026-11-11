@@ -113,6 +113,7 @@ function makeDesktopManager(files, sortSpecialFolders, methods) {
                 desktopManager.placement = {fileList};
             },
         }),
+        _rememberArrangedLayout() {},
         _getIconPlacementContext() {
             return {preferences: {sortSpecialFolders}};
         },

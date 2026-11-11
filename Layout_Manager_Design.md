@@ -220,13 +220,10 @@ needed. Pinned windows can have negative local positions, and those should be
 kept. Their global window coordinates are converted during capture, without
 changing how the windows currently move or save their state.
 
-Capture remembers the underlying icon arrangement, independent of display
-mode. While stacked, that includes hidden files at their saved original
-positions, rather than generated stack markers. Keep Arranged also uses the
-underlying saved coordinates. A known original position that cannot be
-resolved still causes capture to fail. New files with no original position
-are deliberately deferred while stacked; their temporary display positions
-are not accepted as originals.
+Profiles are the memory of individual icon positions. Stacking changes only
+what is displayed; it does not keep a second list of undo coordinates. Capture
+uses profile positions for stacked icons and live positions for explicit moves.
+Keep Arranged accepts its settled arrangement, just like Arrange or Clean Up.
 
 An explicit `rememberLayout()` call retains the first arrangement in memory,
 with each position marked as a baseline. Repeating it leaves that arrangement
@@ -332,9 +329,9 @@ positions in one serialized desktop update. It does not run automatically when
 margins or monitors change, and it does not save the remembered arrangement.
 
 Restoration first applies the original individual positions, then reapplies
-the current display mode. If stacked, the restored originals become the stack
-system's saved positions, so unstacking recovers them. Keep Arranged reapplies
-the current sorting policy. Neither mode changes the remembered snapshot.
+the current display mode. Unstacking reads the current profile again.
+Keep Arranged reapplies the current sorting policy and remembers its result;
+stacking never replaces individual positions with its display positions.
 
 For now, restoration refuses unresolved monitors and changed usable dimensions.
 New icons use ordinary placement after remembered positions are occupied.
@@ -352,8 +349,8 @@ Completed intentional moves use the same merge, naming only the changed items.
 An unchanged read does not replace the remembered object or queue a disk save.
 
 Ordinary reads now start known icons from remembered positions, translated to
-the current surface. This updates only their in-memory coordinate state and
-saved unstack positions before the existing placement algorithm runs. Pending
+the current surface. This updates their in-memory coordinates before the
+existing placement algorithm runs, without rewriting profile memory. Pending
 drop destinations take precedence; unknown items keep the existing placement
 path. Unresolved monitors or changed usable areas are not forced into exact
 restoration, and geometry transitions keep their current adaptation behavior.
@@ -364,9 +361,10 @@ settles, reconciliation saves established positions in the layout file.
 Pending placement now carries a small reason until the settled read is
 reconciled. An incoming drop or copy has an explicit user destination; a file
 returning through undo recovers its existing position and authority. Native
-incoming moves keep the destination in app memory until placement settles.
-The final placed coordinates are accepted, not the raw pointer coordinates,
-and the pending reason is cleared only after reconciliation succeeds.
+incoming destinations enter the current profile when the item appears, then
+the pending destination is consumed. On individual placement, reconciliation
+accepts the settled coordinates and clears the pending reason. While stacked,
+the requested position stays in the profile until individual placement.
 
 Widget loading and attachment now reconcile after their asynchronous work
 finishes. Creation establishes a baseline at the final frame, or user authority
@@ -393,8 +391,8 @@ positions as a user-established arrangement. They update the underlying
 in-memory coordinates too, so a later read or stack operation starts there.
 Special icons remain exempt when the sorting policy excludes them. Sorting a
 stacked view still changes its presentation without replacing the individual
-original positions. Ordinary automatic sort reapplication uses no acceptance
-hook.
+original positions. Keep Arranged also accepts automatic reapplication into
+the current profile, leaving other profiles untouched.
 
 The secondary-monitor option selects the preferred destination for new icons
 without a position and the starting monitor for explicit Arrange/Clean Up.
@@ -404,15 +402,22 @@ Refreshes retain an icon's existing monitor while it is available; fallback
 uses the preferred monitor when necessary. This preference does not create a
 second profile or change the disk representation.
 
-New files arriving during stacking do not need individual layout positions yet.
-We retain their lack of an original position before building the stacked view,
-along with any pending drop destination. On unstack, known positions are
-restored first; the existing placement algorithm then places the new files.
-Reconciliation runs after that placement and records the settled positions as
-baselines, or as user placements when there was an explicit drop destination.
-No separate pre-placement pass or new layout algorithm is needed. Explicit
-restoration also leaves unknown stacked files without original positions until
-unstacking. It restores the known files and reapplies the current display mode.
+When an explicit drop appears, its requested position is recorded in the
+current profile as user intent, then the pending destination is consumed.
+Two files may request the same point; placement handles occupancy later.
+Stacking does not change those remembered positions.
+
+New files arriving without a drop destination stay positionless while stacked.
+On unstack, current-profile positions are restored first, then the existing
+algorithm places unknown icons. Reconciliation records the settled results.
+There is no separate stack-coordinate transformation or undo list. The complete
+file list remains available behind the stack markers.
+
+A profile change clears any unconsumed drop destinations, including queued
+arrivals. Recorded positions remain in their original profile. Returning to that
+profile restores its positions; unknown icons are assigned normally on unstack.
+Margin changes still use the existing usable-area checks and do not create a
+new profile or overwrite remembered layouts with intermediate adaptations.
 
 ## Reading and writing layout memory
 
@@ -477,3 +482,73 @@ whether it applied a frame; rejected frames do not reserve cells. Removed grids
 leave LayoutManager's geometry and occupancy maps.
 
 Returning a whole placement result remains a later step.
+
+## Current positioning flow
+
+Reads and writes are asynchronous. Placement is synchronous: each icon is
+calculated, applied and reserved before the next one. Reconciliation reads the
+applied coordinates; it does not wait for GTK to paint.
+
+```mermaid
+flowchart TD
+    A[Startup] --> B[Read layouts.json asynchronously]
+    A --> C[Read desktop files asynchronously]
+    A --> D[Create desktop windows]
+    B --> E[Wait for startup readiness]
+    C --> E
+    D --> E
+    E --> F[Select current profile]
+    F --> G[Record and consume pending drop destinations]
+    G --> H[Apply remembered positions where applicable]
+    H --> I{Display mode}
+    I -->|Ordinary| J[Sequential placement]
+    I -->|Keep Arranged| K[Sort and reassign icons]
+    K --> J
+    I -->|Stacked| L[Group files and create stack markers]
+    L --> J
+    J --> M[Calculate one icon position]
+    M --> N[Apply coordinates and attach actor]
+    N --> O[Reserve occupied cells]
+    O -->|Next icon| M
+    O -->|Finished| P[Reconcile profile memory]
+    P --> Q[GTK paints the display]
+    P --> R[Queue asynchronous layouts.json write]
+```
+
+Ordinary reconciliation remembers new positions and accepts settled drops.
+Keep Arranged accepts the resulting arrangement. Stacking preserves individual
+profile positions and excludes stack-display coordinates; undropped arrivals
+remain positionless until unstacking.
+
+```mermaid
+flowchart TD
+    A[Desktop change] --> B{What changed?}
+    B -->|Files arrive or return| C[Read updated file list]
+    C --> D[Record pending drops in current profile]
+    D --> E[Place using current display mode]
+    E --> F[Reconcile settled positions]
+    B -->|Drag icons| G[Place moved icons synchronously]
+    G --> H[Reconcile those icons as user edits]
+    B -->|Arrange or Clean Up| I[Order and reassign icons]
+    I --> J[Remember resulting arrangement]
+    B -->|Unstack| K[Remove markers and recover individual files]
+    K --> L[Clear temporary display coordinates]
+    L --> M[Apply current-profile positions]
+    M --> N[Place known and unknown icons sequentially]
+    N --> F
+    B -->|Monitor geometry| O[Update profile key and desktop geometry]
+    O --> P{Profile changed?}
+    P -->|Yes| Q[Discard unconsumed pending drops]
+    P -->|No| R[Retain pending intent]
+    Q --> E
+    R --> E
+    F --> S[Queue asynchronous JSON write]
+    H --> S
+    J --> S
+```
+
+Monitor changes select the destination profile, but ordinary geometry-transition
+placement still follows the existing adaptation path. Unstacking explicitly
+reads the current profile. There is no separate stack undo list to transform.
+The paint and write branches show separate consequences of placement, not a
+promise that either finishes before the other.

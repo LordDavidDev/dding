@@ -128,6 +128,9 @@ export class LayoutManager {
         const profileKey =
             this._createProfileKey(this._namespace, logicalMonitors);
 
+        const profileChanged = this._currentMonitorConfiguration !== null &&
+            this._currentMonitorConfiguration.key !== profileKey;
+
         // Stored profile shape: {namespace, key, monitors: [
         //     {monitorIndex, width, height, members: [
         //         {connector, vendor, product, serial}, ...
@@ -141,6 +144,7 @@ export class LayoutManager {
         });
 
         this._registerCurrentProfile();
+        return profileChanged;
     }
 
     _registerCurrentProfile() {
@@ -222,11 +226,12 @@ export class LayoutManager {
      * Monitor references are snapshot-local, not GNOME indices or slot IDs.
      * Mirrored members share one entry. Mode-specific capture supplies the
      * original positions, including hidden stacked files, never stack markers.
+     * Stacked capture reads profile memory except for explicitly edited icons.
      * Authority is assigned only when accepting edits.
      * Returns null until a current monitor configuration is available.
      */
     captureLayout(desktops, widgetPlacements, originalIcons = null,
-        savedStackCoordinates = null) {
+        stacked = false, editedIconUris = []) {
 
         if (!this._currentMonitorConfiguration)
             return null;
@@ -234,15 +239,32 @@ export class LayoutManager {
         const logicalMonitors =
             this._currentMonitorConfiguration.monitors;
 
-        // Saved stack positions precede the effective positions of stack tops.
-        const originalPositions = originalIcons?.map(fileItem => {
-            const savedPosition = savedStackCoordinates?.find(position =>
-                position.fileName === fileItem.fileName) ?? fileItem;
+        // Stack-display coordinates are never individual layout memory.
+        // Only explicit moves capture live coordinates while stacked.
+        const rememberedIcons = stacked
+            ? this.createRestorePlan(desktops)?.icons ?? {} : {};
+        const editedIcons = new Set(editedIconUris);
+        const individualIcons = originalIcons ?? (stacked ? [] : null);
+        const originalPositions = individualIcons?.map(fileItem => {
+
+            if (stacked && !editedIcons.has(fileItem.uri)) {
+                const position = rememberedIcons[fileItem.uri];
+                const desktop = position && desktops.find(surface =>
+                    surface.monitorIndex === position.monitorIndex);
+
+                return {
+                    uri: fileItem.uri,
+                    savedCoordinates: desktop
+                        ? desktop.coordinatesLocalToGlobal(
+                            position.x, position.y) : null,
+                    monitorIndex: position?.monitorIndex,
+                };
+            }
 
             return {
                 uri: fileItem.uri,
-                savedCoordinates: savedPosition.savedCoordinates,
-                monitorIndex: savedPosition._monitorIndex,
+                savedCoordinates: fileItem.savedCoordinates,
+                monitorIndex: fileItem._monitorIndex,
             };
         });
 
@@ -756,7 +778,41 @@ export class LayoutManager {
         return {icons, widgets, unresolvedMonitors};
     }
 
-    applyRememberedIconPositions(fileList, desktops, savedStackPositions) {
+    // Consume incoming coordinates into profile memory before any display
+    // mode changes the item. Duplicate destinations are resolved on placement.
+    recordDropPositions(fileList, desktops) {
+        const droppedFiles = fileList.filter(item =>
+            item.dropCoordinates != null);
+
+        if (!droppedFiles.length)
+            return;
+
+        const positions = droppedFiles.map(item => {
+            const [x, y] = item.dropCoordinates;
+            const desktop = desktops.find(surface =>
+                surface.coordinatesBelongToThisGridWindow(x, y));
+
+            if (!desktop)
+                throw new Error('Drop destination has no desktop surface');
+
+            return {uri: item.uri, savedCoordinates: [x, y],
+                _monitorIndex: desktop.monitorIndex};
+        });
+        const snapshot = this.captureLayout(desktops, {}, positions);
+
+        if (!snapshot)
+            return;
+
+        this.reconcileLayout(snapshot, droppedFiles.map(item => item.uri));
+
+        for (const item of droppedFiles) {
+            item.savedCoordinates = null;
+            item.dropCoordinates = null;
+            item.pendingPlacementReason = 'user-drop';
+        }
+    }
+
+    applyRememberedIconPositions(fileList, desktops) {
         const plan = this.createRestorePlan(desktops);
 
         if (!plan)
@@ -786,14 +842,6 @@ export class LayoutManager {
                 position.monitorIndex,
             ];
 
-            const stackPosition = savedStackPositions?.find(savedPosition =>
-                savedPosition.fileName === fileItem.fileName);
-
-            if (stackPosition) {
-                stackPosition.savedCoordinates = fileItem.savedCoordinates;
-                stackPosition._normalCoordinates = fileItem._normalCoordinates;
-                stackPosition._monitorIndex = position.monitorIndex;
-            }
 
         }
     }
@@ -1523,92 +1571,6 @@ export class LayoutManager {
         return orderedFiles;
     }
 
-    extendStackCoordinates(fileList, savedStackCoordinates) {
-        const knownNames = new Set(savedStackCoordinates.map(position =>
-            position.fileName));
-
-        const newFiles = fileList.filter(fileItem =>
-            !knownNames.has(fileItem.fileName));
-
-        if (!newFiles.length)
-            return savedStackCoordinates;
-
-        // Preserve null positions before stacking assigns display positions.
-        return [
-            ...savedStackCoordinates,
-            ...this.captureStackCoordinates(newFiles),
-        ];
-    }
-
-    updateStackCoordinates(fileList, savedStackCoordinates) {
-        const movedPositions = this.captureStackCoordinates(fileList);
-
-        return savedStackCoordinates.map(originalPosition =>
-            movedPositions.find(position =>
-                position.fileName === originalPosition.fileName) ??
-            originalPosition);
-    }
-
-    captureStackCoordinates(fileList) {
-        const savedStackCoordinates = [];
-
-        // Keep coordinate references, as the original stack snapshot did.
-        for (const fileItem of fileList) {
-            const coordinates = {
-                fileName: fileItem.fileName,
-                savedCoordinates: fileItem.savedCoordinates,
-                _normalCoordinates: fileItem._normalCoordinates,
-                _monitorIndex: fileItem._monitorIndex,
-            };
-
-            if (fileItem.dropCoordinates != null)
-                coordinates.dropCoordinates = [...fileItem.dropCoordinates];
-
-            savedStackCoordinates.push(coordinates);
-        }
-
-        return savedStackCoordinates;
-    }
-
-    transformStackCoordinates(savedCoordinates, placementContext) {
-        this._recomputeWindowPositions(savedCoordinates, placementContext);
-
-        // Accept transformed originals without assigning individual positions
-        // to files that arrived while stacked and still have no coordinates.
-        for (const position of savedCoordinates) {
-
-            if (position.savedCoordinates != null)
-                position.savedCoordinates = position.temporarySavedPosition;
-
-        }
-    }
-
-    restoreStackCoordinates(fileList, savedStackCoordinates) {
-
-        if (!savedStackCoordinates || !savedStackCoordinates.length)
-            return;
-
-        // Preserve sequential filename matching, including repeated names.
-        for (const fileItem of fileList) {
-            for (const savedCoordinates of savedStackCoordinates) {
-
-                if (savedCoordinates.fileName === fileItem.fileName) {
-                    fileItem.savedCoordinates =
-                        savedCoordinates.savedCoordinates;
-                    fileItem._normalCoordinates =
-                        savedCoordinates._normalCoordinates;
-                    fileItem._monitorIndex = savedCoordinates._monitorIndex;
-
-                    if (savedCoordinates.dropCoordinates != null) {
-                        fileItem.dropCoordinates =
-                            [...savedCoordinates.dropCoordinates];
-                    }
-                }
-
-            }
-        }
-    }
-
     // Current placement algorithm — sequential placement
     // Place known, dropped and new icons in sequence. Keep monitor selection,
     // transformations, cell search, snapping and freeform decisions together.
@@ -1967,7 +1929,10 @@ export class LayoutManager {
         );
         const placement = this._calculateItemPlacement(desktop.index, {
             localX, localY, column, row,
-            savedCoordinates: fileItem.savedCoordinates,
+            // Newly recorded drops are still placement requests. Preserve
+            // the existing drop-placement rules, including freeform mode.
+            savedCoordinates: fileItem.pendingPlacementReason === 'user-drop'
+                ? null : fileItem.savedCoordinates,
             freePositionIcons: preferences.freePositionIcons,
             keepArranged: preferences.keepArranged,
             keepStacked: preferences.keepStacked,

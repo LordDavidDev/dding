@@ -547,6 +547,8 @@ const DesktopManager = class {
             this._clearAllFilesFromGrids();
         this._displayList = displayList;
 
+        this.layoutManager.recordDropPositions(displayList, this._desktops);
+
         // Pending reasons survive consumption of drop coordinates by placement.
         const intentionalIconUris = displayList.filter(fileItem =>
             fileItem.pendingPlacementReason === 'user-drop'
@@ -556,13 +558,17 @@ const DesktopManager = class {
         // Geometry transitions retain their existing adaptation behavior.
         if (!opts.monitorschanged && !opts.gridschanged) {
             this.layoutManager.applyRememberedIconPositions(
-                displayList, this._desktops, this.stackInitialCoordinates
+                displayList, this._desktops
             );
         }
 
         this._placeAllFilesOnGrids(opts);
 
-        if (this.reconcileLayout(intentionalIconUris)) {
+        const capturedIconUris = this.Prefs.keepStacked
+            ? [] : intentionalIconUris;
+
+        if (this.reconcileLayout(capturedIconUris) &&
+            !this.Prefs.keepStacked) {
             const rememberedIcons =
                 this.layoutManager.rememberedLayout?.placements.icons ?? {};
 
@@ -650,13 +656,31 @@ const DesktopManager = class {
         );
     }
 
-    captureLayout() {
+    discardPendingDropDestinations() {
+        // Pending operations may not have produced a file item yet.
+        for (const name of Object.keys(this.positionsForNewFiles))
+            delete this.positionsForNewFiles[name];
+
+        for (const fileItem of new Set([
+            ...this.desktopMonitor.fileList, ...this._displayList,
+            ...(this._compositeStackList ?? []),
+        ])) {
+            fileItem.dropCoordinates = null;
+
+            if (fileItem.pendingPlacementReason === 'user-drop')
+                fileItem.pendingPlacementReason = null;
+
+        }
+    }
+
+    captureLayout(editedIconUris = []) {
         const originalIcons = this._compositeStackList ??
             (this.Prefs.keepArranged ? this._displayList : null);
 
         return this.layoutManager.captureLayout(
             this._desktops, this.widgetManager.exportPlacements(),
-            originalIcons, this.stackInitialCoordinates
+            originalIcons, this.Prefs.keepStacked ||
+                Boolean(this._compositeStackList), editedIconUris
         );
     }
 
@@ -670,7 +694,7 @@ const DesktopManager = class {
             return false;
 
         try {
-            const snapshot = this.captureLayout();
+            const snapshot = this.captureLayout(iconUris);
 
             if (!snapshot)
                 return false;
@@ -701,23 +725,8 @@ const DesktopManager = class {
             const newFiles = originalFiles.filter(fileItem =>
                 !Object.hasOwn(plan.icons, fileItem.uri));
 
-            // Recover underlying state before discarding the stacked view.
-            // New stacked files must not inherit its temporary positions.
-            for (const fileItem of newFiles) {
-                const originalPosition = this.stackInitialCoordinates?.find(
-                    position => position.fileName === fileItem.fileName
-                );
-
-                if (!originalPosition)
-                    continue;
-
-                fileItem.savedCoordinates = originalPosition.savedCoordinates;
-
-                if (originalPosition.dropCoordinates != null) {
-                    fileItem.dropCoordinates =
-                        [...originalPosition.dropCoordinates];
-                }
-            }
+            for (const fileItem of newFiles)
+                fileItem.savedCoordinates = null;
 
             // Remove the current presentation, including generated markers.
             // Keep the original file objects, even when they were hidden.
@@ -732,7 +741,6 @@ const DesktopManager = class {
 
             this._displayList = originalFiles;
             this._compositeStackList = null;
-            this.stackInitialCoordinates = null;
 
             this.layoutManager.restoreIconPlacements(
                 originalFiles, this._desktops, plan.icons
@@ -781,14 +789,20 @@ const DesktopManager = class {
     }
 
     _unstack() {
-        if (this.stackInitialCoordinates && this._compositeStackList) {
+        if (this._compositeStackList) {
             this._displayList.forEach(f => {
                 f.removeFromGrid();
                 if (f.isStackMarker)
                     f.onDestroy();
             });
-            this._restoreStackInitialCoordinates();
             this._displayList = this._compositeStackList;
+
+            for (const fileItem of this._displayList)
+                fileItem.savedCoordinates = null;
+
+            this.layoutManager.applyRememberedIconPositions(
+                this._displayList, this._desktops
+            );
             this._compositeStackList = null;
 
             if (this.sortingSubMenu && this.sortingMenu) {
@@ -821,25 +835,6 @@ const DesktopManager = class {
                 }
             }
         }
-    }
-
-    _saveStackInitialCoordinates() {
-        this.stackInitialCoordinates =
-            this.layoutManager.captureStackCoordinates(this._displayList);
-    }
-
-    _transformSavedStackInitialCoordinates() {
-        this.layoutManager.transformStackCoordinates(
-            this.stackInitialCoordinates, this._getIconPlacementContext()
-        );
-    }
-
-    _restoreStackInitialCoordinates() {
-        this.layoutManager.restoreStackCoordinates(
-            this._compositeStackList, this.stackInitialCoordinates
-        );
-
-        this.stackInitialCoordinates = null;
     }
 
     _makeStackTopMarkerFolder(type, list) {
@@ -1060,7 +1055,7 @@ const DesktopManager = class {
             this.layoutManager.reconcileLayout(snapshot,
                 arrangedFiles.map(item => item.uri));
             this.layoutManager.applyRememberedIconPositions(
-                arrangedFiles, this._desktops, null
+                arrangedFiles, this._desktops
             );
         } catch (error) {
             console.error(error, 'Failed to remember requested arrangement');
@@ -1091,6 +1086,7 @@ const DesktopManager = class {
 
         this._displayList = orderedFiles;
         this._reassignFilesToDesktop();
+        this._rememberArrangedLayout();
     }
 
 
@@ -1100,28 +1096,20 @@ const DesktopManager = class {
                 fileItem.removeFromGrid();
         }
 
-        if (!this.stackInitialCoordinates && !this._compositeStackList) {
+        if (!this._compositeStackList) {
+            // Remember individual positions before stacking changes display.
+            this.layoutManager.reconcileLayout(
+                this.layoutManager.captureLayout(
+                    this._desktops, {}, this._displayList
+                )
+            );
             this._compositeStackList = [];
-            this._saveStackInitialCoordinates();
             if (this.sortingSubMenu && this.sortingMenu) {
                 this.sortingSubMenu.remove(0);
                 this.sortingMenu.remove(0);
             }
             opts.redisplay = false;
         }
-
-        const originalFiles = opts.redisplay && this._compositeStackList
-            ? this._compositeStackList : this._displayList;
-
-        this.stackInitialCoordinates =
-            this.layoutManager.extendStackCoordinates(
-                originalFiles, this.stackInitialCoordinates
-            );
-
-        if ((opts.monitorschanged ||
-            opts.initialRead) &&
-            this.stackInitialCoordinates)
-            this._transformSavedStackInitialCoordinates();
 
         this._sortAllFilesFromGridsByKindStacked(opts);
 

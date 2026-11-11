@@ -122,6 +122,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         const text = _('Switching to new Desktop...');
         this.dbusManager.doNotify(header, text);
 
+        this.desktopManager.discardPendingDropDestinations();
         this._desktopDir = newDesktopDir;
         this.desktopManager.layoutManager.setNamespace(newDesktopDir.get_uri());
 
