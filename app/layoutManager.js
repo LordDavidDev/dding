@@ -377,14 +377,14 @@ export class LayoutManager {
         if (!changes.length)
             return;
 
-        const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
+        let updatedLayout = null;
 
         for (const {kind, identity, position, authority} of changes) {
 
             const sourceMonitor = snapshot.monitors[position.monitor];
             const sourceKey = this._createProfileKey('', [sourceMonitor]);
 
-            const matches = Object.entries(updatedLayout.monitors).filter(
+            const matches = Object.entries(rememberedLayout.monitors).filter(
                 ([, monitor]) => this._createProfileKey('', [monitor]) ===
                     sourceKey
             );
@@ -403,12 +403,31 @@ export class LayoutManager {
                 sourceMonitor.usableHeight)
                 throw new Error('Layout usable area has changed');
 
+            const rememberedPosition =
+                rememberedLayout.placements[kind][identity];
+
+            // Compare after resolving snapshot-local monitor references.
+            // Authority-only edits still count as changes.
+            if (rememberedPosition?.monitor === monitorReference &&
+                rememberedPosition.x === position.x &&
+                rememberedPosition.y === position.y &&
+                rememberedPosition.width === position.width &&
+                rememberedPosition.height === position.height &&
+                rememberedPosition.authority === authority)
+                continue;
+
+            if (!updatedLayout)
+                updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
+
             updatedLayout.placements[kind][identity] = {
                 ...position,
                 monitor: monitorReference,
                 authority,
             };
         }
+
+        if (!updatedLayout)
+            return;
 
         // Replace atomically; retain unedited items and the input snapshot.
         this._rememberedLayouts.set(snapshot.key,

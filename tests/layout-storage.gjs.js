@@ -368,3 +368,64 @@ assert(positionWrites.length === 2 &&
     positionWrites[1].profiles[0].placements.icons.known.x === 70,
     'Concurrent position edit was lost or changed the in-flight snapshot');
 print('Position persistence, readiness, validation and concurrent edits passed');
+
+// Identical accepted edits preserve memory identity and request no disk write.
+let unchangedWrites = 0;
+const unchangedManager = new LayoutManager(desktopUtilities({
+    read: async () => null,
+    write: async () => {unchangedWrites++;},
+}));
+await unchangedManager.waitForProfiles();
+unchangedManager.setNamespace('file:///desktop');
+configure(unchangedManager);
+unchangedManager.reconcileLayout(layoutSnapshot, ['known'], ['pinned']);
+await unchangedManager._savePendingProfiles();
+const establishedLayout = unchangedManager.rememberedLayout;
+const establishedWrites = unchangedWrites;
+const reorderedSnapshot = {
+    ...layoutSnapshot,
+    monitors: {surface: layoutSnapshot.monitors.m0},
+    placements: {
+        icons: {known: {...layoutSnapshot.placements.icons.known,
+            monitor: 'surface'}},
+        widgets: {pinned: {...layoutSnapshot.placements.widgets.pinned,
+            monitor: 'surface'}},
+    },
+};
+unchangedManager.reconcileLayout(reorderedSnapshot, ['known'], ['pinned']);
+assert(unchangedManager.rememberedLayout === establishedLayout &&
+    unchangedManager._pendingSave === null,
+    'Identical edit replaced memory or queued a save');
+await unchangedManager._savePendingProfiles();
+assert(unchangedWrites === establishedWrites,
+    'Identical accepted edit wrote the layout file');
+
+const movedSnapshot = JSON.parse(JSON.stringify(reorderedSnapshot));
+movedSnapshot.placements.icons.known.x++;
+unchangedManager.reconcileLayout(movedSnapshot, ['known'], ['pinned']);
+assert(unchangedManager.rememberedLayout !== establishedLayout,
+    'Position edit did not replace memory');
+await unchangedManager._savePendingProfiles();
+assert(unchangedWrites === establishedWrites + 1,
+    'Position edit did not persist');
+
+unchangedManager.reconcileLayout(movedSnapshot, [], ['pinned'], 'established');
+await unchangedManager._savePendingProfiles();
+assert(unchangedWrites === establishedWrites + 2 &&
+    unchangedManager.rememberedLayout.placements.widgets.pinned.authority ===
+        'established', 'Authority-only edit was discarded');
+
+for (const dimension of ['width', 'height']) {
+    movedSnapshot.placements.widgets.pinned[dimension]++;
+    unchangedManager.reconcileLayout(movedSnapshot, [], ['pinned'],
+        'established');
+    await unchangedManager._savePendingProfiles();
+}
+assert(unchangedWrites === establishedWrites + 4,
+    'Widget size edits did not persist');
+const resizedLayout = unchangedManager.rememberedLayout;
+unchangedManager.reconcileLayout(movedSnapshot, [], ['pinned'], 'established');
+assert(unchangedManager.rememberedLayout === resizedLayout &&
+    unchangedManager._pendingSave === null,
+    'Identical widget size edit queued another save');
+print('Identical edits skip copies/writes; position, size and authority persist');
