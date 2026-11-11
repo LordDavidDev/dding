@@ -134,7 +134,7 @@ GNOME already handles GPU-composited rendering and animations. I don't see a rea
 
 I want the responsibilities to remain fairly clear:
 
-- **LayoutManager** handles configuration profiles, remembered arrangements, and eventually the decisions about where icons should go.
+- **LayoutManager** owns profiles, remembered arrangements, placement decisions, geometry and occupancy.
 - **DesktopGrid** deals with the actual grid, actors, and interaction on the desktop.
 - **DesktopManager** coordinates the application lifecycle, file events, and user-facing behavior.
 
@@ -142,13 +142,15 @@ This does not mean we need a separate class for every mathematical step. The bou
 
 ## Current status and next steps
 
-The configuration-key machinery is the foundation. The Layout Manager can describe a monitor configuration using Mutter's logical monitor grouping and physical monitor specifications, independent of enumeration order. The profile registry can save and retrieve those configurations persistently.
+The refactor is in place. Profiles remember icon and widget positions, and the
+existing sequential icon algorithm lives inside LayoutManager. The diagram at
+the end shows the current boundaries. Spatial grouping and mathematical
+adaptation remain future work.
 
-The current icon placement behavior is still based on the existing grid-placement machinery. We have not implemented profile-based icon capture, restoration, group inference, or any of the candidate mathematical solvers.
-
-The next larger piece of work will be deciding how to represent an established arrangement, how to distinguish manual positions from automatic ones, and when an arrangement deserves its own saved profile. Only after that should we start changing placement behavior.
-
-I would like to develop this incrementally, test it against actual monitor changes, and keep what works. The goal is not to build a complicated general-purpose layout engine. It is to make the desktop behave in a way that respects how people actually organize and remember it.
+The next design question is which remembered arrangement to use when there is
+no exact match, and how to adapt it. I want to keep developing this
+incrementally against real desktop changes, without building abstractions
+before we need them.
 
 ## Storing icon positions
 
@@ -317,238 +319,97 @@ separate process may be needed later. Accepted results can use our existing
 asynchronous save queue. I would save useful results first rather than build
 an operation replay system.
 
-The version-2 writer now saves the monitor table and accepted positions. The
-reader also accepts version-1 monitor configurations without inventing position
-data. Mathematical metadata remains future work.
+## Where the refactor leaves us
 
-## Trying restoration in memory
+LayoutManager owns position memory and layout decisions. DesktopManager
+coordinates operations; DesktopGrid and WidgetManager apply their results.
+Algorithm helpers are private. Public methods describe operations such as
+placement, cleanup, reassignment and restoration.
 
-There is now one explicit `DesktopManager.restoreLayout()` operation for icons
-and widgets together. It resolves the remembered monitors and applies the
-positions in one serialized desktop update. It does not run automatically when
-margins or monitors change, and it does not save the remembered arrangement.
+- Profiles are the only memory of individual positions. Stacking is temporary
+  presentation, with no separate undo-coordinate list.
+- Drops enter the current profile as user intent when files appear. Undropped
+  arrivals remain positionless while stacked and are placed on unstacking.
+- Keep Arranged accepts its settled result. Profile changes discard unconsumed
+  drop destinations and leave other profiles intact.
+- Reconciliation follows applied positions. Identical edits do not copy profiles
+  or request saves. Writes are asynchronous, share a 500 ms timer, and explicit
+  flushes bypass the delay.
 
-Restoration first applies the original individual positions, then reapplies
-the current display mode. Unstacking reads the current profile again.
-Keep Arranged reapplies the current sorting policy and remembers its result;
-stacking never replaces individual positions with its display positions.
-
-For now, restoration refuses unresolved monitors and changed usable dimensions.
-New icons use ordinary placement after remembered positions are occupied.
-Deleted items are not recreated.
-Widget settings and pinning mode remain unchanged.
-
-## Reconciling a settled desktop read
-
-I want the remembered layout to follow the result of placement, rather than
-be rebuilt for each coordinate write. Icon reads now reconcile once positions
-have been assigned, before waiting for thumbnails or painting. The first read
-establishes a baseline. Later reads add newly placed items, retain missing ones
-for undo or reconnection, and leave known positions and their authority intact.
-Completed intentional moves use the same merge, naming only the changed items.
-An unchanged read does not replace the remembered object or queue a disk save.
-
-Ordinary reads now start known icons from remembered positions, translated to
-the current surface. This updates their in-memory coordinates before the
-existing placement algorithm runs, without rewriting profile memory. Pending
-drop destinations take precedence; unknown items keep the existing placement
-path. Unresolved monitors or changed usable areas are not forced into exact
-restoration, and geometry transitions keep their current adaptation behavior.
-
-Drop and undo destinations use the pending-placement map. Once placement
-settles, reconciliation saves established positions in the layout file.
-
-Pending placement now carries a small reason until the settled read is
-reconciled. An incoming drop or copy has an explicit user destination; a file
-returning through undo recovers its existing position and authority. Native
-incoming destinations enter the current profile when the item appears, then
-the pending destination is consumed. On individual placement, reconciliation
-accepts the settled coordinates and clears the pending reason. While stacked,
-the requested position stays in the profile until individual placement.
-
-Widget loading and attachment now reconcile after their asynchronous work
-finishes. Creation establishes a baseline at the final frame, or user authority
-when an explicit X/Y destination was supplied. Removal leaves its old record
-dormant; it cannot recreate a deleted instance. Pin/unpin also reconciles, but
-changing presentation alone does not establish a new user position. Existing
-widget state saving continues separately.
-
-Pinned widgets now use their existing position-feedback path. Once WidgetManager
-accepts a changed frame and saves widget state, it reconciles that widget into
-layout memory. Duplicate positions, missing surfaces and suppressed updates do
-not establish new authority. The existing window controller already suppresses
-DING-requested moves; no extra Shell signals or actions are introduced.
-
-For pinned widgets, I consider the accepted position established whether the
-user or compositor moved the window. These records use `authority: 'established'`
-rather than claiming manual intent. Position feedback can arrive throughout a
-move; the latest accepted position wins. Explicit drags still use `user`, and
-initial automatic placement uses `baseline`. Our own suppressed temporary
-adaptations must not replace the remembered arrangement.
-
-Explicit sorting, Clean Up and enabling Keep Arranged now accept their settled
-positions as a user-established arrangement. They update the underlying
-in-memory coordinates too, so a later read or stack operation starts there.
-Special icons remain exempt when the sorting policy excludes them. Sorting a
-stacked view still changes its presentation without replacing the individual
-original positions. Keep Arranged also accepts automatic reapplication into
-the current profile, leaving other profiles untouched.
-
-The secondary-monitor option selects the preferred destination for new icons
-without a position and the starting monitor for explicit Arrange/Clean Up.
-Toggling it leaves existing icons in place. Known or returning icons recover
-their remembered positions, and explicit drops keep their chosen destinations.
-Refreshes retain an icon's existing monitor while it is available; fallback
-uses the preferred monitor when necessary. This preference does not create a
-second profile or change the disk representation.
-
-When an explicit drop appears, its requested position is recorded in the
-current profile as user intent, then the pending destination is consumed.
-Two files may request the same point; placement handles occupancy later.
-Stacking does not change those remembered positions.
-
-New files arriving without a drop destination stay positionless while stacked.
-On unstack, current-profile positions are restored first, then the existing
-algorithm places unknown icons. Reconciliation records the settled results.
-There is no separate stack-coordinate transformation or undo list. The complete
-file list remains available behind the stack markers.
-
-A profile change clears any unconsumed drop destinations, including queued
-arrivals. Recorded positions remain in their original profile. Returning to that
-profile restores its positions; unknown icons are assigned normally on unstack.
-Margin changes still use the existing usable-area checks and do not create a
-new profile or overwrite remembered layouts with intermediate adaptations.
-
-## Reading and writing layout memory
-
-LayoutManager starts reading `layouts.json` in its constructor. Startup waits
-for that read and window creation before the first icon placement. Widgets
-also wait and receive their remembered frames before being attached.
-
-Version 2 saves the remembered arrangement shown above: monitor descriptions,
-usable dimensions, icon and widget positions, and each position's authority.
-Configurations observed without a captured arrangement have monitor records
-but no placements yet. Version 1 configurations can still be read; we do not
-invent positions for them or add a GVfs migration path.
-
-Settled reconciliation queues the existing asynchronous writer. Known positions
-are applied first, new items use ordinary placement, and missing entries remain
-remembered for returning files or undo. New stacked files stay deferred until
-unstacking. Temporary adaptations of known items do not replace their memory.
-
-Missing files mean first use. Invalid or unreadable layout files are reported,
-then startup continues with fresh layout memory and saving remains enabled.
-Writes run outside the desktop serializer and retain later edits while a write
-is in progress. Pruning missing entries and refining rename handling can follow
-later. GVfs icon-position storage and widget-state position fields have now
-been removed. Layout profiles own both icon and widget frames.
-
-Icon placement no longer takes `PRESERVE`, `OVERWRITE` or `ASSIGN` storage
-modes. The grid updates runtime coordinates; layout reconciliation decides
-which positions become remembered. The current algorithm chooses corner
-traversal for unpositioned icons and nearest-cell search for known positions
-or drop destinations. DesktopGrid receives no search-policy flag. Stack
-originals remain separate from their temporary displayed positions.
-
-Generic metadata-writing helpers remain available for non-position attributes
-and possible near-term use. Old position attributes are left on existing files
-but are neither read nor written by Adw-DING.
-
-Widget settings use version 5. `widgets.json` retains instance identities,
-configuration, permissions, chrome and pinning mode. Position, monitor and
-size come from layout profiles, not this settings file. Old frame fields are
-removed when earlier widget settings are loaded; no positions are imported.
-
-Widget settings loads wait for layout memory. Known widgets use their profile
-frames, including off-grid pinned positions. A new widget without a remembered
-frame uses its descriptor size and the preferred desktop. Later settings
-reloads cannot restore old positions from `widgets.json`. Moving or clamping
-widgets no longer queues a settings-file write; settled placement still uses
-layout reconciliation.
-
-## Separating calculation from display
-
-LayoutManager now calculates a single icon's cell and frame before passing the
-result to DesktopGrid. Grid/freeform choices and volume traversal use placement
-preferences supplied by DesktopManager. Exact restoration uses the same frame
-application method without snapping or clamping.
-
-DesktopGrid applies coordinates and updates actor records. LayoutManager
-reserves cells after each application, before calculating the next icon. The
-renderer no longer calls back to reserve cells. Hit testing reads the same
-occupancy map; there is no second copy. Monitor selection checks occupancy
-directly in LayoutManager. DesktopGrid owns its destruction guard and reports
-whether it applied a frame; rejected frames do not reserve cells. Removed grids
-leave LayoutManager's geometry and occupancy maps.
-
-Returning a whole placement result remains a later step.
-
-## Current positioning flow
-
-Reads and writes are asynchronous. Placement is synchronous: each icon is
-calculated, applied and reserved before the next one. Reconciliation reads the
-applied coordinates; it does not wait for GTK to paint.
+The red circle is the current sequential algorithm. It chooses grid or freeform
+placement from the supplied preferences. Calculating, placing and reserving
+one icon before the next is part of that algorithm, not a requirement for future
+algorithms. Widget positioning retains its existing application path.
 
 ```mermaid
 flowchart TD
-    A[Startup] --> B[Read layouts.json asynchronously]
-    A --> C[Read desktop files asynchronously]
-    A --> D[Create desktop windows]
-    B --> E[Wait for startup readiness]
-    C --> E
-    D --> E
-    E --> F[Select current profile]
-    F --> G[Record and consume pending drop destinations]
-    G --> H[Apply remembered positions where applicable]
-    H --> I{Display mode}
-    I -->|Ordinary| J[Sequential placement]
-    I -->|Keep Arranged| K[Sort and reassign icons]
-    K --> J
-    I -->|Stacked| L[Group files and create stack markers]
-    L --> J
-    J --> M[Calculate one icon position]
-    M --> N[Apply coordinates and attach actor]
-    N --> O[Reserve occupied cells]
-    O -->|Next icon| M
-    O -->|Finished| P[Reconcile profile memory]
-    P --> Q[GTK paints the display]
-    P --> R[Queue asynchronous layouts.json write]
+    Start[Startup] --> Read["LayoutManager reads<br/>layouts.json"]
+    Start --> Files["Read desktop files<br/>and create windows"]
+    Read --> Ready["Wait for startup<br/>readiness"]
+    Files --> Ready
+    Ready --> Profile["Select current profile<br/>in LayoutManager"]
+    Profile --> Icons["Prepare icons for<br/>the display mode"]
+    Profile --> Widgets["WidgetManager restores<br/>profile positions"]
+    Icons --> Sequential((Current sequential<br/>algorithm<br/>grid or freeform))
+    Sequential --> Grid["DesktopGrid<br/>places the icon"]
+    Grid --> Reserve["LayoutManager<br/>reserves cells"]
+    Reserve --> More{More icons?}
+    More -->|Yes| Sequential
+    More -->|No| Reconcile["Reconcile settled<br/>profile positions"]
+    Widgets --> Reconcile
+    Reconcile --> Changed{Memory changed?}
+    Changed -->|Yes| Save["Queue async write<br/>to layouts.json"]
+    Changed -->|No| Done[No save]
+
+    style Sequential fill:#fff0f0,stroke:#d32f2f,stroke-width:4px,color:#111
 ```
 
-Ordinary reconciliation remembers new positions and accepts settled drops.
-Keep Arranged accepts the resulting arrangement. Stacking preserves individual
-profile positions and excludes stack-display coordinates; undropped arrivals
-remain positionless until unstacking.
+### Changes after startup
 
 ```mermaid
 flowchart TD
-    A[Desktop change] --> B{What changed?}
-    B -->|Files arrive or return| C[Read updated file list]
-    C --> D[Record pending drops in current profile]
-    D --> E[Place using current display mode]
-    E --> F[Reconcile settled positions]
-    B -->|Drag icons| G[Place moved icons synchronously]
-    G --> H[Reconcile those icons as user edits]
-    B -->|Arrange or Clean Up| I[Order and reassign icons]
-    I --> J[Remember resulting arrangement]
-    B -->|Unstack| K[Remove markers and recover individual files]
-    K --> L[Clear temporary display coordinates]
-    L --> M[Apply current-profile positions]
-    M --> N[Place known and unknown icons sequentially]
-    N --> F
-    B -->|Monitor geometry| O[Update profile key and desktop geometry]
-    O --> P{Profile changed?}
-    P -->|Yes| Q[Discard unconsumed pending drops]
-    P -->|No| R[Retain pending intent]
-    Q --> E
-    R --> E
-    F --> S[Queue asynchronous JSON write]
-    H --> S
-    J --> S
+    Files["Files arrive<br/>or return"] --> Read["Read files and record<br/>pending drops"]
+    Geometry["Monitor geometry<br/>changes"] --> Profile["Update profile and clear<br/>unconsumed drops if changed"]
+    Command["Drag, arrange,<br/>clean up or unstack"] --> Intent["Prepare requested layout<br/>or restore profile positions"]
+    Read --> Prepare["Prepare icons for<br/>the current display mode"]
+    Profile --> Prepare
+    Intent --> Prepare
+    Prepare --> Sequential((Current sequential<br/>placement algorithm))
+    Sequential --> Grid["DesktopGrid<br/>places the icons"]
+    Grid --> Reconcile["Reconcile settled<br/>profile positions"]
+    WidgetChange["Widget move or<br/>profile change"] --> Widgets["WidgetManager places<br/>or accepts widget positions"]
+    Widgets --> Reconcile
+    Reconcile --> Changed{Memory changed?}
+    Changed -->|Yes| Save["Queue async write<br/>to layouts.json"]
+    Changed -->|No| Done[No save]
+
+    style Sequential fill:#fff0f0,stroke:#d32f2f,stroke-width:4px,color:#111
 ```
 
-Monitor changes select the destination profile, but ordinary geometry-transition
-placement still follows the existing adaptation path. Unstacking explicitly
-reads the current profile. There is no separate stack undo list to transform.
-The paint and write branches show separate consequences of placement, not a
-promise that either finishes before the other.
+LayoutManager reads `layouts.json` into shared profile memory. WidgetManager
+gets its positions from that memory through the restore plan; `widgets.json`
+supplies widget settings, not positions. Profile changes reuse memory rather
+than rereading the layout file on every update.
+
+The second diagram abbreviates the per-icon loop shown above. Preparation
+includes ordering for arrangement, or grouping and marker creation for stacks.
+Rejected placements reserve no cells; the algorithm tries its fallback path.
+GTK paints actors later, independently of reconciliation and saving.
+
+While stacked, reconciliation uses remembered individual positions, except for
+explicit icon moves. Stack-display coordinates never replace them. Unstacking
+restores current-profile positions before placing unknown icons. Grouping and
+marker creation happen before placement and are separate from the sequential
+algorithm.
+
+Monitor changes select the destination profile. Ordinary geometry-transition
+placement still uses the existing adaptation path; exact restoration rejects
+unresolved monitors and changed usable dimensions. Margin changes do not create
+new profiles or establish intermediate adaptations as remembered positions.
+
+Placed coordinates are available synchronously, without waiting for GTK to
+paint.
+Startup waits for profile loading; later disk writes do not block the desktop
+serializer. Profiles own icon and widget positions; GVfs position metadata and
+position fields in widgets.json are no longer used. Mathematical metadata is
+still a plan, not an implemented solver or cache.

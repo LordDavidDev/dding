@@ -48,6 +48,7 @@ export class LayoutManager {
 
         // Persistence resources, pending writes and startup readiness.
         this._pendingSave = null;
+        this._saveTimeoutId = 0;
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
         this._savingProfiles = null;
@@ -493,10 +494,17 @@ export class LayoutManager {
     }
 
     async _savePendingProfiles() {
-        await this._loadProfilesPromise;
+
+        if (this._saveTimeoutId) {
+            GLib.source_remove(this._saveTimeoutId);
+            this._saveTimeoutId = 0;
+        }
 
         if (!this._savingProfiles) {
-            this._savingProfiles = this._saveProfiles().finally(() => {
+            this._savingProfiles = (async () => {
+                await this._loadProfilesPromise;
+                await this._saveProfiles();
+            })().finally(() => {
                 this._savingProfiles = null;
             });
         }
@@ -685,15 +693,18 @@ export class LayoutManager {
         // Keep the latest request, as in the widget-state writer.
         this._pendingSave = {profiles: this._profiles};
 
-        if (this._savingProfiles)
+        if (this._savingProfiles || this._saveTimeoutId)
             return;
 
-        // Build and write snapshots outside the desktop serializer.
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
-            this._savePendingProfiles().catch(error => console.error(error,
-                'Failed to save layout profiles'));
-            return GLib.SOURCE_REMOVE;
-        });
+        // One timer per burst; writes stay outside the desktop serializer.
+        this._saveTimeoutId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT, 500, () => {
+                this._saveTimeoutId = 0;
+                this._savePendingProfiles().catch(error => console.error(error,
+                    'Failed to save layout profiles'));
+                return GLib.SOURCE_REMOVE;
+            }
+        );
     }
 
     async _saveProfiles() {

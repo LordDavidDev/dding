@@ -429,3 +429,56 @@ assert(unchangedManager.rememberedLayout === resizedLayout &&
     unchangedManager._pendingSave === null,
     'Identical widget size edit queued another save');
 print('Identical edits skip copies/writes; position, size and authority persist');
+
+// Bursts share one timer; explicit flush cancels it and startup waits do not
+// create more timers while the writer is already waiting for profile loading.
+const scheduledTimers = new Map();
+let scheduledCount = 0;
+const schedulingRead = deferred();
+let scheduledWrites = 0;
+const [, schedulingBytes] = Gio.File.new_for_path('app/layoutManager.js')
+    .load_contents(null);
+const schedulingSource = new TextDecoder().decode(schedulingBytes)
+    .replace(/^import .*;\n/gm, '')
+    .replace('export class LayoutManager', 'class LayoutManager');
+const SchedulingLayout = new Function('Gio', 'GLib',
+    `return (${schedulingSource});`)(Gio, {
+    PRIORITY_DEFAULT: 0, SOURCE_REMOVE: false,
+    timeout_add(_priority, delay, callback) {
+        assert(delay === 500, 'Save delay changed');
+        const id = ++scheduledCount;
+        scheduledTimers.set(id, callback);
+        return id;
+    },
+    source_remove(id) {
+        assert(scheduledTimers.delete(id), 'Cancelled an inactive timer');
+    },
+});
+const schedulingManager = new SchedulingLayout(desktopUtilities({
+    read: () => schedulingRead.promise,
+    write: async () => {scheduledWrites++;},
+}));
+schedulingManager.setNamespace('file:///desktop');
+configure(schedulingManager);
+schedulingManager._queueSave();
+schedulingManager._queueSave();
+assert(scheduledCount === 1 && scheduledTimers.size === 1,
+    'Save burst scheduled duplicate timers');
+const startupFlush = schedulingManager._savePendingProfiles();
+schedulingManager._queueSave();
+assert(scheduledTimers.size === 0 && scheduledCount === 1,
+    'Explicit flush left a timer or startup wait scheduled another');
+schedulingRead.resolve(null);
+await startupFlush;
+assert(scheduledWrites === 1, 'Startup burst did not write the latest state');
+schedulingManager._queueSave();
+schedulingManager._queueSave();
+assert(scheduledCount === 2 && scheduledTimers.size === 1,
+    'Later save burst did not share one new timer');
+const [scheduledId, scheduledCallback] = [...scheduledTimers][0];
+scheduledTimers.delete(scheduledId);
+scheduledCallback();
+await schedulingManager._savingProfiles;
+assert(scheduledWrites === 2 && schedulingManager._saveTimeoutId === 0,
+    'Scheduled save failed to write or release its timer');
+print('Save bursts, explicit flush and startup waits share scheduled work');
