@@ -512,3 +512,45 @@ assert(lateGeometryStartup.layoutTransition.destination.layout !== null &&
     !lateGeometryStartup.layoutTransition.requiresTransformation,
     'Known target incorrectly requested transformation');
 print('Last-active persistence and both startup arrival orders passed');
+
+// Accept settled margin geometry and positions atomically, preserving authority.
+const marginManager = Object.create(LayoutManager.prototype);
+marginManager._namespace = layoutSnapshot.namespace;
+marginManager._currentMonitorConfiguration = {key: layoutSnapshot.key};
+marginManager._rememberedLayouts = new Map();
+marginManager._lastActiveProfileKeysByNamespace = {};
+let marginSaves = 0;
+marginManager._queueSave = () => marginSaves++;
+marginManager.reconcileLayout(layoutSnapshot, ['known']);
+const beforeMargin = marginManager.rememberedLayout;
+const adaptedSnapshot = JSON.parse(JSON.stringify(layoutSnapshot));
+adaptedSnapshot.monitors = {m9: {
+    ...adaptedSnapshot.monitors.m0, usableWidth: 1800, usableHeight: 1000,
+}};
+adaptedSnapshot.placements.icons.known = {monitor: 'm9', x: 50, y: 70};
+adaptedSnapshot.placements.widgets.pinned = {
+    ...adaptedSnapshot.placements.widgets.pinned,
+    monitor: 'm9', x: -20, y: 60,
+};
+marginManager.rememberAdaptedLayout(adaptedSnapshot);
+const afterMargin = marginManager.rememberedLayout;
+assert(afterMargin.monitors.m0.usableWidth === 1800 &&
+    afterMargin.monitors.m0.usableHeight === 1000 &&
+    afterMargin.placements.icons.known.x === 50 &&
+    afterMargin.placements.icons.known.monitor === 'm0' &&
+    afterMargin.placements.icons.known.authority === 'user' &&
+    afterMargin.placements.widgets.pinned.x === -20,
+    'Margin acceptance did not retain geometry and both placement kinds');
+assert(beforeMargin.monitors.m0.usableWidth === 1920 &&
+    beforeMargin.placements.icons.known.x === 20 &&
+    adaptedSnapshot.placements.icons.known.monitor === 'm9' &&
+    Object.isFrozen(afterMargin.monitors.m0),
+    'Margin acceptance mutated its source or retained mutable geometry');
+const savesBeforeRepeat = marginSaves;
+marginManager.rememberAdaptedLayout(adaptedSnapshot);
+assert(marginSaves === savesBeforeRepeat,
+    'Unchanged margin acceptance queued another write');
+marginManager.reconcileLayout(adaptedSnapshot, ['known']);
+assert(marginManager.rememberedLayout.placements.icons.known.x === 50,
+    'Reconciliation failed after accepting the current usable dimensions');
+print('Settled margin geometry, placements and subsequent edits accepted');

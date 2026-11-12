@@ -464,6 +464,51 @@ export class LayoutManager {
         this._queueSave();
     }
 
+    // Accept a settled margin adaptation as one layout, including its new
+    // usable dimensions. Ordinary reconciliation still protects known positions.
+    rememberAdaptedLayout(snapshot) {
+        this._rememberLayout(snapshot);
+        const rememberedLayout = this.rememberedLayout;
+        const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
+        const monitorReferences = new Map();
+
+        for (const [reference, monitor] of Object.entries(snapshot.monitors)) {
+            const monitorKey = this._createProfileKey('', [monitor]);
+            const matches = Object.entries(rememberedLayout.monitors).filter(
+                ([, rememberedMonitor]) =>
+                    this._createProfileKey('', [rememberedMonitor]) === monitorKey
+            );
+
+            if (matches.length !== 1)
+                throw new Error('Layout monitor is ambiguous');
+
+            const rememberedReference = matches[0][0];
+            monitorReferences.set(reference, rememberedReference);
+            updatedLayout.monitors[rememberedReference] = {...monitor};
+        }
+
+        for (const kind of ['icons', 'widgets']) {
+            for (const [identity, position] of
+                Object.entries(snapshot.placements[kind])) {
+                updatedLayout.placements[kind][identity] = {
+                    ...position,
+                    monitor: monitorReferences.get(position.monitor),
+                    authority: rememberedLayout.placements[kind][identity]
+                        ?.authority ?? 'baseline',
+                };
+            }
+        }
+
+        // Retain absent items and their authority; replace geometry and the
+        // observed positions together, after icons and widgets have settled.
+        if (JSON.stringify(updatedLayout) === JSON.stringify(rememberedLayout))
+            return;
+
+        this._rememberedLayouts.set(snapshot.key,
+            this._freezeSavedValue(updatedLayout));
+        this._queueSave();
+    }
+
     _rememberLayout(snapshot) {
 
         if (!snapshot ||

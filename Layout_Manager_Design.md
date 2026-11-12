@@ -584,3 +584,10 @@ handled separately. Sequential placement settles the assigned positions,
 which are then remembered as the user's new layout. Switching back to free
 positioning does not move icons. Sort, cleanup and stacked display retain
 their existing placement policies.
+
+Settled margin reflows now update the existing profile's usable dimensions
+and observed icon/widget positions together, after widget placement. This
+keeps later restoration and edits in the same coordinate frame. Existing
+placement authority and absent items are retained. Snap-to-grid also accepts
+the current settled geometry, allowing profiles from earlier testing with
+stale margins to recover without deleting the file.

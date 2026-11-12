@@ -506,6 +506,15 @@ const DesktopManager = class {
         // flags or querying WindowManager for a potentially newer snapshot.
         await this._reFrameDesktop(layoutRequest);
         await this.widgetManager.applyLayoutChange(this._desktops, layoutRequest);
+
+        const geometryTransition = layoutRequest.geometryTransition;
+
+        if (!this.Prefs.keepStacked && geometryTransition?.previous &&
+            !geometryTransition.changes.profileChanged &&
+            geometryTransition.changes.gridResizeMonitorIndices.length) {
+            this.layoutManager.rememberAdaptedLayout(this.captureLayout());
+        }
+
     }
 
 
@@ -563,7 +572,20 @@ const DesktopManager = class {
             ? [] : operationFlags.snapToGrid
                 ? displayList.map(fileItem => fileItem.uri) : intentionalIconUris;
 
-        if (this.reconcileLayout(capturedIconUris) &&
+        // A snap command also establishes the current usable area. This
+        // repairs profiles whose earlier margin adaptation was not accepted.
+        if (operationFlags.snapToGrid && !this.Prefs.keepStacked)
+            this.layoutManager.rememberAdaptedLayout(this.captureLayout());
+
+        const geometryTransition = layoutRequest.geometryTransition;
+        const waitingForMarginLayout = !this.Prefs.keepStacked &&
+            geometryTransition?.previous &&
+            !geometryTransition.changes.profileChanged &&
+            geometryTransition.changes.gridResizeMonitorIndices.length;
+
+        // Margin snapshots are accepted after widget placement, rather than
+        // reconciling new dimensions against the old profile during this draw.
+        if (!waitingForMarginLayout && this.reconcileLayout(capturedIconUris) &&
             !this.Prefs.keepStacked) {
             const rememberedIcons =
                 this.layoutManager.rememberedLayout?.placements.icons ?? {};
