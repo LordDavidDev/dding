@@ -444,6 +444,11 @@ const Preferences = class {
             if (key === 'free-position-icons') {
                 this.freePositionIcons =
                     this.desktopSettings.get_boolean('free-position-icons');
+                this._desktopManager.onFreePositionChanged().catch(error => {
+                    console.error(error, 'Failed to change icon placement mode');
+                });
+
+                return;
             }
 
             if (key === 'show-desktop-widgets') {

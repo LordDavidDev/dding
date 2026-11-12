@@ -516,6 +516,11 @@ The transformation boundary is in place; placement behavior is unchanged.
 - Margin changes now adapt the current profile: usable-size changes reflow
   through WebCoLa; origin-only changes translate. Restoration does not replace
   the transformed positions before sequential placement.
+- Snap-to-grid transformations now assign WebCoLa positions to distinct cells
+  with Hungarian minimum-cost matching before sequential placement. Freeform
+  positions skip this step.
+- Switching from freeform to grid now reuses Hungarian assignment directly,
+  then remembers the settled positions; it does not run WebCoLa.
 - `_transformLayout` groups the existing transformations in their own section.
   `_remapIconsToGridCells` updates the list;
   `_getGlobalPositionForGridCell` calculates one cell's global position.
@@ -557,3 +562,25 @@ profile keys or change the file format.
 
 Known resolution and monitor configurations still restore their remembered
 profiles. Unseen configurations use source-layout transformation.
+
+### Grid assignment after WebCoLa
+
+For snap-to-grid mode, Hungarian assignment maps the complete set of WebCoLa
+positions on each surface to distinct cells. It minimizes total squared
+movement using the existing cell geometry and icon spacing. Freeform mode
+keeps WebCoLa's continuous positions. Sequential placement still places the
+icons and resolves any remaining conflicts, including new arrivals. If there
+are more transformed icons than cells, they keep their WebCoLa positions for
+sequential placement to settle.
+
+The private solver uses rectangular Hungarian assignment, with icons as rows
+and cells as columns. Its running time is O(icons² × cells). See the
+[Hungarian algorithm description](https://cp-algorithms.com/graph/hungarian-algorithm.html)
+for the potential and augmenting-path method.
+
+Switching from free positioning to snap-to-grid reuses the same assignment
+with the current icon positions as input, without WebCoLa. Each monitor is
+handled separately. Sequential placement settles the assigned positions,
+which are then remembered as the user's new layout. Switching back to free
+positioning does not move icons. Sort, cleanup and stacked display retain
+their existing placement policies.

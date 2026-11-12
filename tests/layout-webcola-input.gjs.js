@@ -189,3 +189,86 @@ assert(manager._isWebColaResultValid(validInput),
 assert(JSON.stringify({sourceLayout, files}) === originalState,
     'Solver integration mutated source or original affine inputs');
 print('Solver application, invalid results and affine fallbacks passed');
+
+// Compare Hungarian assignment with exhaustive search on small rectangles.
+function minimumAssignmentCost(costs, row = 0, used = new Set()) {
+    if (row === costs.length)
+        return 0;
+
+    let minimum = Infinity;
+    for (let column = 0; column < costs[0].length; column++) {
+        if (used.has(column))
+            continue;
+
+        used.add(column);
+        minimum = Math.min(minimum, costs[row][column] +
+            minimumAssignmentCost(costs, row + 1, used));
+        used.delete(column);
+    }
+    return minimum;
+}
+for (let seed = 0; seed < 30; seed++) {
+    const costs = Array.from({length: 3}, (_, row) =>
+        Array.from({length: 5}, (_, column) =>
+            ((seed + 3) * (row + 7) * (column + 11)) % 37));
+    const assignment = manager._findMinimumCostAssignment(costs);
+    const cost = assignment.reduce((sum, column, row) =>
+        sum + costs[row][column], 0);
+    assert(new Set(assignment).size === costs.length &&
+        cost === minimumAssignmentCost(costs),
+        'Hungarian assignment was not a distinct minimum-cost assignment');
+}
+manager._gridGeometries.set(0, {
+    width: 240, height: 100, columnCount: 2, rowCount: 1,
+    cellWidth: 120, cellHeight: 100,
+});
+const competingPositions = [
+    {id: 'a', x: 100, y: 2}, {id: 'b', x: 110, y: 2},
+];
+const assignedPositions = manager._assignPositionsToGrid(
+    competingPositions, desktop
+);
+assert(assignedPositions[0].x === 2 && assignedPositions[1].x === 122 &&
+    assignedPositions.every(position => position.y === 2),
+    'Grid assignment lost cell origins, spacing or optimal placement');
+assert(competingPositions[0].x === 100,
+    'Grid assignment mutated WebCoLa output');
+const overcrowdedPositions = [...competingPositions, {id: 'c', x: 0, y: 0}];
+assert(manager._assignPositionsToGrid(overcrowdedPositions, desktop) ===
+    overcrowdedPositions, 'Overcrowded surface lost sequential fallback');
+
+// The snap preference controls integration after a successful solve.
+const originalSolver = manager._runWebColaLayout;
+manager._runWebColaLayout = () => competingPositions;
+const snappedFiles = affineFiles();
+manager._refineAffineLayout(snappedFiles, sourceLayout, [desktop],
+    {freePositionIcons: false});
+assert(snappedFiles.find(file => file.uri === 'a').savedCoordinates[0] === -498 &&
+    snappedFiles.find(file => file.uri === 'b').savedCoordinates[0] === -378,
+    'Snapped WebCoLa output did not pass through grid assignment');
+const freeFiles = affineFiles();
+manager._refineAffineLayout(freeFiles, sourceLayout, [desktop],
+    {freePositionIcons: true});
+assert(freeFiles.find(file => file.uri === 'a').savedCoordinates[0] === -400,
+    'Freeform output unexpectedly passed through grid assignment');
+manager._runWebColaLayout = originalSolver;
+print('Hungarian optimality, grid spacing, capacity and preference passed');
+
+// Switching from freeform uses the same assignment without running WebCoLa.
+const freeformFiles = competingPositions.map(position => ({
+    uri: position.id, _monitorIndex: desktop.monitorIndex,
+    savedCoordinates: desktop.coordinatesLocalToGlobal(position.x, position.y),
+    set temporarySavedPosition(value) {this.savedCoordinates = value;},
+}));
+freeformFiles.push({uri: 'new', _monitorIndex: desktop.monitorIndex,
+    savedCoordinates: null});
+freeformFiles.push({uri: 'other', _monitorIndex: 99,
+    savedCoordinates: [700, 800]});
+manager._snapFilePositionsToGrid(freeformFiles, [desktop]);
+assert(freeformFiles[0].savedCoordinates.join() === '-498,202' &&
+    freeformFiles[1].savedCoordinates.join() === '-378,202',
+    'Freeform snapping did not preserve local/global coordinate conversion');
+assert(freeformFiles[2].savedCoordinates === null &&
+    freeformFiles[3].savedCoordinates.join() === '700,800',
+    'Freeform snapping changed unpositioned items or another monitor');
+print('Freeform-to-grid assignment preserves surfaces and new-item fallback');

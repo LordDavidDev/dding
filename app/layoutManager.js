@@ -2119,10 +2119,15 @@ export class LayoutManager {
                 const input = this._createWebColaInput(
                     fileList, sourceLayout, desktop, preferences
                 );
-                const positions = this._runWebColaLayout(input);
+                let positions = this._runWebColaLayout(input);
 
                 if (!positions)
                     continue;
+
+                if (!preferences.freePositionIcons)
+                    positions = this._assignPositionsToGrid(
+                        positions, desktop
+                    );
 
                 for (const position of positions) {
                     const fileItem = fileList.find(item =>
@@ -2169,6 +2174,136 @@ export class LayoutManager {
         // Sequential placement handles final bounds, snapping and overlaps.
         return nodes.length === iconCount + 2 && nodes.every(node =>
             Number.isFinite(node.x) && Number.isFinite(node.y));
+    }
+
+    // Grid assignment after WebCoLa
+    // Minimize total squared movement to distinct cells on one surface.
+    // This proposes coordinates only; sequential placement applies them.
+
+    _snapFilePositionsToGrid(fileList, desktops) {
+        for (const desktop of desktops) {
+            const positions = fileList.filter(fileItem =>
+                fileItem._monitorIndex === desktop.monitorIndex &&
+                fileItem.savedCoordinates !== null
+            ).map(fileItem => {
+                const [x, y] = desktop.coordinatesGlobalToLocal(
+                    ...fileItem.savedCoordinates
+                );
+                return {id: fileItem.uri, x, y};
+            });
+            const assignedPositions = this._assignPositionsToGrid(
+                positions, desktop
+            );
+
+            for (const position of assignedPositions) {
+                const fileItem = fileList.find(item => item.uri === position.id);
+                fileItem.temporarySavedPosition =
+                    desktop.coordinatesLocalToGlobal(position.x, position.y);
+            }
+        }
+    }
+
+    _assignPositionsToGrid(positions, desktop) {
+        const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
+
+        // An overcrowded surface still uses the existing sequential fallback.
+        if (!positions.length || positions.length > columnCount * rowCount)
+            return positions;
+
+        const cells = [];
+
+        for (let column = 0; column < columnCount; column++) {
+            for (let row = 0; row < rowCount; row++) {
+                const [x, y] = this.getCellLocalPosition(
+                    desktop.index, column, row
+                );
+                cells.push({x: x + desktop.elementSpacing,
+                    y: y + desktop.elementSpacing});
+            }
+        }
+
+        const costs = positions.map(position => cells.map(cell =>
+            (position.x - cell.x) ** 2 + (position.y - cell.y) ** 2));
+        const assignedCells = this._findMinimumCostAssignment(costs);
+
+        return positions.map((position, index) => ({
+            id: position.id, ...cells[assignedCells[index]],
+        }));
+    }
+
+    // Rectangular Hungarian algorithm: one distinct column per row.
+    // Potentials expose the cheapest augmenting path without enumerating
+    // assignments. O(iconCount² * cellCount); ties follow cell order.
+    _findMinimumCostAssignment(costs) {
+        const rowCount = costs.length;
+        const columnCount = costs[0].length;
+        const rowPotentials = Array(rowCount + 1).fill(0);
+        const columnPotentials = Array(columnCount + 1).fill(0);
+        const matchedRows = Array(columnCount + 1).fill(0);
+        const previousColumns = Array(columnCount + 1).fill(0);
+
+        // Index zero is the temporary root of each augmenting path.
+        for (let row = 1; row <= rowCount; row++) {
+            matchedRows[0] = row;
+            let currentColumn = 0;
+            const minimumCosts = Array(columnCount + 1).fill(Infinity);
+            const visitedColumns = Array(columnCount + 1).fill(false);
+
+            do {
+                visitedColumns[currentColumn] = true;
+                const currentRow = matchedRows[currentColumn];
+                let adjustment = Infinity;
+                let nextColumn = 0;
+
+                for (let column = 1; column <= columnCount; column++) {
+
+                    if (visitedColumns[column])
+                        continue;
+
+                    const reducedCost = costs[currentRow - 1][column - 1] -
+                        rowPotentials[currentRow] - columnPotentials[column];
+
+                    if (reducedCost < minimumCosts[column]) {
+                        minimumCosts[column] = reducedCost;
+                        previousColumns[column] = currentColumn;
+                    }
+
+                    if (minimumCosts[column] < adjustment) {
+                        adjustment = minimumCosts[column];
+                        nextColumn = column;
+                    }
+                }
+
+                for (let column = 0; column <= columnCount; column++) {
+                    if (visitedColumns[column]) {
+                        rowPotentials[matchedRows[column]] += adjustment;
+                        columnPotentials[column] -= adjustment;
+                    } else {
+                        minimumCosts[column] -= adjustment;
+                    }
+                }
+
+                currentColumn = nextColumn;
+            } while (matchedRows[currentColumn] !== 0);
+
+            // Reverse the path, moving earlier assignments as needed.
+            do {
+                const previousColumn = previousColumns[currentColumn];
+                matchedRows[currentColumn] = matchedRows[previousColumn];
+                currentColumn = previousColumn;
+            } while (currentColumn !== 0);
+        }
+
+        const assignedColumns = Array(rowCount);
+
+        for (let column = 1; column <= columnCount; column++) {
+
+            if (matchedRows[column])
+                assignedColumns[matchedRows[column] - 1] = column - 1;
+
+        }
+
+        return assignedColumns;
     }
 
     // Current placement algorithm — sequential placement
@@ -2244,6 +2379,9 @@ export class LayoutManager {
             operationFlags.initialRead || operationFlags.monitorschanged ||
             operationFlags.gridschanged))
             this.applyRememberedIconPositions(fileList, desktops);
+
+        if (operationFlags.snapToGrid && !preferences.freePositionIcons)
+            this._snapFilePositionsToGrid(fileList, desktops);
 
         if (!preferredDesktop)
             return;

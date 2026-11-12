@@ -560,7 +560,8 @@ const DesktopManager = class {
         this._placeAllFilesOnGrids(layoutRequest);
 
         const capturedIconUris = this.Prefs.keepStacked
-            ? [] : intentionalIconUris;
+            ? [] : operationFlags.snapToGrid
+                ? displayList.map(fileItem => fileItem.uri) : intentionalIconUris;
 
         if (this.reconcileLayout(capturedIconUris) &&
             !this.Prefs.keepStacked) {
@@ -1347,6 +1348,20 @@ const DesktopManager = class {
         // when the reload reaches refreshDesktop().
         await this.reLoadDesktop();
         this.desktopMenuManager.updateTemplates();
+    }
+
+    async onFreePositionChanged() {
+        if (this.Prefs.freePositionIcons || this.Prefs.keepArranged ||
+            this.Prefs.keepStacked) {
+            await this.reLoadDesktop();
+            return;
+        }
+
+        // Snap the existing layout as a whole, without transformation or sort.
+        await this.runSerializedDesktopMutation(() => this._drawDesktop(
+            [...this.desktopMonitor.fileList],
+            {operationFlags: {snapToGrid: true}}
+        ));
     }
 
     async onKeepArrangedChanged() {
