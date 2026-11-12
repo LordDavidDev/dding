@@ -1640,6 +1640,12 @@ export class LayoutManager {
         if (transition.gridschanged && !preferences.freePositionIcons)
             this._recomputeGridPositions(fileList, desktops);
 
+        // A remembered destination is authoritative after adaptation. Do not
+        // transform or recompute its cell again during this transition.
+        if (transition.redisplay || transition.initialRead ||
+            transition.monitorschanged || transition.gridschanged)
+            this.applyRememberedIconPositions(fileList, desktops);
+
         if (!preferredDesktop)
             return;
         let outOfDesktops = [];

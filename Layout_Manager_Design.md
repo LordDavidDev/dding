@@ -402,10 +402,16 @@ restores current-profile positions before placing unknown icons. Grouping and
 marker creation happen before placement and are separate from the sequential
 algorithm.
 
-Monitor changes select the destination profile. Ordinary geometry-transition
-placement still uses the existing adaptation path; exact restoration rejects
-unresolved monitors and changed usable dimensions. Margin changes do not create
-new profiles or establish intermediate adaptations as remembered positions.
+Monitor changes select the destination profile. Valid remembered icon positions
+are applied after geometry adaptation and cell preparation, so those steps
+cannot replace them. Widgets receive their remembered frames before attachment.
+Identity-only profile changes reapply positions without rebuilding windows.
+Unknown or unresolved positions retain the existing fallback path.
+
+Exact restoration rejects unresolved monitors and changed usable dimensions.
+Margin changes do not create new profiles or establish intermediate adaptations
+as remembered positions. Returning to the remembered usable area restores the
+profile positions again.
 
 Placed coordinates are available synchronously, without waiting for GTK to
 paint.

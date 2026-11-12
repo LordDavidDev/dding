@@ -66,8 +66,10 @@ const layoutManager = new Layout({
 });
 const storageReady = layoutManager._loadProfilesPromise;
 let discardedPending = 0;
+let reappliedProfiles = 0;
 manager._desktopManager = {
     discardPendingDropDestinations: () => {discardedPending++;},
+    applyDesktopLayoutChange: async () => {reappliedProfiles++;},
     runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
     layoutManager,
 };
@@ -122,6 +124,7 @@ let failure = null;
     assert(applied.length === 1, 'identity-only update recomputed geometry');
     assert(discardedPending === 1,
         'Identity profile change kept pending drops');
+    assert(reappliedProfiles === 1, 'Identity profile was not applied');
     assert(manager.monitorMembers[0].length === 2, 'identity-only update was discarded');
     assert(getRegisteredProfile(layoutManager).monitors[0].members.length === 2, 'layout manager missed identity-only update');
     assert(!storageReadFinished, 'Geometry waited for disk read');

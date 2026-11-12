@@ -207,6 +207,25 @@ const WidgetManager = class {
             return;
 
         this._rebuildSurfacesFrom(desktops);
+
+        // Restore destination-profile frames before attaching actors/windows.
+        // Unresolved or unknown widgets retain the existing fallback path.
+        const placements = this._desktopManager.layoutManager
+            .createRestorePlan(desktops)?.widgets ?? {};
+
+        for (const [instanceId, placement] of Object.entries(placements)) {
+            const instance = this._instances.get(instanceId);
+
+            if (!instance || instance._isAddButton ||
+                instance._isGridToggleButton)
+                continue;
+
+            Object.assign(instance, this._getInitialWidgetPlacement(
+                placement, null, instance
+            ));
+            instance.actor?.set_size_request(instance.width, instance.height);
+        }
+
         this._detachInstancesWithoutSurface();
         await this._reattachAllInstances(changeInfo);
         this._stopWebkitIfUnneeded();

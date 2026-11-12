@@ -554,8 +554,8 @@ const DesktopManager = class {
             fileItem.pendingPlacementReason === 'user-drop'
         ).map(fileItem => fileItem.uri);
 
-        // Ordinary reads recover known positions before placing new items.
-        // Geometry transitions retain their existing adaptation behavior.
+        // Ordinary reads seed profile positions here. Geometry transitions
+        // restore them in LayoutManager after adaptation and cell preparation.
         if (!opts.monitorschanged && !opts.gridschanged) {
             this.layoutManager.applyRememberedIconPositions(
                 displayList, this._desktops

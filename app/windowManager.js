@@ -147,8 +147,10 @@ const WindowManager = class {
                                 !this._lastAppliedGeometry?.equal(geometry);
                             const desktopList = geometry.recursiveUnpack();
 
+                            let profileChanged = false;
+
                             try {
-                                const profileChanged =
+                                profileChanged =
                                     this._desktopManager.layoutManager
                                     .updateMonitorConfiguration(
                                         desktopList, monitorMembers);
@@ -164,6 +166,14 @@ const WindowManager = class {
                             }
 
                             if (!geometryChanged) {
+
+                                if (profileChanged) {
+                                    await this._desktopManager
+                                        .applyDesktopLayoutChange({
+                                            redisplay: true,
+                                        });
+                                }
+
                                 this._lastReceivedDesktopUpdate = nextUpdate;
                                 return;
                             }

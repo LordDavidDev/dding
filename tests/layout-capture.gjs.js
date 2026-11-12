@@ -697,7 +697,8 @@ print('Pending drop/copy intent and undo recovery survive settled placement');
 // Widget lifecycle hooks observe settled instances, not each frame update.
 const widgetEvents = [];
 const lifecycleManager = {
-    _desktopManager: {reconcileLayout(...args) {
+    _desktopManager: {layoutManager: {createRestorePlan: () => null},
+        reconcileLayout(...args) {
         assert(args.length === 0, 'Presentation change claimed manual placement');
         widgetEvents.push('reconcile');
     }},
@@ -1085,3 +1086,48 @@ await loadWidgetSettings.call(settingsLoader, settingsInput);
 assert(settingsLoader._instances.get('w').pinnedGlobalX === -1030,
     'Ready startup pass did not restore the pinned profile frame');
 print('Widget startup defers settings and attachment until windows are ready');
+
+// Existing widgets receive destination-profile frames before reattachment.
+const transitionWidget = {
+    instanceId: 'transition', monitorIndex: 99, width: 100, height: 100,
+    actor: {set_size_request(width, height) {
+        assert(width === 240 && height === 160,
+            'Profile size was not restored');
+    }},
+};
+const transitionSurface = {
+    monitorIndex: 7,
+    getNormalizedCoordinates: (x, y) => [x / 1000, y / 800],
+    coordinatesLocalToGlobal: (x, y) => [x + 100, y + 40],
+};
+const widgetTransition = {
+    _desktopManager: {
+        _desktops: [transitionSurface],
+        layoutManager: {createRestorePlan: () => ({widgets: {
+            transition: {monitorIndex: 7, x: 200, y: 300,
+                width: 240, height: 160},
+        }})},
+        reconcileLayout() {},
+    },
+    _instances: new Map([['transition', transitionWidget]]),
+    _getInitialWidgetPlacement: loadMethod(
+        'app/widgetManager.js', '_getInitialWidgetPlacement'
+    ),
+    _rebuildSurfacesFrom() {},
+    _detachInstancesWithoutSurface() {
+        assert(transitionWidget.monitorIndex === 7,
+            'Old monitor association reached widget detachment');
+    },
+    async _reattachAllInstances() {
+        assert(transitionWidget.normX === 0.2 &&
+            transitionWidget.normY === 0.375 &&
+            transitionWidget.pinnedGlobalX === 300 &&
+            transitionWidget.pinnedGlobalY === 340,
+            'Widget attached before destination-profile restoration');
+    },
+    _stopWebkitIfUnneeded() {},
+};
+await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
+    widgetTransition, [transitionSurface], {redisplay: true}
+);
+print('Widget transition restores destination frames before attachment');

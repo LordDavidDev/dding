@@ -406,3 +406,53 @@ for (const kind of ['saved', 'drop', 'new']) {
     }
 }
 print('Saved, dropped and new items handle rejection and fallback success');
+
+// Returning to a known resolution must override transformed runtime positions
+// and old cell annotations before the sequential algorithm places the icon.
+manager._rememberedLayouts = new Map();
+const returningItem = makeItem([502, 302]);
+returningItem._monitorIndex = 5;
+returningItem._normalCoordinates = [0, 0];
+returningItem.column = returningItem.row = 0;
+const returningDesktop = {
+    ...desktop, monitorIndex: 5, normalizedHeight: 203,
+    windowGlobalRectangle: {x: 500, y: 300},
+    setNormalizedCoordinates(x, y) {
+        return [x * this.normalizedWidth, y * this.normalizedHeight];
+    },
+};
+const savedGeometry = new Map();
+for (const width of [301, 501]) {
+    const key = `resolution-${width}`;
+    const monitor = {monitorIndex: 5, width, height: 203, members: []};
+    savedGeometry.set(width, monitor);
+    manager._rememberedLayouts.set(key, {
+        key, monitors: {m0: {...monitor, usableWidth: width,
+            usableHeight: 203}},
+        placements: {icons: {
+            returning: {monitor: 'm0', x: width - 99, y: 103},
+        }, widgets: {}},
+    });
+}
+returningItem.uri = 'returning';
+for (const width of [301, 501, 301]) {
+    returningDesktop.normalizedWidth = width;
+    manager._currentMonitorConfiguration = {
+        key: `resolution-${width}`, monitors: [savedGeometry.get(width)],
+    };
+    manager._gridGeometries.set(0, {
+        width, height: 203, columnCount: Math.floor(width / 100), rowCount: 2,
+        cellWidth: 100, cellHeight: 101,
+    });
+    manager.resetGridOccupancy(0);
+    manager.placeFilesOnDesktop([returningItem], {
+        desktops: [returningDesktop], preferredDesktop: returningDesktop,
+        preferences: {...preferences, freePositionIcons: false},
+    }, {redisplay: true, monitorschanged: true, gridschanged: true});
+
+    if (JSON.stringify(renderedPositions.get(returningItem.container)) !==
+        JSON.stringify([width - 99, 103]))
+        throw new Error('Resolution return did not restore remembered position');
+
+}
+print('Resolution A-B-A restores positions after geometry preparation');

@@ -256,6 +256,7 @@ migratedMethods._recomputeWindowPositions = function () {
     );
 };
 const layoutManager = Object.create(LayoutManager.prototype);
+layoutManager.applyRememberedIconPositions = () => {};
 // These fixtures isolate ordering and capacity with controlled distances.
 layoutManager._getDesktopDistance = desktop => desktop.monitorIndex;
 // This fixture tests whole-list ordering, not per-icon calculation/rendering.
@@ -468,6 +469,8 @@ for (const initialRead of [false, true]) {
                 const preparationManager = Object.create(
                     LayoutManager.prototype
                 );
+                preparationManager.applyRememberedIconPositions = () =>
+                    events.push('profile');
                 preparationManager._sortFilesByCurrentPosition = () =>
                     events.push('sort');
                 preparationManager._recomputeWindowPositions = () =>
@@ -487,6 +490,9 @@ for (const initialRead of [false, true]) {
 
                 if (gridschanged && !freePositionIcons)
                     expected.push('grid');
+
+                if (initialRead || redisplay || gridschanged)
+                    expected.push('profile');
 
                 if (JSON.stringify(events) !== JSON.stringify(expected))
                     throw new Error('Transition preparation changed order');
