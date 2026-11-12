@@ -1691,21 +1691,158 @@ export class LayoutManager {
     // Geometry transformation
     // Adapt the complete icon list before sequential placement.
     // Geometry is available through placementContext.geometryTransition;
-    // source/destination layouts through this.layoutTransition. The existing
-    // transforms still use runtime positions and operation flags.
+    // Seed normalized coordinates from the selected source arrangement.
+    // Existing coordinate conversion and live grid-cell mapping follow.
 
-    _transformLayout(fileList, placementContext, preferredDesktop) {
+    _transformLayout(fileList, sourceLayout, placementContext,
+        preferredDesktop) {
+
         const {desktops, preferences, operationFlags = {}} = placementContext;
+        const destinationMonitorIndices = this._resolveSourceMonitorIndices(
+            sourceLayout, preferredDesktop
+        );
+        this._normalizeSourceIconCoordinates(
+            fileList, sourceLayout, destinationMonitorIndices
+        );
 
         if (operationFlags.redisplay || operationFlags.initialRead) {
-            this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
-            this._recomputeWindowPositions(fileList, desktops, preferredDesktop);
+            this._sortFilesByCurrentPosition(
+                fileList, preferences.startCorner
+            );
+            this._recomputeWindowPositions(
+                fileList, desktops, preferredDesktop
+            );
         }
 
         // Preserve relative cells when grid sizing changes in snapped mode.
         if (operationFlags.gridschanged && !preferences.freePositionIcons)
             this._remapIconsToGridCells(fileList, desktops);
 
+    }
+
+    // Resolve saved monitor references to current indices before normalization.
+    _resolveSourceMonitorIndices(sourceLayout, preferredDesktop) {
+        const currentMonitors = this._currentMonitorConfiguration.monitors;
+        const sourceMonitors = Object.entries(sourceLayout.monitors);
+        const matchScores = sourceMonitors.map(([, sourceMonitor]) =>
+            currentMonitors.map(currentMonitor =>
+                this._getMonitorMatchScore(sourceMonitor, currentMonitor)));
+        const destinationMonitorIndices = new Map();
+
+        // Accept only a unique best match in both directions. Otherwise this
+        // is ordinary fallback placement, not a physical identity assignment.
+        sourceMonitors.forEach(([reference], sourceIndex) => {
+            const scores = matchScores[sourceIndex];
+            const bestScore = Math.max(0, ...scores);
+            const destinationIndex = scores.indexOf(bestScore);
+            const reverseScores = matchScores.map(row =>
+                row[destinationIndex]);
+
+            const uniqueMatch = bestScore > 0 &&
+                scores.lastIndexOf(bestScore) === destinationIndex &&
+                Math.max(...reverseScores) === bestScore &&
+                reverseScores.filter(score => score === bestScore)
+                    .length === 1;
+
+            destinationMonitorIndices.set(reference, uniqueMatch
+                ? currentMonitors[destinationIndex].monitorIndex
+                : preferredDesktop?.monitorIndex);
+        });
+
+        return destinationMonitorIndices;
+    }
+
+    // Seed positions and normalized coordinates without changing source memory.
+    _normalizeSourceIconCoordinates(fileList, sourceLayout,
+        destinationMonitorIndices) {
+
+        for (const fileItem of fileList) {
+            const sourcePosition = sourceLayout.placements.icons[fileItem.uri];
+            const monitorIndex = sourcePosition &&
+                destinationMonitorIndices.get(sourcePosition.monitor);
+
+            // No source means no adaptation. Sequential placement assigns
+            // these items; pending drop destinations remain untouched.
+            if (!sourcePosition || monitorIndex == null) {
+                fileItem.savedCoordinates = null;
+                continue;
+            }
+
+            const sourceMonitor = sourceLayout.monitors[sourcePosition.monitor];
+
+            // The existing setter accepts X/Y, normalized X/Y and monitor index.
+            // Source X/Y are temporary; conversion below maps them to the
+            // destination's usable area and current global origin.
+            fileItem.savedCoordinates = [
+                sourcePosition.x, sourcePosition.y,
+                sourcePosition.x / sourceMonitor.usableWidth,
+                sourcePosition.y / sourceMonitor.usableHeight,
+                monitorIndex,
+            ];
+        }
+    }
+
+    // Compare whole logical groups, including every mirrored physical member.
+    // Require unique member matches rather than guessing between displays.
+    _getMonitorMatchScore(sourceMonitor, currentMonitor) {
+        if (!sourceMonitor.members.length ||
+            sourceMonitor.members.length !== currentMonitor.members.length)
+            return 0;
+
+        const matchedMembers = new Set();
+        let totalScore = 0;
+
+        for (const sourceMember of sourceMonitor.members) {
+            const scores = currentMonitor.members.map(currentMember =>
+                this._getPhysicalMonitorMatchScore(sourceMember, currentMember)
+            );
+            const bestScore = Math.max(...scores);
+            const memberIndex = scores.indexOf(bestScore);
+
+            if (!bestScore || scores.lastIndexOf(bestScore) !== memberIndex ||
+                matchedMembers.has(memberIndex))
+                return 0;
+
+            matchedMembers.add(memberIndex);
+            totalScore += bestScore;
+        }
+
+        return totalScore;
+    }
+
+    // Serial is strongest; connector corroborates it or provides fallback.
+    // Missing fields are unknown. Conflicting populated hardware fields veto.
+    _getPhysicalMonitorMatchScore(source, current) {
+        for (const field of ['vendor', 'product']) {
+
+            if (source[field] && current[field] &&
+                source[field] !== current[field])
+                return 0;
+
+        }
+
+        const usableSerial = serial => {
+            const value = (serial ?? '').trim();
+
+            if (/^(?:0x)?0+$|^(?:unknown|none|n\/a)$/i.test(value))
+                return '';
+
+            return value;
+        };
+        const sourceSerial = usableSerial(source.serial);
+        const currentSerial = usableSerial(current.serial);
+        const sameConnector = Boolean(source.connector) &&
+            source.connector === current.connector;
+
+        if (sourceSerial && currentSerial) {
+
+            if (sourceSerial !== currentSerial)
+                return 0;
+
+            return sameConnector ? 3 : 2;
+        }
+
+        return sameConnector ? 1 : 0;
     }
 
     _recomputeWindowPositions(fileList, desktops, preferredDesktop) {
@@ -1827,10 +1964,20 @@ export class LayoutManager {
             desktops, primaryMonitorIndex, preferences.showOnSecondaryMonitor
         );
 
-        this._transformLayout(fileList, placementContext, preferredDesktop);
+        // Only adapt an unseen destination with a source to transform.
+        // Check live memory too: reconciliation may already have established
+        // the destination since layoutTransition was selected.
+        if ((operationFlags.initialRead ||
+            placementContext.geometryTransition) &&
+            this.layoutTransition?.requiresTransformation &&
+            !this.rememberedLayout) {
+            this._transformLayout(
+                fileList, this.layoutTransition.source.layout,
+                placementContext, preferredDesktop
+            );
+        }
 
-        // A remembered destination is authoritative after adaptation. Do not
-        // transform or recompute its cell again during this operation.
+        // Restore known positions; assign fresh items sequentially.
         if (operationFlags.redisplay || operationFlags.initialRead ||
             operationFlags.monitorschanged || operationFlags.gridschanged)
             this.applyRememberedIconPositions(fileList, desktops);

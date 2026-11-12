@@ -513,8 +513,27 @@ The transformation boundary is in place; placement behavior is unchanged.
   `_remapIconsToGridCells` updates the list;
   `_getGlobalPositionForGridCell` calculates one cell's global position.
 
-Next, make transformations use the selected source layout for unseen targets.
+For unseen targets, normalized mapping now starts from saved source-local
+positions divided by the source usable dimensions. Destination conversion
+supplies the new usable size and global origin. Icons without source positions
+remain unassigned; the source profile is unchanged. Live grid-cell remapping
+still follows where applicable; historical grid reconstruction is not added.
+
 Known targets restore their memory. Better transformations will improve the
 proposed positions; sorting, stacking and sequential placement remain the
 working display path. Geometry comparison stays in WindowManager, while
 profile selection and transformation policy stay in LayoutManager.
+
+### Monitor correspondence during transformation
+
+Match the whole logical group, including all mirrored members. A meaningful
+serial is the strongest evidence; a matching connector strengthens it. When
+serial information is unavailable, use the connector and any available hardware
+fields. Empty or zero serials and common unknown markers provide no evidence.
+Conflicting vendor, product or meaningful serial values reject a match.
+
+Accept only a unique best correspondence in both directions. Missing data,
+indistinguishable displays or changed mirror groups may remain unresolved;
+place their icons through the preferred-desktop fallback instead of claiming an
+identity. Resolution and runtime numbering do not affect this comparison.
+Profile keys and saved monitor specifications remain unchanged.
