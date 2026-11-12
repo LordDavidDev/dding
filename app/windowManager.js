@@ -51,6 +51,7 @@ const WindowManager = class {
         this._lastAppliedGeometry = null;
         this._lastReceivedDesktopUpdate = null;
         this._monitorMembers = {};
+        this._geometryTransition = null;
         this._geometryNeedsRecovery = false;
 
         this._registerWidgetLayerAction();
@@ -140,8 +141,7 @@ const WindowManager = class {
 
                             const {geometry, monitorMembers} =
                                 this._decodeDesktopUpdate(nextUpdate);
-                            // Identity-only updates refresh the snapshot without
-                            // clearing grids or recomputing icon/widget placement.
+                            // Keep member data even when geometry is unchanged.
                             this._monitorMembers = monitorMembers;
                             const geometryChanged = this._geometryNeedsRecovery ||
                                 !this._lastAppliedGeometry?.equal(geometry);
@@ -166,6 +166,10 @@ const WindowManager = class {
                             }
 
                             if (!geometryChanged) {
+                                this._recordGeometryTransition(desktopList, {
+                                    geometryChanged, profileChanged,
+                                });
+
 
                                 if (profileChanged) {
                                     await this._desktopManager
@@ -178,7 +182,10 @@ const WindowManager = class {
                                 return;
                             }
                             try {
-                                await this._applyGridWindowsUpdate(desktopList);
+                                await this._applyGridWindowsUpdate(
+                                    desktopList,
+                                    {geometryChanged, profileChanged}
+                                );
                             } catch (e) {
                                 this._lastAppliedGeometry = null;
                                 this._geometryNeedsRecovery = true;
@@ -222,9 +229,13 @@ const WindowManager = class {
         return this._monitorMembers;
     }
 
-    async _applyGridWindowsUpdate(newdesktoplist) {
+    async _applyGridWindowsUpdate(newdesktoplist, updateChanges = {}) {
         const changeInfo =
             this._computeDesktopChangeInfo(newdesktoplist);
+
+        this._recordGeometryTransition(newdesktoplist, {
+            ...changeInfo, ...updateChanges,
+        });
 
         // A failed apply may have changed both bookkeeping and live windows.
         // Rebuild instead of diffing against that partially applied state.
@@ -385,6 +396,75 @@ const WindowManager = class {
                     return d.zoom !== nextd.zoom;
                 return false;
             });
+    }
+
+    // Snapshot the completed comparison before placement starts. Nested data
+    // is copied and frozen so a retained transition survives later updates.
+    // Margins are reported values, including hidden-edge encoding; usable
+    // bounds additionally depend on DesktopGrid padding and grid arithmetic.
+    _recordGeometryTransition(desktopList, changes) {
+        const monitorsByIndex = {};
+
+        for (const geometry of desktopList) {
+            const divisor = geometry.scaleFactor === 1 ? 1 : geometry.zoom;
+            const physicalMembers =
+                this._monitorMembers[geometry.monitorIndex] ?? [];
+
+            monitorsByIndex[geometry.monitorIndex] = Object.freeze({
+                monitorIndex: geometry.monitorIndex,
+                reportedGeometry: Object.freeze({...geometry}),
+                globalOrigin: Object.freeze({x: geometry.x, y: geometry.y}),
+                reportedSize: Object.freeze({
+                    width: geometry.width, height: geometry.height,
+                }),
+                logicalSize: Object.freeze({
+                    width: Math.floor(geometry.width / divisor),
+                    height: Math.floor(geometry.height / divisor),
+                }),
+                reportedMargins: Object.freeze({
+                    top: geometry.marginTop, bottom: geometry.marginBottom,
+                    left: geometry.marginLeft, right: geometry.marginRight,
+                }),
+                scaling: Object.freeze({
+                    zoom: geometry.zoom, scaleFactor: geometry.scaleFactor,
+                }),
+                physicalMembers: Object.freeze(physicalMembers.map(member =>
+                    Object.freeze({...member}))),
+            });
+        }
+
+        const previous = this._geometryTransition?.current ?? null;
+        const primaryArrayIndex = desktopList[0]?.primaryMonitor ??
+            this._primaryIndex;
+        const primaryMonitorIndex =
+            desktopList[primaryArrayIndex]?.monitorIndex ?? null;
+        const monitorIndices = indices => Object.freeze(
+            indices.map(index => desktopList[index].monitorIndex)
+        );
+
+        this._geometryTransition = Object.freeze({
+            previous,
+            current: Object.freeze({
+                primaryMonitorIndex,
+                monitorsByIndex: Object.freeze(monitorsByIndex),
+            }),
+            changes: Object.freeze({
+                isInitialGeometry: previous === null,
+                hasMonitorCountChanged: changes.monitorCountChanged ?? false,
+                hasGeometryChanged: changes.geometryChanged ?? true,
+                hasProfileChanged: changes.profileChanged ?? false,
+                hasPrimaryMonitorChanged: previous !== null &&
+                    previous.primaryMonitorIndex !== primaryMonitorIndex,
+                monitorIndicesRequiringWindowResize:
+                    monitorIndices(changes.monitorschangedList ?? []),
+                monitorIndicesRequiringGridResize:
+                    monitorIndices(changes.gridschangedList ?? []),
+                hasMonitorChanges: changes.monitorschanged ?? false,
+                hasGridOnlyChanges: changes.gridschanged ?? false,
+                requiresRedisplay: changes.redisplay ||
+                    changes.profileChanged || false,
+            }),
+        });
     }
 
     _computeDesktopChangeInfo(newDesktopList) {
@@ -713,6 +793,43 @@ const WindowManager = class {
             desktop._premultiplied = this._premultiplied;
 
         this.requestGeometryUpdate();
+    }
+
+    // Read-only snapshot, null until the first update:
+    // {
+    //     previous: null | {primaryMonitorIndex, monitorsByIndex},
+    //     current: {
+    //         primaryMonitorIndex,
+    //         monitorsByIndex: {
+    //             [monitorIndex]: {
+    //                 monitorIndex,
+    //                 reportedGeometry: {...originalGeometryRecord},
+    //                 globalOrigin: {x, y},
+    //                 reportedSize: {width, height},
+    //                 logicalSize: {width, height},
+    //                 reportedMargins: {top, bottom, left, right},
+    //                 scaling: {zoom, scaleFactor},
+    //                 physicalMembers: [
+    //                     {connector, vendor, product, serial}, ...
+    //                 ],
+    //             },
+    //         },
+    //     },
+    //     changes: {
+    //         isInitialGeometry, hasMonitorCountChanged,
+    //         hasGeometryChanged, hasProfileChanged,
+    //         hasPrimaryMonitorChanged,
+    //         monitorIndicesRequiringWindowResize: [monitorIndex, ...],
+    //         monitorIndicesRequiringGridResize: [monitorIndex, ...],
+    //         hasMonitorChanges, hasGridOnlyChanges, requiresRedisplay,
+    //     },
+    // }
+    // Previous has the same shape as current; null on the first update.
+    // Resize lists contain runtime monitor indices, not array positions.
+    // Reported margins retain hidden-edge encoding and exclude grid padding.
+    // Profile selection and transformation policy remain in LayoutManager.
+    get geometryTransition() {
+        return this._geometryTransition;
     }
 
     get desktops() {

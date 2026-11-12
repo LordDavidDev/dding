@@ -339,7 +339,8 @@ placement, cleanup, reassignment and restoration.
 The red circle is the current sequential algorithm. It chooses grid or freeform
 placement from the supplied preferences. Calculating, placing and reserving
 one icon before the next is part of that algorithm, not a requirement for future
-algorithms. Widget positioning retains its existing application path.
+algorithms. Green boxes show the existing transformations. We keep this
+working flow; future work focuses on improving those transformations.
 
 ```mermaid
 flowchart TD
@@ -349,8 +350,12 @@ flowchart TD
     Files --> Ready
     Ready --> Profile["Select current profile<br/>in LayoutManager"]
     Profile --> Icons["Prepare icons for<br/>the display mode"]
-    Profile --> Widgets["WidgetManager restores<br/>profile positions"]
-    Icons --> Sequential((Current sequential<br/>algorithm<br/>grid or freeform))
+    Profile --> WidgetSource["Use valid remembered widget frames<br/>otherwise startup defaults"]
+    WidgetSource --> WidgetTransform["Convert widget coordinates<br/>Local frame through normalized values<br/>Pinned globals take precedence"]
+    WidgetTransform --> Widgets["WidgetManager<br/>places widgets"]
+    Icons --> Transform["Transform icon list<br/>Normalized position mapping<br/>then grid-cell remapping if needed"]
+    Transform --> Restore["Apply valid remembered<br/>profile positions over<br/>the mapped positions"]
+    Restore --> Sequential((Current sequential<br/>algorithm<br/>grid or freeform))
     Sequential --> Grid["DesktopGrid<br/>places the icon"]
     Grid --> Reserve["LayoutManager<br/>reserves cells"]
     Reserve --> More{More icons?}
@@ -361,6 +366,8 @@ flowchart TD
     Changed -->|Yes| Save["Queue async write<br/>to layouts.json"]
     Changed -->|No| Done[No save]
 
+    style WidgetTransform fill:#f0fff4,stroke:#2e7d32,stroke-width:4px,color:#111
+    style Transform fill:#f0fff4,stroke:#2e7d32,stroke-width:4px,color:#111
     style Sequential fill:#fff0f0,stroke:#d32f2f,stroke-width:4px,color:#111
 ```
 
@@ -372,50 +379,156 @@ flowchart TD
     Geometry["Monitor geometry<br/>changes"] --> Profile["Update profile and clear<br/>unconsumed drops if changed"]
     Command["Drag, arrange,<br/>clean up or unstack"] --> Intent["Prepare requested layout<br/>or restore profile positions"]
     Read --> Prepare["Prepare icons for<br/>the current display mode"]
-    Profile --> Prepare
+    Profile --> Transform["Transform icon list<br/>Normalized position mapping<br/>then grid-cell remapping if needed"]
+    Transform --> Restore["Apply valid remembered<br/>profile positions over<br/>the mapped positions"]
+    Restore --> Prepare
     Intent --> Prepare
     Prepare --> Sequential((Current sequential<br/>placement algorithm))
     Sequential --> Grid["DesktopGrid<br/>places the icons"]
     Grid --> Reconcile["Reconcile settled<br/>profile positions"]
-    WidgetChange["Widget move or<br/>profile change"] --> Widgets["WidgetManager places<br/>or accepts widget positions"]
+    WidgetChange["Widget profile<br/>change"] --> WidgetSource["Use valid remembered widget frames<br/>otherwise retain runtime positions"]
+    WidgetSource --> WidgetTransform["Convert widget coordinates<br/>Normalized values to usable area<br/>Pinned globals take precedence"]
+    WidgetTransform --> Widgets["WidgetManager<br/>places widgets"]
+    WidgetMove["Widget move"] --> Accepted["Accept final<br/>widget position"]
+    Accepted --> Reconcile
     Widgets --> Reconcile
     Reconcile --> Changed{Memory changed?}
     Changed -->|Yes| Save["Queue async write<br/>to layouts.json"]
     Changed -->|No| Done[No save]
 
+    style WidgetTransform fill:#f0fff4,stroke:#2e7d32,stroke-width:4px,color:#111
+    style Transform fill:#f0fff4,stroke:#2e7d32,stroke-width:4px,color:#111
     style Sequential fill:#fff0f0,stroke:#d32f2f,stroke-width:4px,color:#111
 ```
 
-LayoutManager reads `layouts.json` into shared profile memory. WidgetManager
-gets its positions from that memory through the restore plan; `widgets.json`
-supplies widget settings, not positions. Profile changes reuse memory rather
-than rereading the layout file on every update.
+### Responsibilities going forward
 
-The second diagram abbreviates the per-icon loop shown above. Preparation
-includes ordering for arrangement, or grouping and marker creation for stacks.
-Rejected placements reserve no cells; the algorithm tries its fallback path.
-GTK paints actors later, independently of reconciliation and saving.
+The goal is to preserve the user's spatial layout when desktop geometry
+changes, with profiles providing its memory.
 
-While stacked, reconciliation uses remembered individual positions, except for
-explicit icon moves. Stack-display coordinates never replace them. Unstacking
-restores current-profile positions before placing unknown icons. Grouping and
-marker creation happen before placement and are separate from the sequential
-algorithm.
+- **Profiles** remember accepted layouts.
+- **Transformation algorithms**, shown in green, adapt a known layout to a
+  new geometry. They can consider all icons together and reorder their input;
+  they do not need to implement sorting, stacking or display.
+- **Sort and stack preparation** then applies the current display policy and
+  establishes the order needed for placement. Explicit arrangement may
+  intentionally replace spatial relationships; ordinary geometry changes
+  should preserve them.
+- **Sequential placement**, shown in red, remains part of the display pipeline.
+  It uses coordinates where supplied, list order where coordinates are cleared,
+  and resolves remaining placement conflicts.
+- **Reconciliation** remembers the accepted positions, rather than unaccepted
+  proposals from a transformation.
 
-Monitor changes select the destination profile. Valid remembered icon positions
-are applied after geometry adaptation and cell preparation, so those steps
-cannot replace them. Widgets receive their remembered frames before attachment.
+Future algorithms improve the green transformation stage, rather than replace
+sequential placement. This keeps sorting and stacking working without teaching
+each new transformation about them. This is the intended separation; the
+diagrams above retain the current execution paths.
+
+The source-selection policy is simple: **adapt the layout the user was just
+using when there is no remembered destination to restore.**
+
+- A known target profile restores its remembered positions without adaptation.
+- An unseen target uses the current accepted layout as its source. At startup,
+  use the last active remembered layout for that desktop namespace instead.
+- Without a previous layout, ordinary placement establishes the first layout.
+- After placement settles, remember the accepted result in the new profile.
+
+The planned profile definition also distinguishes usable width and height.
+Moving an equal-sized dock from left to right keeps the same usable dimensions
+and translates the local positions. Moving it from left to bottom, or otherwise
+changing the usable dimensions, selects a different profile. Aspect ratio alone
+is not enough to distinguish these changes.
+
+Associated extensions using DesktopIconsIntegration do not expose transient
+animated intellihide margins to us, so those animations do not require a
+separate settling policy here. Source selection and the usable-area profile
+definition above describe the intended next changes, not the current behavior.
+
+### Current flow
+
+LayoutManager reads `layouts.json` before the first display. Icons and widgets
+share this profile memory; `widgets.json` contains settings, not positions.
+Later changes use memory, with asynchronous writes only when remembered data
+changes.
+
+For icons, the current flow is **transform, restore, place, reconcile**:
+
+- Map positions to the current surface when needed, using normalized
+  coordinates and, in grid mode, remembered rows and columns.
+- Apply valid remembered profile positions over the mapped positions.
+- Let sequential placement handle snapping, collisions and items without a
+  position. DesktopGrid places each icon; LayoutManager reserves its cells
+  before continuing to the next.
+- Reconcile accepted positions. A new profile remembers its baseline; known
+  profiles retain their remembered positions unless an accepted edit changes
+  them.
+
+The transforms are `_recomputeWindowPositions` and `_recomputeGridPositions`.
+Arrangement and stacking have their own preparation. Stacks never replace
+remembered individual positions with stack-display coordinates. Unstacking
+restores profile positions and places previously unknown items.
+
+Widgets select remembered frames first. Otherwise they use runtime normalized
+positions, or defaults at startup. WidgetManager converts these to the current
+usable area and clamps local placement. Normal pinned display uses finite
+stored global coordinates; edit mode gathers widgets for recovery. Final move
+reports are accepted directly.
+
+Margin changes currently share a profile. If usable dimensions differ, exact
+restoration is skipped and the existing adaptation is used without replacing
+remembered positions. Returning to the remembered usable area restores them.
 Identity-only profile changes reapply positions without rebuilding windows.
-Unknown or unresolved positions retain the existing fallback path.
 
-Exact restoration rejects unresolved monitors and changed usable dimensions.
-Margin changes do not create new profiles or establish intermediate adaptations
-as remembered positions. Returning to the remembered usable area restores the
-profile positions again.
+Placement and reconciliation happen synchronously; GTK paints later. Disk
+writes do not block the desktop serializer. The second diagram abbreviates the
+per-icon loop shown in the first.
 
-Placed coordinates are available synchronously, without waiting for GTK to
-paint.
-Startup waits for profile loading; later disk writes do not block the desktop
-serializer. Profiles own icon and widget positions; GVfs position metadata and
-position fields in widgets.json are no longer used. Mathematical metadata is
-still a plan, not an implemented solver or cache.
+### Future focus: transformation
+
+The important next direction is to improve the transformation of the whole
+list. We want it to produce a complete arrangement that fits the new surface,
+preserves familiar groups and positions, and already satisfies spacing and grid
+constraints. Sequential placement could then place those icons without needing
+to resolve collisions or change the proposed positions.
+
+The current placement algorithm stays as the working placement and fallback
+path. Better transformations can be introduced independently, with the accepted
+result becoming the new profile's memory. This is the direction, not a solver
+that is implemented yet.
+
+## Direction notes
+
+We will record decisions here as the transformation work develops. These are
+planned changes, not a description of interfaces already implemented.
+
+### Share WindowManager's geometry analysis
+
+WindowManager already compares geometry to decide which windows and grids need
+updating. Its flags remain useful. LayoutManager should reuse that work rather
+than repeat the same comparisons before transforming positions.
+
+The direction is one read-only `geometryTransition` getter in WindowManager,
+exposing a stable result from the existing comparison:
+
+- Previous and current desktop geometry and physical monitor membership.
+- Previous and current primary designation.
+- First-desktop and monitor-count-change indicators.
+- Existing monitor/grid change lists and flags.
+
+Preserve previous membership before replacing it, including for identity-only
+updates. The getter exposes the completed analysis; it does not recalculate it
+on each access. LayoutManager reads the result once for a transformation and
+shares that reference with its private algorithms. This avoids carrying the
+same payload through multiple orchestration methods or querying WindowManager
+repeatedly during placement.
+
+Reusable geometry facts and comparisons belong in WindowManager. Profile
+selection, transformation policy, proposed coordinates and reconciliation stay
+in LayoutManager. We can extend the shared analysis when needed without adding
+algorithm-specific calculations or a separate getter for every algorithm.
+
+Existing flag consumers remain unchanged initially. At startup there is no
+previous live geometry: the last active remembered layout supplies the source
+instead. The transition getter therefore complements profile memory rather
+than replacing it.
