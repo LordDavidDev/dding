@@ -18,12 +18,13 @@
 # Yunus Emre Yılmaz <yunsemreyl@gmail.com>, 2026.
 # Bai <bai@baturax.com>, 2026.
 # Mert Gürz <01mertgurz2008@gmail.com>, 2026.
+# "Music Studios (BUrhan çelik)" <zorbela676@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-15 09:43-0400\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
+"PO-Revision-Date: 2026-11-12 22:51+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/gtk4-desktop-"
@@ -33,7 +34,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
@@ -57,7 +58,7 @@ msgstr "CSS Değişikliklerini Uygula"
 
 #: app/adwPreferencesWindow.js:181
 msgid "Reload the CSS to apply changes immediately"
-msgstr ""
+msgstr "Değişiklikleri derhal uygulamak için CSS'yi yeniden yükleyin"
 
 #: app/adwPreferencesWindow.js:248 data/com.desktop.ding.desktop.in:29
 msgid "Shortcuts"
@@ -111,9 +112,8 @@ msgstr "Masaüstü Ayarları"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:661
-#, fuzzy
 msgid "Settings for the Desktop Program"
-msgstr "Masaüstü Programı Ayarları"
+msgstr "Masaüstü Programı için Ayarlar"
 
 # MT: LibreTranslate
 #: app/adwPreferencesWindow.js:667
@@ -538,17 +538,17 @@ msgstr "Burada bir şifre girin"
 # MT: LibreTranslate
 #: app/autoAr.js:368
 msgid "Removing partial file '${outputFile}'"
-msgstr "out '${outputFile}'"
+msgstr "'${outputFile}' kısmi dosyası kaldırılıyor"
 
 # MT: LibreTranslate
 #: app/autoAr.js:387
 msgid "Creating destination folder"
-msgstr "Hedef klasörü oluşturmak"
+msgstr "Hedef dosya oluşturuluyor."
 
 # MT: LibreTranslate
 #: app/autoAr.js:419
 msgid "Extracting files into '${outputPath}'"
-msgstr "out '${outputPath}'"
+msgstr "Dosyalar '${outputPath}' içine ayıklanıyor"
 
 # MT: LibreTranslate
 #: app/autoAr.js:449
@@ -633,7 +633,7 @@ msgstr "Şifre"
 # MT: LibreTranslate
 #: app/autoAr.js:631
 msgid "Create"
-msgstr "Create"
+msgstr "Oluştur"
 
 # MT: LibreTranslate
 #: app/autoAr.js:722
