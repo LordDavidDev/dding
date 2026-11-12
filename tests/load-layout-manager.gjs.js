@@ -1,6 +1,7 @@
 // Load the production class without importing the desktop GI bundle.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import {WebCola} from '../dependencies/webcola.js';
 
 const sourceFile = Gio.File.new_for_uri(import.meta.url)
     .get_parent().get_parent().get_child('app/layoutManager.js');
@@ -17,8 +18,8 @@ const testGLib = {
     timeout_add: () => 0,
 };
 
-export const LayoutManager = new Function('Gio', 'GLib', 'console',
-    `return (${source});`)(Gio, testGLib, {
+export const LayoutManager = new Function('Gio', 'GLib', 'WebCola', 'console',
+    `return (${source});`)(Gio, testGLib, WebCola, {
     log() {},
     error: (...args) => console.error(...args),
 });

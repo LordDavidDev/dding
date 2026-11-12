@@ -700,6 +700,7 @@ print('Serial hierarchy, incomplete data, mirror groups and ambiguity passed');
 
 // Saved local positions work without runtime state, including shifted origins.
 const sourceMappingManager = Object.create(LayoutManager.prototype);
+sourceMappingManager._gridGeometries = new Map();
 sourceMappingManager._sortFilesByCurrentPosition = () => {};
 sourceMappingManager._currentMonitorConfiguration = {monitors: [
     {monitorIndex: 2, members: sourceLayout.monitors.m0.members},

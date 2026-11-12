@@ -509,6 +509,10 @@ The transformation boundary is in place; placement behavior is unchanged.
   index and user preferences.
 - `layoutTransition` identifies the source and destination layouts. The last
   settled profile per namespace is saved in `layouts.json` for startup.
+- After affine mapping, WebCoLa refines all source-backed icons on each
+  destination surface in-process. Only validated output replaces the affine
+  positions; rejected output or exceptions leave the fallback intact. Existing
+  sequential placement and grid snapping still run afterward.
 - `_transformLayout` groups the existing transformations in their own section.
   `_remapIconsToGridCells` updates the list;
   `_getGlobalPositionForGridCell` calculates one cell's global position.
