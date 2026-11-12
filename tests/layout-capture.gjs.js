@@ -233,6 +233,7 @@ assert(layoutManager._pendingSave === undefined &&
 snapshot.monitors[widgets.first.monitor].members[0].connector = 'DP-1';
 // Acceptance is explicit, copied, immutable and separate from disk profiles.
 layoutManager._rememberedLayouts = new Map();
+layoutManager._lastActiveProfileKeysByNamespace = {};
 layoutManager._rememberLayout(snapshot);
 const remembered = layoutManager.rememberedLayout;
 assert(remembered.placements.icons['file:///desktop/b'].authority ===
@@ -523,6 +524,7 @@ const editManager = Object.create(LayoutManager.prototype);
 editManager._namespace = 'desktop';
 editManager._currentMonitorConfiguration = {key: 'edits'};
 editManager._rememberedLayouts = new Map();
+editManager._lastActiveProfileKeysByNamespace = {};
 const baseline = {
     key: 'edits', namespace: 'desktop',
     monitors: {m0: {...firstMonitor, usableWidth: 1000, usableHeight: 760}},
@@ -606,6 +608,7 @@ const initialManager = Object.create(LayoutManager.prototype);
 initialManager._namespace = 'desktop';
 initialManager._currentMonitorConfiguration = {key: 'edits'};
 initialManager._rememberedLayouts = new Map();
+initialManager._lastActiveProfileKeysByNamespace = {};
 initialManager.reconcileLayout(baseline);
 assert(initialManager.rememberedLayout.placements.icons.a.authority ===
     'baseline', 'Startup reconciliation did not establish a baseline');
@@ -910,6 +913,8 @@ const startupWidgets = {
         }}}),
     }},
     async loadState(state) {
+        // Profile readiness is enforced inside the state-loading path.
+        await this._desktopManager.layoutManager.waitForProfiles();
         const instance = state.instances[0];
         assert(state === startupWidgetState &&
             instance.config.keep && instance.pinned,

@@ -179,7 +179,6 @@ const WidgetManager = class {
     }
 
     async startWidgetDisplay(desktops, params) {
-        await this._desktopManager.layoutManager.waitForProfiles();
         await this.loadState(this._preferences.widgetState);
         await this.applyLayoutChange(desktops, params);
     }

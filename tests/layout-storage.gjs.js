@@ -72,7 +72,7 @@ configure(manager);
 configure(manager, 1280);
 const activeKeyDuringRead = (getRegisteredProfile(manager)?.key ?? null);
 assert(writes.length === 0, 'Write started before loading completed');
-delayedRead.resolve({version: 1, profiles: [savedProfile]});
+delayedRead.resolve({version: 1, lastActiveProfileKeysByNamespace: {}, profiles: [savedProfile]});
 await ready;
 assert((getRegisteredProfile(manager)?.key ?? null) === activeKeyDuringRead,
     'Loading changed active configuration');
@@ -136,7 +136,7 @@ assert(failingWrites === 2, 'Dirty state was lost after write failure');
 
 for (const invalidState of [
     {version: 99, profiles: []},
-    {version: 1, profiles: [{...savedProfile, key: 'incorrect'}]},
+    {version: 1, lastActiveProfileKeysByNamespace: {}, profiles: [{...savedProfile, key: 'incorrect'}]},
 ]) {
     let writesAfterBadRead = 0;
     const freshManager = new LayoutManager(desktopUtilities({
@@ -207,6 +207,7 @@ for (const invalidProfile of [
 
     try {
         positionManager._validateSavedState({version: 2,
+            lastActiveProfileKeysByNamespace: {},
             profiles: [invalidProfile]});
     } catch (_error) {
         rejected = true;
@@ -482,3 +483,32 @@ await schedulingManager._savingProfiles;
 assert(scheduledWrites === 2 && schedulingManager._saveTimeoutId === 0,
     'Scheduled save failed to write or release its timer');
 print('Save bursts, explicit flush and startup waits share scheduled work');
+
+// The last settled profile supplies startup adaptation, not file order.
+assert(savedLayoutState.lastActiveProfileKeysByNamespace['file:///desktop'] ===
+    layoutSnapshot.key, 'Last active profile was not persisted');
+const unseenStartup = new LayoutManager(desktopUtilities({
+    read: async () => savedLayoutState,
+    write: async () => {},
+}));
+unseenStartup.setNamespace('file:///desktop');
+configure(unseenStartup, 1600);
+await unseenStartup.waitForProfiles();
+assert(unseenStartup.layoutTransition.source.profileKey === layoutSnapshot.key &&
+    unseenStartup.layoutTransition.destination.layout === null &&
+    unseenStartup.layoutTransition.requiresTransformation,
+    'Unseen startup target did not select the last settled source');
+const lateGeometryStartup = new LayoutManager(desktopUtilities({
+    read: async () => savedLayoutState,
+    write: async () => {},
+}));
+await lateGeometryStartup.waitForProfiles();
+lateGeometryStartup.setNamespace('file:///desktop');
+configure(lateGeometryStartup, 1600);
+assert(lateGeometryStartup.layoutTransition.source.profileKey ===
+    layoutSnapshot.key, 'Geometry after loading lost startup source');
+configure(lateGeometryStartup);
+assert(lateGeometryStartup.layoutTransition.destination.layout !== null &&
+    !lateGeometryStartup.layoutTransition.requiresTransformation,
+    'Known target incorrectly requested transformation');
+print('Last-active persistence and both startup arrival orders passed');

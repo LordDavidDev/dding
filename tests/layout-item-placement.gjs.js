@@ -410,6 +410,7 @@ print('Saved, dropped and new items handle rejection and fallback success');
 // Returning to a known resolution must override transformed runtime positions
 // and old cell annotations before the sequential algorithm places the icon.
 manager._rememberedLayouts = new Map();
+manager._lastActiveProfileKeysByNamespace = {};
 const returningItem = makeItem([502, 302]);
 returningItem._monitorIndex = 5;
 returningItem._normalCoordinates = [0, 0];
