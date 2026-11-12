@@ -292,7 +292,7 @@ const preferences = {
     startCorner: [false, false], addVolumesOpposite: false,
     freePositionIcons: false, keepArranged: false, keepStacked: false,
 };
-const context = {desktops: [desktop], preferredDesktop: desktop, preferences};
+const context = {desktops: [desktop], primaryMonitorIndex: desktop.monitorIndex, preferences};
 const makeItem = (position = null, destination = null) => ({
     container: {}, _position: position, dropCoordinates: destination,
     get savedCoordinates() {return this._position;},
@@ -382,7 +382,7 @@ for (const kind of ['saved', 'drop', 'new']) {
         const surfaces = acceptFallback
             ? [rejectedDesktop, acceptingDesktop] : [rejectedDesktop];
         manager.placeFilesOnDesktop([rejectedItem], {
-            desktops: surfaces, preferredDesktop: rejectedDesktop, preferences,
+            desktops: surfaces, primaryMonitorIndex: rejectedDesktop.monitorIndex, preferences,
         });
         const reserved = index => [...manager._gridOccupancy.get(index)
             .values()].some(items => items.has(rejectedItem));
@@ -447,9 +447,12 @@ for (const width of [301, 501, 301]) {
     });
     manager.resetGridOccupancy(0);
     manager.placeFilesOnDesktop([returningItem], {
-        desktops: [returningDesktop], preferredDesktop: returningDesktop,
+        desktops: [returningDesktop], primaryMonitorIndex: returningDesktop.monitorIndex,
         preferences: {...preferences, freePositionIcons: false},
-    }, {redisplay: true, monitorschanged: true, gridschanged: true});
+        operationFlags: {
+            redisplay: true, monitorschanged: true, gridschanged: true,
+        },
+    });
 
     if (JSON.stringify(renderedPositions.get(returningItem.container)) !==
         JSON.stringify([width - 99, 103]))

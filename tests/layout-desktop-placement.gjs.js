@@ -5,7 +5,7 @@ import {LayoutManager} from './load-layout-manager.gjs.js';
 // Original placement oracle, with the deliberate established-monitor policy
 // update in window transformation. New-item and arrangement preference remain.
 const originalMethods = {
-    _recomputeGridPositions(fileList) {
+    _remapIconsToGridCells(fileList) {
         if (!fileList)
             fileList = this._displayList;
 
@@ -245,14 +245,14 @@ const delegateSource = methodNames.map(name => {
 }).join(',\n');
 const migratedMethods = new Function(`return ({${delegateSource}});`)();
 // Preserve the existing arithmetic oracle's direct grid-transform exercise.
-migratedMethods._recomputeGridPositions = function () {
-    this.layoutManager._recomputeGridPositions(
+migratedMethods._remapIconsToGridCells = function () {
+    this.layoutManager._remapIconsToGridCells(
         this._displayList, this._desktops
     );
 };
 migratedMethods._recomputeWindowPositions = function () {
     this.layoutManager._recomputeWindowPositions(
-        this._displayList, this._getIconPlacementContext()
+        this._displayList, this._desktops, this.preferredDisplayDesktop
     );
 };
 const layoutManager = Object.create(LayoutManager.prototype);
@@ -357,8 +357,9 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
     });
     layoutManager._hasAvailableCell = index =>
         desktops[index].isAvailable();
-    const preferredDesktop = desktops[secondary ? 1 : primaryIndex] ??
-        desktops[0];
+    const preferredDesktop = layoutManager.getPreferredDesktop(
+        desktops, primaryIndex, secondary
+    );
     return {
         ...methods, layoutManager, _desktops: desktops, _displayList: items,
         preferredDisplayDesktop: preferredDesktop,
@@ -367,7 +368,8 @@ function fixture(methods, capacity, monitorCount, secondary, primaryIndex) {
             showOnSecondaryMonitor: secondary, StartCorner: [false, false],
         },
         Enums: {StoredCoordinates: {PRESERVE: 0, OVERWRITE: 1, ASSIGN: 2}},
-        windowManager: {getClosestDesktop: x => {
+        windowManager: {primaryMonitorIndex: primaryIndex,
+            getClosestDesktop: x => {
             return desktops.find(desktop => desktop.isAvailable()) ?? null;
         }},
         events,
@@ -394,7 +396,7 @@ let comparisons = 0;
                                     manager._recomputeWindowPositions();
 
                                 if (transform === 'grid')
-                                    manager._recomputeGridPositions();
+                                    manager._remapIconsToGridCells();
 
                                 manager._addFilesToDesktop(
                                     manager._displayList, mode);
@@ -475,16 +477,16 @@ for (const initialRead of [false, true]) {
                     events.push('sort');
                 preparationManager._recomputeWindowPositions = () =>
                     events.push('window');
-                preparationManager._recomputeGridPositions = () =>
+                preparationManager._remapIconsToGridCells = () =>
                     events.push('grid');
                 const context = {
-                    desktops: [], preferredDesktop: null,
+                    desktops: [], primaryMonitorIndex: null,
                     preferences: {
                         freePositionIcons, startCorner: [false, false],
                     },
                 };
-                preparationManager.placeFilesOnDesktop([], context,
-                    {initialRead, redisplay, gridschanged});
+                context.operationFlags = {initialRead, redisplay, gridschanged};
+                preparationManager.placeFilesOnDesktop([], context);
                 const expected = initialRead || redisplay
                     ? ['sort', 'window'] : [];
 
@@ -498,6 +500,7 @@ for (const initialRead of [false, true]) {
                     throw new Error('Transition preparation changed order');
 
                 events.length = 0;
+                context.operationFlags = {};
                 preparationManager.placeFilesOnDesktop([], context);
 
                 if (events.length)
@@ -524,7 +527,7 @@ for (const column of [-1, 0, 2, 3, 4]) {
             ? [-500, 200]
             : [Math.floor(301 * column / 3) - 480,
                 Math.floor(203 * row / 2) + 230];
-        const actual = cellManager._recomputeGridPosition(
+        const actual = cellManager._getGlobalPositionForGridCell(
             cellSurface, column, row
         );
 

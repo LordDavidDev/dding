@@ -167,14 +167,14 @@ const WindowManager = class {
 
                             if (!geometryChanged) {
                                 this._recordGeometryTransition(desktopList, {
-                                    geometryChanged, profileChanged,
+                                    profileChanged,
                                 });
-
-
                                 if (profileChanged) {
                                     await this._desktopManager
                                         .applyDesktopLayoutChange({
-                                            redisplay: true,
+                                            operationFlags: {redisplay: true},
+                                            geometryTransition:
+                                                this.geometryTransition,
                                         });
                                 }
 
@@ -183,8 +183,7 @@ const WindowManager = class {
                             }
                             try {
                                 await this._applyGridWindowsUpdate(
-                                    desktopList,
-                                    {geometryChanged, profileChanged}
+                                    desktopList, profileChanged
                                 );
                             } catch (e) {
                                 this._lastAppliedGeometry = null;
@@ -229,131 +228,102 @@ const WindowManager = class {
         return this._monitorMembers;
     }
 
-    async _applyGridWindowsUpdate(newdesktoplist, updateChanges = {}) {
-        const changeInfo =
-            this._computeDesktopChangeInfo(newdesktoplist);
+    // One payload crosses into DesktopManager and WidgetManager:
+    // {
+    //     operationFlags: {redisplay, monitorschanged, gridschanged},
+    //     geometryTransition: {previous, current, changes},
+    // }
+    // Startup/read/redraw requests can additionally set initialRead and omit
+    // geometryTransition. Geometry facts do not repeat execution flags.
+    async _applyGridWindowsUpdate(desktopList, profileChanged = false) {
+        const changes = this._computeDesktopChangeInfo(desktopList);
 
-        this._recordGeometryTransition(newdesktoplist, {
-            ...changeInfo, ...updateChanges,
-        });
+        // Rebuilding existing windows requires all placement work, even when
+        // recovery found no new geometry difference.
+        if (this._geometryNeedsRecovery ||
+            (!changes.firstDesktop && changes.monitorCountChanged)) {
+            changes.redisplay = true;
+            changes.monitorschanged = true;
+            changes.gridschanged = true;
+        }
 
-        // A failed apply may have changed both bookkeeping and live windows.
-        // Rebuild instead of diffing against that partially applied state.
+        changes.profileChanged = profileChanged;
+        changes.windowsRebuilt = this._geometryNeedsRecovery ||
+            changes.firstDesktop || changes.monitorCountChanged;
+        this._recordGeometryTransition(desktopList, changes);
+
+        // Build once. Clearing, icon placement and widget placement all
+        // receive this same request and the geometry it belongs to.
+        const layoutRequest = {
+            operationFlags: {
+                redisplay: changes.redisplay,
+                monitorschanged: changes.monitorschanged,
+                gridschanged: changes.gridschanged,
+            },
+            geometryTransition: this.geometryTransition,
+        };
+
         if (this._geometryNeedsRecovery) {
-            await this._handleMonitorCountChange();
+            await this._handleMonitorCountChange(layoutRequest);
             return;
         }
 
-        const {
-            firstDesktop,
-            monitorCountChanged,
-            monitorschangedList,
-            gridschangedList,
-            monitorschanged,
-            gridschanged,
-            redisplay,
-        } = changeInfo;
-
-        // Allow initial startup if no desktops defined on initiation
-        if (firstDesktop) {
-            await this._handleFirstDesktop();
+        if (changes.firstDesktop) {
+            await this._handleFirstDesktop(layoutRequest);
             return;
         }
 
-        // If any new monitors plugged in or removed
-        // by creating new desktops
-        if (monitorCountChanged) {
-            await this._handleMonitorCountChange();
+        if (changes.monitorCountChanged) {
+            await this._handleMonitorCountChange(layoutRequest);
             return;
         }
 
-        if (!redisplay)
-            return;
+        if (changes.redisplay)
+            await this._handleRedisplay(layoutRequest);
 
-        await this._handleRedisplay({
-            monitorschangedList,
-            gridschangedList,
-            monitorschanged,
-            gridschanged,
-            redisplay,
-        });
     }
 
-    async _handleMonitorCountChange() {
+    async _handleMonitorCountChange(layoutRequest) {
         // monitor has been plugged in or removed.
-        this._desktopManager.clearAllLayersFromGrids();
+        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
         await this.createGridWindows();
 
         // WindowManager owns the serialized geometry update flow; desktopManager
         // only applies the resulting desktop mutations.
-        await this._desktopManager.applyDesktopLayoutChange({
-            redisplay: true,
-            monitorschanged: true,
-            gridschanged: true,
-        });
+        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
 
         this.queue_draw();
     }
 
-    async _handleFirstDesktop() {
-        this._desktopManager.clearAllLayersFromGrids();
+    async _handleFirstDesktop(layoutRequest) {
+        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
         await this.createGridWindows();
 
         // sanity checks and icons placement on grid will be done by
         // desktopManager in sync startup
     }
 
-    async _handleRedisplay({
-        monitorschangedList,
-        gridschangedList,
-        monitorschanged,
-        gridschanged,
-        redisplay,
-    }) {
-        if (!redisplay)
-            return;
+    async _handleRedisplay(layoutRequest) {
+        const changes = layoutRequest.geometryTransition.changes;
 
         await this._displayDesktopSnapShots();
-        this._desktopManager.clearAllLayersFromGrids({
-            redisplay,
-            monitorschanged,
-            gridschanged,
-        });
+        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
 
         this._desktops.forEach((desktop, index) => {
-            desktop.updateGridDescription(this._desktopList[index]);
+            const monitor = this._desktopList[index];
+            desktop.updateGridDescription(monitor);
 
-            if (monitorschangedList.includes(index)) {
+            if (changes.windowResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
                 desktop.resizeWindow();
                 desktop.resizeGrid();
-            } else if (gridschangedList.includes(index)) {
+            } else if (changes.gridResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
                 desktop.resizeGrid();
             }
         });
 
-        // There is a subtle difference here, all information is needed
-        //
-        // gridschanged implies prior grid information is available.
-        // Therefore write mode is 'PRESERVE' initially
-        //
-        // monitors changed implies that all coordintes are rewritten to the
-        // new monitor relative coordinates with a write mode of 'OVERWRITE'
-        //
-        // redisplay re-arranges all the icons on the new desktop monitor,
-        // essential for proper sorting/stacking of icons and arranging of
-        // icons
-        //
-        // For keep arranged new coordinates are automatically written to
-        // grid. However for stacked co-ordinates- we will neeed to redo the
-        // old coordinates seperately in do stacks with nonitorschanged info
-        //
-        // WindowManager owns the serialized geometry update flow; desktopManager
-        // only applies the resulting desktop mutations
-        await this._desktopManager.applyDesktopLayoutChange({
-            redisplay,
-            monitorschanged,
-            gridschanged,
-        });
+        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
 
         // animate to the new margins and positions
         // force a queue draw of all windows now that we have drawn the desktop,
@@ -412,7 +382,6 @@ const WindowManager = class {
 
             monitorsByIndex[geometry.monitorIndex] = Object.freeze({
                 monitorIndex: geometry.monitorIndex,
-                reportedGeometry: Object.freeze({...geometry}),
                 globalOrigin: Object.freeze({x: geometry.x, y: geometry.y}),
                 reportedSize: Object.freeze({
                     width: geometry.width, height: geometry.height,
@@ -449,20 +418,14 @@ const WindowManager = class {
                 monitorsByIndex: Object.freeze(monitorsByIndex),
             }),
             changes: Object.freeze({
-                isInitialGeometry: previous === null,
-                hasMonitorCountChanged: changes.monitorCountChanged ?? false,
-                hasGeometryChanged: changes.geometryChanged ?? true,
-                hasProfileChanged: changes.profileChanged ?? false,
-                hasPrimaryMonitorChanged: previous !== null &&
-                    previous.primaryMonitorIndex !== primaryMonitorIndex,
-                monitorIndicesRequiringWindowResize:
+                // Boolean: the profile key changed from the previous key.
+                // False for initial selection; does not mean target is new.
+                profileChanged: changes.profileChanged ?? false,
+                windowResizeMonitorIndices:
                     monitorIndices(changes.monitorschangedList ?? []),
-                monitorIndicesRequiringGridResize:
+                gridResizeMonitorIndices:
                     monitorIndices(changes.gridschangedList ?? []),
-                hasMonitorChanges: changes.monitorschanged ?? false,
-                hasGridOnlyChanges: changes.gridschanged ?? false,
-                requiresRedisplay: changes.redisplay ||
-                    changes.profileChanged || false,
+                windowsRebuilt: changes.windowsRebuilt ?? false,
             }),
         });
     }
@@ -803,7 +766,6 @@ const WindowManager = class {
     //         monitorsByIndex: {
     //             [monitorIndex]: {
     //                 monitorIndex,
-    //                 reportedGeometry: {...originalGeometryRecord},
     //                 globalOrigin: {x, y},
     //                 reportedSize: {width, height},
     //                 logicalSize: {width, height},
@@ -816,15 +778,15 @@ const WindowManager = class {
     //         },
     //     },
     //     changes: {
-    //         isInitialGeometry, hasMonitorCountChanged,
-    //         hasGeometryChanged, hasProfileChanged,
-    //         hasPrimaryMonitorChanged,
-    //         monitorIndicesRequiringWindowResize: [monitorIndex, ...],
-    //         monitorIndicesRequiringGridResize: [monitorIndex, ...],
-    //         hasMonitorChanges, hasGridOnlyChanges, requiresRedisplay,
+    //         profileChanged: boolean, // Key differs from the previous key.
+    //         windowResizeMonitorIndices: [monitorIndex, ...],
+    //         gridResizeMonitorIndices: [monitorIndex, ...],
+    //         windowsRebuilt,
     //     },
     // }
     // Previous has the same shape as current; null on the first update.
+    // profileChanged is false on initial selection. It does not indicate
+    // whether the destination already has a remembered layout.
     // Resize lists contain runtime monitor indices, not array positions.
     // Reported margins retain hidden-edge encoding and exclude grid padding.
     // Profile selection and transformation policy remain in LayoutManager.

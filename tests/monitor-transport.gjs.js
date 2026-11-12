@@ -69,7 +69,14 @@ let discardedPending = 0;
 let reappliedProfiles = 0;
 manager._desktopManager = {
     discardPendingDropDestinations: () => {discardedPending++;},
-    applyDesktopLayoutChange: async () => {reappliedProfiles++;},
+    applyDesktopLayoutChange: async layoutRequest => {
+        assert(layoutRequest.operationFlags.redisplay &&
+            !layoutRequest.operationFlags.monitorschanged &&
+            layoutRequest.geometryTransition === manager.geometryTransition &&
+            layoutRequest.geometryTransition.changes.profileChanged,
+            'Identity-only update lost its shared layoutRequest');
+        reappliedProfiles++;
+    },
     runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
     layoutManager,
 };
@@ -128,7 +135,8 @@ let failure = null;
     assert(manager.monitorMembers[0].length === 2, 'identity-only update was discarded');
     assert(getRegisteredProfile(layoutManager).monitors[0].members.length === 2, 'layout manager missed identity-only update');
     assert(!storageReadFinished, 'Geometry waited for disk read');
-    finishStorageRead({version: 1, profiles: []});
+    finishStorageRead({version: 1, profiles: [],
+        lastActiveProfileKeysByNamespace: {}});
     await storageReady;
     const pendingWrite = layoutManager._savePendingProfiles();
     const changed = new GLib.Variant('av', [
@@ -178,6 +186,66 @@ let failure = null;
         'profile failure was not reported');
     assert(getRegisteredProfile(layoutManager) === previousProfile, 'profile failure discarded prior state');
     assert(!manager._geometryNeedsRecovery, 'profile failure triggered geometry recovery');
+    // Lifecycle overrides travel with the same operation as its geometry.
+    for (const scenario of ['first', 'resize', 'grid', 'count', 'recovery']) {
+        const probe = Object.create(Manager.prototype);
+        const nextGeometry = [{...desktopList[0], monitorIndex: 7}];
+        const rebuild = scenario === 'count' || scenario === 'recovery';
+        const flags = {
+            firstDesktop: scenario === 'first',
+            monitorCountChanged: scenario === 'count',
+            monitorschangedList: scenario === 'resize' ? [0] : [],
+            gridschangedList: ['resize', 'grid'].includes(scenario) ? [0] : [],
+            monitorschanged: scenario === 'resize',
+            gridschanged: scenario === 'grid',
+            redisplay: ['resize', 'grid'].includes(scenario),
+        };
+        probe._desktopList = nextGeometry;
+        probe._monitorMembers = {};
+        probe._primaryIndex = 0;
+        probe._geometryNeedsRecovery = scenario === 'recovery';
+        probe._computeDesktopChangeInfo = () => flags;
+        const events = [];
+        let clearedOperation;
+        let appliedOperation;
+        probe._desktopManager = {
+            clearAllLayersFromGrids(layoutRequest) {clearedOperation = layoutRequest;},
+            async applyDesktopLayoutChange(layoutRequest) {
+                appliedOperation = layoutRequest;
+            },
+        };
+        probe._desktops = [{
+            // Exercise renumbering: selection must use destination indices.
+            monitorIndex: 0,
+            updateGridDescription() {},
+            resizeWindow() {events.push('window');},
+            resizeGrid() {events.push('grid');},
+        }];
+        probe.createGridWindows = async () => events.push('rebuild');
+        probe.queue_draw = () => {};
+        probe._displayDesktopSnapShots = async () => {};
+        probe._displayAnimationToLive = () => {};
+        await probe._applyGridWindowsUpdate(nextGeometry);
+        assert(clearedOperation.geometryTransition === probe.geometryTransition,
+            'Clearing lost the layoutRequest geometry');
+        assert(probe.geometryTransition.changes.windowsRebuilt ===
+            (rebuild || scenario === 'first'), 'Incorrect rebuild fact');
+
+        if (scenario === 'first') {
+            assert(!appliedOperation, 'First geometry performed early placement');
+            continue;
+        }
+
+        assert(appliedOperation === clearedOperation,
+            'Clearing and placement received different operations');
+        assert(appliedOperation.operationFlags.gridschanged ===
+            (rebuild || scenario === 'grid'), 'Grid execution override lost');
+        assert(appliedOperation.operationFlags.monitorschanged ===
+            (rebuild || scenario === 'resize'), 'Monitor override lost');
+        assert(events.join(',') === (rebuild ? 'rebuild' :
+            scenario === 'resize' ? 'window,grid' : 'grid'),
+            'Lifecycle or renumbered resize changed');
+    }
     finishStorageWrite();
     await pendingWrite;
 })().catch(error => { failure = error; }).finally(() => loop.quit());

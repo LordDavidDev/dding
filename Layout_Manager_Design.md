@@ -464,7 +464,7 @@ For icons, the current flow is **transform, restore, place, reconcile**:
   profiles retain their remembered positions unless an accepted edit changes
   them.
 
-The transforms are `_recomputeWindowPositions` and `_recomputeGridPositions`.
+The transforms are `_recomputeWindowPositions` and `_remapIconsToGridCells`.
 Arrangement and stacking have their own preparation. Stacks never replace
 remembered individual positions with stack-display coordinates. Unstacking
 restores profile positions and places previously unknown items.
@@ -497,38 +497,24 @@ path. Better transformations can be introduced independently, with the accepted
 result becoming the new profile's memory. This is the direction, not a solver
 that is implemented yet.
 
-## Direction notes
+## Direction and progress
 
-We will record decisions here as the transformation work develops. These are
-planned changes, not a description of interfaces already implemented.
+The transformation boundary is in place; placement behavior is unchanged.
 
-### Share WindowManager's geometry analysis
+- WindowManager exposes frozen previous/current geometry through
+  `geometryTransition`. Its existing comparison supplies the change facts.
+- DesktopManager passes one `layoutRequest` containing `operationFlags` and
+  the geometry snapshot for that request. Unrelated requests carry no geometry.
+- LayoutManager selects the preferred desktop locally from the primary monitor
+  index and user preferences.
+- `layoutTransition` identifies the source and destination layouts. The last
+  settled profile per namespace is saved in `layouts.json` for startup.
+- `_transformLayout` groups the existing transformations in their own section.
+  `_remapIconsToGridCells` updates the list;
+  `_getGlobalPositionForGridCell` calculates one cell's global position.
 
-WindowManager already compares geometry to decide which windows and grids need
-updating. Its flags remain useful. LayoutManager should reuse that work rather
-than repeat the same comparisons before transforming positions.
-
-The direction is one read-only `geometryTransition` getter in WindowManager,
-exposing a stable result from the existing comparison:
-
-- Previous and current desktop geometry and physical monitor membership.
-- Previous and current primary designation.
-- First-desktop and monitor-count-change indicators.
-- Existing monitor/grid change lists and flags.
-
-Preserve previous membership before replacing it, including for identity-only
-updates. The getter exposes the completed analysis; it does not recalculate it
-on each access. LayoutManager reads the result once for a transformation and
-shares that reference with its private algorithms. This avoids carrying the
-same payload through multiple orchestration methods or querying WindowManager
-repeatedly during placement.
-
-Reusable geometry facts and comparisons belong in WindowManager. Profile
-selection, transformation policy, proposed coordinates and reconciliation stay
-in LayoutManager. We can extend the shared analysis when needed without adding
-algorithm-specific calculations or a separate getter for every algorithm.
-
-Existing flag consumers remain unchanged initially. At startup there is no
-previous live geometry: the last active remembered layout supplies the source
-instead. The transition getter therefore complements profile memory rather
-than replacing it.
+Next, make transformations use the selected source layout for unseen targets.
+Known targets restore their memory. Better transformations will improve the
+proposed positions; sorting, stacking and sequential placement remain the
+working display path. Geometry comparison stays in WindowManager, while
+profile selection and transformation policy stay in LayoutManager.

@@ -106,7 +106,7 @@ for (const freePositionIcons of [false, true]) {
     manager.applyRememberedIconPositions(originals, [desktop]);
     manager.resetGridOccupancy(0);
     manager.placeFilesOnDesktop(originals, {
-        desktops: [desktop], preferredDesktop: desktop,
+        desktops: [desktop], primaryMonitorIndex: desktop.monitorIndex,
         preferences: {startCorner: [false, false], addVolumesOpposite: false,
             freePositionIcons, keepArranged: false, keepStacked: false},
     });

@@ -131,10 +131,11 @@ const WidgetManager = class {
         this._pinnedWindowManager.refreshAll();
     }
 
-    clearFromGrids(layoutChange = {}) {
+    clearFromGrids(layoutRequest = {}) {
+        const {operationFlags = {}} = layoutRequest;
         const preservePinnedWindows =
-            !!layoutChange?.gridschanged &&
-            !layoutChange?.monitorschanged;
+            !!operationFlags.gridschanged &&
+            !operationFlags.monitorschanged;
 
         for (const inst of this._instances.values()) {
             if (preservePinnedWindows &&
@@ -178,9 +179,9 @@ const WidgetManager = class {
         this._stateChanged();
     }
 
-    async startWidgetDisplay(desktops, params) {
+    async startWidgetDisplay(desktops, layoutRequest) {
         await this.loadState(this._preferences.widgetState);
-        await this.applyLayoutChange(desktops, params);
+        await this.applyLayoutChange(desktops, layoutRequest);
     }
 
     /**
@@ -189,15 +190,14 @@ const WidgetManager = class {
      * @param {Array<object>} desktops - the same array WindowManager uses,
      *   containing DesktopGrid/WidgetGrid instances for each monitor.
      *
-     * @param {object} changeInfo - layout change info:
+     * @param {object} layoutRequest - requested work and its geometry:
      *   {
-     *     redisplay: boolean,
-     *     monitorschanged: boolean,
-     *     gridschanged: boolean,
+     *     operationFlags: {redisplay, monitorschanged, gridschanged},
+     *     geometryTransition: object | null,
      *   }
      */
-    async applyLayoutChange(desktops, changeInfo) {
-        if (!changeInfo?.redisplay)
+    async applyLayoutChange(desktops, layoutRequest) {
+        if (!layoutRequest?.operationFlags?.redisplay)
             return;
 
         // Startup calls startWidgetDisplay again after window geometry settles.
@@ -226,7 +226,7 @@ const WidgetManager = class {
         }
 
         this._detachInstancesWithoutSurface();
-        await this._reattachAllInstances(changeInfo);
+        await this._reattachAllInstances(layoutRequest);
         this._stopWebkitIfUnneeded();
         // Surfaces and actors are ready; known adapted frames stay effective
         // only, while newly loaded widgets can establish their baselines.
@@ -2092,13 +2092,14 @@ const WidgetManager = class {
         }
     }
 
-    async _reattachAllInstances(layoutChange = {}) {
+    async _reattachAllInstances(layoutRequest = {}) {
         if (!this._preferences.showDesktopWidgets)
             return;
 
+        const {operationFlags = {}} = layoutRequest;
         const preservePinnedWindows =
-            !!layoutChange?.gridschanged &&
-            !layoutChange?.monitorschanged;
+            !!operationFlags.gridschanged &&
+            !operationFlags.monitorschanged;
 
         for (const inst of this._instances.values()) {
             const surface = this._surfaces.get(inst.monitorIndex);

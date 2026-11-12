@@ -715,7 +715,7 @@ const lifecycleManager = {
     _stateChanged() {widgetEvents.push('widget-save');},
 };
 await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
-    lifecycleManager, [], {redisplay: true}
+    lifecycleManager, [], {operationFlags: {redisplay: true}}
 );
 assert(widgetEvents.join(',') === 'surfaces,attached,reconcile',
     'Widget baseline was reconciled before attachment completed');
@@ -927,7 +927,7 @@ const widgetsStarting = startWidgets.call(startupWidgets, [{
     monitorIndex: 7,
     getNormalizedCoordinates: (x, y) => [x / 100, y / 100],
     coordinatesLocalToGlobal: (x, y) => [x + 100, y + 200],
-}], {redisplay: true});
+}], {operationFlags: {redisplay: true}});
 await Promise.resolve();
 assert(!startupWidgetEvents.length, 'Widget loaded before profile readiness');
 releaseProfiles();
@@ -1082,7 +1082,7 @@ const deferredWidgetStartup = {
 };
 await loadWidgetSettings.call(deferredWidgetStartup, settingsInput);
 await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
-    deferredWidgetStartup, [widgetDesktop], {redisplay: true}
+    deferredWidgetStartup, [widgetDesktop], {operationFlags: {redisplay: true}}
 );
 // The normal ready pass still loads the remembered frame and instance data.
 settingsLoader._desktopManager.windowsPromiseResolve = null;
@@ -1133,6 +1133,29 @@ const widgetTransition = {
     _stopWebkitIfUnneeded() {},
 };
 await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
-    widgetTransition, [transitionSurface], {redisplay: true}
+    widgetTransition, [transitionSurface], {operationFlags: {redisplay: true}}
 );
 print('Widget transition restores destination frames before attachment');
+
+// Grid-only changes preserve pinned windows; monitor rebuilds recreate them.
+const clearWidgetLayers = loadMethod('app/widgetManager.js', 'clearFromGrids');
+for (const monitorschanged of [false, true]) {
+    let destroyed = 0;
+    let detached = 0;
+    const widgetLayers = {
+        _instances: new Map([['w', {instanceId: 'w', pinned: true,
+            actor: {get_parent: () => ({remove() {detached++;}})}}]]),
+        _surfaces: new Map(),
+        _pinnedWindowManager: {
+            hasInstance: () => true,
+            destroyAllWindows() {destroyed++;},
+        },
+    };
+    clearWidgetLayers.call(widgetLayers, {
+        operationFlags: {gridschanged: true, monitorschanged},
+    });
+    assert(destroyed === Number(monitorschanged) &&
+        detached === Number(monitorschanged),
+        'Operation payload changed pinned-window preservation');
+}
+print('Shared operation flags preserve pinned-window lifecycle decisions');
