@@ -12,13 +12,29 @@ function assertSameNumbers(actual, expected, description) {
 }
 
 // Preserve the pre-extraction formulas as the comparison oracle. Object.is
-// checks NaN and infinity too: this migration must not repair edge cases.
+// checks NaN and infinity too; dimension edge cases remain unchanged.
 function originalDimensions(width, height, desiredWidth, desiredHeight,
     spacing) {
     const columns = Math.floor(width / (desiredWidth + 4 * spacing));
     const rows = Math.floor(height / (desiredHeight + 4 * spacing));
     return [columns, rows, Math.floor(width / columns),
         Math.floor(height / rows)];
+}
+
+// Independent boundary scan: use the same actual origins as rendering.
+function cellAtPosition(position, extent, count, roundedSize) {
+    if (!(extent > 0 && count > 0 && Number.isFinite(count)) ||
+        !Number.isFinite(position))
+        return Math.max(Math.min(Math.floor(position / roundedSize),
+            count - 1), 0);
+
+    let cell = 0;
+    for (let index = 1; index < count; index++) {
+        if (Math.floor(extent * index / count) > position)
+            break;
+        cell = index;
+    }
+    return cell;
 }
 
 const layoutManager = Object.create(LayoutManager.prototype);
@@ -72,13 +88,10 @@ for (const [width, height] of [
             [-20, -10], [0, 0], [30.5, 40.5], [width, height],
             [width + 100, height + 100],
         ]) {
-            const expectedColumn = Math.max(Math.min(
-                Math.floor(localX / dimensions.cellWidth),
-                dimensions.columnCount - 1), 0);
-
-            const expectedRow = Math.max(Math.min(
-                Math.floor(localY / dimensions.cellHeight),
-                dimensions.rowCount - 1), 0);
+            const expectedColumn = cellAtPosition(localX, dimensions.width,
+                dimensions.columnCount, dimensions.cellWidth);
+            const expectedRow = cellAtPosition(localY, dimensions.height,
+                dimensions.rowCount, dimensions.cellHeight);
 
             assertSameNumbers(layoutManager.getCellAtPosition(
                 0, localX, localY
@@ -195,3 +208,37 @@ if (layoutManager.getGridGeometry(1) !== undefined ||
     throw new Error('Removing a grid affected another surface');
 
 print(`${comparisonCount} arithmetic comparisons and grid delegates passed`);
+
+// Remainders accumulate: rounded-size division can select the next cell.
+layoutManager._gridGeometries.set(2, {
+    width: 650, height: 337, columnCount: 31, rowCount: 17,
+    cellWidth: 20, cellHeight: 19,
+});
+for (let column = 0; column < 31; column++) {
+    for (let row = 0; row < 17; row++) {
+        const [x, y] = layoutManager.getCellLocalPosition(2, column, row);
+        for (const offset of [0, 0.25, 2]) {
+            assertSameNumbers(layoutManager.getCellAtPosition(
+                2, x + offset, y + offset
+            ), [column, row], 'Rendered cell position changed cell on lookup');
+        }
+        if (column > 0)
+            assertSameNumbers(layoutManager.getCellAtPosition(2, x - 0.25, y),
+                [column - 1, row], 'Fractional position before cell boundary');
+    }
+}
+print('Remainder-aware cell lookup retains every rendered cell and inset');
+
+// At realistic cell sizes the far corner could falsely occupy a neighbour.
+layoutManager._gridGeometries.set(2, {
+    width: 2141, height: 1348, columnCount: 17, rowCount: 11,
+    cellWidth: 125, cellHeight: 122,
+});
+for (let column = 0; column < 17; column++) {
+    for (let row = 0; row < 11; row++) {
+        const [x, y] = layoutManager.getCellLocalPosition(2, column, row);
+        assertSameNumbers(layoutManager.getCellAtPosition(2,
+            x + 124, y + 121), [column, row],
+        'Icon far corner falsely occupied an adjacent cell');
+    }
+}

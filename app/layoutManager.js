@@ -1091,11 +1091,20 @@ export class LayoutManager {
     }
 
     getCellAtPosition(gridIndex, localX, localY) {
-        const {columnCount, rowCount, cellWidth, cellHeight} =
+        const {width, height, columnCount, rowCount, cellWidth, cellHeight} =
             this.getGridGeometry(gridIndex);
 
-        const requestedColumn = Math.floor(localX / cellWidth);
-        const requestedRow = Math.floor(localY / cellHeight);
+        // Invert floor(extent * cell / count), including remainder pixels.
+        // The greatest cell origin <= position owns that position. Using the
+        // rounded cell width instead accumulates error across later columns.
+        const requestedColumn = width > 0 && columnCount > 0 &&
+            Number.isFinite(columnCount)
+            ? Math.ceil((Math.floor(localX) + 1) * columnCount / width) - 1
+            : Math.floor(localX / cellWidth);
+        const requestedRow = height > 0 && rowCount > 0 &&
+            Number.isFinite(rowCount)
+            ? Math.ceil((Math.floor(localY) + 1) * rowCount / height) - 1
+            : Math.floor(localY / cellHeight);
 
         // Same clamp order as DesktopIconsUtil.clamp, even for empty grids.
         const column = Math.max(Math.min(requestedColumn, columnCount - 1), 0);

@@ -521,6 +521,9 @@ The transformation boundary is in place; placement behavior is unchanged.
   positions skip this step.
 - Switching from freeform to grid now reuses Hungarian assignment directly,
   then remembers the settled positions; it does not run WebCoLa.
+- Coordinate-to-cell lookup now follows the rendered cell boundaries,
+  including remainder pixels, so assigned or restored positions do not drift
+  into neighbouring cells through rounded-size lookup.
 - `_transformLayout` groups the existing transformations in their own section.
   `_remapIconsToGridCells` updates the list;
   `_getGlobalPositionForGridCell` calculates one cell's global position.
