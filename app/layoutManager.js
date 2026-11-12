@@ -1696,7 +1696,7 @@ export class LayoutManager {
     // Existing coordinate conversion and live grid-cell mapping follow.
 
     _transformLayout(fileList, sourceLayout, placementContext,
-        preferredDesktop) {
+        preferredDesktop, marginsChanged = false) {
 
         const {desktops, preferences, operationFlags = {}} = placementContext;
         const destinationMonitorIndices = this._resolveSourceMonitorIndices(
@@ -1706,7 +1706,8 @@ export class LayoutManager {
             fileList, sourceLayout, destinationMonitorIndices
         );
 
-        if (operationFlags.redisplay || operationFlags.initialRead) {
+        if (marginsChanged || operationFlags.redisplay ||
+            operationFlags.initialRead) {
             this._sortFilesByCurrentPosition(
                 fileList, preferences.startCorner
             );
@@ -1716,10 +1717,20 @@ export class LayoutManager {
         }
 
         // Preserve relative cells when grid sizing changes in snapped mode.
-        if (operationFlags.gridschanged && !preferences.freePositionIcons)
+        if (!marginsChanged && operationFlags.gridschanged &&
+            !preferences.freePositionIcons)
             this._remapIconsToGridCells(fileList, desktops);
 
-        this._refineAffineLayout(fileList, sourceLayout, desktops, preferences);
+        // An origin-only margin change needs translation, not reflow.
+        const reflowDesktops = marginsChanged ? desktops.filter(desktop =>
+            Object.entries(sourceLayout.monitors).some(([reference, monitor]) =>
+                destinationMonitorIndices.get(reference) === desktop.monitorIndex &&
+                (monitor.usableWidth !== desktop.normalizedWidth ||
+                    monitor.usableHeight !== desktop.normalizedHeight))) : desktops;
+
+        this._refineAffineLayout(
+            fileList, sourceLayout, reflowDesktops, preferences
+        );
     }
 
     // Resolve saved monitor references to current indices before normalization.
@@ -2063,8 +2074,7 @@ export class LayoutManager {
     }
 
     // Bounds and firm source edge gaps, as verified in the isolated prototype.
-    // Reject incompatible output instead of clamping after the solve;
-    // the existing affine result will be the fallback.
+    // Sequential placement settles any remaining bounds or overlap conflicts.
     _createWebColaSurfaceConstraints(nodes, sourceLayout) {
         const minimumGuide = nodes.length;
         const maximumGuide = nodes.length + 1;
@@ -2194,6 +2204,28 @@ export class LayoutManager {
             desktops, primaryMonitorIndex, preferences.showOnSecondaryMonitor
         );
 
+        const geometryTransition = placementContext.geometryTransition;
+        const marginsChanged = Boolean(geometryTransition?.previous &&
+            this.rememberedLayout &&
+            !geometryTransition.changes.profileChanged &&
+            Object.entries(geometryTransition.current.monitorsByIndex).some(
+                ([index, monitor]) => {
+                    const previousMonitor =
+                        geometryTransition.previous.monitorsByIndex[index];
+
+                    return previousMonitor && Object.keys(
+                        monitor.reportedMargins
+                    ).some(edge => monitor.reportedMargins[edge] !==
+                        previousMonitor.reportedMargins[edge]);
+                }));
+
+        if (marginsChanged) {
+            this._transformLayout(
+                fileList, this.rememberedLayout, placementContext,
+                preferredDesktop, true
+            );
+        }
+
         // Only adapt an unseen destination with a source to transform.
         // Check live memory too: reconciliation may already have established
         // the destination since layoutTransition was selected.
@@ -2208,8 +2240,9 @@ export class LayoutManager {
         }
 
         // Restore known positions; assign fresh items sequentially.
-        if (operationFlags.redisplay || operationFlags.initialRead ||
-            operationFlags.monitorschanged || operationFlags.gridschanged)
+        if (!marginsChanged && (operationFlags.redisplay ||
+            operationFlags.initialRead || operationFlags.monitorschanged ||
+            operationFlags.gridschanged))
             this.applyRememberedIconPositions(fileList, desktops);
 
         if (!preferredDesktop)

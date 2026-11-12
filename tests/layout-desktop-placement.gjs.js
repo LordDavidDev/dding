@@ -565,6 +565,54 @@ if (transformations !== 2)
     throw new Error('Unseen startup target did not enter transformation');
 print('Transformation entry follows source, destination and request selection');
 
+// Margin changes adapt the current profile instead of restoring over it.
+entryManager._rememberedLayouts.set('target', selectedSourceLayout);
+entryContext.operationFlags = {redisplay: true, gridschanged: true};
+entryContext.geometryTransition = {
+    previous: {monitorsByIndex: {0: {reportedMargins: {left: 0}}}},
+    current: {monitorsByIndex: {0: {reportedMargins: {left: 60}}}},
+    changes: {profileChanged: false},
+};
+entryManager.applyRememberedIconPositions = () => {
+    throw new Error('Margin transformation was overwritten by restoration');
+};
+entryManager.placeFilesOnDesktop([], entryContext);
+if (transformations !== 3)
+    throw new Error('Known profile prevented margin transformation');
+
+const marginManager = Object.create(LayoutManager.prototype);
+marginManager._resolveSourceMonitorIndices = () => new Map([['m0', 0]]);
+marginManager._normalizeSourceIconCoordinates = () => {};
+marginManager._sortFilesByCurrentPosition = () => {};
+let translations = 0;
+marginManager._recomputeWindowPositions = () => translations++;
+marginManager._remapIconsToGridCells = () => {
+    throw new Error('Margin translation must not reuse old grid cells');
+};
+let reflowSurfaces;
+marginManager._refineAffineLayout = (_files, _source, desktops) => {
+    reflowSurfaces = desktops;
+};
+const marginSource = {monitors: {m0: {usableWidth: 600, usableHeight: 400}}};
+const marginDesktop = {
+    monitorIndex: 0, normalizedWidth: 600, normalizedHeight: 400,
+};
+const marginContext = {
+    desktops: [marginDesktop], preferences: {freePositionIcons: false},
+    operationFlags: {gridschanged: true},
+};
+marginManager._transformLayout([], marginSource, marginContext,
+    marginDesktop, true);
+if (translations !== 1 || reflowSurfaces.length)
+    throw new Error('Origin-only margin change should translate without reflow');
+marginDesktop.normalizedWidth = 540;
+marginManager._transformLayout([], marginSource, marginContext,
+    marginDesktop, true);
+if (translations !== 2 || reflowSurfaces[0] !== marginDesktop)
+    throw new Error('Usable-size margin change should reflow the surface');
+print('Margin changes translate or reflow without restoring old positions');
+
+
 
 // Cell recomputation preserves bounds, remainder pixels and window fallback.
 const cellManager = Object.create(LayoutManager.prototype);

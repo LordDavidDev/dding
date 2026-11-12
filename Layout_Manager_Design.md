@@ -513,6 +513,9 @@ The transformation boundary is in place; placement behavior is unchanged.
   destination surface in-process. Only validated output replaces the affine
   positions; rejected output or exceptions leave the fallback intact. Existing
   sequential placement and grid snapping still run afterward.
+- Margin changes now adapt the current profile: usable-size changes reflow
+  through WebCoLa; origin-only changes translate. Restoration does not replace
+  the transformed positions before sequential placement.
 - `_transformLayout` groups the existing transformations in their own section.
   `_remapIconsToGridCells` updates the list;
   `_getGlobalPositionForGridCell` calculates one cell's global position.
@@ -541,3 +544,16 @@ indistinguishable displays or changed mirror groups may remain unresolved;
 place their icons through the preferred-desktop fallback instead of claiming an
 identity. Resolution and runtime numbering do not affect this comparison.
 Profile keys and saved monitor specifications remain unchanged.
+
+### Margin changes
+
+Margin changes use the layout currently on screen as their source, even when
+its monitor profile is already remembered. If the usable width or height
+changes, affine mapping and WebCoLa reflow the icons before sequential
+placement. If only the usable area's origin moves, affine translation is
+enough. Old profile positions must not overwrite the transformed positions.
+The settled layout updates the existing profile; margins do not create new
+profile keys or change the file format.
+
+Known resolution and monitor configurations still restore their remembered
+profiles. Unseen configurations use source-layout transformation.
