@@ -629,6 +629,49 @@ flowchart TD
     M["Reconcile accepted positions<br/>Update profile memory"]
 ```
 
+### Mode-aware adaptation and acceptance
+
+```mermaid
+flowchart TD
+    A["Layout request<br/>Geometry and preferences"] --> B{"Icon mode"}
+
+    B -->|Normal| C["Selected stages<br/>Restore / affine<br/>WebCoLa / Hungarian"]
+    C --> D["Sequential placement"]
+    D --> N["Settled individual positions"]
+
+    B -->|Stacked| S["Same selected stages<br/>on individual positions"]
+    S --> T["Retain adapted individual positions<br/>for the final snapshot"]
+    T --> U["Build stack presentation"]
+    U --> V["Sequential placement<br/>of visible stack presentation"]
+
+    B -->|Keep Arranged| F["Sort icons"]
+    F --> G["Sequential placement"]
+    G --> R["Settled arranged positions"]
+
+    A --> W["Widgets: affine mapping<br/>Attach on current geometry"]
+    N --> Z["Await icon and widget completion<br/>Accept one combined snapshot"]
+    T --> Z
+    V --> Z
+    R --> Z
+    W --> Z
+    Z --> Q["Positions match geometry<br/>Stack-display coordinates excluded"]
+
+    classDef adaptation stroke:#2e7d32,stroke-width:3px;
+    classDef sequential stroke:#c62828,stroke-width:3px;
+    class C,S,W adaptation;
+    class D,V,G sequential;
+```
+
+Stacked individual positions use the same stage flags as normal placement.
+Their coordinate records exist only for the current update's final snapshot;
+stack presentation may then overwrite runtime coordinates. Unknown undropped
+arrivals remain without individual positions until unstacking. Explicit drops
+retain their target positions. Keep Arranged saves the settled sorted result.
+Sort and stack construction do not save intermediate layouts. Combined updates
+accept current geometry, appropriate icon positions and widgets after both
+paths finish. Unstack normally restores this current memory; the existing
+selector still handles preference or geometry mismatches.
+
 Remembered positions supply the starting arrangement for restoration.
 Adaptation maps source-profile positions instead. Grid toggles and drags
 retain the positions the user is currently working with.
@@ -656,8 +699,10 @@ changes need translation. Icon-size changes request WebCoLa in both modes,
 followed by Hungarian in grid mode. They do not require affine mapping when
 the usable area is unchanged.
 
-Ordinary placement and sort/stack presentation skip adaptation. Sequential
-placement always handles new icons, drops, conflicts, snapping and overflow.
+Calls without a layout request and sort/stack presentation skip adaptation.
+Stacked individual positions use the normal selected coordinate stages before
+presentation is built. Sequential placement handles new icons, drops, conflicts,
+snapping and overflow.
 Hungarian minimizes total squared movement to distinct cells per monitor;
 overcrowded surfaces retain sequential fallback. The private
 [rectangular solver](https://cp-algorithms.com/graph/hungarian-algorithm.html)

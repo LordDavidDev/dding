@@ -515,6 +515,10 @@ restoreManager._addFilesToDesktop = files => {
         'Unstacking lost restored original positions');
 };
 restoreManager.Prefs.keepStacked = false;
+restoreManager._rememberSettledDesktopLayout = loadMethod(
+    'app/desktopManager.js', '_rememberSettledDesktopLayout'
+);
+restoreManager.captureLayout = () => ({placements: {icons: {}}});
 restoreManager.reconcileLayout = () => false;
 unstack.call(restoreManager);
 assert(restorationEvents.includes('remember-unstack'),
@@ -1360,3 +1364,50 @@ await runDraw.call({
 }, []);
 assert(standaloneEvents.join(',') === 'draw,draw-complete,save',
     'Standalone draw saved before rendering finished');
+
+// Sort/stack construction renders presentation without accepting profile state.
+const presentationEvents = [];
+const presentFiles = [{uri: 'a', removeFromGrid() {}}];
+const presentationManager = {
+    Prefs: {sortOrder: 'name'}, Enums: {SortOrder: {}},
+    _displayList: presentFiles,
+    layoutManager: {
+        orderFiles: files => files,
+        reconcileLayout() {throw new Error('Stack construction saved memory');},
+    },
+    _rememberArrangedLayout() {
+        throw new Error('Sort construction saved memory');
+    },
+    _reassignFilesToDesktop() {presentationEvents.push('place');},
+    _sortAllFilesFromGridsByKindStacked() {
+        presentationEvents.push('stack');
+    },
+};
+loadMethod('app/desktopManager.js', '_doSorts').call(presentationManager);
+loadMethod('app/desktopManager.js', '_doStacks').call(presentationManager);
+assert(presentationEvents.join(',') === 'place,stack,place',
+    'Presentation preparation skipped or duplicated sequential placement');
+
+// The final stacked snapshot uses prepared originals and current widget frames.
+const individualPositions = [{uri: 'a', savedCoordinates: [100, 200],
+    _monitorIndex: 7}];
+const stackedAcceptance = [];
+loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
+    Prefs: {keepStacked: true, freePositionIcons: false},
+    _desktops: [], _displayList: [{uri: 'marker', isStackMarker: true}],
+    widgetManager: {exportPlacements: () => ({w: {x: 20, y: 30}})},
+    layoutManager: {
+        captureLayout(_desktops, widgets, originals, stacked) {
+            assert(originals === individualPositions && !stacked &&
+                widgets.w.x === 20,
+                'Final snapshot substituted stack-display coordinates');
+            stackedAcceptance.push('capture');
+            return {};
+        },
+        rememberAdaptedLayout() {stackedAcceptance.push('remember');},
+    },
+    reconcileLayout() {stackedAcceptance.push('reconcile');},
+}, {individualIconPositions: individualPositions, operationFlags: {}});
+assert(stackedAcceptance.join(',') === 'capture,remember,reconcile',
+    'Combined stacked acceptance did not precede ordinary reconciliation');
+print('Sort/stack presentation defers saving to combined acceptance');

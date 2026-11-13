@@ -1819,8 +1819,8 @@ export class LayoutManager {
             ? previousActiveProfileLayout
             : currentProfileLayout;
 
-        const layoutNeeded = layoutRequested && !preferences.keepArranged &&
-            !preferences.keepStacked;
+        const layoutNeeded = layoutRequested &&
+            (!preferences.keepArranged || preferences.keepStacked);
 
         const savedLayoutMatchesTargetGrid = layoutNeeded
             ? this._savedLayoutMatchesTargetGrid(currentProfileLayout, desktops)
@@ -1997,6 +1997,60 @@ export class LayoutManager {
         }
 
         return placements;
+    }
+
+    // Prepare individual coordinates without rendering hidden stack members.
+    // The returned records belong only to this update's final snapshot.
+    prepareStackedIconPositions(fileList, placementContext) {
+        const {desktops, primaryMonitorIndex, preferences} = placementContext;
+        const preferredDesktop = this.getPreferredDesktop(
+            desktops, primaryMonitorIndex, preferences.showOnSecondaryMonitor
+        );
+
+        for (const fileItem of fileList)
+            fileItem.savedCoordinates = null;
+
+        this._adaptIconPositions(fileList, placementContext, preferredDesktop);
+
+        // Incoming destinations were recorded on the target before adaptation.
+        // They override source-profile seeds, including on an unseen surface.
+        const droppedFiles = fileList.filter(fileItem =>
+            fileItem.pendingPlacementReason === 'user-drop'
+        );
+
+        if (droppedFiles.length)
+            this.applyRememberedIconPositions(droppedFiles, desktops);
+
+        return fileList.filter(fileItem =>
+            fileItem.savedCoordinates !== null
+        ).map(fileItem => ({
+            uri: fileItem.uri,
+            savedCoordinates: [...fileItem.savedCoordinates],
+            _monitorIndex: fileItem._monitorIndex,
+        }));
+    }
+
+    // Normal and stacked layouts use the same selected coordinate stages.
+    // Sequential placement and stack presentation happen after this method.
+    _adaptIconPositions(fileList, placementContext, preferredDesktop) {
+        const {desktops, preferences, operationFlags = {}} = placementContext;
+
+        // The request selected these stages before display mutation began.
+        if (operationFlags.restorePositions)
+            this.applyRememberedIconPositions(fileList, desktops);
+
+        if (operationFlags.applyAffine) {
+            this._transformLayout(fileList, placementContext.sourceLayout,
+                placementContext, preferredDesktop);
+        }
+
+        if (operationFlags.applyWebCola) {
+            this._refineAffineLayout(fileList, placementContext.sourceLayout,
+                desktops, preferences);
+        }
+
+        if (operationFlags.applyHungarian)
+            this._snapFilePositionsToGrid(fileList, desktops);
     }
 
     _transformLayout(fileList, sourceLayout, placementContext,
@@ -2626,28 +2680,12 @@ export class LayoutManager {
 
     // Calls without a layout request keep ordinary sequential placement.
     placeFilesOnDesktop(fileList, placementContext) {
-        const {desktops, primaryMonitorIndex, preferences,
-            operationFlags = {}} = placementContext;
+        const {desktops, primaryMonitorIndex, preferences} = placementContext;
         const preferredDesktop = this.getPreferredDesktop(
             desktops, primaryMonitorIndex, preferences.showOnSecondaryMonitor
         );
 
-        // The request selected these stages before display mutation began.
-        if (operationFlags.restorePositions)
-            this.applyRememberedIconPositions(fileList, desktops);
-
-        if (operationFlags.applyAffine) {
-            this._transformLayout(fileList, placementContext.sourceLayout,
-                placementContext, preferredDesktop);
-        }
-
-        if (operationFlags.applyWebCola) {
-            this._refineAffineLayout(fileList, placementContext.sourceLayout,
-                desktops, preferences);
-        }
-
-        if (operationFlags.applyHungarian)
-            this._snapFilePositionsToGrid(fileList, desktops);
+        this._adaptIconPositions(fileList, placementContext, preferredDesktop);
 
         if (!preferredDesktop)
             return;

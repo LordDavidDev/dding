@@ -327,7 +327,7 @@ for (const request of [
     }));
     const beforeAssignments = gridAssignments;
     const shouldPrepare = !request.freePositionIcons && !request.keepArranged &&
-        !request.keepStacked && Object.keys(request.operationFlags).length > 0;
+        Object.keys(request.operationFlags).length > 0;
     const preferences = {
         freePositionIcons: Boolean(request.freePositionIcons),
         keepArranged: Boolean(request.keepArranged),
