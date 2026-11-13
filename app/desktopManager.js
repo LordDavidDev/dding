@@ -536,10 +536,13 @@ const DesktopManager = class {
     }
 
     async _drawDesktop(fileList, layoutRequest = {}) {
-        const {operationFlags = {}} = layoutRequest;
-
         if (this.windowsPromiseResolve || !fileList)
             return;
+
+        layoutRequest = this.layoutManager.selectLayoutAdaptations(
+            layoutRequest, this._desktops, this.Prefs
+        );
+        const {operationFlags} = layoutRequest;
         const selectedFiles = this.getCurrentSelectionAsUri();
         const displayList = [...fileList];
 
@@ -560,7 +563,9 @@ const DesktopManager = class {
 
         // Ordinary reads seed profile positions here. Geometry transitions
         // restore them in LayoutManager after adaptation and cell preparation.
-        if (!operationFlags.monitorschanged && !operationFlags.gridschanged) {
+        if ((this.Prefs.keepStacked || this.Prefs.keepArranged) &&
+            operationFlags.restorePositions && !operationFlags.monitorschanged &&
+            !operationFlags.gridschanged) {
             this.layoutManager.applyRememberedIconPositions(
                 displayList, this._desktops
             );
@@ -572,16 +577,23 @@ const DesktopManager = class {
             ? [] : operationFlags.snapToGrid
                 ? displayList.map(fileItem => fileItem.uri) : intentionalIconUris;
 
-        // A snap command also establishes the current usable area. This
-        // repairs profiles whose earlier margin adaptation was not accepted.
-        if (operationFlags.snapToGrid && !this.Prefs.keepStacked)
-            this.layoutManager.rememberAdaptedLayout(this.captureLayout());
-
         const geometryTransition = layoutRequest.geometryTransition;
         const waitingForMarginLayout = !this.Prefs.keepStacked &&
             geometryTransition?.previous &&
             !geometryTransition.changes.profileChanged &&
             geometryTransition.changes.gridResizeMonitorIndices.length;
+
+        // Capture only icons here: destination widgets have not been applied
+        // yet. Margin geometry is accepted after both kinds have settled.
+        if (!waitingForMarginLayout && (operationFlags.applyAffine ||
+            operationFlags.applyWebCola || operationFlags.applyHungarian)) {
+            this.layoutManager.rememberAdaptedLayout(
+                this.layoutManager.captureLayout(
+                    this._desktops, {}, null, false, [],
+                    !this.Prefs.freePositionIcons
+                )
+            );
+        }
 
         // Margin snapshots are accepted after widget placement, rather than
         // reconciling new dimensions against the old profile during this draw.
@@ -702,7 +714,8 @@ const DesktopManager = class {
         return this.layoutManager.captureLayout(
             this._desktops, this.widgetManager.exportPlacements(),
             originalIcons, this.Prefs.keepStacked ||
-                Boolean(this._compositeStackList), editedIconUris
+                Boolean(this._compositeStackList), editedIconUris,
+            !this.Prefs.freePositionIcons
         );
     }
 
@@ -800,6 +813,7 @@ const DesktopManager = class {
         // Missing flags mean ordinary placement; missing geometry means this
         // request is not a monitor update.
         return {
+            sourceLayout: layoutRequest.sourceLayout,
             operationFlags: layoutRequest.operationFlags ?? {},
             geometryTransition: layoutRequest.geometryTransition ?? null,
             desktops: this._desktops,
@@ -818,6 +832,11 @@ const DesktopManager = class {
 
     _unstack() {
         if (this._compositeStackList) {
+            const layoutRequest = this.layoutManager.selectLayoutAdaptations(
+                {operationFlags: {unstack: true}}, this._desktops, this.Prefs
+            );
+            const {operationFlags} = layoutRequest;
+
             this._displayList.forEach(f => {
                 f.removeFromGrid();
                 if (f.isStackMarker)
@@ -828,9 +847,6 @@ const DesktopManager = class {
             for (const fileItem of this._displayList)
                 fileItem.savedCoordinates = null;
 
-            this.layoutManager.applyRememberedIconPositions(
-                this._displayList, this._desktops
-            );
             this._compositeStackList = null;
 
             if (this.sortingSubMenu && this.sortingMenu) {
@@ -841,9 +857,22 @@ const DesktopManager = class {
             }
 
             if (this.Prefs.keepArranged) {
+                this.layoutManager.applyRememberedIconPositions(
+                    this._displayList, this._desktops
+                );
                 this._doSorts();
             } else {
-                this._addFilesToDesktop(this._displayList);
+                this._placeAllFilesOnGrids(layoutRequest);
+
+                if (operationFlags.applyAffine || operationFlags.applyWebCola ||
+                    operationFlags.applyHungarian) {
+                    this.layoutManager.rememberAdaptedLayout(
+                        this.layoutManager.captureLayout(
+                            this._desktops, {}, null, false, [],
+                            !this.Prefs.freePositionIcons
+                        )
+                    );
+                }
             }
 
             // New files get individual positions only now, after known files.
@@ -1074,7 +1103,8 @@ const DesktopManager = class {
             // Explicit arrangement accepts rendered positions. Ordinary
             // capture continues to use the underlying original composition.
             const snapshot = this.layoutManager.captureLayout(
-                this._desktops, this.widgetManager.exportPlacements()
+                this._desktops, this.widgetManager.exportPlacements(),
+                null, false, [], !this.Prefs.freePositionIcons
             );
 
             if (!snapshot)
@@ -1128,7 +1158,8 @@ const DesktopManager = class {
             // Remember individual positions before stacking changes display.
             this.layoutManager.reconcileLayout(
                 this.layoutManager.captureLayout(
-                    this._desktops, {}, this._displayList
+                    this._desktops, {}, this._displayList,
+                    false, [], !this.Prefs.freePositionIcons
                 )
             );
             this._compositeStackList = [];
@@ -1420,9 +1451,15 @@ const DesktopManager = class {
             this._applyIconSizeChange.bind(this)
         );
 
-        await this.reLoadDesktop().catch(e => {
-            console.log('Exception while reloading desktop after icon ' +
-                `size change: ${e.message}\n${e.stack}`);
+        // Rebuild items with the new icon size outside the desktop serializer.
+        const fileList = await this.desktopMonitor.getFileList();
+
+        // A concurrent directory read owns the refresh if this one was cancelled.
+        if (fileList === null)
+            return;
+
+        await this._runSerializedDrawDesktop(fileList, {
+            operationFlags: {initialRead: true, iconSizeChanged: true},
         });
     }
 

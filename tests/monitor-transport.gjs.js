@@ -253,3 +253,31 @@ loop.run();
 if (failure)
     throw failure;
 print('Monitor transport, identity-only deduplication, A-B-A, and recovery passed');
+
+// WindowManager compares margins once; the geometry snapshot does not repeat flags.
+const baselineGeometry = {
+    monitorIndex: 0, primaryMonitor: 0, x: 0, y: 0,
+    width: 1920, height: 1080, zoom: 1, scaleFactor: 1,
+    marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
+};
+for (const [patch, expected] of [
+    [{}, false], [{marginLeft: 40}, true],
+    [{x: 100}, false], [{x: 100, marginLeft: 40}, true],
+]) {
+    const probe = Object.create(Manager.prototype);
+    probe._desktopList = [baselineGeometry];
+    probe._priorPrimaryMonitorIndex = 0;
+    probe._primaryMonitorIndex = 0;
+    probe._monitorMembers = [];
+    probe._updatePrimaryStateAndZoomInfo = () => {};
+    const current = [{...baselineGeometry, ...patch}];
+    const changes = probe._computeDesktopChangeInfo(current);
+    assert(changes.marginsChanged === expected,
+        'WindowManager lost the margin-change comparison');
+    assert(new Set(changes.gridschangedList).size ===
+        changes.gridschangedList.length, 'Grid changes contain duplicate indices');
+    probe._recordGeometryTransition(current, changes);
+    assert(!Object.hasOwn(probe.geometryTransition.changes, 'marginsChanged'),
+        'Geometry snapshot duplicated the margin operation flag');
+}
+print('Margin comparison is retained without duplicating operation flags');

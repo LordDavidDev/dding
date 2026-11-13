@@ -237,15 +237,15 @@ const overcrowdedPositions = [...competingPositions, {id: 'c', x: 0, y: 0}];
 assert(manager._assignPositionsToGrid(overcrowdedPositions, desktop) ===
     overcrowdedPositions, 'Overcrowded surface lost sequential fallback');
 
-// The snap preference controls integration after a successful solve.
+// WebCoLa returns continuous positions; shared preparation handles snapping.
 const originalSolver = manager._runWebColaLayout;
 manager._runWebColaLayout = () => competingPositions;
 const snappedFiles = affineFiles();
 manager._refineAffineLayout(snappedFiles, sourceLayout, [desktop],
     {freePositionIcons: false});
-assert(snappedFiles.find(file => file.uri === 'a').savedCoordinates[0] === -498 &&
-    snappedFiles.find(file => file.uri === 'b').savedCoordinates[0] === -378,
-    'Snapped WebCoLa output did not pass through grid assignment');
+assert(snappedFiles.find(file => file.uri === 'a').savedCoordinates[0] === -400 &&
+    snappedFiles.find(file => file.uri === 'b').savedCoordinates[0] === -390,
+    'WebCoLa should leave grid assignment to shared preparation');
 const freeFiles = affineFiles();
 manager._refineAffineLayout(freeFiles, sourceLayout, [desktop],
     {freePositionIcons: true});
@@ -272,3 +272,247 @@ assert(freeformFiles[2].savedCoordinates === null &&
     freeformFiles[3].savedCoordinates.join() === '700,800',
     'Freeform snapping changed unpositioned items or another monitor');
 print('Freeform-to-grid assignment preserves surfaces and new-item fallback');
+
+// One shared grid-preparation entry for restored, transformed and toggled layouts.
+const currentMonitor = {monitorIndex: desktop.monitorIndex,
+    width: 600, height: 400, members: []};
+manager._currentMonitorConfiguration = {key: 'target',
+    monitors: [currentMonitor]};
+manager._rememberedLayouts = new Map([['target', {monitors: {m0: {...currentMonitor,
+        usableWidth: desktop.normalizedWidth,
+        usableHeight: desktop.normalizedHeight}}}]]);
+manager._profileTransition = {requiresTransformation: false};
+manager._hasAvailableCell = () => true;
+desktop.coordinatesBelongToThisGridWindow = () => true;
+const placedCoordinates = [];
+manager._placeIconOnDesktop = (file, _desktop, x, y) => {
+    placedCoordinates.push([file.uri, x, y]);
+    return true;
+};
+manager.applyRememberedIconPositions = () => {};
+const originalAssignment = manager._assignPositionsToGrid;
+let gridAssignments = 0;
+manager._assignPositionsToGrid = (...args) => {
+    gridAssignments++;
+    return originalAssignment.call(manager, ...args);
+};
+let transformations = 0;
+manager._transformLayout = () => transformations++;
+manager._refineAffineLayout = () => {};
+for (const request of [
+    {operationFlags: {initialRead: true}},
+    {operationFlags: {redisplay: true}, geometryTransition: {}},
+    {operationFlags: {snapToGrid: true}},
+    {operationFlags: {initialRead: true}, unseen: true},
+    {operationFlags: {}},
+    {operationFlags: {redisplay: true}, freePositionIcons: true},
+    {operationFlags: {redisplay: true}, keepArranged: true},
+    {operationFlags: {redisplay: true}, keepStacked: true},
+]) {
+    manager._rememberedLayouts = request.unseen
+        ? new Map([['source', {}]]) : new Map([['target', {monitors: {m0: {...currentMonitor,
+        usableWidth: desktop.normalizedWidth,
+        usableHeight: desktop.normalizedHeight}}}]]);
+    manager._profileTransition = {
+        requiresTransformation: Boolean(request.unseen),
+        source: {profileKey: 'source', layout: {}},
+    };
+    const currentFiles = competingPositions.map(position => ({
+        uri: position.id, _monitorIndex: desktop.monitorIndex,
+        savedCoordinates: desktop.coordinatesLocalToGlobal(
+            position.x, position.y),
+        dropCoordinates: null,
+        set temporarySavedPosition(value) {this.savedCoordinates = value;},
+    }));
+    const beforeAssignments = gridAssignments;
+    const shouldPrepare = !request.freePositionIcons && !request.keepArranged &&
+        !request.keepStacked && Object.keys(request.operationFlags).length > 0;
+    const preferences = {
+        freePositionIcons: Boolean(request.freePositionIcons),
+        keepArranged: Boolean(request.keepArranged),
+        keepStacked: Boolean(request.keepStacked),
+    };
+    const selectedRequest = manager.selectLayoutAdaptations(request, [desktop],
+        preferences);
+    manager.placeFilesOnDesktop(currentFiles, {
+        ...selectedRequest, desktops: [desktop], primaryMonitorIndex: desktop.monitorIndex,
+        preferences: {
+            freePositionIcons: Boolean(request.freePositionIcons),
+            keepArranged: Boolean(request.keepArranged),
+            keepStacked: Boolean(request.keepStacked),
+        },
+    });
+    assert(gridAssignments - beforeAssignments === (shouldPrepare ? 1 : 0),
+        'Grid preparation ran twice, skipped an entry, or ran on an excluded path');
+    if (shouldPrepare) {
+        assert(currentFiles[0].savedCoordinates[0] === -498 &&
+            currentFiles[1].savedCoordinates[0] === -378,
+            'Shared preparation did not pass assigned cells to placement');
+    }
+}
+assert(transformations === 1,
+    'Known profiles or ordinary placement unexpectedly transformed');
+print('Shared Hungarian preparation covers restoration, transformation and toggle');
+
+// Saved grid facts select work once, without scanning individual positions.
+const selector = Object.create(LayoutManager.prototype);
+selector._currentMonitorConfiguration = manager._currentMonitorConfiguration;
+selector._gridGeometries = manager._gridGeometries;
+selector._profileTransition = {requiresTransformation: false};
+const exactProfile = {
+    snappedToGrid: true,
+    monitors: {m0: {...currentMonitor,
+        usableWidth: desktop.normalizedWidth,
+        usableHeight: desktop.normalizedHeight,
+        grid: {columnCount: 2, rowCount: 1}}},
+    placements: {icons: {}, widgets: {}},
+};
+function stageFlags(profile, preferences, request) {
+    selector._rememberedLayouts = new Map([['target', profile]]);
+    const {operationFlags} = selector.selectLayoutAdaptations(request, [desktop],
+        preferences);
+    return [operationFlags.restorePositions, operationFlags.applyAffine,
+        operationFlags.applyWebCola, operationFlags.applyHungarian];
+}
+assert(stageFlags(exactProfile, {freePositionIcons: false},
+    {operationFlags: {initialRead: true}}).join() === 'true,false,false,false',
+    'Exact snapped profile should restore without recomputing assignments');
+assert(stageFlags({...exactProfile, snappedToGrid: false},
+    {freePositionIcons: false}, {operationFlags: {initialRead: true}}).join() ===
+    'true,false,false,true', 'Freeform profile should request grid assignment');
+const changedGrid = JSON.parse(JSON.stringify(exactProfile));
+changedGrid.monitors.m0.grid.columnCount = 3;
+assert(stageFlags(changedGrid, {freePositionIcons: false},
+    {operationFlags: {initialRead: true}}).join() === 'true,false,true,true',
+    'Different cell counts should request WebCoLa then Hungarian');
+assert(stageFlags(exactProfile, {freePositionIcons: true},
+    {operationFlags: {iconSizeChanged: true}}).join() === 'true,false,true,false',
+    'Freeform footprint change should request WebCoLa without affine mapping');
+assert(stageFlags(exactProfile, {freePositionIcons: false},
+    {operationFlags: {iconSizeChanged: true}}).join() === 'true,false,true,true',
+    'Grid icon-size change should request WebCoLa then Hungarian without affine');
+
+const marginRequest = {operationFlags: {redisplay: true, gridschanged: true,
+    marginsChanged: true},
+    geometryTransition: {
+        previous: {monitorsByIndex: {2: {reportedMargins: {left: 10}}}},
+        current: {monitorsByIndex: {2: {reportedMargins: {left: 20}}}},
+        changes: {profileChanged: false},
+    }};
+assert(stageFlags(exactProfile, {freePositionIcons: false}, marginRequest).join()
+    === 'false,true,false,false',
+    'Same-size origin change should request affine translation only');
+const changedArea = JSON.parse(JSON.stringify(exactProfile));
+changedArea.monitors.m0.usableWidth += 60;
+assert(stageFlags(changedArea, {freePositionIcons: false}, marginRequest).join()
+    === 'false,true,true,true', 'Changed usable size should request all stages');
+print('Saved mode, grid counts, footprint and margin changes select stage flags');
+
+assert(stageFlags(exactProfile, {freePositionIcons: false},
+    {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
+    'Unstacking an exact grid layout should restore without reassignment');
+assert(stageFlags({...exactProfile, snappedToGrid: false},
+    {freePositionIcons: false}, {operationFlags: {unstack: true}}).join() ===
+    'true,false,false,true',
+    'Unstacking a freeform layout in grid mode should request Hungarian');
+assert(stageFlags(exactProfile, {freePositionIcons: true},
+    {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
+    'Current freeform preference should skip Hungarian on unstack');
+assert(stageFlags(exactProfile, {freePositionIcons: false, keepArranged: true},
+    {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
+    'Keep Arranged should retain its sort path on unstack');
+print('Unstack preparation follows current preferences and saved grid facts');
+
+for (const geometryTransition of [{}, marginRequest.geometryTransition]) {
+    assert(stageFlags(exactProfile, {freePositionIcons: false},
+        {geometryTransition}).join() === 'false,false,false,false',
+        'Geometry data alone should not request layout work');
+}
+print('Geometry snapshots require explicit triggering flags');
+
+// Adaptation sources resolve current memory rather than retained snapshots.
+const oldSource = {revision: 'old'};
+const latestSource = {revision: 'latest'};
+selector._profileTransition = {requiresTransformation: true,
+    source: {profileKey: 'source', layout: oldSource}};
+selector._rememberedLayouts = new Map([['source', latestSource]]);
+assert(selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
+    [], {freePositionIcons: true}).sourceLayout === latestSource,
+    'Unseen destination used a stale source snapshot');
+selector._rememberedLayouts.set('target', exactProfile);
+assert(selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
+    [], {freePositionIcons: true}).sourceLayout === exactProfile,
+    'Existing destination did not select its current remembered layout');
+print('Adaptation source selection resolves latest source or destination memory');
+
+// Old profiles can have saved margins unlike today's target, even when the
+// current transition reports only a profile switch (or startup/unstack).
+for (const freePositionIcons of [false, true]) {
+    for (const reason of ['startup', 'profile-return', 'unstack']) {
+        const restoreManager = Object.create(LayoutManager.prototype);
+        const savedProfile = {
+            snappedToGrid: true,
+            monitors: {m0: {...currentMonitor,
+                usableWidth: 540, usableHeight: 360,
+                grid: {columnCount: 2, rowCount: 1}}},
+            placements: {icons: {
+                remembered: {monitor: 'm0', x: 270, y: 180},
+            }, widgets: {}},
+        };
+        restoreManager._currentMonitorConfiguration = {
+            key: 'target', monitors: [currentMonitor],
+        };
+        restoreManager._rememberedLayouts = new Map([['target', savedProfile]]);
+        restoreManager._gridGeometries = manager._gridGeometries;
+        restoreManager._profileTransition = {
+            source: null, requiresTransformation: false,
+        };
+        const target = {...desktop,
+            setNormalizedCoordinates: (x, y) => [x * 600, y * 400],
+        };
+        const icon = {uri: 'remembered', dropCoordinates: null,
+            get savedCoordinates() {return this._saved;},
+            set savedCoordinates(value) {
+                this._saved = value?.slice(0, 2) ?? null;
+                this._normalCoordinates = value?.slice(2, 4) ?? null;
+                this._monitorIndex = value?.[4] ?? null;
+            },
+            set temporarySavedPosition(value) {this._saved = value;},
+        };
+        icon.savedCoordinates = reason === 'startup'
+            ? null : [9999, 9999, 0.9, 0.9, 99];
+        restoreManager._sortFilesByCurrentPosition = () => {};
+        const events = [];
+        restoreManager._refineAffineLayout = (items, source) => {
+            assert(source === savedProfile &&
+                items[0].savedCoordinates.join() === '-200,400' &&
+                items[0]._monitorIndex === target.monitorIndex,
+                'WebCoLa did not receive mapped destination-profile positions');
+            events.push('webcola');
+        };
+        restoreManager._snapFilePositionsToGrid = () => events.push('hungarian');
+        restoreManager._hasAvailableCell = () => true;
+        restoreManager._placeIconOnDesktop = () => {
+            events.push('place');
+            return true;
+        };
+        const operationFlags = reason === 'startup' ? {initialRead: true}
+            : reason === 'unstack' ? {unstack: true}
+                : {redisplay: true, monitorschanged: true, gridschanged: true};
+        const request = restoreManager.selectLayoutAdaptations({operationFlags},
+            [target], {freePositionIcons});
+        assert(request.operationFlags.applyAffine &&
+            !request.operationFlags.restorePositions,
+            'Old usable dimensions incorrectly selected exact restoration');
+        restoreManager.placeFilesOnDesktop([icon], {...request,
+            desktops: [target], primaryMonitorIndex: target.monitorIndex,
+            preferences: {freePositionIcons},
+        });
+        assert(events.join() === (freePositionIcons
+            ? 'webcola,place' : 'webcola,hungarian,place'),
+            'Known-profile adaptation stages ran in the wrong order');
+        assert(savedProfile.placements.icons.remembered.x === 270,
+            'Profile restoration mutated its saved source');
+    }
+}
+print('Startup, profile return and unstack map old usable areas before refinement');

@@ -462,157 +462,49 @@ for (const secondary of [false, true]) {
 }
 print('Established monitors retained; new/arranged items use preference');
 
-// An unseen target with a source keeps the existing transformation order.
-for (const initialRead of [false, true]) {
-    for (const redisplay of [false, true]) {
-        for (const gridschanged of [false, true]) {
-            for (const freePositionIcons of [false, true]) {
-                const events = [];
-                const preparationManager = Object.create(
-                    LayoutManager.prototype
-                );
-                preparationManager._layoutTransition = {
-                    source: {layout: {
-                        monitors: {}, placements: {icons: {}},
-                    }}, requiresTransformation: true,
-                };
-                preparationManager._currentMonitorConfiguration = {
-                    key: 'new', monitors: [],
-                };
-                preparationManager._rememberedLayouts = new Map();
-                preparationManager.applyRememberedIconPositions = () =>
-                    events.push('profile');
-                preparationManager._sortFilesByCurrentPosition = () =>
-                    events.push('sort');
-                preparationManager._recomputeWindowPositions = () =>
-                    events.push('window');
-                preparationManager._remapIconsToGridCells = () =>
-                    events.push('grid');
-                const context = {
-                    desktops: [], primaryMonitorIndex: null,
-                    geometryTransition: {},
-                    preferences: {
-                        freePositionIcons, startCorner: [false, false],
-                    },
-                };
-                context.operationFlags = {initialRead, redisplay, gridschanged};
-                preparationManager.placeFilesOnDesktop([], context);
-                const expected = initialRead || redisplay
-                    ? ['sort', 'window'] : [];
-
-                if (gridschanged && !freePositionIcons)
-                    expected.push('grid');
-
-                if (initialRead || redisplay || gridschanged)
-                    expected.push('profile');
-
-                if (JSON.stringify(events) !== JSON.stringify(expected))
-                    throw new Error('Transition preparation changed order');
-
-                events.length = 0;
-                context.operationFlags = {};
-                context.geometryTransition = null;
-                preparationManager.placeFilesOnDesktop([], context);
-
-                if (events.length)
-                    throw new Error('Ordinary placement prepared geometry');
-
-            }
-        }
-    }
-}
-print('Transition preparation order and ordinary placement isolation passed');
-
-// Profile selection gates entry; the transform itself need not restore targets.
-const entryManager = Object.create(LayoutManager.prototype);
-entryManager._currentMonitorConfiguration = {key: 'target'};
-entryManager._rememberedLayouts = new Map();
-entryManager.applyRememberedIconPositions = () => {};
-let transformations = 0;
-const selectedSourceLayout = {};
-entryManager._transformLayout = (_files, sourceLayout) => {
-    if (sourceLayout !== selectedSourceLayout)
-        throw new Error('Transformation did not receive the selected source');
-
-    transformations++;
+// Stage selection happens before placement; stages run in a fixed order.
+const stageManager = Object.create(LayoutManager.prototype);
+stageManager._currentMonitorConfiguration = {key: 'target', monitors: []};
+stageManager._rememberedLayouts = new Map([['source', {
+    monitors: {}, placements: {icons: {}},
+}]]);
+stageManager._profileTransition = {
+    source: {profileKey: 'source',
+        layout: stageManager._rememberedLayouts.get('source')},
+    requiresTransformation: true,
 };
-const entryContext = {
-    desktops: [], primaryMonitorIndex: null, preferences: {},
-    operationFlags: {redisplay: true}, geometryTransition: {},
-};
-entryManager._layoutTransition = {requiresTransformation: false};
-entryManager.placeFilesOnDesktop([], entryContext);
-if (transformations)
-    throw new Error('No-source initial placement entered transformation');
-entryManager._layoutTransition = {
-    source: {layout: selectedSourceLayout}, requiresTransformation: true,
-};
-entryManager.placeFilesOnDesktop([], entryContext);
-if (transformations !== 1)
-    throw new Error('Unseen geometry target did not enter transformation');
-entryManager._rememberedLayouts.set('target', {});
-entryManager.placeFilesOnDesktop([], entryContext);
-if (transformations !== 1)
-    throw new Error('Established target was transformed again');
-entryManager._rememberedLayouts.clear();
-entryContext.geometryTransition = null;
-entryManager.placeFilesOnDesktop([], entryContext);
-if (transformations !== 1)
-    throw new Error('Ordinary redraw entered transformation');
-entryContext.operationFlags = {initialRead: true};
-entryManager.placeFilesOnDesktop([], entryContext);
-if (transformations !== 2)
-    throw new Error('Unseen startup target did not enter transformation');
-print('Transformation entry follows source, destination and request selection');
-
-// Margin changes adapt the current profile instead of restoring over it.
-entryManager._rememberedLayouts.set('target', selectedSourceLayout);
-entryContext.operationFlags = {redisplay: true, gridschanged: true};
-entryContext.geometryTransition = {
-    previous: {monitorsByIndex: {0: {reportedMargins: {left: 0}}}},
-    current: {monitorsByIndex: {0: {reportedMargins: {left: 60}}}},
-    changes: {profileChanged: false},
-};
-entryManager.applyRememberedIconPositions = () => {
-    throw new Error('Margin transformation was overwritten by restoration');
-};
-entryManager.placeFilesOnDesktop([], entryContext);
-if (transformations !== 3)
-    throw new Error('Known profile prevented margin transformation');
-
-const marginManager = Object.create(LayoutManager.prototype);
-marginManager._resolveSourceMonitorIndices = () => new Map([['m0', 0]]);
-marginManager._normalizeSourceIconCoordinates = () => {};
-marginManager._sortFilesByCurrentPosition = () => {};
-let translations = 0;
-marginManager._recomputeWindowPositions = () => translations++;
-marginManager._remapIconsToGridCells = () => {
-    throw new Error('Margin translation must not reuse old grid cells');
-};
-let reflowSurfaces;
-marginManager._refineAffineLayout = (_files, _source, desktops) => {
-    reflowSurfaces = desktops;
-};
-const marginSource = {monitors: {m0: {usableWidth: 600, usableHeight: 400}}};
-const marginDesktop = {
-    monitorIndex: 0, normalizedWidth: 600, normalizedHeight: 400,
-};
-const marginContext = {
-    desktops: [marginDesktop], preferences: {freePositionIcons: false},
-    operationFlags: {gridschanged: true},
-};
-marginManager._transformLayout([], marginSource, marginContext,
-    marginDesktop, true);
-if (translations !== 1 || reflowSurfaces.length)
-    throw new Error('Origin-only margin change should translate without reflow');
-marginDesktop.normalizedWidth = 540;
-marginManager._transformLayout([], marginSource, marginContext,
-    marginDesktop, true);
-if (translations !== 2 || reflowSurfaces[0] !== marginDesktop)
-    throw new Error('Usable-size margin change should reflow the surface');
-print('Margin changes translate or reflow without restoring old positions');
-
-
+const stageEvents = [];
+stageManager.applyRememberedIconPositions = () => stageEvents.push('restore');
+stageManager._transformLayout = () => stageEvents.push('affine');
+stageManager._refineAffineLayout = () => stageEvents.push('webcola');
+stageManager._snapFilePositionsToGrid = () => stageEvents.push('hungarian');
+const stagePreferences = {freePositionIcons: false};
+const stageRequest = {operationFlags: {initialRead: true}};
+const selectedRequest = stageManager.selectLayoutAdaptations(
+    stageRequest, [], stagePreferences
+);
+stageManager.placeFilesOnDesktop([], {
+    ...selectedRequest, desktops: [], preferences: stagePreferences,
+});
+if (stageEvents.join() !== 'affine,webcola,hungarian' ||
+    Object.keys(stageRequest.operationFlags).join() !== 'initialRead')
+    throw new Error('Stage order changed or preparation mutated its input');
+const frozenFlags = Object.freeze({
+    restorePositions: true, applyAffine: true, applyWebCola: true, applyHungarian: true,
+});
+stageEvents.length = 0;
+stageManager.placeFilesOnDesktop([], {
+    operationFlags: frozenFlags, desktops: [], preferences: stagePreferences,
+});
+if (stageEvents.join() !== 'restore,affine,webcola,hungarian')
+    throw new Error('Placement did not follow the preset flags in order');
+stageEvents.length = 0;
+stageManager.placeFilesOnDesktop([], {
+    desktops: [], preferences: stagePreferences,
+});
+if (stageEvents.length)
+    throw new Error('Ordinary placement selected additional work');
+print('Preset stages execute in order without changing the triggering request');
 
 // Cell recomputation preserves bounds, remainder pixels and window fallback.
 const cellManager = Object.create(LayoutManager.prototype);
@@ -694,12 +586,12 @@ for (const scenario of ['renumbered', 'removed', 'ambiguous']) {
     const expectedIndices = scenario === 'renumbered'
         ? [2, 7, null] : [7, 7, null];
 
-    if (transformedIndices.length !== 2 || transformedIndices.some(indices =>
+    if (transformedIndices.length !== 1 || transformedIndices.some(indices =>
         JSON.stringify(indices) !== JSON.stringify(expectedIndices)))
         throw new Error('Transform used stale or ambiguous monitor indices');
 
 }
-print('Physical membership remaps indices before both transformations');
+print('Physical membership remaps indices before affine transformation');
 
 // Serial-first hierarchy: missing data is unknown, conflicts are not fuzzy.
 const serialSource = {connector: 'DP-1', vendor: 'V', product: 'P', serial: '42'};

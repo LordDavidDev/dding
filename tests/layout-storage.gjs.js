@@ -494,9 +494,9 @@ const unseenStartup = new LayoutManager(desktopUtilities({
 unseenStartup.setNamespace('file:///desktop');
 configure(unseenStartup, 1600);
 await unseenStartup.waitForProfiles();
-assert(unseenStartup.layoutTransition.source.profileKey === layoutSnapshot.key &&
-    unseenStartup.layoutTransition.destination.layout === null &&
-    unseenStartup.layoutTransition.requiresTransformation,
+assert(unseenStartup.profileTransition.source.profileKey === layoutSnapshot.key &&
+    unseenStartup.profileTransition.destination.layout === null &&
+    unseenStartup.profileTransition.requiresTransformation,
     'Unseen startup target did not select the last settled source');
 const lateGeometryStartup = new LayoutManager(desktopUtilities({
     read: async () => savedLayoutState,
@@ -505,11 +505,11 @@ const lateGeometryStartup = new LayoutManager(desktopUtilities({
 await lateGeometryStartup.waitForProfiles();
 lateGeometryStartup.setNamespace('file:///desktop');
 configure(lateGeometryStartup, 1600);
-assert(lateGeometryStartup.layoutTransition.source.profileKey ===
+assert(lateGeometryStartup.profileTransition.source.profileKey ===
     layoutSnapshot.key, 'Geometry after loading lost startup source');
 configure(lateGeometryStartup);
-assert(lateGeometryStartup.layoutTransition.destination.layout !== null &&
-    !lateGeometryStartup.layoutTransition.requiresTransformation,
+assert(lateGeometryStartup.profileTransition.destination.layout !== null &&
+    !lateGeometryStartup.profileTransition.requiresTransformation,
     'Known target incorrectly requested transformation');
 print('Last-active persistence and both startup arrival orders passed');
 
@@ -554,3 +554,35 @@ marginManager.reconcileLayout(adaptedSnapshot, ['known']);
 assert(marginManager.rememberedLayout.placements.icons.known.x === 50,
     'Reconciliation failed after accepting the current usable dimensions');
 print('Settled margin geometry, placements and subsequent edits accepted');
+
+// Grid facts survive validation and accepted edits without changing the key.
+const gridSnapshot = JSON.parse(JSON.stringify(adaptedSnapshot));
+gridSnapshot.snappedToGrid = true;
+gridSnapshot.monitors.m9.grid = {columnCount: 15, rowCount: 8};
+marginManager.rememberAdaptedLayout(gridSnapshot);
+const savedGridProfile = marginManager.rememberedLayout;
+const validatedGrid = marginManager._validateSavedState({
+    version: 2, profiles: [savedGridProfile],
+    lastActiveProfileKeysByNamespace: {
+        [savedGridProfile.namespace]: savedGridProfile.key,
+    },
+}).get(savedGridProfile.key);
+assert(validatedGrid.snappedToGrid === true &&
+    validatedGrid.monitors[0].grid.columnCount === 15 &&
+    validatedGrid.monitors[0].grid.rowCount === 8,
+    'Saved grid mode or counts were discarded during loading');
+for (const corrupt of [
+    profile => {profile.snappedToGrid = 'true';},
+    profile => {profile.monitors.m0.grid.rowCount = -1;},
+]) {
+    const invalidProfile = JSON.parse(JSON.stringify(savedGridProfile));
+    corrupt(invalidProfile);
+    let rejected = false;
+    try {
+        marginManager._validateLayout(invalidProfile);
+    } catch {
+        rejected = true;
+    }
+    assert(rejected, 'Invalid saved grid facts were accepted');
+}
+print('Saved grid mode and row/column counts retained and validated');

@@ -2697,7 +2697,7 @@ const DesktopGrid = class extends WidgetGrid {
 
         this._relayoutCoalesceSource = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT, relayoutBurstMs, () => {
-                this._playRelayoutTransition(this._pendingMargins);
+                this._playReprofileTransition(this._pendingMargins);
                 this._relayoutCoalesceSource = 0;
                 this._pendingMargins = null;
                 return GLib.SOURCE_REMOVE;
@@ -2766,7 +2766,7 @@ const DesktopGrid = class extends WidgetGrid {
         });
     }
 
-    _playRelayoutTransition(pendingMargins = null) {
+    _playReprofileTransition(pendingMargins = null) {
         if (!this.animationsEnabled || !this._freezeDesktop) {
             this._displayLive();
             return;

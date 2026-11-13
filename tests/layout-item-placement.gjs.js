@@ -410,6 +410,7 @@ print('Saved, dropped and new items handle rejection and fallback success');
 // Returning to a known resolution must override transformed runtime positions
 // and old cell annotations before the sequential algorithm places the icon.
 manager._rememberedLayouts = new Map();
+manager._profileTransition = {source: null, requiresTransformation: false};
 manager._lastActiveProfileKeysByNamespace = {};
 const returningItem = makeItem([502, 302]);
 returningItem._monitorIndex = 5;
@@ -428,8 +429,9 @@ for (const width of [301, 501]) {
     const monitor = {monitorIndex: 5, width, height: 203, members: []};
     savedGeometry.set(width, monitor);
     manager._rememberedLayouts.set(key, {
-        key, monitors: {m0: {...monitor, usableWidth: width,
-            usableHeight: 203}},
+        key, snappedToGrid: true, monitors: {m0: {...monitor, usableWidth: width,
+            usableHeight: 203, grid: {columnCount: Math.floor(width / 100),
+                rowCount: 2}}},
         placements: {icons: {
             returning: {monitor: 'm0', x: width - 99, y: 103},
         }, widgets: {}},
@@ -449,9 +451,9 @@ for (const width of [301, 501, 301]) {
     manager.placeFilesOnDesktop([returningItem], {
         desktops: [returningDesktop], primaryMonitorIndex: returningDesktop.monitorIndex,
         preferences: {...preferences, freePositionIcons: false},
-        operationFlags: {
+        ...manager.selectLayoutAdaptations({operationFlags: {
             redisplay: true, monitorschanged: true, gridschanged: true,
-        },
+        }}, [returningDesktop], {...preferences, freePositionIcons: false}),
     });
 
     if (JSON.stringify(renderedPositions.get(returningItem.container)) !==

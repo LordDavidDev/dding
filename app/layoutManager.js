@@ -42,7 +42,7 @@ export class LayoutManager {
         this._profiles = new Map();
         // Remembered arrangements are separate from live monitor enumeration.
         this._rememberedLayouts = new Map();
-        this._layoutTransition = null;
+        this._profileTransition = null;
         this._lastActiveProfileKeysByNamespace = {};
 
         // Live geometry and occupancy shared with DesktopGrid.
@@ -154,9 +154,9 @@ export class LayoutManager {
     _registerCurrentProfile() {
         const profileKey = this._currentMonitorConfiguration.key;
 
-        if (this._layoutTransition?.destination.profileKey !== profileKey) {
+        if (this._profileTransition?.destination.profileKey !== profileKey) {
             const previousProfileKey =
-                this._layoutTransition?.destination.profileKey ??
+                this._profileTransition?.destination.profileKey ??
                 this._lastActiveProfileKeysByNamespace[this._namespace];
             const previousLayout =
                 this._rememberedLayouts.get(previousProfileKey);
@@ -165,7 +165,7 @@ export class LayoutManager {
             const destinationLayout =
                 this._rememberedLayouts.get(profileKey) ?? null;
 
-            this._layoutTransition = Object.freeze({
+            this._profileTransition = Object.freeze({
                 source: sourceLayout ? Object.freeze({
                     profileKey: previousProfileKey,
                     layout: sourceLayout,
@@ -233,11 +233,13 @@ export class LayoutManager {
      * Shape:
      * {
      *     key: '<profile key>', namespace: 'file:///home/user/Desktop',
+     *     snappedToGrid: false,
      *     monitors: {
      *         m0: {
      *             members: [{connector, vendor, product, serial}],
      *             width: 1920, height: 1080,
      *             usableWidth: 1920, usableHeight: 1040,
+     *             grid: {columnCount: 16, rowCount: 8},
      *         },
      *     },
      *     placements: {
@@ -260,7 +262,7 @@ export class LayoutManager {
      * Returns null until a current monitor configuration is available.
      */
     captureLayout(desktops, widgetPlacements, originalIcons = null,
-        stacked = false, editedIconUris = []) {
+        stacked = false, editedIconUris = [], snappedToGrid = false) {
 
         if (!this._currentMonitorConfiguration)
             return null;
@@ -317,6 +319,14 @@ export class LayoutManager {
                 usableHeight: desktop.normalizedHeight,
             };
 
+            const grid = this._gridGeometries?.get(desktop.index);
+
+            if (grid) {
+                monitors[monitorReference].grid = {
+                    columnCount: grid.columnCount, rowCount: grid.rowCount,
+                };
+            }
+
             const iconPlacements =
                 desktop.exportIconPlacements(originalPositions);
 
@@ -357,6 +367,9 @@ export class LayoutManager {
         return {
             key: this._currentMonitorConfiguration.key,
             namespace: this._namespace,
+            snappedToGrid: stacked
+                ? this.rememberedLayout?.snappedToGrid ?? false
+                : snappedToGrid,
             monitors,
             placements: {icons, widgets},
         };
@@ -448,6 +461,7 @@ export class LayoutManager {
             if (!updatedLayout)
                 updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
 
+            updatedLayout.snappedToGrid = snapshot.snappedToGrid ?? false;
             updatedLayout.placements[kind][identity] = {
                 ...position,
                 monitor: monitorReference,
@@ -470,6 +484,7 @@ export class LayoutManager {
         this._rememberLayout(snapshot);
         const rememberedLayout = this.rememberedLayout;
         const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
+        updatedLayout.snappedToGrid = snapshot.snappedToGrid ?? false;
         const monitorReferences = new Map();
 
         for (const [reference, monitor] of Object.entries(snapshot.monitors)) {
@@ -535,6 +550,7 @@ export class LayoutManager {
 
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(rememberedLayout));
+
         this._queueSave();
     }
 
@@ -567,7 +583,7 @@ export class LayoutManager {
 
         // Resolve the already selected destination against loaded memory.
         // Geometry arriving later selects directly from that same memory.
-        const transition = this._layoutTransition;
+        const transition = this._profileTransition;
 
         if (!transition)
             return;
@@ -587,7 +603,7 @@ export class LayoutManager {
 
         if (destinationLayout !== transition.destination.layout ||
             source !== transition.source) {
-            this._layoutTransition = Object.freeze({
+            this._profileTransition = Object.freeze({
                 source,
                 destination: Object.freeze({
                     profileKey: transition.destination.profileKey,
@@ -782,12 +798,22 @@ export class LayoutManager {
         if (profile.placements === undefined)
             return;
 
+        if (profile.snappedToGrid !== undefined &&
+            typeof profile.snappedToGrid !== 'boolean')
+            throw new Error('Invalid saved placement mode');
+
         for (const monitor of Object.values(profile.monitors)) {
 
             if (!Number.isFinite(monitor?.usableWidth) ||
                 !Number.isFinite(monitor?.usableHeight) ||
                 monitor.usableWidth <= 0 || monitor.usableHeight <= 0)
                 throw new Error('Invalid layout usable dimensions');
+
+            if (monitor.grid !== undefined &&
+                (!Number.isInteger(monitor.grid?.columnCount) ||
+                    !Number.isInteger(monitor.grid?.rowCount) ||
+                    monitor.grid.columnCount < 0 || monitor.grid.rowCount < 0))
+                throw new Error('Invalid saved grid dimensions');
 
         }
 
@@ -1743,6 +1769,182 @@ export class LayoutManager {
         return orderedFiles;
     }
 
+    // Placement requests
+    // Select stages once from the triggering reason, memory and current grids.
+    // The pipeline consumes these flags without selecting more work.
+
+    // Prepared request shape:
+    // {
+    //     geometryTransition, sourceLayout,
+    //     operationFlags: {
+    //         ...triggeringReason,
+    //         restorePositions: boolean,
+    //         applyAffine: boolean,
+    //         applyWebCola: boolean,
+    //         applyHungarian: boolean,
+    //     },
+    // }
+    // Called before display mutation, once profile and current grids are known.
+    // Each optional stage reads its preset flag; sequential placement is last.
+    selectLayoutAdaptations(layoutRequest, desktops, preferences) {
+        const {operationFlags = {}, geometryTransition} = layoutRequest;
+        const currentProfileLayout = this.rememberedLayout;
+
+        const layoutRequested = Boolean(operationFlags.initialRead ||
+            operationFlags.redisplay || operationFlags.monitorschanged ||
+            operationFlags.gridschanged || operationFlags.marginsChanged ||
+            operationFlags.snapToGrid ||
+            operationFlags.iconSizeChanged || operationFlags.unstack);
+
+        const adaptRememberedLayoutForMargins = Boolean(
+            operationFlags.marginsChanged &&
+            currentProfileLayout &&
+            !geometryTransition.changes.profileChanged
+        );
+
+        const unseenDestination =
+            layoutRequested &&
+            !currentProfileLayout &&
+            this.profileTransition.requiresTransformation;
+
+        // Margin and icon-size changes start from the current profile's
+        // remembered positions. An unseen destination uses the previous
+        // active profile instead. Resolve it from memory for the latest edits.
+        const previousActiveProfileLayout = this._rememberedLayouts.get(
+            this.profileTransition.source?.profileKey
+        );
+
+        const sourceLayout = unseenDestination
+            ? previousActiveProfileLayout
+            : currentProfileLayout;
+
+        const layoutNeeded = layoutRequested && !preferences.keepArranged &&
+            !preferences.keepStacked;
+
+        const savedLayoutMatchesTargetGrid = layoutNeeded
+            ? this._savedLayoutMatchesTargetGrid(currentProfileLayout, desktops)
+            : false;
+
+        // An old destination profile may have different saved margins even
+        // though this update did not report a live margin change. Its saved
+        // coordinates must be mapped before refinement, not exactly restored.
+        const adaptSavedLayoutToTargetArea = Boolean(
+            layoutNeeded &&
+            currentProfileLayout &&
+            !operationFlags.snapToGrid &&
+            !savedLayoutMatchesTargetGrid &&
+            !this._savedLayoutMatchesTargetUsableArea(
+                currentProfileLayout, desktops
+            )
+        );
+
+        const applyAffine = Boolean(
+            layoutNeeded &&
+            sourceLayout &&
+            (unseenDestination || adaptRememberedLayoutForMargins ||
+                adaptSavedLayoutToTargetArea)
+        );
+
+        const applyWebCola = Boolean(
+            layoutNeeded &&
+            sourceLayout &&
+            (
+                unseenDestination ||
+                operationFlags.iconSizeChanged ||
+                !savedLayoutMatchesTargetGrid
+            )
+        );
+
+        const applyHungarian = Boolean(
+            layoutNeeded &&
+            !preferences.freePositionIcons &&
+            (
+                operationFlags.snapToGrid ||
+                operationFlags.iconSizeChanged ||
+                !currentProfileLayout?.snappedToGrid ||
+                !savedLayoutMatchesTargetGrid
+            )
+        );
+
+        return {
+            ...layoutRequest,
+            sourceLayout,
+            operationFlags: {
+                ...operationFlags,
+                restorePositions: layoutRequested && !applyAffine &&
+                    !operationFlags.snapToGrid,
+                applyAffine, applyWebCola, applyHungarian,
+            },
+        };
+    }
+
+    // Does this saved layout already fit the target usable area and grid?
+    // WindowManager classifies live changes; this checks the profile on disk
+    // or in memory. Missing or ambiguous saved geometry is not an exact match.
+    _savedLayoutMatchesTargetGrid(rememberedLayout, desktops) {
+        if (!rememberedLayout)
+            return false;
+
+        for (const desktop of desktops) {
+
+            const savedMonitor = this._getSavedMonitorForDesktop(
+                rememberedLayout, desktop
+            );
+
+            if (!savedMonitor)
+                return false;
+
+            const grid = this.getGridGeometry(desktop.index);
+
+            if (savedMonitor.usableWidth !== desktop.normalizedWidth ||
+                savedMonitor.usableHeight !== desktop.normalizedHeight ||
+                !savedMonitor.grid ||
+                savedMonitor.grid.columnCount !== grid.columnCount ||
+                savedMonitor.grid.rowCount !== grid.rowCount)
+                return false;
+
+        }
+
+        return true;
+    }
+
+    // Cell-count changes need reassignment; usable-area changes additionally
+    // need affine mapping of the saved positions. Keep those decisions apart.
+    _savedLayoutMatchesTargetUsableArea(rememberedLayout, desktops) {
+        for (const desktop of desktops) {
+
+            const savedMonitor = this._getSavedMonitorForDesktop(
+                rememberedLayout, desktop
+            );
+
+            if (!savedMonitor ||
+                savedMonitor.usableWidth !== desktop.normalizedWidth ||
+                savedMonitor.usableHeight !== desktop.normalizedHeight)
+                return false;
+
+        }
+
+        return true;
+    }
+
+    _getSavedMonitorForDesktop(rememberedLayout, desktop) {
+
+        const currentMonitor =
+            this._currentMonitorConfiguration.monitors.find(monitor =>
+                monitor.monitorIndex === desktop.monitorIndex
+            );
+
+        const monitorKey = this._createProfileKey('', [currentMonitor]);
+
+        const savedMonitors = Object.values(
+            rememberedLayout.monitors
+        ).filter(monitor =>
+            this._createProfileKey('', [monitor]) === monitorKey
+        );
+
+        return savedMonitors.length === 1 ? savedMonitors[0] : null;
+    }
+
     // Geometry transformation
     // Adapt the complete icon list before sequential placement.
     // Geometry is available through placementContext.geometryTransition;
@@ -1750,41 +1952,16 @@ export class LayoutManager {
     // Existing coordinate conversion and live grid-cell mapping follow.
 
     _transformLayout(fileList, sourceLayout, placementContext,
-        preferredDesktop, marginsChanged = false) {
-
-        const {desktops, preferences, operationFlags = {}} = placementContext;
+        preferredDesktop) {
+        const {desktops, preferences} = placementContext;
         const destinationMonitorIndices = this._resolveSourceMonitorIndices(
             sourceLayout, preferredDesktop
         );
         this._normalizeSourceIconCoordinates(
             fileList, sourceLayout, destinationMonitorIndices
         );
-
-        if (marginsChanged || operationFlags.redisplay ||
-            operationFlags.initialRead) {
-            this._sortFilesByCurrentPosition(
-                fileList, preferences.startCorner
-            );
-            this._recomputeWindowPositions(
-                fileList, desktops, preferredDesktop
-            );
-        }
-
-        // Preserve relative cells when grid sizing changes in snapped mode.
-        if (!marginsChanged && operationFlags.gridschanged &&
-            !preferences.freePositionIcons)
-            this._remapIconsToGridCells(fileList, desktops);
-
-        // An origin-only margin change needs translation, not reflow.
-        const reflowDesktops = marginsChanged ? desktops.filter(desktop =>
-            Object.entries(sourceLayout.monitors).some(([reference, monitor]) =>
-                destinationMonitorIndices.get(reference) === desktop.monitorIndex &&
-                (monitor.usableWidth !== desktop.normalizedWidth ||
-                    monitor.usableHeight !== desktop.normalizedHeight))) : desktops;
-
-        this._refineAffineLayout(
-            fileList, sourceLayout, reflowDesktops, preferences
-        );
+        this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
+        this._recomputeWindowPositions(fileList, desktops, preferredDesktop);
     }
 
     // Resolve saved monitor references to current indices before normalization.
@@ -2173,15 +2350,10 @@ export class LayoutManager {
                 const input = this._createWebColaInput(
                     fileList, sourceLayout, desktop, preferences
                 );
-                let positions = this._runWebColaLayout(input);
+                const positions = this._runWebColaLayout(input);
 
                 if (!positions)
                     continue;
-
-                if (!preferences.freePositionIcons)
-                    positions = this._assignPositionsToGrid(
-                        positions, desktop
-                    );
 
                 for (const position of positions) {
                     const fileItem = fileList.find(item =>
@@ -2385,7 +2557,7 @@ export class LayoutManager {
         return preparedFiles;
     }
 
-    // Calls without operation flags skip geometry preparation.
+    // Calls without a layout request keep ordinary sequential placement.
     placeFilesOnDesktop(fileList, placementContext) {
         const {desktops, primaryMonitorIndex, preferences,
             operationFlags = {}} = placementContext;
@@ -2393,52 +2565,26 @@ export class LayoutManager {
             desktops, primaryMonitorIndex, preferences.showOnSecondaryMonitor
         );
 
-        const geometryTransition = placementContext.geometryTransition;
-        const marginsChanged = Boolean(geometryTransition?.previous &&
-            this.rememberedLayout &&
-            !geometryTransition.changes.profileChanged &&
-            Object.entries(geometryTransition.current.monitorsByIndex).some(
-                ([index, monitor]) => {
-                    const previousMonitor =
-                        geometryTransition.previous.monitorsByIndex[index];
-
-                    return previousMonitor && Object.keys(
-                        monitor.reportedMargins
-                    ).some(edge => monitor.reportedMargins[edge] !==
-                        previousMonitor.reportedMargins[edge]);
-                }));
-
-        if (marginsChanged) {
-            this._transformLayout(
-                fileList, this.rememberedLayout, placementContext,
-                preferredDesktop, true
-            );
-        }
-
-        // Only adapt an unseen destination with a source to transform.
-        // Check live memory too: reconciliation may already have established
-        // the destination since layoutTransition was selected.
-        if ((operationFlags.initialRead ||
-            placementContext.geometryTransition) &&
-            this.layoutTransition?.requiresTransformation &&
-            !this.rememberedLayout) {
-            this._transformLayout(
-                fileList, this.layoutTransition.source.layout,
-                placementContext, preferredDesktop
-            );
-        }
-
-        // Restore known positions; assign fresh items sequentially.
-        if (!marginsChanged && (operationFlags.redisplay ||
-            operationFlags.initialRead || operationFlags.monitorschanged ||
-            operationFlags.gridschanged))
+        // The request selected these stages before display mutation began.
+        if (operationFlags.restorePositions)
             this.applyRememberedIconPositions(fileList, desktops);
 
-        if (operationFlags.snapToGrid && !preferences.freePositionIcons)
+        if (operationFlags.applyAffine) {
+            this._transformLayout(fileList, placementContext.sourceLayout,
+                placementContext, preferredDesktop);
+        }
+
+        if (operationFlags.applyWebCola) {
+            this._refineAffineLayout(fileList, placementContext.sourceLayout,
+                desktops, preferences);
+        }
+
+        if (operationFlags.applyHungarian)
             this._snapFilePositionsToGrid(fileList, desktops);
 
         if (!preferredDesktop)
             return;
+
         let outOfDesktops = [];
         let notAssignedYet = [];
         let droppedFiles = [];
@@ -2882,8 +3028,8 @@ export class LayoutManager {
     // Same-key geometry updates retain the selection. Later reconciliation
     // does not replace these snapshots; rememberedLayout exposes live memory.
     // Startup sources use the last settled profile saved for this namespace.
-    get layoutTransition() {
-        return this._layoutTransition;
+    get profileTransition() {
+        return this._profileTransition;
     }
 
     get rememberedLayout() {

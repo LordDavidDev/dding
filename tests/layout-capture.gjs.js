@@ -463,6 +463,26 @@ const unstack = loadMethod('app/desktopManager.js', '_unstack');
 restoreManager.layoutManager.applyRememberedIconPositions = files => {
     files[0].savedCoordinates = [10, 20];
 };
+restoreManager.layoutManager.selectLayoutAdaptations = (request, _desktops, prefs) => {
+    assert(request.operationFlags.unstack && !prefs.keepStacked &&
+        restoreManager._compositeStackList,
+        'Unstack request was not selected before changing the display');
+    return {...request, operationFlags: {...request.operationFlags,
+        restorePositions: true, applyHungarian: true}};
+};
+restoreManager.layoutManager.captureLayout = () => ({placements: {icons: {}}});
+restoreManager.layoutManager.rememberAdaptedLayout = () =>
+    restorationEvents.push('remember-unstack');
+restoreManager._placeAllFilesOnGrids = request => {
+    assert(request.operationFlags.restorePositions &&
+        request.operationFlags.applyHungarian,
+        'Unstack did not pass selected flags to the shared pipeline');
+    restoreManager.layoutManager.applyRememberedIconPositions(
+        restoreManager._displayList
+    );
+    assert(restoreManager._displayList[0].savedCoordinates[0] === 10,
+        'Unstacking lost restored original positions');
+};
 restoreManager.Enums = {StoredCoordinates: {OVERWRITE: 2}};
 restoreManager._addFilesToDesktop = files => {
     assert(files[0].savedCoordinates[0] === 10,
@@ -471,6 +491,8 @@ restoreManager._addFilesToDesktop = files => {
 restoreManager.Prefs.keepStacked = false;
 restoreManager.reconcileLayout = () => false;
 unstack.call(restoreManager);
+assert(restorationEvents.includes('remember-unstack'),
+    'Adapted unstack positions were not accepted before reconciliation');
 assert(restoreManager._displayList[0] === originalIcon &&
     restoreManager._compositeStackList === null,
     'Unstack retained stack view');
@@ -592,7 +614,9 @@ const readItem = {uri: 'file:///new', iconPlaced: Promise.resolve(),
     async updateIcon() {readEvents.push('load-icon');}};
 const readManager = {
     Prefs: {keepStacked: false},
-    layoutManager: {recordDropPositions() {}, applyRememberedIconPositions() {
+    layoutManager: {selectLayoutAdaptations: request => ({
+        ...request, operationFlags: request.operationFlags ?? {},
+    }), recordDropPositions() {}, applyRememberedIconPositions() {
         readEvents.push('recover');
     }},
     getCurrentSelectionAsUri: () => null,
@@ -602,7 +626,7 @@ const readManager = {
     _refreshMenus() {},
 };
 await drawDesktop.call(readManager, [readItem]);
-assert(readEvents.join(',') === 'recover,place,reconcile,load-icon',
+assert(readEvents.join(',') === 'place,reconcile,load-icon',
     'Reconciliation did not follow settled placement');
 const initialManager = Object.create(LayoutManager.prototype);
 initialManager._namespace = 'desktop';
@@ -613,6 +637,33 @@ initialManager.reconcileLayout(baseline);
 assert(initialManager.rememberedLayout.placements.icons.a.authority ===
     'baseline', 'Startup reconciliation did not establish a baseline');
 print('Settled reads reconcile new, absent and returning items before painting');
+
+// Shared grid preparation saves settled icons before ordinary reconciliation,
+// while leaving destination widgets for their own restoration/update path.
+const gridCaptureEvents = [];
+const preparedGridManager = {
+    ...readManager,
+    _desktops: [],
+    _placeAllFilesOnGrids() {gridCaptureEvents.push('place');},
+    layoutManager: {
+        selectLayoutAdaptations: request => ({
+            ...request, operationFlags: {...request.operationFlags, applyHungarian: true},
+        }),
+        recordDropPositions() {}, applyRememberedIconPositions() {},
+        captureLayout(_desktops, widgets) {
+            assert(Object.keys(widgets).length === 0,
+                'Grid capture adopted widgets before their destination update');
+            gridCaptureEvents.push('capture-icons');
+            return {placements: {icons: {}, widgets: {}}};
+        },
+        rememberAdaptedLayout() {gridCaptureEvents.push('remember');},
+    },
+    reconcileLayout() {gridCaptureEvents.push('reconcile');},
+};
+await drawDesktop.call(preparedGridManager, [readItem]);
+assert(gridCaptureEvents.join(',') === 'place,capture-icons,remember,reconcile',
+    'Settled grid capture did not follow placement or precede reconciliation');
+
 
 // Ordinary reads prefer layout memory, but never override pending destinations.
 const recoveryManager = Object.create(LayoutManager.prototype);
@@ -1159,3 +1210,35 @@ for (const monitorschanged of [false, true]) {
         'Operation payload changed pinned-window preservation');
 }
 print('Shared operation flags preserve pinned-window lifecycle decisions');
+
+// Icon-size changes rebuild items, then await drawing with the direct reason.
+const onIconSizeChanged = loadMethod('app/desktopManager.js', 'onIconSizeChanged');
+const sizeEvents = [];
+const rebuiltItems = [];
+const sizeManager = {
+    _applyIconSizeChange() {sizeEvents.push('resize');},
+    async runSerializedDesktopMutation(callback) {await callback();},
+    desktopMonitor: {async getFileList() {
+        sizeEvents.push('read');
+        return rebuiltItems;
+    }},
+    async _runSerializedDrawDesktop(items, request) {
+        assert(items === rebuiltItems && request.operationFlags.initialRead &&
+            request.operationFlags.iconSizeChanged,
+            'Icon-size draw lost rebuilt items or its triggering reason');
+        sizeEvents.push('draw');
+    },
+};
+await onIconSizeChanged.call(sizeManager);
+assert(sizeEvents.join() === 'resize,read,draw',
+    'Icon-size flow did not await resize, rebuild and draw in order');
+sizeEvents.length = 0;
+sizeManager.desktopMonitor.getFileList = async () => null;
+await onIconSizeChanged.call(sizeManager);
+assert(sizeEvents.join() === 'resize', 'Cancelled read reached desktop drawing');
+const getFileList = loadMethod('app/desktopFolderMonitor.js', 'getFileList');
+const cancelledRead = {_fileList: rebuiltItems, async _doReadAsync() {return null;}};
+assert(await getFileList.call(cancelledRead) === null &&
+    cancelledRead._fileList === rebuiltItems,
+    'Cancelled manual read replaced the current file list');
+print('Icon-size resize, direct read and reasoned draw run in awaited order');

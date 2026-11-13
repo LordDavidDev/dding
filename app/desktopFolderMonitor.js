@@ -628,7 +628,10 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
     async getFileList() {
         const fileList = await this._doReadAsync();
-        this._fileList = fileList;
+
+        if (fileList !== null)
+            this._fileList = fileList;
+
         return fileList;
     }
 

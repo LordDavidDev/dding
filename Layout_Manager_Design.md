@@ -507,7 +507,7 @@ The transformation boundary is in place; placement behavior is unchanged.
   the geometry snapshot for that request. Unrelated requests carry no geometry.
 - LayoutManager selects the preferred desktop locally from the primary monitor
   index and user preferences.
-- `layoutTransition` identifies the source and destination layouts. The last
+- `profileTransition` identifies the source and destination layouts. The last
   settled profile per namespace is saved in `layouts.json` for startup.
 - After affine mapping, WebCoLa refines all source-backed icons on each
   destination surface in-process. Only validated output replaces the affine
@@ -524,6 +524,13 @@ The transformation boundary is in place; placement behavior is unchanged.
 - Coordinate-to-cell lookup now follows the rendered cell boundaries,
   including remainder pixels, so assigned or restored positions do not drift
   into neighbouring cells through rounded-size lookup.
+- Hungarian assignment now has one preparation entry for restored profiles,
+  transformed layouts and the grid toggle. Settled icon positions are remembered;
+  ordinary placement and explicit sort/stack paths keep sequential handling.
+- Requests now select restore, affine, WebCoLa and Hungarian flags once before
+  display mutation. Saved grid mode and row/column counts let exact snapped
+  restores skip reassignment. Icon-size changes await a direct file-item rebuild
+  and draw with their reason; the directory monitor carries no layout flags.
 - `_transformLayout` groups the existing transformations in their own section.
   `_remapIconsToGridCells` updates the list;
   `_getGlobalPositionForGridCell` calculates one cell's global position.
@@ -566,31 +573,96 @@ profile keys or change the file format.
 Known resolution and monitor configurations still restore their remembered
 profiles. Unseen configurations use source-layout transformation.
 
-### Grid assignment after WebCoLa
+### Placement stages
 
-For snap-to-grid mode, Hungarian assignment maps the complete set of WebCoLa
-positions on each surface to distinct cells. It minimizes total squared
-movement using the existing cell geometry and icon spacing. Freeform mode
-keeps WebCoLa's continuous positions. Sequential placement still places the
-icons and resolves any remaining conflicts, including new arrivals. If there
-are more transformed icons than cells, they keep their WebCoLa positions for
-sequential placement to settle.
+The triggering request carries the reason for the update. Before removing
+icons, `selectLayoutAdaptations()` combines that reason with the selected profile,
+current grids and preferences to set the work once:
 
-The private solver uses rectangular Hungarian assignment, with icons as rows
-and cells as columns. Its running time is O(icons² × cells). See the
-[Hungarian algorithm description](https://cp-algorithms.com/graph/hungarian-algorithm.html)
-for the potential and augmenting-path method.
+```js
+operationFlags: {
+    // Triggering reason: initialRead, redisplay, snapToGrid, iconSizeChanged…
+    restorePositions: true,
+    applyAffine: false,
+    applyWebCola: false,
+    applyHungarian: true,
+}
+```
 
-Switching from free positioning to snap-to-grid reuses the same assignment
-with the current icon positions as input, without WebCoLa. Each monitor is
-handled separately. Sequential placement settles the assigned positions,
-which are then remembered as the user's new layout. Switching back to free
-positioning does not move icons. Sort, cleanup and stacked display retain
-their existing placement policies.
+The pipeline reads these flags in order. No stage selects another stage.
 
-Settled margin reflows now update the existing profile's usable dimensions
-and observed icon/widget positions together, after widget placement. This
-keeps later restoration and edits in the same coordinate frame. Existing
-placement authority and absent items are retained. Snap-to-grid also accepts
-the current settled geometry, allowing profiles from earlier testing with
-stale margins to recover without deleting the file.
+```mermaid
+flowchart TD
+    T["Triggering reason<br/>Geometry, read, size or mode change"] --> P
+    P["Select stage flags once<br/>Profile + geometry + preferences"] --> R
+    R["Restore positions<br/>if restorePositions"] --> A
+    A["Affine mapping<br/>if applyAffine"] --> W
+    W["WebCoLa refinement<br/>if applyWebCola"] --> H
+    H["Hungarian cell assignment<br/>if applyHungarian"] --> S
+    S["Sequential placement<br/>Final valid placement and snapping"] --> D
+    D["DesktopGrid<br/>places icons"] --> M
+    M["Reconcile settled layout<br/>Save positions and grid facts"]
+    style A stroke:#238636,stroke-width:2px
+    style W stroke:#238636,stroke-width:2px
+    style S stroke:#d1242f,stroke-width:3px
+```
+
+#### Where starting positions come from
+
+```mermaid
+flowchart TD
+    T["Layout request"] --> Q{"Which starting positions?"}
+
+    Q -->|"Known profile or unstack"| R["Restore remembered positions<br/>Recover the saved arrangement"]
+    Q -->|"Unseen surface or changed margins"| A["Read source-profile positions<br/>Affine mapping to current surface"]
+    Q -->|"Enable snap-to-grid"| C["Keep displayed positions<br/>Snap what the user sees"]
+    Q -->|"Ordinary placement or drag"| D["Keep current positions<br/>and requested drop destination"]
+
+    R --> W
+    A --> W
+    C --> W
+    W["WebCoLa if requested<br/>Refine spatial relationships"] --> H
+    H["Hungarian if requested<br/>Assign distinct grid cells"] --> S
+    D --> S
+    S["Sequential placement<br/>Final valid placement and snapping"] --> P
+    P["DesktopGrid places icons"] --> M
+    M["Reconcile accepted positions<br/>Update profile memory"]
+```
+
+Remembered positions supply the starting arrangement for restoration.
+Adaptation maps source-profile positions instead. Grid toggles and drags
+retain the positions the user is currently working with.
+
+Unstacking also prepares a restoration request before changing the display.
+Current preferences and saved grid facts select the stages; any adapted
+individual positions are remembered after placement. Keep Arranged retains
+its sort path.
+
+Returning to a known profile also checks its saved usable dimensions against
+the target. If they differ, its own saved positions go through affine mapping
+before WebCoLa and grid assignment, even when this update reports no margin
+change. This applies on startup and unstacking too. A cell-count-only change
+still restores positions before refinement; it does not require affine mapping.
+Enabling grid continues to use current displayed positions.
+
+Profiles save `snappedToGrid` and each monitor's
+`grid: {columnCount, rowCount}`, alongside the existing usable dimensions.
+An exact snapped restore skips Hungarian when those dimensions and counts
+match. A saved usable-area or cell-count mismatch requests WebCoLa, followed
+by Hungarian in grid mode. Freeform positions restored in grid mode and
+enabling grid also request Hungarian. Unseen surfaces request affine and WebCoLa, followed
+by Hungarian in grid mode. Resized margins use the same stages; origin-only
+changes need translation. Icon-size changes request WebCoLa in both modes,
+followed by Hungarian in grid mode. They do not require affine mapping when
+the usable area is unchanged.
+
+Ordinary placement and sort/stack presentation skip adaptation. Sequential
+placement always handles new icons, drops, conflicts, snapping and overflow.
+Hungarian minimizes total squared movement to distinct cells per monitor;
+overcrowded surfaces retain sequential fallback. The private
+[rectangular solver](https://cp-algorithms.com/graph/hungarian-algorithm.html)
+takes O(icons² × cells) time.
+
+Settled positions retain their authority and absent items. Icon capture leaves
+widget memory untouched until its update; margins save the new usable area
+and both kinds together. Profile keys are unchanged.

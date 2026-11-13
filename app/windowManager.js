@@ -259,6 +259,7 @@ const WindowManager = class {
                 redisplay: changes.redisplay,
                 monitorschanged: changes.monitorschanged,
                 gridschanged: changes.gridschanged,
+                marginsChanged: changes.marginsChanged ?? false,
             },
             geometryTransition: this.geometryTransition,
         };
@@ -448,6 +449,7 @@ const WindowManager = class {
 
         const monitorschangedList = [];
         const gridschangedList = [];
+        let marginsChanged = false;
 
         // If this is the first desktop, we don't need finer diffing;
         if (firstDesktop) {
@@ -456,6 +458,7 @@ const WindowManager = class {
                 monitorCountChanged,
                 monitorschangedList,
                 gridschangedList,
+                marginsChanged,
                 monitorschanged: false,
                 gridschanged: false,
                 redisplay: false,
@@ -473,6 +476,7 @@ const WindowManager = class {
                 monitorCountChanged,
                 monitorschangedList,
                 gridschangedList,
+                marginsChanged,
                 monitorschanged: true,
                 gridschanged: true,
                 redisplay: true,
@@ -491,6 +495,17 @@ const WindowManager = class {
                 return;
             }
 
+            if ((area.marginTop !== area2.marginTop) ||
+                (area.marginBottom !== area2.marginBottom) ||
+                (area.marginLeft !== area2.marginLeft) ||
+                (area.marginRight !== area2.marginRight)
+            ) {
+                marginsChanged = true;
+
+                if (!gridschangedList.includes(index))
+                    gridschangedList.push(index);
+            }
+
             if ((area.x !== area2.x) ||
                 (area.y !== area2.y) ||
                 (area.width !== area2.width) ||
@@ -499,17 +514,9 @@ const WindowManager = class {
                 (area.monitorIndex !== area2.monitorIndex)
             ) {
                 monitorschangedList.push(index);
-                gridschangedList.push(index);
-                return;
-            }
-
-            if ((area.marginTop !== area2.marginTop) ||
-                (area.marginBottom !== area2.marginBottom) ||
-                (area.marginLeft !== area2.marginLeft) ||
-                (area.marginRight !== area2.marginRight)
-            ) {
                 if (!gridschangedList.includes(index))
                     gridschangedList.push(index);
+                return;
             }
         });
 
@@ -536,6 +543,7 @@ const WindowManager = class {
             monitorCountChanged,
             monitorschangedList,
             gridschangedList,
+            marginsChanged,
             monitorschanged,
             gridschanged,
             redisplay,
