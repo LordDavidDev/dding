@@ -959,7 +959,7 @@ const Preferences = class {
         this._applyWidgetStateToManager();
     }
 
-    _applyWidgetStateToManager() {
+    async _applyWidgetStateToManager() {
         if (!this._desktopManager?.widgetManager)
             return;
 
@@ -970,7 +970,8 @@ const Preferences = class {
                 instances: [],
             };
 
-        this._desktopManager.widgetManager.loadState(state);
+        await this._desktopManager.widgetManager.loadState(state);
+        this._desktopManager.reconcileLayout();
     }
 
     /*

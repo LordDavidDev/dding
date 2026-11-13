@@ -1776,6 +1776,7 @@ export class LayoutManager {
     // Prepared request shape:
     // {
     //     geometryTransition, sourceLayout,
+    //     sourceMonitorIndices: Map<savedMonitorReference, currentIndex>,
     //     operationFlags: {
     //         ...triggeringReason,
     //         restorePositions: boolean,
@@ -1869,6 +1870,8 @@ export class LayoutManager {
         return {
             ...layoutRequest,
             sourceLayout,
+            sourceMonitorIndices: sourceLayout
+                ? this._resolveSourceMonitorIndices(sourceLayout) : new Map(),
             operationFlags: {
                 ...operationFlags,
                 restorePositions: layoutRequested && !applyAffine &&
@@ -1946,26 +1949,69 @@ export class LayoutManager {
     }
 
     // Geometry transformation
-    // Adapt the complete icon list before sequential placement.
+    // Shared monitor correspondence and icon/widget affine mapping.
+    // Adapt icons before sequential placement; widgets retain their size.
     // Geometry is available through placementContext.geometryTransition;
     // Seed normalized coordinates from the selected source arrangement.
     // Existing coordinate conversion and live grid-cell mapping follow.
 
+    // Widget adaptation is affine only: retain dimensions and map saved local
+    // positions through their source usable area into the target usable area.
+    // Negative/off-grid coordinates are valid for pinned widgets; do not clamp.
+    createWidgetAffinePlacements(desktops,
+        sourceLayout = this.rememberedLayout ?? this._rememberedLayouts.get(
+            this.profileTransition.source?.profileKey
+        ), sourceMonitorIndices = null) {
+        if (!sourceLayout)
+            return {};
+
+        const monitorIndices = sourceMonitorIndices ??
+            this._resolveSourceMonitorIndices(sourceLayout);
+
+        // No identity data is needed for one unambiguous source/target pair.
+        const fallbackDesktop =
+            Object.keys(sourceLayout.monitors).length === 1 &&
+            desktops.length === 1 ? desktops[0] : null;
+
+        const placements = {};
+
+        for (const [identity, position] of
+            Object.entries(sourceLayout.placements.widgets)) {
+            const monitorIndex = monitorIndices.get(position.monitor);
+            const desktop = desktops.find(surface =>
+                surface.monitorIndex === monitorIndex) ?? fallbackDesktop;
+
+            if (!desktop)
+                continue;
+
+            const sourceMonitor = sourceLayout.monitors[position.monitor];
+            placements[identity] = {
+                monitorIndex: desktop.monitorIndex,
+                x: position.x / sourceMonitor.usableWidth *
+                    desktop.normalizedWidth,
+                y: position.y / sourceMonitor.usableHeight *
+                    desktop.normalizedHeight,
+                width: position.width,
+                height: position.height,
+            };
+        }
+
+        return placements;
+    }
+
     _transformLayout(fileList, sourceLayout, placementContext,
         preferredDesktop) {
         const {desktops, preferences} = placementContext;
-        const destinationMonitorIndices = this._resolveSourceMonitorIndices(
-            sourceLayout, preferredDesktop
-        );
         this._normalizeSourceIconCoordinates(
-            fileList, sourceLayout, destinationMonitorIndices
+            fileList, sourceLayout, placementContext.sourceMonitorIndices,
+            preferredDesktop
         );
         this._sortFilesByCurrentPosition(fileList, preferences.startCorner);
         this._recomputeWindowPositions(fileList, desktops, preferredDesktop);
     }
 
     // Resolve saved monitor references to current indices before normalization.
-    _resolveSourceMonitorIndices(sourceLayout, preferredDesktop) {
+    _resolveSourceMonitorIndices(sourceLayout) {
         const currentMonitors = this._currentMonitorConfiguration.monitors;
         const sourceMonitors = Object.entries(sourceLayout.monitors);
         const matchScores = sourceMonitors.map(([, sourceMonitor]) =>
@@ -1973,8 +2019,8 @@ export class LayoutManager {
                 this._getMonitorMatchScore(sourceMonitor, currentMonitor)));
         const destinationMonitorIndices = new Map();
 
-        // Accept only a unique best match in both directions. Otherwise this
-        // is ordinary fallback placement, not a physical identity assignment.
+        // Accept only a unique best match in both directions. Leave unresolved
+        // references for each consumer's fallback policy; never guess identity.
         sourceMonitors.forEach(([reference], sourceIndex) => {
             const scores = matchScores[sourceIndex];
             const bestScore = Math.max(0, ...scores);
@@ -1990,20 +2036,41 @@ export class LayoutManager {
 
             destinationMonitorIndices.set(reference, uniqueMatch
                 ? currentMonitors[destinationIndex].monitorIndex
-                : preferredDesktop?.monitorIndex);
+                : undefined);
         });
+
+        // Exact profile identity also works without hardware specifications.
+        for (const [reference, sourceMonitor] of sourceMonitors) {
+            if (destinationMonitorIndices.get(reference) !== undefined)
+                continue;
+
+            const key = this._createProfileKey('', [sourceMonitor]);
+            const matches = currentMonitors.filter(monitor =>
+                this._createProfileKey('', [monitor]) === key);
+            const sourceMatches = sourceMonitors.filter(([, monitor]) =>
+                this._createProfileKey('', [monitor]) === key);
+
+            if (matches.length === 1 && sourceMatches.length === 1 &&
+                ![...destinationMonitorIndices.values()].includes(
+                    matches[0].monitorIndex
+                )) {
+                destinationMonitorIndices.set(reference,
+                    matches[0].monitorIndex);
+            }
+        }
 
         return destinationMonitorIndices;
     }
 
     // Seed positions and normalized coordinates without changing source memory.
     _normalizeSourceIconCoordinates(fileList, sourceLayout,
-        destinationMonitorIndices) {
+        destinationMonitorIndices, preferredDesktop) {
 
         for (const fileItem of fileList) {
             const sourcePosition = sourceLayout.placements.icons[fileItem.uri];
             const monitorIndex = sourcePosition &&
-                destinationMonitorIndices.get(sourcePosition.monitor);
+                (destinationMonitorIndices.get(sourcePosition.monitor) ??
+                    preferredDesktop?.monitorIndex);
 
             // No source means no adaptation. Sequential placement assigns
             // these items; pending drop destinations remain untouched.

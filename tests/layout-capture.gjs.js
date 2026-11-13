@@ -286,6 +286,32 @@ assert(plan.widgets.pinned.monitorIndex === 19 &&
     plan.widgets.pinned.y === -30,
     'Pinned restore plan lost negative position');
 assert(plan.unresolvedMonitors.length === 0, 'Valid monitors unresolved');
+// Widget affine mapping retains size and off-grid positions before acceptance.
+const widgetTargetSurfaces = [
+    liveDesktops[0], {
+        ...liveDesktops[1],
+        normalizedWidth: liveDesktops[1].normalizedWidth * 2,
+        normalizedHeight: liveDesktops[1].normalizedHeight * 2,
+    },
+];
+const sharedMonitorIndices = layoutManager._resolveSourceMonitorIndices(
+    remembered
+);
+const resolveMonitorIndices = layoutManager._resolveSourceMonitorIndices;
+layoutManager._resolveSourceMonitorIndices = () => {
+    throw new Error('Widget placement repeated prepared monitor matching');
+};
+const affineWidgets = layoutManager.createWidgetAffinePlacements(
+    widgetTargetSurfaces, remembered, sharedMonitorIndices
+);
+layoutManager._resolveSourceMonitorIndices = resolveMonitorIndices;
+assert(affineWidgets.pinned.monitorIndex === 19 &&
+    affineWidgets.pinned.y === -60 &&
+    affineWidgets.pinned.width === plan.widgets.pinned.width &&
+    affineWidgets.pinned.height === plan.widgets.pinned.height,
+    'Widget affine mapping lost monitor, off-grid position or fixed size');
+assert(remembered.placements.widgets.pinned.y === -30,
+    'Widget affine mapping mutated its saved source');
 const changedAreaPlan = layoutManager.createRestorePlan([
     liveDesktops[0], {...liveDesktops[1], normalizedHeight: 700},
 ]);
@@ -607,7 +633,7 @@ assert(editManager.rememberedLayout === reconciled,
 assert(editManager._pendingSave !== undefined,
     'New-file reconciliation did not queue saving');
 
-// The initial read establishes memory after placement, before paint completion.
+// Drawing does not accept memory; its caller saves after display completes.
 const drawDesktop = loadMethod('app/desktopManager.js', '_drawDesktop');
 const readEvents = [];
 const readItem = {uri: 'file:///new', iconPlaced: Promise.resolve(),
@@ -625,9 +651,9 @@ const readManager = {
     reconcileLayout() {readEvents.push('reconcile');},
     _refreshMenus() {},
 };
-await drawDesktop.call(readManager, [readItem]);
-assert(readEvents.join(',') === 'place,reconcile,load-icon',
-    'Reconciliation did not follow settled placement');
+await drawDesktop.call(readManager, [readItem], {operationFlags: {}});
+assert(readEvents.join(',') === 'place,load-icon',
+    'Drawing saved before its caller completed placement');
 const initialManager = Object.create(LayoutManager.prototype);
 initialManager._namespace = 'desktop';
 initialManager._currentMonitorConfiguration = {key: 'edits'};
@@ -660,9 +686,9 @@ const preparedGridManager = {
     },
     reconcileLayout() {gridCaptureEvents.push('reconcile');},
 };
-await drawDesktop.call(preparedGridManager, [readItem]);
-assert(gridCaptureEvents.join(',') === 'place,capture-icons,remember,reconcile',
-    'Settled grid capture did not follow placement or precede reconciliation');
+await drawDesktop.call(preparedGridManager, [readItem], {operationFlags: {}});
+assert(gridCaptureEvents.join(',') === 'place',
+    'Icon rendering accepted a snapshot independently');
 
 
 // Ordinary reads prefer layout memory, but never override pending destinations.
@@ -743,7 +769,10 @@ readManager.reconcileLayout = iconUris => {
     };
     return true;
 };
-await drawDesktop.call(readManager, [readItem]);
+await drawDesktop.call(readManager, [readItem], {operationFlags: {}});
+loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call(
+    readManager, {operationFlags: {}}
+);
 assert(readItem.pendingPlacementReason === null,
     'Successful reconciliation left pending intent active');
 print('Pending drop/copy intent and undo recovery survive settled placement');
@@ -751,7 +780,7 @@ print('Pending drop/copy intent and undo recovery survive settled placement');
 // Widget lifecycle hooks observe settled instances, not each frame update.
 const widgetEvents = [];
 const lifecycleManager = {
-    _desktopManager: {layoutManager: {createRestorePlan: () => null},
+    _desktopManager: {layoutManager: {createWidgetAffinePlacements: () => ({})},
         reconcileLayout(...args) {
         assert(args.length === 0, 'Presentation change claimed manual placement');
         widgetEvents.push('reconcile');
@@ -768,14 +797,14 @@ const lifecycleManager = {
 await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
     lifecycleManager, [], {operationFlags: {redisplay: true}}
 );
-assert(widgetEvents.join(',') === 'surfaces,attached,reconcile',
+assert(widgetEvents.join(',') === 'surfaces,attached',
     'Widget baseline was reconciled before attachment completed');
 widgetEvents.length = 0;
 await loadMethod('app/widgetManager.js', 'loadState').call(
     lifecycleManager, {instances: []}
 );
-assert(widgetEvents.join(',') === 'loaded,reconcile',
-    'Widget loading was not reconciled after completion');
+assert(widgetEvents.join(',') === 'loaded',
+    'Widget loading accepted memory before its caller finished');
 widgetEvents.length = 0;
 loadMethod('app/widgetManager.js', 'removeInstance').call(lifecycleManager, 'w');
 assert(widgetEvents.join(',') === 'removed,widget-save,reconcile',
@@ -955,15 +984,20 @@ let releaseProfiles;
 const startupProfileRead = new Promise(resolve => {releaseProfiles = resolve;});
 const startupWidgetState = {instances: [{instanceId: 'w', pinned: true,
     normX: 0, normY: 0, config: {keep: true}}]};
+const preparedStartupPlacements = {w: {
+    monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
+}};
 const startupWidgets = {
     _preferences: {widgetState: startupWidgetState},
     _desktopManager: {layoutManager: {
         waitForProfiles: () => startupProfileRead,
-        createRestorePlan: () => ({widgets: {w: {
+        createWidgetAffinePlacements: () => ({w: {
             monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
-        }}}),
+        }}),
     }},
-    async loadState(state) {
+    async loadState(state, placements) {
+        assert(placements === preparedStartupPlacements,
+            'Startup did not pass prepared placements to state loading');
         // Profile readiness is enforced inside the state-loading path.
         await this._desktopManager.layoutManager.waitForProfiles();
         const instance = state.instances[0];
@@ -978,7 +1012,8 @@ const widgetsStarting = startWidgets.call(startupWidgets, [{
     monitorIndex: 7,
     getNormalizedCoordinates: (x, y) => [x / 100, y / 100],
     coordinatesLocalToGlobal: (x, y) => [x + 100, y + 200],
-}], {operationFlags: {redisplay: true}});
+}], {operationFlags: {redisplay: true},
+    widgetPlacements: preparedStartupPlacements});
 await Promise.resolve();
 assert(!startupWidgetEvents.length, 'Widget loaded before profile readiness');
 releaseProfiles();
@@ -995,7 +1030,11 @@ const startupProfiles = new Promise(resolve => {
 });
 const startupDrawEvents = [];
 const startupDesktop = {
-    layoutManager: {waitForProfiles: () => startupProfiles},
+    layoutManager: {
+        waitForProfiles: () => startupProfiles,
+        selectLayoutAdaptations: request => request,
+        createWidgetAffinePlacements: () => ({}),
+    },
     windowManager: {
         async createGridWindows() {
             startupDesktop.windowsPromiseResolve(true);
@@ -1004,12 +1043,14 @@ const startupDesktop = {
     },
     async _performSanityChecks() {},
     desktopMonitor: {async getFileList() {return [];}},
-    async _runSerializedDrawDesktop() {
+    async runSerializedDesktopMutation(update) {await update();},
+    async _drawDesktop() {
         assert(startupDesktop.windowsPromiseResolve === null,
             'First draw started before startup gate opened');
         startupDrawEvents.push('draw');
     },
-    _startWidgetDisplay() {startupDrawEvents.push('widgets');},
+    async _startWidgetDisplay() {startupDrawEvents.push('widgets');},
+    _rememberSettledDesktopLayout() {startupDrawEvents.push('remember');},
 };
 const desktopStarting = syncStartup.call(startupDesktop);
 await Promise.resolve();
@@ -1017,7 +1058,7 @@ await Promise.resolve();
 assert(!startupDrawEvents.length, 'First draw raced profile loading');
 finishStartupProfiles();
 await desktopStarting;
-assert(startupDrawEvents.join(',') === 'draw,widgets',
+assert(startupDrawEvents.join(',') === 'draw,widgets,remember',
     'Startup draw order changed');
 
 // Native and remote incoming files use the same pending in-memory placement.
@@ -1058,7 +1099,8 @@ const settingsLoader = {
         _desktops: [widgetDesktop], preferredDisplayDesktop: widgetDesktop,
         layoutManager: {
             async waitForProfiles() {},
-            createRestorePlan: () => currentWidgetPlan,
+            createWidgetAffinePlacements: () =>
+                currentWidgetPlan?.widgets ?? {},
         },
     },
     _widgetRegistry: {async getDescriptor() {
@@ -1079,6 +1121,16 @@ const settingsInput = {version: 5, instances: [{
     pinnedGlobalX: 9000, pinnedGlobalY: 9000, width: 1, height: 1,
 }]};
 await loadWidgetSettings.call(settingsLoader, settingsInput);
+// Prepared startup frames bypass monitor matching and affine recalculation.
+const calculateWidgetPlacements = settingsLoader._desktopManager.layoutManager
+    .createWidgetAffinePlacements;
+settingsLoader._desktopManager.layoutManager.createWidgetAffinePlacements =
+    () => {throw new Error('Prepared widget placements were recalculated');};
+await loadWidgetSettings.call(
+    settingsLoader, settingsInput, currentWidgetPlan.widgets
+);
+settingsLoader._desktopManager.layoutManager.createWidgetAffinePlacements =
+    calculateWidgetPlacements;
 const loadedWidget = settingsLoader._instances.get('w');
 assert(loadedWidget.monitorIndex === 7 && loadedWidget.normX === -0.03 &&
     loadedWidget.normY === 0.0875 && loadedWidget.pinnedGlobalX === -1030 &&
@@ -1159,10 +1211,10 @@ const transitionSurface = {
 const widgetTransition = {
     _desktopManager: {
         _desktops: [transitionSurface],
-        layoutManager: {createRestorePlan: () => ({widgets: {
+        layoutManager: {createWidgetAffinePlacements: () => ({
             transition: {monitorIndex: 7, x: 200, y: 300,
                 width: 240, height: 160},
-        }})},
+        })},
         reconcileLayout() {},
     },
     _instances: new Map([['transition', transitionWidget]]),
@@ -1242,3 +1294,69 @@ assert(await getFileList.call(cancelledRead) === null &&
     cancelledRead._fileList === rebuiltItems,
     'Cancelled manual read replaced the current file list');
 print('Icon-size resize, direct read and reasoned draw run in awaited order');
+
+// Capture widget affine input before icons can replace shared saved geometry.
+const applyCombinedLayout = loadMethod(
+    'app/desktopManager.js', 'applyDesktopLayoutChange'
+);
+const combinedEvents = [];
+const widgetPlacements = {w: {x: 500, y: -60}};
+let releaseIconDraw;
+const widgetsAttached = new Promise(resolve => {releaseIconDraw = resolve;});
+await applyCombinedLayout.call({
+    _desktops: [],
+    _performSanityChecks() {},
+    layoutManager: {
+        selectLayoutAdaptations: request => request,
+        createWidgetAffinePlacements() {
+            combinedEvents.push('affine');
+            return widgetPlacements;
+        },
+    },
+    async _reFrameDesktop(request) {
+        assert(request.widgetPlacements === widgetPlacements,
+            'Icon draw lost prepared widget positions');
+        combinedEvents.push('icons');
+        await widgetsAttached;
+        combinedEvents.push('icons-complete');
+    },
+    widgetManager: {async applyLayoutChange(desktops, request) {
+        await Promise.resolve();
+        assert(request.widgetPlacements === widgetPlacements,
+            'Widget update recalculated its source after icon placement');
+        combinedEvents.push('widgets');
+        releaseIconDraw();
+    }},
+    _rememberSettledDesktopLayout() {combinedEvents.push('remember');},
+}, {operationFlags: {redisplay: true}});
+assert(combinedEvents.join(',') ===
+    'affine,icons,widgets,icons-complete,remember',
+    'Shared geometry was accepted before widget affine placement settled');
+print('Widget affine preparation and combined acceptance order passed');
+
+// Standalone draws also save in their caller, after the awaited draw finishes.
+const runDraw = loadMethod(
+    'app/desktopManager.js', '_runSerializedDrawDesktop'
+);
+const standaloneEvents = [];
+const preparedDrawRequest = {operationFlags: {snapToGrid: true}};
+await runDraw.call({
+    runSerializedDesktopMutation: update => update(),
+    layoutManager: {
+        selectLayoutAdaptations: () => preparedDrawRequest,
+    },
+    async _drawDesktop(_files, request) {
+        assert(request === preparedDrawRequest,
+            'Drawing did not receive the prepared request');
+        standaloneEvents.push('draw');
+        await Promise.resolve();
+        standaloneEvents.push('draw-complete');
+    },
+    _rememberSettledDesktopLayout(request) {
+        assert(request === preparedDrawRequest,
+            'Draw caller lost the selected adaptation stages');
+        standaloneEvents.push('save');
+    },
+}, []);
+assert(standaloneEvents.join(',') === 'draw,draw-complete,save',
+    'Standalone draw saved before rendering finished');

@@ -666,3 +666,28 @@ takes O(icons² × cells) time.
 Settled positions retain their authority and absent items. Icon capture leaves
 widget memory untouched until its update; margins save the new usable area
 and both kinds together. Profile keys are unchanged.
+
+Widgets use an affine-only path: saved local X/Y scales from the source usable
+width/height to the target usable width/height. Widget dimensions stay fixed;
+pinned positions may remain outside the usable area. Known profiles supply
+their own positions; an unseen destination uses the previous active profile.
+Widgets do not use WebCoLa or Hungarian assignment.
+
+DesktopManager prepares icon adaptations and widget affine placements before
+display work starts. It awaits both with `Promise.all()` before accepting the
+combined snapshot and new usable geometry. Startup follows the same flow;
+neither display path replaces the saved source dimensions mid-update.
+
+Saving belongs to the caller after display work completes. The icon draw and
+widget attachment methods do not accept snapshots or return layout requests.
+Combined changes await icon drawing and widget attachment together, then save
+once. Standalone icon updates save after their draw completes. No draw-time
+deferral flag is needed.
+
+Request preparation resolves saved monitor references to current monitor indices
+once, as `sourceMonitorIndices`. Icon and widget affine mapping share this map.
+The resolver lives in the geometry transformation section and combines physical
+identity matching with unambiguous exact surface matching. Unmatched icons may
+use the preferred desktop; widgets only use an unambiguous single-surface
+fallback, preserving their monitor association otherwise. Standalone widget
+loading resolves its own correspondence when no prepared request is available.

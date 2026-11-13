@@ -160,10 +160,17 @@ const DesktopManager = class {
         return nextUpdate;
     }
 
-    _runSerializedDrawDesktop(fileList, layoutRequest) {
-        return this.runSerializedDesktopMutation(
-            this._drawDesktop.bind(this, fileList, layoutRequest)
-        );
+    _runSerializedDrawDesktop(fileList, layoutRequest = {}) {
+        return this.runSerializedDesktopMutation(async () => {
+            if (this.windowsPromiseResolve || !fileList)
+                return;
+
+            layoutRequest = this.layoutManager.selectLayoutAdaptations(
+                layoutRequest, this._desktops, this.Prefs
+            );
+            await this._drawDesktop(fileList, layoutRequest);
+            this._rememberSettledDesktopLayout(layoutRequest);
+        });
     }
 
     async _syncStartupDesktop() {
@@ -201,20 +208,36 @@ const DesktopManager = class {
         // This is no longer needed, if true it blocks and all updates.
         this.windowsPromiseResolve = null;
 
-        await this._runSerializedDrawDesktop(
-            fileList,
-            {
-                operationFlags: {initialRead},
-                geometryTransition: this.windowManager.geometryTransition,
-            }
-        ).catch(e => {
-            logError(e);
-        });
+        const layoutRequest = {
+            operationFlags: {initialRead},
+            geometryTransition: this.windowManager.geometryTransition,
+        };
+
+        await this.runSerializedDesktopMutation(async () => {
+            let preparedRequest = this.layoutManager.selectLayoutAdaptations(
+                layoutRequest, this._desktops, this.Prefs
+            );
+            preparedRequest = {
+                ...preparedRequest,
+                widgetPlacements:
+                    this.layoutManager.createWidgetAffinePlacements(
+                        this._desktops, preparedRequest.sourceLayout,
+                        preparedRequest.sourceMonitorIndices
+                    ),
+            };
+
+            await Promise.all([
+                this._drawDesktop(fileList, preparedRequest),
+                this._startWidgetDisplay({
+                    ...preparedRequest,
+                    operationFlags: {redisplay: true},
+                }),
+            ]);
+            this._rememberSettledDesktopLayout();
+        }).catch(e => logError(e));
         // First intitiation complete, valid file read from
         // desktopdir, even if a prior fileList was read, the
         // forced new read reconciles settled positions with layout memory.
-
-        this._startWidgetDisplay();
 
         // force a queue draw of all windows now that we have drawn the desktop,
         // and poke mutter to map the meta window.
@@ -389,19 +412,21 @@ const DesktopManager = class {
             this.mainApp.activate_action('displayShellBackgroundMenu', null);
     }
 
-    onWidgetDisplayChanged() {
-        if (this.Prefs.showDesktopWidgets)
-            this._startWidgetDisplay();
-        else
+    async onWidgetDisplayChanged() {
+        if (this.Prefs.showDesktopWidgets) {
+            await this._startWidgetDisplay();
+            this.reconcileLayout();
+        } else {
             this._stopWidgetDisplay();
+        }
     }
 
-    _startWidgetDisplay() {
-        this.widgetManager
-        .startWidgetDisplay(this._desktops, {
-            operationFlags: {redisplay: true},
-        })
-        .catch(e => logError(e));
+    _startWidgetDisplay(layoutRequest = {
+        operationFlags: {redisplay: true},
+    }) {
+
+        return this.widgetManager
+        .startWidgetDisplay(this._desktops, layoutRequest);
     }
 
     _stopWidgetDisplay() {
@@ -502,21 +527,55 @@ const DesktopManager = class {
     async applyDesktopLayoutChange(layoutRequest) {
         this._performSanityChecks();
 
-        // Icons and widgets consume the same layout request, without rebuilding
-        // flags or querying WindowManager for a potentially newer snapshot.
-        await this._reFrameDesktop(layoutRequest);
-        await this.widgetManager.applyLayoutChange(this._desktops, layoutRequest);
+        // Prepare both paths from the same saved profile before display work.
+        layoutRequest = this.layoutManager.selectLayoutAdaptations(
+            layoutRequest, this._desktops, this.Prefs
+        );
+        layoutRequest = {
+            ...layoutRequest,
+            widgetPlacements: this.layoutManager.createWidgetAffinePlacements(
+                this._desktops, layoutRequest.sourceLayout,
+                layoutRequest.sourceMonitorIndices
+            ),
+        };
 
-        const geometryTransition = layoutRequest.geometryTransition;
-
-        if (!this.Prefs.keepStacked && geometryTransition?.previous &&
-            !geometryTransition.changes.profileChanged &&
-            geometryTransition.changes.gridResizeMonitorIndices.length) {
-            this.layoutManager.rememberAdaptedLayout(this.captureLayout());
-        }
+        await Promise.all([
+            this._reFrameDesktop(layoutRequest),
+            this.widgetManager.applyLayoutChange(
+                this._desktops, layoutRequest
+            ),
+        ]);
+        this._rememberSettledDesktopLayout();
 
     }
 
+
+    _rememberSettledDesktopLayout(layoutRequest = null) {
+        const intentionalIconUris = this._displayList.filter(fileItem =>
+            fileItem.pendingPlacementReason === 'user-drop'
+        ).map(fileItem => fileItem.uri);
+
+        const operationFlags = layoutRequest?.operationFlags ?? {};
+        const capturedIconUris = this.Prefs.keepStacked
+            ? [] : operationFlags.snapToGrid
+                ? this._displayList.map(fileItem => fileItem.uri)
+                : intentionalIconUris;
+
+        if (!this.Prefs.keepStacked && (!layoutRequest ||
+            operationFlags.applyAffine || operationFlags.applyWebCola ||
+            operationFlags.applyHungarian)) {
+            this.layoutManager.rememberAdaptedLayout(
+                this.captureLayout(capturedIconUris)
+            );
+        }
+
+        if (this.reconcileLayout(capturedIconUris)) {
+            for (const fileItem of this._displayList) {
+                if (intentionalIconUris.includes(fileItem.uri))
+                    fileItem.pendingPlacementReason = null;
+            }
+        }
+    }
 
     // Destktop Icon Placement and Display
     // ********************************************************************** */
@@ -535,13 +594,10 @@ const DesktopManager = class {
         this._displayList = [];
     }
 
-    async _drawDesktop(fileList, layoutRequest = {}) {
+    async _drawDesktop(fileList, layoutRequest) {
         if (this.windowsPromiseResolve || !fileList)
             return;
 
-        layoutRequest = this.layoutManager.selectLayoutAdaptations(
-            layoutRequest, this._desktops, this.Prefs
-        );
         const {operationFlags} = layoutRequest;
         const selectedFiles = this.getCurrentSelectionAsUri();
         const displayList = [...fileList];
@@ -556,11 +612,6 @@ const DesktopManager = class {
 
         this.layoutManager.recordDropPositions(displayList, this._desktops);
 
-        // Pending reasons survive consumption of drop coordinates by placement.
-        const intentionalIconUris = displayList.filter(fileItem =>
-            fileItem.pendingPlacementReason === 'user-drop'
-        ).map(fileItem => fileItem.uri);
-
         // Ordinary reads seed profile positions here. Geometry transitions
         // restore them in LayoutManager after adaptation and cell preparation.
         if ((this.Prefs.keepStacked || this.Prefs.keepArranged) &&
@@ -572,43 +623,6 @@ const DesktopManager = class {
         }
 
         this._placeAllFilesOnGrids(layoutRequest);
-
-        const capturedIconUris = this.Prefs.keepStacked
-            ? [] : operationFlags.snapToGrid
-                ? displayList.map(fileItem => fileItem.uri) : intentionalIconUris;
-
-        const geometryTransition = layoutRequest.geometryTransition;
-        const waitingForMarginLayout = !this.Prefs.keepStacked &&
-            geometryTransition?.previous &&
-            !geometryTransition.changes.profileChanged &&
-            geometryTransition.changes.gridResizeMonitorIndices.length;
-
-        // Capture only icons here: destination widgets have not been applied
-        // yet. Margin geometry is accepted after both kinds have settled.
-        if (!waitingForMarginLayout && (operationFlags.applyAffine ||
-            operationFlags.applyWebCola || operationFlags.applyHungarian)) {
-            this.layoutManager.rememberAdaptedLayout(
-                this.layoutManager.captureLayout(
-                    this._desktops, {}, null, false, [],
-                    !this.Prefs.freePositionIcons
-                )
-            );
-        }
-
-        // Margin snapshots are accepted after widget placement, rather than
-        // reconciling new dimensions against the old profile during this draw.
-        if (!waitingForMarginLayout && this.reconcileLayout(capturedIconUris) &&
-            !this.Prefs.keepStacked) {
-            const rememberedIcons =
-                this.layoutManager.rememberedLayout?.placements.icons ?? {};
-
-            for (const fileItem of displayList) {
-
-                if (Object.hasOwn(rememberedIcons, fileItem.uri))
-                    fileItem.pendingPlacementReason = null;
-
-            }
-        }
 
         const drawComplete = displayList.map(async fileItem => {
             // Start icon loading early so late loads settle before first paint.
@@ -814,6 +828,7 @@ const DesktopManager = class {
         // request is not a monitor update.
         return {
             sourceLayout: layoutRequest.sourceLayout,
+            sourceMonitorIndices: layoutRequest.sourceMonitorIndices,
             operationFlags: layoutRequest.operationFlags ?? {},
             geometryTransition: layoutRequest.geometryTransition ?? null,
             desktops: this._desktops,
@@ -1387,9 +1402,7 @@ const DesktopManager = class {
         // the icons to the correct grid and monitors
         const fileList = [...this.desktopMonitor.fileList];
 
-        await this._drawDesktop(fileList, layoutRequest).catch(e => {
-            console.error(`Error while reframing desktop: ${e.message}`);
-        });
+        await this._drawDesktop(fileList, layoutRequest);
     }
 
     onMutterSettingsChanged() {
@@ -1411,10 +1424,10 @@ const DesktopManager = class {
         }
 
         // Snap the existing layout as a whole, without transformation or sort.
-        await this.runSerializedDesktopMutation(() => this._drawDesktop(
+        await this._runSerializedDrawDesktop(
             [...this.desktopMonitor.fileList],
             {operationFlags: {snapToGrid: true}}
-        ));
+        );
     }
 
     async onKeepArrangedChanged() {

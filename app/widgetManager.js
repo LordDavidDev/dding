@@ -180,7 +180,9 @@ const WidgetManager = class {
     }
 
     async startWidgetDisplay(desktops, layoutRequest) {
-        await this.loadState(this._preferences.widgetState);
+        await this.loadState(
+            this._preferences.widgetState, layoutRequest.widgetPlacements
+        );
         await this.applyLayoutChange(desktops, layoutRequest);
     }
 
@@ -194,6 +196,7 @@ const WidgetManager = class {
      *   {
      *     operationFlags: {redisplay, monitorschanged, gridschanged},
      *     geometryTransition: object | null,
+     *     widgetPlacements: object, // prepared affine positions by instance ID
      *   }
      */
     async applyLayoutChange(desktops, layoutRequest) {
@@ -207,10 +210,12 @@ const WidgetManager = class {
 
         this._rebuildSurfacesFrom(desktops);
 
-        // Restore destination-profile frames before attaching actors/windows.
+        // Apply saved affine positions before attaching actors/windows.
         // Unresolved or unknown widgets retain the existing fallback path.
-        const placements = this._desktopManager.layoutManager
-            .createRestorePlan(desktops)?.widgets ?? {};
+        const placements = layoutRequest.widgetPlacements ??
+            this._desktopManager.layoutManager.createWidgetAffinePlacements(
+                desktops
+            );
 
         for (const [instanceId, placement] of Object.entries(placements)) {
             const instance = this._instances.get(instanceId);
@@ -228,9 +233,6 @@ const WidgetManager = class {
         this._detachInstancesWithoutSurface();
         await this._reattachAllInstances(layoutRequest);
         this._stopWebkitIfUnneeded();
-        // Surfaces and actors are ready; known adapted frames stay effective
-        // only, while newly loaded widgets can establish their baselines.
-        this._desktopManager.reconcileLayout();
     }
 
     handleWidgetContainerLayerChange(monitorIndex, onTop) {
@@ -941,13 +943,13 @@ const WidgetManager = class {
      * It also has to deal with null, undefined, or missing fields gracefully.
      */
     // eslint-disable-next-line consistent-return
-    async loadState(state) {
+    async loadState(state, widgetPlacements) {
         if (this._loadStatePromise) {
-            this._pendingLoadState = state;
+            this._pendingLoadState = {state, widgetPlacements};
             return this._loadStatePromise;
         }
 
-        this._loadStatePromise = this._loadStateInner(state);
+        this._loadStatePromise = this._loadStateInner(state, widgetPlacements);
 
         try {
             await this._loadStatePromise;
@@ -956,14 +958,12 @@ const WidgetManager = class {
             if (this._pendingLoadState) {
                 const pending = this._pendingLoadState;
                 this._pendingLoadState = null;
-                await this.loadState(pending);
+                await this.loadState(pending.state, pending.widgetPlacements);
             }
         }
-
-        this._desktopManager.reconcileLayout();
     }
 
-    async _loadStateInner(state) {
+    async _loadStateInner(state, widgetPlacements) {
         if (!state || typeof state !== 'object')
             return;
 
@@ -989,8 +989,12 @@ const WidgetManager = class {
         if (!Array.isArray(state.instances))
             return;
 
-        const restoredPlacements = this._desktopManager.layoutManager
-            .createRestorePlan(this._desktopManager._desktops)?.widgets ?? {};
+        // Startup already prepared these positions with icon adaptation.
+        // Independent settings reloads still resolve their own placements.
+        const restoredPlacements = widgetPlacements ??
+            this._desktopManager.layoutManager.createWidgetAffinePlacements(
+                this._desktopManager._desktops
+            );
         const prevSelection = this._selectedInstanceId;
 
         // Avoid emitting stateChanged while rebuilding from persisted state.

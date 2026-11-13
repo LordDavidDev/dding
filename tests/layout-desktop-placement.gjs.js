@@ -581,7 +581,11 @@ for (const scenario of ['renumbered', 'removed', 'ambiguous']) {
     }));
     transformedIndices.length = 0;
     correspondenceManager._transformLayout(
-        files, sourceLayout, correspondenceContext, preferredDesktop
+        files, sourceLayout, {
+            ...correspondenceContext,
+            sourceMonitorIndices: correspondenceManager
+                ._resolveSourceMonitorIndices(sourceLayout),
+        }, preferredDesktop
     );
     const expectedIndices = scenario === 'renumbered'
         ? [2, 7, null] : [7, 7, null];
@@ -632,7 +636,11 @@ const duplicateFiles = ['a', 'b'].map(uri => ({
 }));
 transformedIndices.length = 0;
 correspondenceManager._transformLayout(
-    duplicateFiles, duplicateSources, correspondenceContext, preferredDesktop
+    duplicateFiles, duplicateSources, {
+        ...correspondenceContext,
+        sourceMonitorIndices: correspondenceManager
+            ._resolveSourceMonitorIndices(duplicateSources),
+    }, preferredDesktop
 );
 if (transformedIndices.some(indices => indices.some(index => index !== 7)))
     throw new Error('Source-side ambiguity did not use placement fallback');
@@ -672,6 +680,8 @@ for (const coldStartup of [false, true]) {
     }));
     sourceMappingManager._transformLayout(files, sourceLayout, {
         desktops: mappingSurfaces,
+        sourceMonitorIndices:
+            sourceMappingManager._resolveSourceMonitorIndices(sourceLayout),
         preferences: {freePositionIcons: coldStartup},
         operationFlags: {initialRead: coldStartup,
             redisplay: !coldStartup, gridschanged: !coldStartup},
