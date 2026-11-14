@@ -143,10 +143,10 @@ test('identical geometry rebuilds after a partial apply failure and retries fail
     assert.equal(manager._lastAppliedGeometry, null);
 
     calls.length = 0;
-    manager._desktopManager.applyDesktopLayoutChange = options => {
-        assert.equal(options.redisplay, true);
-        assert.equal(options.monitorschanged, true);
-        assert.equal(options.gridschanged, true);
+    manager._desktopManager.applyDesktopLayoutChange = layoutRequest => {
+        assert.equal(layoutRequest.operationFlags.redisplay, true);
+        assert.equal(layoutRequest.operationFlags.monitorschanged, true);
+        assert.equal(layoutRequest.operationFlags.gridschanged, true);
         calls.push('layout');
     };
     await manager.updateGridWindows(geometry);

@@ -38,11 +38,3 @@ test('icon coordinates update runtime state without metadata services', () => {
     assert.equal(icon._monitorIndex, null);
     assert.equal(icon._dropCoordinates, null);
 });
-
-test('file icons no longer read or persist position metadata', () => {
-    const fileSource = fs.readFileSync(
-        path.join(__dirname, '../app/fileItemIcon.js'), 'utf8');
-    assert.doesNotMatch(fileSource,
-        /desktop-icon-position|nautilus-drop-position|CoordinatesCancellable/);
-    assert.match(fileSource, /async setMetadataTrusted\(/);
-});

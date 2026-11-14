@@ -51,7 +51,10 @@ sourceManager.setNamespace('file:///desktop');
 configure(sourceManager);
 const savedProfile = {
     ...getRegisteredProfile(sourceManager),
-    placements: {iconA: {x: 20, y: 30}},
+    monitors: {m0: {...getRegisteredProfile(sourceManager).monitors[0],
+        usableWidth: 1920, usableHeight: 1080}},
+    placements: {icons: {iconA: {monitor: 'm0', x: 20, y: 30,
+        authority: 'baseline'}}, widgets: {}},
 };
 const delayedRead = deferred();
 const delayedWrite = deferred();
@@ -72,17 +75,18 @@ configure(manager);
 configure(manager, 1280);
 const activeKeyDuringRead = (getRegisteredProfile(manager)?.key ?? null);
 assert(writes.length === 0, 'Write started before loading completed');
-delayedRead.resolve({version: 1, lastActiveProfileKeysByNamespace: {}, profiles: [savedProfile]});
+delayedRead.resolve({version: 2, lastActiveProfileKeysByNamespace: {},
+    profiles: [savedProfile]});
 await ready;
 assert((getRegisteredProfile(manager)?.key ?? null) === activeKeyDuringRead,
     'Loading changed active configuration');
 assert(manager._profiles.size === 2, 'Startup configurations lost in merge');
-assert(manager._profiles.get(savedProfile.key).placements.iconA.x === 20,
+assert(manager._profiles.get(savedProfile.key).placements.icons.iconA.x === 20,
     'Startup snapshot overwrote saved positions');
 configure(manager);
 assert(getRegisteredProfile(manager) === manager._profiles.get(savedProfile.key),
     'Returning configuration did not select the loaded profile');
-assert(getRegisteredProfile(manager).placements.iconA.x === 20,
+assert(getRegisteredProfile(manager).placements.icons.iconA.x === 20,
     'Active profile did not expose saved positions');
 configure(manager, 1280);
 const flushing = manager._savePendingProfiles();
@@ -136,7 +140,8 @@ assert(failingWrites === 2, 'Dirty state was lost after write failure');
 
 for (const invalidState of [
     {version: 99, profiles: []},
-    {version: 1, lastActiveProfileKeysByNamespace: {}, profiles: [{...savedProfile, key: 'incorrect'}]},
+    {version: 2, lastActiveProfileKeysByNamespace: {},
+        profiles: [{...savedProfile, key: 'incorrect'}]},
 ]) {
     let writesAfterBadRead = 0;
     const freshManager = new LayoutManager(desktopUtilities({

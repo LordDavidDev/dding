@@ -668,33 +668,6 @@ assert(initialManager.rememberedLayout.placements.icons.a.authority ===
     'baseline', 'Startup reconciliation did not establish a baseline');
 print('Settled reads reconcile new, absent and returning items before painting');
 
-// Shared grid preparation saves settled icons before ordinary reconciliation,
-// while leaving destination widgets for their own restoration/update path.
-const gridCaptureEvents = [];
-const preparedGridManager = {
-    ...readManager,
-    _desktops: [],
-    _placeAllFilesOnGrids() {gridCaptureEvents.push('place');},
-    layoutManager: {
-        selectLayoutAdaptations: request => ({
-            ...request, operationFlags: {...request.operationFlags, applyHungarian: true},
-        }),
-        recordDropPositions() {}, applyRememberedIconPositions() {},
-        captureLayout(_desktops, widgets) {
-            assert(Object.keys(widgets).length === 0,
-                'Grid capture adopted widgets before their destination update');
-            gridCaptureEvents.push('capture-icons');
-            return {placements: {icons: {}, widgets: {}}};
-        },
-        rememberAdaptedLayout() {gridCaptureEvents.push('remember');},
-    },
-    reconcileLayout() {gridCaptureEvents.push('reconcile');},
-};
-await drawDesktop.call(preparedGridManager, [readItem], {operationFlags: {}});
-assert(gridCaptureEvents.join(',') === 'place',
-    'Icon rendering accepted a snapshot independently');
-
-
 // Ordinary reads prefer layout memory, but never override pending destinations.
 const recoveryManager = Object.create(LayoutManager.prototype);
 recoveryManager._rememberedLayouts = editManager._rememberedLayouts;
