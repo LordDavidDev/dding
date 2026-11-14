@@ -56,6 +56,8 @@ function remember(manager, width = 2560) {
 
 const manager = new LayoutManager(utilities);
 await manager.waitForProfiles();
+assert(manager.sourceMonitorIndices.size === 0,
+    'First startup without a source did not allow an empty mapping');
 configure(manager);
 const displayPortLayout = remember(manager);
 
@@ -82,6 +84,56 @@ assert(plan.icons['file:///icon-2'].monitorIndex === 2 &&
 assert(manager._savedLayoutMatchesTargetUsableArea(
     displayPortLayout, desktops()), 'Connector change invalidated usable area');
 
+// The winning profile-search mapping is shared by the getter and consumers.
+const selectedIndices = manager.sourceMonitorIndices;
+const matchMonitor = manager._getMonitorMatchScore;
+manager._getMonitorMatchScore = () => {
+    throw new Error('Selected correspondence was recalculated');
+};
+assert(manager.sourceMonitorIndices === selectedIndices,
+    'Getter replaced the selected cached mapping');
+manager.createRestorePlan(desktops());
+manager.captureLayout(desktops(), {});
+manager.createWidgetAffinePlacements(desktops());
+manager._getMonitorMatchScore = matchMonitor;
+
+// An explicit different source must carry its own monitor correspondence.
+const alternateWidgetSource = JSON.parse(JSON.stringify(displayPortLayout));
+[alternateWidgetSource.monitors.m0, alternateWidgetSource.monitors.m1] =
+    [alternateWidgetSource.monitors.m1, alternateWidgetSource.monitors.m0];
+alternateWidgetSource.placements.widgets.widget.monitor = 'm0';
+let rejectedUnpairedSource = false;
+try {
+    manager.createWidgetAffinePlacements(desktops(), alternateWidgetSource);
+} catch (error) {
+    rejectedUnpairedSource = error.message ===
+        'Widget source layout requires its own monitor indices';
+}
+assert(rejectedUnpairedSource,
+    'Different widget source silently reused the selected correspondence');
+const alternateWidgetPlacements = manager.createWidgetAffinePlacements(
+    desktops(), alternateWidgetSource,
+    manager._resolveSourceMonitorIndices(alternateWidgetSource)
+);
+assert(alternateWidgetPlacements.widget.monitorIndex === 2 &&
+    manager.sourceMonitorIndices === selectedIndices,
+'Explicit source/mapping pair changed ownership or replaced the selected cache');
+
+// A saved source without monitors must not silently produce an empty restore.
+const selectedSource = manager._sourceLayout;
+manager._clearDestinationMonitorIndices();
+manager._sourceLayout = {...selectedSource, monitors: {}};
+let rejectedEmptyMapping = false;
+try {
+    manager.createRestorePlan(desktops());
+} catch (error) {
+    rejectedEmptyMapping = error.message ===
+        'Saved source has no monitor correspondence';
+}
+manager._sourceLayout = selectedSource;
+assert(rejectedEmptyMapping && manager._destinationMonitorIndices === null,
+    'Empty source mapping was accepted or cached after failure');
+
 // Reordering and renumbering the logical monitors must preserve ownership.
 manager.updateMonitorConfiguration([
     {monitorIndex: 4, width: 2560, height: 1440, scaleFactor: 1},
@@ -90,6 +142,9 @@ manager.updateMonitorConfiguration([
 const renumberedDesktops = desktops().map(surface => ({
     ...surface, monitorIndex: surface.monitorIndex === 2 ? 4 : 9,
 }));
+assert(manager.sourceMonitorIndices !== selectedIndices &&
+    selectedIndices.get('m1') === 2,
+'Live geometry did not invalidate the cache or mutated the previous mapping');
 const renumberedPlan = manager.createRestorePlan(renumberedDesktops);
 assert(renumberedPlan.icons['file:///icon-2'].monitorIndex === 4 &&
     renumberedPlan.widgets.widget.monitorIndex === 4 &&
@@ -109,6 +164,7 @@ configure(manager, 'HDMI-1');
 const edited = manager.captureLayout(desktops(), {});
 edited.placements.icons['file:///icon-2'].x = 450;
 manager.reconcileLayout(edited, ['file:///icon-2']);
+manager.createWidgetAffinePlacements(desktops());
 assert(manager.rememberedLayout.placements.icons['file:///icon-2'].x === 450,
     'HDMI edit failed to update the shared saved profile');
 manager.rememberAdaptedLayout(manager.captureLayout(desktops(), {}));
@@ -130,7 +186,14 @@ restarted._validateSavedState(savedState);
 configure(manager, 'HDMI-1', 2048);
 assert(manager.rememberedLayout === null,
     'Different resolution reused the old profile');
+const unseenIndices = manager.sourceMonitorIndices;
+assert(unseenIndices === manager.sourceMonitorIndices &&
+    unseenIndices.get('m1') === 2,
+'Unseen destination did not cache its previous source mapping');
 const smallerLayout = remember(manager, 2048);
+assert(manager.sourceMonitorIndices !== unseenIndices &&
+    manager.sourceMonitorIndices.get('m1') === 2,
+'Newly accepted target reused the old source correspondence');
 configure(manager, 'DP-2', 2048);
 assert(manager.rememberedLayout === smallerLayout,
     'HDMI resolution was not remembered when returning via DisplayPort');

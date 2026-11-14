@@ -194,6 +194,9 @@ const layoutSnapshot = {
     },
 };
 await sourceManager.waitForProfiles();
+assert(sourceManager._sourceLayout === null &&
+    sourceManager.sourceMonitorIndices.size === 0,
+'Missing JSON file did not initialize the first-use empty mapping');
 sourceManager.reconcileLayout(layoutSnapshot, ['known']);
 let savedLayoutState;
 sourceManager._desktopUtilities.writeJsonFile = async (_file, state) => {
@@ -646,3 +649,40 @@ for (const corrupt of [
     assert(rejected, 'Invalid saved grid facts were accepted');
 }
 print('Saved grid mode and row/column counts retained and validated');
+
+// An empty saved registration must not become a last-active source. Preserve
+// other remembered arrangements and write a clean state for the next restart.
+const emptyProfileKey = sourceManager._createProfileKey('file:///desktop', []);
+const stateWithEmptySource = {
+    ...savedLayoutState,
+    profiles: [...savedLayoutState.profiles, {
+        key: emptyProfileKey, namespace: 'file:///desktop', monitors: {},
+        placements: {icons: {}, widgets: {}},
+    }],
+    lastActiveProfileKeysByNamespace: {'file:///desktop': emptyProfileKey},
+};
+let initializedState;
+const initializedManager = new LayoutManager(desktopUtilities({
+    read: () => Promise.resolve(stateWithEmptySource),
+    write: state => {
+        initializedState = state;
+        return Promise.resolve();
+    },
+}));
+initializedManager.setNamespace('file:///desktop');
+configure(initializedManager, 1600);
+await initializedManager.waitForProfiles();
+assert(initializedManager._sourceLayout === null &&
+    initializedManager.sourceMonitorIndices.size === 0,
+'Empty saved registration was selected for adaptation');
+assert(initializedManager._rememberedLayouts.has(layoutSnapshot.key) &&
+    !initializedManager._rememberedLayouts.has(emptyProfileKey),
+'Initialization discarded a valid layout or retained the empty arrangement');
+assert(!Object.hasOwn(initializedManager._lastActiveProfileKeysByNamespace,
+    'file:///desktop'), 'Empty source remained the last-active layout');
+await initializedManager._savePendingProfiles();
+initializedManager._validateSavedState(initializedState);
+assert(!initializedState.profiles.find(profile =>
+    profile.key === emptyProfileKey).placements,
+'Writeback retained the empty arrangement');
+print('Empty saved sources initialize like first use without losing layouts');

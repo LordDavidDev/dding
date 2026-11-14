@@ -340,7 +340,7 @@ for (const request of [
     {operationFlags: {redisplay: true}, keepStacked: true},
 ]) {
     manager._rememberedLayouts = request.unseen
-        ? new Map([['source', {monitors: {}}]])
+        ? new Map([['source', {monitors: {m0: currentMonitor}}]])
         : new Map([['target', {
             monitors: {
                 m0: {
@@ -479,7 +479,9 @@ print('Geometry snapshots require explicit triggering flags');
 
 // Adaptation sources resolve current memory rather than retained snapshots.
 const oldSource = {revision: 'old'};
-const latestSource = {revision: 'latest', monitors: {}};
+const latestSource = {
+    revision: 'latest', monitors: {m0: currentMonitor},
+};
 selector._profileTransition = {
     requiresTransformation: true,
     source: {profileKey: 'source', layout: oldSource},

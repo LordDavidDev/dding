@@ -83,6 +83,7 @@ const mirroredMonitor = {
         {connector: 'HDMI-1', vendor: '', product: '', serial: ''},
     ],
 };
+layoutManager._clearDestinationMonitorIndices();
 layoutManager._currentMonitorConfiguration = {
     key: 'observed-configuration', monitors: [firstMonitor, mirroredMonitor],
 };
@@ -255,6 +256,7 @@ assert(remembered.placements.icons['file:///desktop/b'].x === 234.5,
 layoutManager._rememberLayout(snapshot);
 assert(layoutManager.rememberedLayout === remembered,
     'Repeated capture replaced remembered arrangement');
+layoutManager._clearDestinationMonitorIndices();
 layoutManager._currentMonitorConfiguration = {
     ...layoutManager._currentMonitorConfiguration, key: 'other',
 };
@@ -267,6 +269,7 @@ try {
     rejectedStaleCapture = true;
 }
 assert(rejectedStaleCapture, 'Stale capture was accepted');
+layoutManager._clearDestinationMonitorIndices();
 layoutManager._currentMonitorConfiguration = {
     ...layoutManager._currentMonitorConfiguration,
     key: 'observed-configuration',
@@ -276,6 +279,7 @@ assert(layoutManager.rememberedLayout === remembered,
 assert(layoutManager._pendingSave !== undefined,
     'Accepted layout did not queue persistence');
 // Restore planning resolves renumbered monitors, not saved enumeration.
+layoutManager._clearDestinationMonitorIndices();
 layoutManager._currentMonitorConfiguration = {
     key: 'observed-configuration',
     monitors: [
@@ -327,9 +331,15 @@ const changedAreaPlan = layoutManager.createRestorePlan([
 assert(changedAreaPlan.unresolvedMonitors.length === 1 &&
     !changedAreaPlan.widgets.first,
 'Changed usable area was treated as exact restoration');
-layoutManager._currentMonitorConfiguration.monitors.push(
-    {...firstMonitor, monitorIndex: 20}
-);
+layoutManager._clearDestinationMonitorIndices();
+layoutManager._currentMonitorConfiguration = {
+    ...layoutManager._currentMonitorConfiguration,
+    monitors: [
+        ...layoutManager._currentMonitorConfiguration.monitors,
+        {...firstMonitor, monitorIndex: 20},
+    ],
+};
+layoutManager._clearDestinationMonitorIndices();
 const ambiguousPlan = layoutManager.createRestorePlan(liveDesktops);
 assert(ambiguousPlan.unresolvedMonitors.length === 1 &&
     !ambiguousPlan.icons['file:///desktop/a'],
@@ -340,6 +350,7 @@ manager._desktops = [];
 widgetManager._instances.clear();
 assert(JSON.stringify(captureLayout.call(manager).placements) ===
     '{"icons":{},"widgets":{}}', 'Empty capture failed');
+layoutManager._clearDestinationMonitorIndices();
 layoutManager._currentMonitorConfiguration = null;
 assert(captureLayout.call(manager) === null, 'Unconfigured capture failed');
 print('All eligible icon/widget positions, clamping and exclusions passed');
@@ -459,6 +470,7 @@ const stackedManager = {
     _compositeStackList: stackedOriginals,
 
 };
+layoutManager._clearDestinationMonitorIndices();
 layoutManager._currentMonitorConfiguration = {
     key: 'stacked', monitors: [firstMonitor],
 };
@@ -473,6 +485,7 @@ layoutManager._rememberedLayouts.set('stacked', {
     },
 });
 firstDesktop.coordinatesLocalToGlobal = (x, y) => [x + 100, y + 40];
+layoutManager._sourceLayout = layoutManager.rememberedLayout;
 const stackedCapture = captureLayout.call(stackedManager);
 assert(Object.keys(stackedCapture.placements.icons).length === 2,
     'Stack capture omitted hidden originals');
@@ -725,6 +738,8 @@ recoveryManager._rememberedLayouts = editManager._rememberedLayouts;
 recoveryManager._currentMonitorConfiguration = {
     key: 'edits', monitors: [firstMonitor],
 };
+recoveryManager._sourceLayout = recoveryManager.rememberedLayout;
+recoveryManager._clearDestinationMonitorIndices();
 const recoveryDesktop = {
     monitorIndex: 7, normalizedWidth: 1000, normalizedHeight: 760,
     coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],

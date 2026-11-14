@@ -43,6 +43,9 @@ export class LayoutManager {
         // Remembered arrangements are separate from live monitor enumeration.
         this._rememberedLayouts = new Map();
         this._profileTransition = null;
+        this._sourceLayout = null;
+        // No saved source on first startup: sequential placement starts empty.
+        this._destinationMonitorIndices = new Map();
         this._lastActiveProfileKeysByNamespace = {};
 
         // Live geometry and occupancy shared with DesktopGrid.
@@ -189,6 +192,14 @@ export class LayoutManager {
             });
         }
 
+        this._sourceLayout = this.rememberedLayout ??
+            this._rememberedLayouts.get(
+                this._profileTransition.source?.profileKey
+            ) ?? null;
+
+        if (!this._sourceLayout)
+            this._destinationMonitorIndices = new Map();
+
         // Seed unseen configurations only. Returning to a known key retains
         // its remembered data, including placements loaded from disk.
         // Live order and indices continue to update in the current snapshot.
@@ -202,10 +213,17 @@ export class LayoutManager {
     // Prefer exact memory. Otherwise reuse one uniquely matching physical
     // configuration at the same resolutions, regardless of connector names.
     _findMatchingProfileKey(configuration) {
-        if (this._rememberedLayouts.has(configuration.key))
-            return configuration.key;
+        this._clearDestinationMonitorIndices();
+        const exactLayout = this._rememberedLayouts.get(configuration.key);
 
-        const matchingKeys = [];
+        if (exactLayout) {
+            this._destinationMonitorIndices = this._resolveSourceMonitorIndices(
+                exactLayout, configuration.monitors
+            );
+            return configuration.key;
+        }
+
+        const matchingProfiles = [];
 
         for (const [key, layout] of this._rememberedLayouts) {
             if (layout.namespace !== configuration.namespace ||
@@ -230,11 +248,16 @@ export class LayoutManager {
             );
 
             if (matches)
-                matchingKeys.push(key);
+                matchingProfiles.push({key, destinations});
         }
 
-        return matchingKeys.length === 1
-            ? matchingKeys[0] : configuration.key;
+        if (matchingProfiles.length === 1) {
+            const match = matchingProfiles[0];
+            this._destinationMonitorIndices = match.destinations;
+            return match.key;
+        }
+
+        return configuration.key;
     }
 
     _createProfileKey(desktopNamespace, logicalMonitors) {
@@ -595,6 +618,8 @@ export class LayoutManager {
 
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(rememberedLayout));
+        this._sourceLayout = this.rememberedLayout;
+        this._clearDestinationMonitorIndices();
 
         this._queueSave();
     }
@@ -661,6 +686,9 @@ export class LayoutManager {
                 requiresTransformation:
                     source !== null && destinationLayout === null,
             });
+            this._sourceLayout = destinationLayout ?? source?.layout ?? null;
+            this._destinationMonitorIndices = this._sourceLayout
+                ? null : new Map();
         }
     }
 
@@ -714,7 +742,7 @@ export class LayoutManager {
         }
 
         const loadedProfiles = this._validateSavedState(savedState);
-        let hasNewProfiles = false;
+        let profilesChanged = false;
 
         // Loaded authority wins on overlap, including future placements.
         // Configurations observed during the read remain in the registry.
@@ -722,7 +750,7 @@ export class LayoutManager {
         for (const [profileKey, profile] of this._profiles) {
             if (!loadedProfiles.has(profileKey)) {
                 loadedProfiles.set(profileKey, profile);
-                hasNewProfiles = true;
+                profilesChanged = true;
             }
         }
 
@@ -731,6 +759,14 @@ export class LayoutManager {
 
         if (savedState?.version === 2) {
             for (const profile of savedState.profiles) {
+                // An empty registration is not an adaptation source. Start
+                // with no saved arrangement, as when JSON storage is first used.
+                if (profile.placements &&
+                    Object.keys(profile.monitors).length === 0) {
+                    profilesChanged = true;
+                    continue;
+                }
+
                 if (profile.placements &&
                     !this._rememberedLayouts.has(profile.key)) {
                     this._rememberedLayouts.set(profile.key,
@@ -744,7 +780,13 @@ export class LayoutManager {
             ...this._lastActiveProfileKeysByNamespace,
         };
 
-        if (hasNewProfiles || hasRuntimeLayouts)
+        for (const [namespace, key] of
+            Object.entries(this._lastActiveProfileKeysByNamespace)) {
+            if (!this._rememberedLayouts.has(key))
+                delete this._lastActiveProfileKeysByNamespace[namespace];
+        }
+
+        if (profilesChanged || hasRuntimeLayouts)
             this._queueSave();
         else
             this._pendingSave = null;
@@ -943,8 +985,7 @@ export class LayoutManager {
         if (!rememberedLayout)
             return null;
 
-        const monitorIndices =
-            this._resolveSourceMonitorIndices(rememberedLayout);
+        const monitorIndices = this.sourceMonitorIndices;
         const monitorDestinations = new Map();
         const unresolvedMonitors = [];
 
@@ -1818,6 +1859,11 @@ export class LayoutManager {
             ? previousActiveProfileLayout
             : currentProfileLayout;
 
+        if (this._sourceLayout !== sourceLayout) {
+            this._sourceLayout = sourceLayout;
+            this._destinationMonitorIndices = sourceLayout ? null : new Map();
+        }
+
         const layoutNeeded = layoutRequested &&
             (!preferences.keepArranged || preferences.keepStacked);
 
@@ -1870,7 +1916,7 @@ export class LayoutManager {
             ...layoutRequest,
             sourceLayout,
             sourceMonitorIndices: sourceLayout
-                ? this._resolveSourceMonitorIndices(sourceLayout) : new Map(),
+                ? this.sourceMonitorIndices : new Map(),
             operationFlags: {
                 ...operationFlags,
                 restorePositions: layoutRequested && !applyAffine &&
@@ -1926,8 +1972,7 @@ export class LayoutManager {
     }
 
     _getSavedMonitorForDesktop(rememberedLayout, desktop) {
-        const monitorIndices =
-            this._resolveSourceMonitorIndices(rememberedLayout);
+        const monitorIndices = this.sourceMonitorIndices;
         const savedMonitor = Object.entries(rememberedLayout.monitors).find(
             ([reference]) =>
                 monitorIndices.get(reference) === desktop.monitorIndex
@@ -1953,8 +1998,17 @@ export class LayoutManager {
         if (!sourceLayout)
             return {};
 
-        const monitorIndices = sourceMonitorIndices ??
-            this._resolveSourceMonitorIndices(sourceLayout);
+        const selectedSourceLayout = this.rememberedLayout ??
+            this._rememberedLayouts.get(this.profileTransition.source?.profileKey);
+
+        if (sourceLayout !== selectedSourceLayout &&
+            sourceMonitorIndices === null) {
+            throw new Error(
+                'Widget source layout requires its own monitor indices'
+            );
+        }
+
+        const monitorIndices = sourceMonitorIndices ?? this.sourceMonitorIndices;
 
         // No identity data is needed for one unambiguous source/target pair.
         const fallbackDesktop =
@@ -2052,9 +2106,18 @@ export class LayoutManager {
         this._recomputeWindowPositions(fileList, desktops, preferredDesktop);
     }
 
+    // Profile selection refreshes correspondence when live monitors change.
+    // A new destination clears it so the getter can map its selected source.
+    _clearDestinationMonitorIndices() {
+        this._destinationMonitorIndices = null;
+    }
+
     // Resolve saved monitor references to current indices before normalization.
     _resolveSourceMonitorIndices(sourceLayout,
         currentMonitors = this._currentMonitorConfiguration.monitors) {
+        if (!sourceLayout)
+            throw new Error('Monitor correspondence has no selected source');
+
         const sourceMonitors = Object.entries(sourceLayout.monitors);
         const matchScores = sourceMonitors.map(([, sourceMonitor]) =>
             currentMonitors.map(currentMonitor =>
@@ -2100,6 +2163,9 @@ export class LayoutManager {
                     matches[0].monitorIndex);
             }
         }
+
+        if (destinationMonitorIndices.size === 0)
+            throw new Error('Saved source has no monitor correspondence');
 
         return destinationMonitorIndices;
     }
@@ -3114,6 +3180,16 @@ export class LayoutManager {
     // Startup sources use the last settled profile saved for this namespace.
     get profileTransition() {
         return this._profileTransition;
+    }
+
+    // Consumers read the selected correspondence; they must not modify it.
+    get sourceMonitorIndices() {
+        if (this._destinationMonitorIndices === null) {
+            this._destinationMonitorIndices =
+                this._resolveSourceMonitorIndices(this._sourceLayout);
+        }
+
+        return this._destinationMonitorIndices;
     }
 
     get rememberedLayout() {

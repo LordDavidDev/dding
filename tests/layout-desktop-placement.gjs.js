@@ -103,7 +103,8 @@ print('Established monitors retained; new/arranged items use preference');
 const stageManager = Object.create(LayoutManager.prototype);
 stageManager._currentMonitorConfiguration = {key: 'target', monitors: []};
 stageManager._rememberedLayouts = new Map([['source', {
-    monitors: {}, placements: {icons: {}},
+    monitors: {m0: {width: 1920, height: 1080, members: []}},
+    placements: {icons: {}},
 }]]);
 stageManager._profileTransition = {
     source: {
