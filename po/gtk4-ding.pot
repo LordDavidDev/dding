@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-15 09:43-0400\n"
+"POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -62,230 +62,230 @@ msgstr ""
 msgid "Help translate in your web browser"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:630 app/adwPreferencesWindow.js:631
+#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
 msgid "Desktop"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:636 app/adwPreferencesWindow.js:637
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Files"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:642 app/adwPreferencesWindow.js:643
-#: app/adwPreferencesWindow.js:685
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
+#: app/adwPreferencesWindow.js:687
 msgid "Tweaks"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:648 app/adwPreferencesWindow.js:649
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
 msgid "More"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:660
+#: app/adwPreferencesWindow.js:662
 msgid "Desktop Settings"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:661
+#: app/adwPreferencesWindow.js:663
 msgid "Settings for the Desktop Program"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:667
+#: app/adwPreferencesWindow.js:669
 msgid "Desktop Folder"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:668
+#: app/adwPreferencesWindow.js:670
 msgid "Current Desktop: "
 msgstr ""
 
-#: app/adwPreferencesWindow.js:678
+#: app/adwPreferencesWindow.js:680
 msgid "Files Settings"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:679
+#: app/adwPreferencesWindow.js:681
 msgid "Settings shared with Gnome Files"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:688
 msgid "Miscellaneous Tweaks"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:710
+#: app/adwPreferencesWindow.js:712
 msgid "Size for the desktop icons"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:714
 msgid "Tiny"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:713
+#: app/adwPreferencesWindow.js:715
 msgid "Small"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:716
 msgid "Standard"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:717
 msgid "Large"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:723
 msgid "New icons alignment"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:725
 msgid "Top left corner"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:724
+#: app/adwPreferencesWindow.js:726
 msgid "Top right corner"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:727
 msgid "Bottom left corner"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:728
 msgid "Bottom right corner"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:734
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:736
+#: app/adwPreferencesWindow.js:738
 msgid "Snap icons to grid"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:742
+#: app/adwPreferencesWindow.js:744
 msgid "Show desktop widgets"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:747
+#: app/adwPreferencesWindow.js:749
 msgid "New Desktop Folder"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:748
+#: app/adwPreferencesWindow.js:750
 msgid "Set a new folder for the desktop"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:749 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:754
+#: app/adwPreferencesWindow.js:756
 msgid "Set Desktop back to ~/"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:758
 msgid "Restore Default Desktop Folder"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:760
 msgid "Restore"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:767
+#: app/adwPreferencesWindow.js:769
 msgid "Highlight the drop grid"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:777
+#: app/adwPreferencesWindow.js:779
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:781
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:795
+#: app/adwPreferencesWindow.js:797
 msgid "Add information emblems for links, encryption"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:799
+#: app/adwPreferencesWindow.js:801
 msgid "Use dark text in icon labels"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:804
+#: app/adwPreferencesWindow.js:806
 msgid "Show the personal folder on the desktop"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:809
+#: app/adwPreferencesWindow.js:811
 msgid "Show the trash icon on the desktop"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:814
+#: app/adwPreferencesWindow.js:816
 msgid "Show external drives on the desktop"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:819
+#: app/adwPreferencesWindow.js:821
 msgid "Show network drives on the desktop"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:824
+#: app/adwPreferencesWindow.js:826
 msgid "Add new drives to the opposite side of the desktop"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:829
+#: app/adwPreferencesWindow.js:831
 msgid "Action to Open Items"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:833
 msgid "Single click"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:834
 msgid "Double click"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:839
 msgid "Show image thumbnails"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:841
 msgid "Always"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:842
 msgid "On this computer only"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:843
 msgid "Never"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:846
+#: app/adwPreferencesWindow.js:848
 msgid "Show a context menu item to delete permanently"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:851
+#: app/adwPreferencesWindow.js:853
 msgid "Show hidden files"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:856
+#: app/adwPreferencesWindow.js:858
 msgid "Open folders on drag hover"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:860
+#: app/adwPreferencesWindow.js:862
 msgid "About..."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:873
+#: app/adwPreferencesWindow.js:875
 msgid "Translation"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:874
+#: app/adwPreferencesWindow.js:876
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:879
+#: app/adwPreferencesWindow.js:881
 msgid "Edit Translations"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:880
+#: app/adwPreferencesWindow.js:882
 msgid "Verify, add or correct translation in your web browser"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:883
 msgid "Translate"
 msgstr ""
 
@@ -387,9 +387,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:291 app/desktopManager.js:230
-#: app/desktopManager.js:1365 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3321
+#: app/desktopDropOperations.js:247 app/desktopManager.js:267
+#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr ""
@@ -410,7 +410,7 @@ msgstr ""
 msgid "File name"
 msgstr ""
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1363
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr ""
@@ -537,35 +537,35 @@ msgstr ""
 msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr ""
 
-#: app/desktopDropOperations.js:250
+#: app/desktopDropOperations.js:206
 msgid "Copy/Move Failed"
 msgstr ""
 
-#: app/desktopDropOperations.js:251
+#: app/desktopDropOperations.js:207
 msgid "{0} Does not exist"
 msgstr ""
 
-#: app/desktopDropOperations.js:290
+#: app/desktopDropOperations.js:246
 msgid "Choose Action for Files"
 msgstr ""
 
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Move"
 msgstr ""
 
-#: app/desktopDropOperations.js:291 app/fileItemMenu.js:250
+#: app/desktopDropOperations.js:247 app/fileItemMenu.js:250
 msgid "Copy"
 msgstr ""
 
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Link"
 msgstr ""
 
-#: app/desktopDropOperations.js:391
+#: app/desktopDropOperations.js:346
 msgid "Making SymLink Failed"
 msgstr ""
 
-#: app/desktopDropOperations.js:392
+#: app/desktopDropOperations.js:347
 msgid "Could not create symbolic link"
 msgstr ""
 
@@ -618,48 +618,48 @@ msgstr ""
 msgid "{appName} can not open files of this Type!"
 msgstr ""
 
-#: app/desktopFolderMonitor.js:101 app/desktopFolderMonitor.js:107
+#: app/desktopFolderMonitor.js:102 app/desktopFolderMonitor.js:108
 msgid "Desktop Folder Change Failed"
 msgstr ""
 
-#: app/desktopFolderMonitor.js:102
+#: app/desktopFolderMonitor.js:103
 msgid "The new Desktop Folder is a Symbolic Link"
 msgstr ""
 
-#: app/desktopFolderMonitor.js:109
+#: app/desktopFolderMonitor.js:110
 msgid "The new Desktop Folder does not exist or is not a Folder!"
 msgstr ""
 
-#: app/desktopFolderMonitor.js:120
+#: app/desktopFolderMonitor.js:121
 msgid "Desktop Folder Changed"
 msgstr ""
 
-#: app/desktopFolderMonitor.js:121
+#: app/desktopFolderMonitor.js:122
 msgid "Switching to new Desktop..."
 msgstr ""
 
-#: app/desktopGrid.js:67 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr ""
 
-#: app/desktopGrid.js:2311
+#: app/desktopGrid.js:2097
 msgid "Back to Desktop"
 msgstr ""
 
-#: app/desktopGrid.js:2312 app/widgetManager.js:1762
+#: app/desktopGrid.js:2098 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2313
+#: app/desktopGrid.js:2099
 msgid "Add Widget..."
 msgstr ""
 
-#: app/desktopManager.js:216
+#: app/desktopManager.js:253
 msgid "Monitor Frame Buffer Scaling is not enabled"
 msgstr ""
 
-#: app/desktopManager.js:217
+#: app/desktopManager.js:254
 msgid ""
 "Multiple monitors with different zoom settings, recommend per monitor "
 "framebuffer scaling.\n"
@@ -667,23 +667,23 @@ msgid ""
 "Please enable in Mutter Dconf Settings"
 msgstr ""
 
-#: app/desktopManager.js:228
+#: app/desktopManager.js:265
 msgid ""
 "Multiple monitors with different zoom settings.\n"
 "\n"
 "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
 msgstr ""
 
-#: app/desktopManager.js:231 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
 msgid "Enable"
 msgstr ""
 
-#: app/desktopManager.js:255 app/desktopManager.js:265
+#: app/desktopManager.js:292 app/desktopManager.js:302
 msgid "Can Not Show the Desktop"
 msgstr ""
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:257
+#: app/desktopManager.js:294
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -691,193 +691,201 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:267
+#: app/desktopManager.js:304
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
 "Check your xdg-utils installation and set the correct Desktop Folder"
 msgstr ""
 
-#: app/desktopManager.js:278
+#: app/desktopManager.js:315
 msgid "GNOME Files not found"
 msgstr ""
 
-#: app/desktopManager.js:279
+#: app/desktopManager.js:316
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr ""
 
-#: app/desktopManager.js:286
+#: app/desktopManager.js:323
 msgid "There is no default File Manager"
 msgstr ""
 
-#: app/desktopManager.js:287
+#: app/desktopManager.js:324
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr ""
 
-#: app/desktopManager.js:294
+#: app/desktopManager.js:331
 msgid "Gnome Files is not registered as a File Manager"
 msgstr ""
 
-#: app/desktopManager.js:295
+#: app/desktopManager.js:332
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
 "Check Gnome Files .desktop File installation"
 msgstr ""
 
-#: app/desktopManager.js:417
+#: app/desktopManager.js:458
 msgid "Clear current selection before new search"
 msgstr ""
 
-#: app/desktopManager.js:1367
+#: app/desktopManager.js:981
 msgid "Find Files on Desktop"
 msgstr ""
 
-#: app/desktopManager.js:1730 app/desktopMenu.js:982 app/shortcuts.js:10
+#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr ""
 
-#: app/desktopManager.js:1764
+#: app/desktopManager.js:1323
 msgid "Folder Creation Failed"
 msgstr ""
 
-#: app/desktopManager.js:1765
+#: app/desktopManager.js:1324
 msgid "Could not create folder"
 msgstr ""
 
-#: app/desktopMenu.js:502
+#: app/desktopMenu.js:542
 msgid "Unable to open Desktop in Gnome Files"
 msgstr ""
 
-#: app/desktopMenu.js:521
+#: app/desktopMenu.js:561
 msgid "Preferences Window is Open"
 msgstr ""
 
-#: app/desktopMenu.js:522
+#: app/desktopMenu.js:562
 msgid "This Window is open. Please switch to the active window."
 msgstr ""
 
-#: app/desktopMenu.js:534 app/desktopMenu.js:1037
+#: app/desktopMenu.js:574 app/desktopMenu.js:1071
 msgid "Settings"
 msgstr ""
 
-#: app/desktopMenu.js:824
+#: app/desktopMenu.js:860
 msgid "Template Creation Error"
 msgstr ""
 
-#: app/desktopMenu.js:825
+#: app/desktopMenu.js:861
 msgid "Could not create document"
 msgstr ""
 
-#: app/desktopMenu.js:943
+#: app/desktopMenu.js:977
 msgid "Name"
 msgstr ""
 
-#: app/desktopMenu.js:945
+#: app/desktopMenu.js:979
 msgid "Name Z-A"
 msgstr ""
 
-#: app/desktopMenu.js:947
+#: app/desktopMenu.js:981
 msgid "Modified Time"
 msgstr ""
 
-#: app/desktopMenu.js:949
+#: app/desktopMenu.js:983
 msgid "Type"
 msgstr ""
 
-#: app/desktopMenu.js:951
+#: app/desktopMenu.js:985
 msgid "Size"
 msgstr ""
 
-#: app/desktopMenu.js:956
+#: app/desktopMenu.js:990
 msgid "Keep Arranged…"
 msgstr ""
 
-#: app/desktopMenu.js:961
+#: app/desktopMenu.js:995
 msgid "Keep Stacked by Type…"
 msgstr ""
 
-#: app/desktopMenu.js:963
+#: app/desktopMenu.js:997
 msgid "Sort Home/Drives/Trash…"
 msgstr ""
 
-#: app/desktopMenu.js:968
+#: app/desktopMenu.js:1002
 msgid "Change Desktop"
 msgstr ""
 
-#: app/desktopMenu.js:973
+#: app/desktopMenu.js:1007
 msgid "Restore Default Desktop"
 msgstr ""
 
-#: app/desktopMenu.js:977
+#: app/desktopMenu.js:1011
 msgid "Desktop Icon Settings"
 msgstr ""
 
-#: app/desktopMenu.js:979
+#: app/desktopMenu.js:1013
 msgid "Show Shortcuts"
 msgstr ""
 
-#: app/desktopMenu.js:987 app/shortcuts.js:72
+#: app/desktopMenu.js:1021 app/shortcuts.js:72
 msgid "New Document"
 msgstr ""
 
-#: app/desktopMenu.js:992 app/shortcuts.js:11
+#: app/desktopMenu.js:1026 app/shortcuts.js:11
 msgid "Paste"
 msgstr ""
 
-#: app/desktopMenu.js:994
+#: app/desktopMenu.js:1028
 msgid "Paste as Link"
 msgstr ""
 
-#: app/desktopMenu.js:996 app/shortcuts.js:12
+#: app/desktopMenu.js:1030 app/shortcuts.js:12
 msgid "Undo"
 msgstr ""
 
-#: app/desktopMenu.js:998 app/shortcuts.js:13
+#: app/desktopMenu.js:1032 app/shortcuts.js:13
 msgid "Redo"
 msgstr ""
 
-#: app/desktopMenu.js:1004 app/shortcuts.js:14
+#: app/desktopMenu.js:1038 app/shortcuts.js:14
 msgid "Select All"
 msgstr ""
 
-#: app/desktopMenu.js:1011
+#: app/desktopMenu.js:1045
 msgid "Arrange Icons"
 msgstr ""
 
-#: app/desktopMenu.js:1015
+#: app/desktopMenu.js:1049
 msgid "Arrange By…"
 msgstr ""
 
-#: app/desktopMenu.js:1023
+#: app/desktopMenu.js:1057
 msgid "Show Desktop In {0}"
 msgstr ""
 
-#: app/desktopMenu.js:1028
+#: app/desktopMenu.js:1062
 msgid "Open In {0}"
 msgstr ""
 
-#: app/desktopMenu.js:1045
+#: app/desktopMenu.js:1079
+msgid "Remember Layout (Test)"
+msgstr ""
+
+#: app/desktopMenu.js:1081
+msgid "Restore Layout (Test)"
+msgstr ""
+
+#: app/desktopMenu.js:1088
 msgid "Edit Widgets…"
 msgstr ""
 
-#: app/desktopMenu.js:1052
+#: app/desktopMenu.js:1095
 msgid "Shell Menu…"
 msgstr ""
 
-#: app/fileItemIcon.js:126
+#: app/fileItemIcon.js:113
 msgid "Folder"
 msgstr ""
 
-#: app/fileItemIcon.js:127
+#: app/fileItemIcon.js:114
 msgid "File"
 msgstr ""
 
-#: app/fileItemIcon.js:373
+#: app/fileItemIcon.js:337
 msgid "Opening File Failed"
 msgstr ""
 
-#: app/fileItemIcon.js:379
+#: app/fileItemIcon.js:343
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr ""
 
@@ -1273,7 +1281,7 @@ msgstr ""
 msgid "Toggle Pinned Widgets Below Applications"
 msgstr ""
 
-#: app/shortcuts.js:45 app/widgetManager.js:1698
+#: app/shortcuts.js:45 app/widgetManager.js:1847
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
 msgstr ""
@@ -1360,67 +1368,67 @@ msgstr ""
 msgid "Drive"
 msgstr ""
 
-#: app/widgetManager.js:2428
+#: app/widgetManager.js:2576
 msgid "Widget preferences"
 msgstr ""
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Unpin widget"
 msgstr ""
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Pin widget"
 msgstr ""
 
-#: app/widgetManager.js:2458
+#: app/widgetManager.js:2606
 msgid "Reposition widget"
 msgstr ""
 
-#: app/widgetManager.js:3074
+#: app/widgetManager.js:3222
 msgid "HTML widget"
 msgstr ""
 
-#: app/widgetManager.js:3076
+#: app/widgetManager.js:3224
 msgid "GTK widget"
 msgstr ""
 
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "User Installed"
 msgstr ""
 
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "System Installed"
 msgstr ""
 
-#: app/widgetManager.js:3104
+#: app/widgetManager.js:3252
 msgid "Download Latest Widgets from Repository?"
 msgstr ""
 
-#: app/widgetManager.js:3106
+#: app/widgetManager.js:3254
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr ""
 
-#: app/widgetManager.js:3205
+#: app/widgetManager.js:3353
 msgid "Widgets updated"
 msgstr ""
 
-#: app/widgetManager.js:3206
+#: app/widgetManager.js:3354
 msgid "The latest widgets were downloaded and installed."
 msgstr ""
 
-#: app/widgetManager.js:3214
+#: app/widgetManager.js:3362
 msgid "Widgets download failed"
 msgstr ""
 
-#: app/widgetManager.js:3320
+#: app/widgetManager.js:3468
 msgid "Allow"
 msgstr ""
 
-#: app/widgetManager.js:3385
+#: app/widgetManager.js:3533
 msgid "Strict"
 msgstr ""
 
-#: app/widgetManager.js:3387
+#: app/widgetManager.js:3535
 msgid ""
 "The widget runs in a tightly sandboxed web environment.\n"
 "\n"
@@ -1431,11 +1439,11 @@ msgid ""
 "This is the safest option and is recommended for most widgets."
 msgstr ""
 
-#: app/widgetManager.js:3398
+#: app/widgetManager.js:3546
 msgid "Relaxed"
 msgstr ""
 
-#: app/widgetManager.js:3400
+#: app/widgetManager.js:3548
 msgid ""
 "The widget is allowed broader web capabilities.\n"
 "\n"
@@ -1446,11 +1454,11 @@ msgid ""
 "Use this only for widgets you trust."
 msgstr ""
 
-#: app/widgetManager.js:3410
+#: app/widgetManager.js:3558
 msgid "Development"
 msgstr ""
 
-#: app/widgetManager.js:3412
+#: app/widgetManager.js:3560
 msgid ""
 "The widget runs with development-friendly web access.\n"
 "\n"
@@ -1460,62 +1468,62 @@ msgid ""
 "This mode is intended for development and debugging only."
 msgstr ""
 
-#: app/widgetManager.js:3421
+#: app/widgetManager.js:3569
 msgid "Default"
 msgstr ""
 
-#: app/widgetManager.js:3423
+#: app/widgetManager.js:3571
 msgid ""
 "The widget runs with a predefined web security policy.\n"
 "\n"
 "Web access and capabilities are restricted according to the active policy."
 msgstr ""
 
-#: app/widgetManager.js:3431
+#: app/widgetManager.js:3579
 msgid "Allow web content for {widgetId}?"
 msgstr ""
 
 #. eslint-disable-next-line prefer-template
-#: app/widgetManager.js:3444
+#: app/widgetManager.js:3592
 msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3445
+#: app/widgetManager.js:3593
 msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3481
+#: app/widgetManager.js:3629
 msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3483
+#: app/widgetManager.js:3631
 msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
 msgstr ""
 
-#: app/widgetManager.js:3484
+#: app/widgetManager.js:3632
 msgid ""
 "It can access your files, system resources, and the network according to "
 "your user account permissions.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3487
+#: app/widgetManager.js:3635
 msgid "Command:"
 msgstr ""
 
-#: app/widgetManager.js:3495
+#: app/widgetManager.js:3643
 msgid "Only allow this for widgets you implicitly trust."
 msgstr ""
 
-#: app/widgetManager.js:3499
+#: app/widgetManager.js:3647
 msgid "Allow widget backend?"
 msgstr ""
 
@@ -1546,7 +1554,7 @@ msgstr ""
 msgid "Choose Desktop Folder"
 msgstr ""
 
-#: app/utils/desktopIconsUtil.js:240
+#: app/utils/desktopIconsUtil.js:251
 msgid "Command not found"
 msgstr ""
 

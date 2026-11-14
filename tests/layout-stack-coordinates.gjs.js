@@ -1,13 +1,12 @@
+/* eslint-disable require-await -- Test doubles preserve asynchronous contracts. */
 // Run: gjs -m tests/layout-stack-coordinates.gjs.js
 // Profiles replace the former temporary stack-coordinate list.
 import Gio from 'gi://Gio';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
 function assert(condition, message) {
-
     if (!condition)
         throw new Error(message);
-
 }
 
 function gridMethod(name, path = 'app/desktopGrid.js') {
@@ -26,8 +25,10 @@ const manager = new LayoutManager({
 });
 await manager.waitForProfiles();
 manager.setNamespace('file:///desktop');
-const geometry = width => ({monitorIndex: 7, width, height: 600,
-    scaleFactor: 1, zoom: 1});
+const geometry = width => ({
+    monitorIndex: 7, width, height: 600,
+    scaleFactor: 1, zoom: 1,
+});
 const members = {7: [{connector: 'DP-1'}]};
 manager.updateMonitorConfiguration([geometry(800)], members);
 const desktop = {
@@ -52,13 +53,14 @@ manager.updateGridGeometry(0, {
 const item = (uri, position = null) => ({
     uri, fileName: uri, _savedCoordinates: position, _monitorIndex: 7,
     dropCoordinates: null, pendingPlacementReason: null, container: {},
-    get savedCoordinates() {return this._savedCoordinates;},
+    get savedCoordinates() {
+        return this._savedCoordinates;
+    },
     set savedCoordinates(value) {
         this._savedCoordinates = value?.slice(0, 2) ?? null;
 
         if (value?.length === 5)
             this._monitorIndex = value[4];
-
     },
     setCoordinates() {},
 });
@@ -87,7 +89,7 @@ const stacked = manager.captureLayout([desktop], {}, originals, true);
 assert(stacked.placements.icons.known.x === 10 &&
     stacked.placements.icons.first.x === 220 &&
     !Object.hasOwn(stacked.placements.icons, 'automatic'),
-    'Stack display contaminated individual position memory');
+'Stack display contaminated individual position memory');
 known.savedCoordinates = [150, 100];
 const edited = manager.captureLayout(
     [desktop], {}, originals, true, ['known']
@@ -95,7 +97,7 @@ const edited = manager.captureLayout(
 manager.reconcileLayout(edited, ['known']);
 assert(manager.rememberedLayout.placements.icons.known.x === 50 &&
     manager.rememberedLayout.placements.icons.first.x === 220,
-    'Special-icon edit did not preserve other profile positions');
+'Special-icon edit did not preserve other profile positions');
 
 // Unstack restores known positions, then the same sequential algorithm places
 // colliding requests and automatic arrivals without another undo list.
@@ -107,12 +109,14 @@ for (const freePositionIcons of [false, true]) {
     manager.resetGridOccupancy(0);
     manager.placeFilesOnDesktop(originals, {
         desktops: [desktop], primaryMonitorIndex: desktop.monitorIndex,
-        preferences: {startCorner: [false, false], addVolumesOpposite: false,
-            freePositionIcons, keepArranged: false, keepStacked: false},
+        preferences: {
+            startCorner: [false, false], addVolumesOpposite: false,
+            freePositionIcons, keepArranged: false, keepStacked: false,
+        },
     });
     assert(firstDrop.savedCoordinates.join() !==
         secondDrop.savedCoordinates.join(),
-        'Sequential placement did not separate identical destinations');
+    'Sequential placement did not separate identical destinations');
 }
 manager.reconcileLayout(manager.captureLayout([desktop], {}, originals),
     ['first', 'second']);
@@ -143,7 +147,7 @@ assert(JSON.stringify(manager.rememberedLayout) === settledA,
 const returned = manager.captureLayout([desktop], {}, originals, true);
 assert(returned.placements.icons.first.x ===
     manager.rememberedLayout.placements.icons.first.x,
-    'Returning stacked profile did not recover original coordinates');
+'Returning stacked profile did not recover original coordinates');
 assert(originalA !== settledA, 'Edits did not update the active profile');
 print('Profile-backed stacks, drops, edits, unstack and A-B-A passed');
 
@@ -164,13 +168,15 @@ pending.pendingPlacementReason = 'user-drop';
 const recovery = item('recovery');
 recovery.pendingPlacementReason = 'recovered';
 const queued = {later: [10, 20]};
-discard.call({positionsForNewFiles: queued,
+discard.call({
+    positionsForNewFiles: queued,
     desktopMonitor: {fileList: [pending, recovery]},
-    _displayList: [pending], _compositeStackList: null});
+    _displayList: [pending], _compositeStackList: null,
+});
 assert(Object.keys(queued).length === 0 && pending.dropCoordinates === null &&
     pending.pendingPlacementReason === null &&
     recovery.pendingPlacementReason === 'recovered',
-    'Profile change retained pending drop intent or changed recovery intent');
+'Profile change retained pending drop intent or changed recovery intent');
 
 const registerCreation = gridMethod(
     '_registerNewFilePosition', 'app/desktopDropOperations.js'
@@ -183,6 +189,6 @@ const pendingCreation = {
 };
 assert(registerCreation.call(pendingCreation, [30, 40],
     {get_basename: () => 'created'}),
-    'Created item did not register its destination');
+'Created item did not register its destination');
 assert(pendingCreation._positionsForNewFiles.created.join() === '30,40',
     'Creation destination changed');

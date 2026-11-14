@@ -3,10 +3,8 @@ import {LayoutManager} from './load-layout-manager.gjs.js';
 import {WebCola} from '../dependencies/webcola.js';
 
 function assert(condition, message) {
-
     if (!condition)
         throw new Error(message);
-
 }
 
 const manager = Object.create(LayoutManager.prototype);
@@ -21,21 +19,25 @@ const sourceLayout = {
         m0: {usableWidth: 1000, usableHeight: 700},
         m1: {usableWidth: 1000, usableHeight: 700},
     },
-    placements: {icons: {
-        tl: {monitor: 'm0', x: 10, y: 12},
-        tr: {monitor: 'm0', x: 874, y: 10},
-        bl: {monitor: 'm0', x: 10, y: 594},
-        br: {monitor: 'm0', x: 874, y: 594},
-        a: {monitor: 'm0', x: 320, y: 300},
-        b: {monitor: 'm0', x: 450, y: 300},
-        elsewhere: {monitor: 'm1', x: 10, y: 10},
-    }},
+    placements: {
+        icons: {
+            tl: {monitor: 'm0', x: 10, y: 12},
+            tr: {monitor: 'm0', x: 874, y: 10},
+            bl: {monitor: 'm0', x: 10, y: 594},
+            br: {monitor: 'm0', x: 874, y: 594},
+            a: {monitor: 'm0', x: 320, y: 300},
+            b: {monitor: 'm0', x: 450, y: 300},
+            elsewhere: {monitor: 'm1', x: 10, y: 10},
+        },
+    },
 };
 const files = Object.entries(sourceLayout.placements.icons).map(
-    ([uri, position]) => ({uri,
+    ([uri, position]) => ({
+        uri,
         _monitorIndex: position.monitor === 'm0' ? 2 : 3,
         savedCoordinates: [position.x * 0.6 - 500,
-            position.y * 400 / 700 + 200]})
+            position.y * 400 / 700 + 200],
+    })
 );
 files.push({uri: 'new', _monitorIndex: 2, savedCoordinates: [0, 0]});
 const originalState = JSON.stringify({sourceLayout, files});
@@ -50,20 +52,20 @@ for (const freePositionIcons of [true, false]) {
         'Unknown or other-surface icons entered the solver');
     assert(input.nodes[0].x === 6 + expectedWidth / 2 &&
         Math.abs(input.nodes[0].y - (12 * 400 / 700 + expectedHeight / 2)) < 1e-9,
-        'Global affine positions were not converted to local centres');
+    'Global affine positions were not converted to local centres');
     assert(input.nodes[0].width === expectedWidth &&
         input.nodes[0].height === expectedHeight,
-        'Freeform and grid footprints were mixed');
+    'Freeform and grid footprints were mixed');
     assert(input.links.length === 1 && input.links[0].length === 130 &&
         input.nodes[input.links[0].source].id === 'a' &&
         input.nodes[input.links[0].target].id === 'b',
-        'Source neighbours, pixel distances or pair deduplication changed');
+    'Source neighbours, pixel distances or pair deduplication changed');
     assert(input.constraints.length === 4 * input.iconCount,
         'Every rectangle must have all four bounds');
     assert(input.constraints[0].left === input.iconCount &&
         input.constraints[0].equality &&
         input.constraints[0].gap === expectedWidth / 2 + 10,
-        'Left edge gap was not encoded relative to the boundary guide');
+    'Left edge gap was not encoded relative to the boundary guide');
     assert(JSON.stringify({sourceLayout, files}) === originalState,
         'Input preparation changed profile or live icon state');
 
@@ -83,28 +85,30 @@ for (const freePositionIcons of [true, false]) {
             rectangle.x >= -0.05 && rectangle.y >= -0.05 &&
             rectangle.x + rectangle.width <= settings.width + 0.05 &&
             rectangle.y + rectangle.height <= settings.height + 0.05,
-            'Prepared bounds did not constrain the complete rectangle');
+        'Prepared bounds did not constrain the complete rectangle');
         for (const other of rectangles.slice(0, index)) {
             assert(rectangle.x + rectangle.width <= other.x + 0.05 ||
                 other.x + other.width <= rectangle.x + 0.05 ||
                 rectangle.y + rectangle.height <= other.y + 0.05 ||
                 other.y + other.height <= rectangle.y + 0.05,
-                'Prepared rectangles overlap after solving');
+            'Prepared rectangles overlap after solving');
         }
     }
     assert(Math.abs(rectangles[0].x - 10) < 0.05 &&
         Math.abs(rectangles[0].y - 12) < 0.05,
-        'Source top-left edge attachment was not preserved');
+    'Source top-left edge attachment was not preserved');
 }
 print('WebCoLa input, footprints, neighbours, bounds and source memory passed');
 
 // Coincident requests must not give the solver a zero desired distance.
 const coincidentSource = {
     monitors: sourceLayout.monitors,
-    placements: {icons: {
-        a: {monitor: 'm0', x: 320, y: 300},
-        b: {monitor: 'm0', x: 320, y: 300},
-    }},
+    placements: {
+        icons: {
+            a: {monitor: 'm0', x: 320, y: 300},
+            b: {monitor: 'm0', x: 320, y: 300},
+        },
+    },
 };
 const coincidentFiles = files.filter(file => ['a', 'b'].includes(file.uri));
 const coincidentInput = manager._createWebColaInput(
@@ -112,7 +116,7 @@ const coincidentInput = manager._createWebColaInput(
 );
 assert(coincidentInput.links.length === 1 &&
     coincidentInput.links[0].length === 96,
-    'Coincident source positions need a positive footprint-based distance');
+'Coincident source positions need a positive footprint-based distance');
 assert(manager._runWebColaLayout(coincidentInput) !== null,
     'Coincident source positions should produce valid separated rectangles');
 
@@ -122,21 +126,25 @@ function affineFiles() {
     return files.map(file => ({
         uri: file.uri, _monitorIndex: file._monitorIndex,
         savedCoordinates: [...file.savedCoordinates],
-        set temporarySavedPosition(position) {this.savedCoordinates = position;},
+        set temporarySavedPosition(position) {
+            this.savedCoordinates = position;
+        },
     }));
 }
 const acceptedFiles = affineFiles();
 manager._refineAffineLayout(acceptedFiles, sourceLayout, [desktop],
     {freePositionIcons: true});
-assert(Math.abs(acceptedFiles[0].savedCoordinates[0] - (-490)) < 0.05 &&
+assert(Math.abs(acceptedFiles[0].savedCoordinates[0] - -490) < 0.05 &&
     Math.abs(acceptedFiles[0].savedCoordinates[1] - 212) < 0.05,
-    'Accepted solver output did not replace affine global coordinates');
+'Accepted solver output did not replace affine global coordinates');
 assert(acceptedFiles.at(-1).savedCoordinates.join() === '0,0',
     'Solver changed an icon without source positions');
 
 // Solver rejection and exceptions both retain every affine position.
 const runSolver = manager._runWebColaLayout;
-for (const solve of [() => null, () => {throw new Error('Test solver failure');}]) {
+for (const solve of [() => null, () => {
+    throw new Error('Test solver failure');
+}]) {
     manager._runWebColaLayout = solve;
     const fallbackFiles = affineFiles();
     const before = JSON.stringify(fallbackFiles);
@@ -152,7 +160,7 @@ manager._refineAffineLayout(infeasibleFiles, sourceLayout, [narrowDesktop],
     {freePositionIcons: true});
 assert(infeasibleFiles.every(file => file.savedCoordinates.every(
     coordinate => Number.isFinite(coordinate))),
-    'Conflicting boundaries produced unusable placement coordinates');
+'Conflicting boundaries produced unusable placement coordinates');
 
 // Combined fallback surfaces do not create links across unrelated local origins.
 const combinedFiles = affineFiles();
@@ -162,20 +170,26 @@ const combinedInput = manager._createWebColaInput(combinedFiles, sourceLayout,
 assert(combinedInput.iconCount === 7 && combinedInput.links.every(link =>
     sourceLayout.placements.icons[combinedInput.nodes[link.source].id].monitor ===
     sourceLayout.placements.icons[combinedInput.nodes[link.target].id].monitor),
-    'Fallback surfaces were omitted or linked across unrelated origins');
+'Fallback surfaces were omitted or linked across unrelated origins');
 
 // Reject unusable results; sequential placement settles finite icon positions.
 const validInput = manager._createWebColaInput(files, sourceLayout, desktop,
     {freePositionIcons: true});
 assert(manager._runWebColaLayout(validInput), 'Valid solve unexpectedly failed');
 for (const corrupt of [
-    input => {input.nodes[0].x = NaN;},
-    input => {input.nodes.pop();},
+    input => {
+        input.nodes[0].x = NaN;
+    },
+    input => {
+        input.nodes.pop();
+    },
 ]) {
-    const invalidInput = {...validInput,
+    const invalidInput = {
+        ...validInput,
         nodes: validInput.nodes.map(node => ({
             x: node.x, y: node.y, width: node.width, height: node.height,
-        }))};
+        })),
+    };
     corrupt(invalidInput);
     assert(!manager._isWebColaResultValid(invalidInput),
         'Invalid solver result passed validation');
@@ -209,14 +223,14 @@ function minimumAssignmentCost(costs, row = 0, used = new Set()) {
 }
 for (let seed = 0; seed < 30; seed++) {
     const costs = Array.from({length: 3}, (_, row) =>
-        Array.from({length: 5}, (_, column) =>
+        Array.from({length: 5}, (_unused, column) =>
             ((seed + 3) * (row + 7) * (column + 11)) % 37));
     const assignment = manager._findMinimumCostAssignment(costs);
     const cost = assignment.reduce((sum, column, row) =>
         sum + costs[row][column], 0);
     assert(new Set(assignment).size === costs.length &&
         cost === minimumAssignmentCost(costs),
-        'Hungarian assignment was not a distinct minimum-cost assignment');
+    'Hungarian assignment was not a distinct minimum-cost assignment');
 }
 manager._gridGeometries.set(0, {
     width: 240, height: 100, columnCount: 2, rowCount: 1,
@@ -230,7 +244,7 @@ const assignedPositions = manager._assignPositionsToGrid(
 );
 assert(assignedPositions[0].x === 2 && assignedPositions[1].x === 122 &&
     assignedPositions.every(position => position.y === 2),
-    'Grid assignment lost cell origins, spacing or optimal placement');
+'Grid assignment lost cell origins, spacing or optimal placement');
 assert(competingPositions[0].x === 100,
     'Grid assignment mutated WebCoLa output');
 const overcrowdedPositions = [...competingPositions, {id: 'c', x: 0, y: 0}];
@@ -245,7 +259,7 @@ manager._refineAffineLayout(snappedFiles, sourceLayout, [desktop],
     {freePositionIcons: false});
 assert(snappedFiles.find(file => file.uri === 'a').savedCoordinates[0] === -400 &&
     snappedFiles.find(file => file.uri === 'b').savedCoordinates[0] === -390,
-    'WebCoLa should leave grid assignment to shared preparation');
+'WebCoLa should leave grid assignment to shared preparation');
 const freeFiles = affineFiles();
 manager._refineAffineLayout(freeFiles, sourceLayout, [desktop],
     {freePositionIcons: true});
@@ -258,29 +272,45 @@ print('Hungarian optimality, grid spacing, capacity and preference passed');
 const freeformFiles = competingPositions.map(position => ({
     uri: position.id, _monitorIndex: desktop.monitorIndex,
     savedCoordinates: desktop.coordinatesLocalToGlobal(position.x, position.y),
-    set temporarySavedPosition(value) {this.savedCoordinates = value;},
+    set temporarySavedPosition(value) {
+        this.savedCoordinates = value;
+    },
 }));
-freeformFiles.push({uri: 'new', _monitorIndex: desktop.monitorIndex,
-    savedCoordinates: null});
-freeformFiles.push({uri: 'other', _monitorIndex: 99,
-    savedCoordinates: [700, 800]});
+freeformFiles.push({
+    uri: 'new', _monitorIndex: desktop.monitorIndex,
+    savedCoordinates: null,
+});
+freeformFiles.push({
+    uri: 'other', _monitorIndex: 99,
+    savedCoordinates: [700, 800],
+});
 manager._snapFilePositionsToGrid(freeformFiles, [desktop]);
 assert(freeformFiles[0].savedCoordinates.join() === '-498,202' &&
     freeformFiles[1].savedCoordinates.join() === '-378,202',
-    'Freeform snapping did not preserve local/global coordinate conversion');
+'Freeform snapping did not preserve local/global coordinate conversion');
 assert(freeformFiles[2].savedCoordinates === null &&
     freeformFiles[3].savedCoordinates.join() === '700,800',
-    'Freeform snapping changed unpositioned items or another monitor');
+'Freeform snapping changed unpositioned items or another monitor');
 print('Freeform-to-grid assignment preserves surfaces and new-item fallback');
 
 // One shared grid-preparation entry for restored, transformed and toggled layouts.
-const currentMonitor = {monitorIndex: desktop.monitorIndex,
-    width: 600, height: 400, members: []};
-manager._currentMonitorConfiguration = {key: 'target',
-    monitors: [currentMonitor]};
-manager._rememberedLayouts = new Map([['target', {monitors: {m0: {...currentMonitor,
-        usableWidth: desktop.normalizedWidth,
-        usableHeight: desktop.normalizedHeight}}}]]);
+const currentMonitor = {
+    monitorIndex: desktop.monitorIndex,
+    width: 600, height: 400, members: [],
+};
+manager._currentMonitorConfiguration = {
+    key: 'target',
+    monitors: [currentMonitor],
+};
+manager._rememberedLayouts = new Map([['target', {
+    monitors: {
+        m0: {
+            ...currentMonitor,
+            usableWidth: desktop.normalizedWidth,
+            usableHeight: desktop.normalizedHeight,
+        },
+    },
+}]]);
 manager._profileTransition = {requiresTransformation: false};
 manager._hasAvailableCell = () => true;
 desktop.coordinatesBelongToThisGridWindow = () => true;
@@ -311,9 +341,15 @@ for (const request of [
 ]) {
     manager._rememberedLayouts = request.unseen
         ? new Map([['source', {monitors: {}}]])
-        : new Map([['target', {monitors: {m0: {...currentMonitor,
-        usableWidth: desktop.normalizedWidth,
-        usableHeight: desktop.normalizedHeight}}}]]);
+        : new Map([['target', {
+            monitors: {
+                m0: {
+                    ...currentMonitor,
+                    usableWidth: desktop.normalizedWidth,
+                    usableHeight: desktop.normalizedHeight,
+                },
+            },
+        }]]);
     manager._profileTransition = {
         requiresTransformation: Boolean(request.unseen),
         source: {profileKey: 'source', layout: {}},
@@ -323,7 +359,9 @@ for (const request of [
         savedCoordinates: desktop.coordinatesLocalToGlobal(
             position.x, position.y),
         dropCoordinates: null,
-        set temporarySavedPosition(value) {this.savedCoordinates = value;},
+        set temporarySavedPosition(value) {
+            this.savedCoordinates = value;
+        },
     }));
     const beforeAssignments = gridAssignments;
     const shouldPrepare = !request.freePositionIcons && !request.keepArranged &&
@@ -348,7 +386,7 @@ for (const request of [
     if (shouldPrepare) {
         assert(currentFiles[0].savedCoordinates[0] === -498 &&
             currentFiles[1].savedCoordinates[0] === -378,
-            'Shared preparation did not pass assigned cells to placement');
+        'Shared preparation did not pass assigned cells to placement');
     }
 }
 assert(transformations === 1,
@@ -362,10 +400,14 @@ selector._gridGeometries = manager._gridGeometries;
 selector._profileTransition = {requiresTransformation: false};
 const exactProfile = {
     snappedToGrid: true,
-    monitors: {m0: {...currentMonitor,
-        usableWidth: desktop.normalizedWidth,
-        usableHeight: desktop.normalizedHeight,
-        grid: {columnCount: 2, rowCount: 1}}},
+    monitors: {
+        m0: {
+            ...currentMonitor,
+            usableWidth: desktop.normalizedWidth,
+            usableHeight: desktop.normalizedHeight,
+            grid: {columnCount: 2, rowCount: 1},
+        },
+    },
     placements: {icons: {}, widgets: {}},
 };
 function stageFlags(profile, preferences, request) {
@@ -377,7 +419,7 @@ function stageFlags(profile, preferences, request) {
 }
 assert(stageFlags(exactProfile, {freePositionIcons: false},
     {operationFlags: {initialRead: true}}).join() === 'true,false,false,false',
-    'Exact snapped profile should restore without recomputing assignments');
+'Exact snapped profile should restore without recomputing assignments');
 assert(stageFlags({...exactProfile, snappedToGrid: false},
     {freePositionIcons: false}, {operationFlags: {initialRead: true}}).join() ===
     'true,false,false,true', 'Freeform profile should request grid assignment');
@@ -385,65 +427,71 @@ const changedGrid = JSON.parse(JSON.stringify(exactProfile));
 changedGrid.monitors.m0.grid.columnCount = 3;
 assert(stageFlags(changedGrid, {freePositionIcons: false},
     {operationFlags: {initialRead: true}}).join() === 'true,false,true,true',
-    'Different cell counts should request WebCoLa then Hungarian');
+'Different cell counts should request WebCoLa then Hungarian');
 assert(stageFlags(exactProfile, {freePositionIcons: true},
     {operationFlags: {iconSizeChanged: true}}).join() === 'true,false,true,false',
-    'Freeform footprint change should request WebCoLa without affine mapping');
+'Freeform footprint change should request WebCoLa without affine mapping');
 assert(stageFlags(exactProfile, {freePositionIcons: false},
     {operationFlags: {iconSizeChanged: true}}).join() === 'true,false,true,true',
-    'Grid icon-size change should request WebCoLa then Hungarian without affine');
+'Grid icon-size change should request WebCoLa then Hungarian without affine');
 
-const marginRequest = {operationFlags: {redisplay: true, gridschanged: true,
-    marginsChanged: true},
+const marginRequest = {
+    operationFlags: {
+        redisplay: true, gridschanged: true,
+        marginsChanged: true,
+    },
     geometryTransition: {
         previous: {monitorsByIndex: {2: {reportedMargins: {left: 10}}}},
         current: {monitorsByIndex: {2: {reportedMargins: {left: 20}}}},
         changes: {profileChanged: false},
-    }};
-assert(stageFlags(exactProfile, {freePositionIcons: false}, marginRequest).join()
-    === 'false,true,false,false',
-    'Same-size origin change should request affine translation only');
+    },
+};
+assert(stageFlags(exactProfile, {freePositionIcons: false}, marginRequest).join() ===
+    'false,true,false,false',
+'Same-size origin change should request affine translation only');
 const changedArea = JSON.parse(JSON.stringify(exactProfile));
 changedArea.monitors.m0.usableWidth += 60;
-assert(stageFlags(changedArea, {freePositionIcons: false}, marginRequest).join()
-    === 'false,true,true,true', 'Changed usable size should request all stages');
+assert(stageFlags(changedArea, {freePositionIcons: false}, marginRequest).join() ===
+    'false,true,true,true', 'Changed usable size should request all stages');
 print('Saved mode, grid counts, footprint and margin changes select stage flags');
 
 assert(stageFlags(exactProfile, {freePositionIcons: false},
     {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
-    'Unstacking an exact grid layout should restore without reassignment');
+'Unstacking an exact grid layout should restore without reassignment');
 assert(stageFlags({...exactProfile, snappedToGrid: false},
     {freePositionIcons: false}, {operationFlags: {unstack: true}}).join() ===
     'true,false,false,true',
-    'Unstacking a freeform layout in grid mode should request Hungarian');
+'Unstacking a freeform layout in grid mode should request Hungarian');
 assert(stageFlags(exactProfile, {freePositionIcons: true},
     {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
-    'Current freeform preference should skip Hungarian on unstack');
+'Current freeform preference should skip Hungarian on unstack');
 assert(stageFlags(exactProfile, {freePositionIcons: false, keepArranged: true},
     {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
-    'Keep Arranged should retain its sort path on unstack');
+'Keep Arranged should retain its sort path on unstack');
 print('Unstack preparation follows current preferences and saved grid facts');
 
 for (const geometryTransition of [{}, marginRequest.geometryTransition]) {
     assert(stageFlags(exactProfile, {freePositionIcons: false},
         {geometryTransition}).join() === 'false,false,false,false',
-        'Geometry data alone should not request layout work');
+    'Geometry data alone should not request layout work');
 }
 print('Geometry snapshots require explicit triggering flags');
 
 // Adaptation sources resolve current memory rather than retained snapshots.
 const oldSource = {revision: 'old'};
 const latestSource = {revision: 'latest', monitors: {}};
-selector._profileTransition = {requiresTransformation: true,
-    source: {profileKey: 'source', layout: oldSource}};
+selector._profileTransition = {
+    requiresTransformation: true,
+    source: {profileKey: 'source', layout: oldSource},
+};
 selector._rememberedLayouts = new Map([['source', latestSource]]);
 assert(selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
     [], {freePositionIcons: true}).sourceLayout === latestSource,
-    'Unseen destination used a stale source snapshot');
+'Unseen destination used a stale source snapshot');
 selector._rememberedLayouts.set('target', exactProfile);
 assert(selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
     [], {freePositionIcons: true}).sourceLayout === exactProfile,
-    'Existing destination did not select its current remembered layout');
+'Existing destination did not select its current remembered layout');
 print('Adaptation source selection resolves latest source or destination memory');
 
 // Old profiles can have saved margins unlike today's target, even when the
@@ -453,12 +501,18 @@ for (const freePositionIcons of [false, true]) {
         const restoreManager = Object.create(LayoutManager.prototype);
         const savedProfile = {
             snappedToGrid: true,
-            monitors: {m0: {...currentMonitor,
-                usableWidth: 540, usableHeight: 360,
-                grid: {columnCount: 2, rowCount: 1}}},
-            placements: {icons: {
-                remembered: {monitor: 'm0', x: 270, y: 180},
-            }, widgets: {}},
+            monitors: {
+                m0: {
+                    ...currentMonitor,
+                    usableWidth: 540, usableHeight: 360,
+                    grid: {columnCount: 2, rowCount: 1},
+                },
+            },
+            placements: {
+                icons: {
+                    remembered: {monitor: 'm0', x: 270, y: 180},
+                }, widgets: {},
+            },
         };
         restoreManager._currentMonitorConfiguration = {
             key: 'target', monitors: [currentMonitor],
@@ -468,17 +522,23 @@ for (const freePositionIcons of [false, true]) {
         restoreManager._profileTransition = {
             source: null, requiresTransformation: false,
         };
-        const target = {...desktop,
+        const target = {
+            ...desktop,
             setNormalizedCoordinates: (x, y) => [x * 600, y * 400],
         };
-        const icon = {uri: 'remembered', dropCoordinates: null,
-            get savedCoordinates() {return this._saved;},
+        const icon = {
+            uri: 'remembered', dropCoordinates: null,
+            get savedCoordinates() {
+                return this._saved;
+            },
             set savedCoordinates(value) {
                 this._saved = value?.slice(0, 2) ?? null;
                 this._normalCoordinates = value?.slice(2, 4) ?? null;
                 this._monitorIndex = value?.[4] ?? null;
             },
-            set temporarySavedPosition(value) {this._saved = value;},
+            set temporarySavedPosition(value) {
+                this._saved = value;
+            },
         };
         icon.savedCoordinates = reason === 'startup'
             ? null : [9999, 9999, 0.9, 0.9, 99];
@@ -488,7 +548,7 @@ for (const freePositionIcons of [false, true]) {
             assert(source === savedProfile &&
                 items[0].savedCoordinates.join() === '-200,400' &&
                 items[0]._monitorIndex === target.monitorIndex,
-                'WebCoLa did not receive mapped destination-profile positions');
+            'WebCoLa did not receive mapped destination-profile positions');
             events.push('webcola');
         };
         restoreManager._snapFilePositionsToGrid = () => events.push('hungarian');
@@ -497,21 +557,30 @@ for (const freePositionIcons of [false, true]) {
             events.push('place');
             return true;
         };
-        const operationFlags = reason === 'startup' ? {initialRead: true}
-            : reason === 'unstack' ? {unstack: true}
-                : {redisplay: true, monitorschanged: true, gridschanged: true};
+        let operationFlags;
+
+        if (reason === 'startup') {
+            operationFlags = {initialRead: true};
+        } else if (reason === 'unstack') {
+            operationFlags = {unstack: true};
+        } else {
+            operationFlags = {
+                redisplay: true, monitorschanged: true, gridschanged: true,
+            };
+        }
         const request = restoreManager.selectLayoutAdaptations({operationFlags},
             [target], {freePositionIcons});
         assert(request.operationFlags.applyAffine &&
             !request.operationFlags.restorePositions,
-            'Old usable dimensions incorrectly selected exact restoration');
-        restoreManager.placeFilesOnDesktop([icon], {...request,
+        'Old usable dimensions incorrectly selected exact restoration');
+        restoreManager.placeFilesOnDesktop([icon], {
+            ...request,
             desktops: [target], primaryMonitorIndex: target.monitorIndex,
             preferences: {freePositionIcons},
         });
         assert(events.join() === (freePositionIcons
             ? 'webcola,place' : 'webcola,hungarian,place'),
-            'Known-profile adaptation stages ran in the wrong order');
+        'Known-profile adaptation stages ran in the wrong order');
         assert(savedProfile.placements.icons.remembered.x === 270,
             'Profile restoration mutated its saved source');
     }

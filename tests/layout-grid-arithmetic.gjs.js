@@ -7,7 +7,6 @@ function assertSameNumbers(actual, expected, description) {
 
     if (!identical)
         throw new Error(`${description}: ${actual} differs from ${expected}`);
-
 }
 
 const layoutManager = Object.create(LayoutManager.prototype);
@@ -40,9 +39,10 @@ for (let column = 0; column < 31; column++) {
                 2, x + offset, y + offset
             ), [column, row], 'Rendered cell position changed cell on lookup');
         }
-        if (column > 0)
+        if (column > 0) {
             assertSameNumbers(layoutManager.getCellAtPosition(2, x - 0.25, y),
                 [column - 1, row], 'Fractional position before cell boundary');
+        }
     }
 }
 print('Remainder-aware cell lookup retains every rendered cell and inset');

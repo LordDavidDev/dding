@@ -3,10 +3,8 @@ import Gio from 'gi://Gio';
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
 function assert(condition, message) {
-
     if (!condition)
         throw new Error(message);
-
 }
 
 const manager = Object.create(LayoutManager.prototype);
@@ -83,12 +81,14 @@ for (const [localX, localY] of [[0, 0], [50, 0], [0, 50], [50, 50]]) {
 
     let removedActor = false;
     grid._fileItems.set(firstItem, [localX, localY]);
-    grid._container = {remove: actor => {
-        assert(actor === firstItem.container, 'Wrong actor removed');
-        assert(manager.isCellEmpty(0, 0, 0),
-            'Actor removed before occupancy was cleared');
-        removedActor = true;
-    }};
+    grid._container = {
+        remove: actor => {
+            assert(actor === firstItem.container, 'Wrong actor removed');
+            assert(manager.isCellEmpty(0, 0, 0),
+                'Actor removed before occupancy was cleared');
+            removedActor = true;
+        },
+    };
     grid.removeItem(firstItem);
     assert(removedActor && grid._fileItems.size === 0,
         'Renderer removal bookkeeping changed');

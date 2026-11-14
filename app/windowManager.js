@@ -159,7 +159,6 @@ const WindowManager = class {
                                     this._desktopManager
                                         .discardPendingDropDestinations();
                                 }
-
                             } catch (error) {
                                 console.error(error,
                                     'Failed to update layout profile');
@@ -281,7 +280,6 @@ const WindowManager = class {
 
         if (changes.redisplay)
             await this._handleRedisplay(layoutRequest);
-
     }
 
     async _handleMonitorCountChange(layoutRequest) {
@@ -516,7 +514,6 @@ const WindowManager = class {
                 monitorschangedList.push(index);
                 if (!gridschangedList.includes(index))
                     gridschangedList.push(index);
-                return;
             }
         });
 

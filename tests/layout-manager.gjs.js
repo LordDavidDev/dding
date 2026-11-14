@@ -1,3 +1,4 @@
+/* eslint-disable require-await -- Test doubles preserve asynchronous contracts. */
 // Run from the repository root: gjs -m tests/layout-manager.gjs.js
 import {LayoutManager} from './load-layout-manager.gjs.js';
 
@@ -7,10 +8,8 @@ function getRegisteredProfile(manager) {
 }
 
 function assert(condition, message) {
-
     if (!condition)
         throw new Error(message);
-
 }
 
 const memoryUtilities = {
@@ -39,8 +38,10 @@ layoutManager.updateMonitorConfiguration([monitorGeometry(0)], {
 const mirroredProfile = getRegisteredProfile(layoutManager);
 
 layoutManager.updateMonitorConfiguration([
-    {...monitorGeometry(7), x: -1920, y: 30, primaryMonitor: 7,
-        marginLeft: 40, marginRight: 10, marginTop: 20, marginBottom: 50},
+    {
+        ...monitorGeometry(7), x: -1920, y: 30, primaryMonitor: 7,
+        marginLeft: 40, marginRight: 10, marginTop: 20, marginBottom: 50,
+    },
 ], {7: [hdmiMonitor, displayPortMonitor]});
 const reorderedMirroredProfile = getRegisteredProfile(layoutManager);
 const mirroredConfiguration = layoutManager._currentMonitorConfiguration;
@@ -67,7 +68,7 @@ assert(reorderedExtendedProfile.key === extendedProfile.key,
     'Logical enumeration or spatial order affected key');
 assert(layoutManager._currentMonitorConfiguration
     .monitors[0].monitorIndex === 8,
-    'Live logical monitor order was changed');
+'Live logical monitor order was changed');
 assert(extendedProfile.key !== mirroredProfile.key,
     'Extended and mirrored configurations share a key');
 
@@ -99,9 +100,11 @@ const specificationFields = ['connector', 'vendor', 'product', 'serial'];
 for (const specificationField of specificationFields) {
     layoutManager.updateMonitorConfiguration([
         monitorGeometry(0),
-    ], {0: [
-        {...displayPortMonitor, [specificationField]: 'changed'}, hdmiMonitor,
-    ]});
+    ], {
+        0: [
+            {...displayPortMonitor, [specificationField]: 'changed'}, hdmiMonitor,
+        ],
+    });
     const changedSpecificationProfile = getRegisteredProfile(layoutManager);
 
     assert(changedSpecificationProfile.key !== mirroredProfile.key,
@@ -199,12 +202,12 @@ assert(profileRegistry._profiles.get(originalProfile.key) === originalProfile,
     'Return to original geometry overwrote history');
 assert(profileRegistry._currentMonitorConfiguration
     .monitors[0].monitorIndex === 9,
-    'Current snapshot restored a historical monitor index');
+'Current snapshot restored a historical monitor index');
 assert(profileRegistry._profiles.size === 2,
     'Renumbering registered a new profile');
 
 profileRegistry.setNamespace('file:///desktop-B');
-const alternateNamespaceKey = (getRegisteredProfile(profileRegistry)?.key ?? null);
+const alternateNamespaceKey = getRegisteredProfile(profileRegistry)?.key ?? null;
 assert(alternateNamespaceKey !== originalProfile.key,
     'Namespace switch did not activate an independent key');
 assert(profileRegistry._profiles.has(alternateNamespaceKey),
@@ -234,6 +237,6 @@ assert(profileRegistry._profiles.size === profileCountBeforeFailure,
 
 assert(getRegisteredProfile(profileRegistry) ===
     profileRegistry._profiles.get(getRegisteredProfile(profileRegistry).key),
-    'Active profile must resolve to remembered profile data');
+'Active profile must resolve to remembered profile data');
 
 print('Deterministic profile keys, grouping, scaling, and namespaces passed');

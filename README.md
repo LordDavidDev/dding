@@ -9,104 +9,80 @@
 
 ## What is it?
 
-Gtk4 Desktop Icons NG is an extension and a program together for the GNOME Shell that renders icons on the desktop. It is a fork from DING.
+Gtk4 Desktop Icons NG (Adw-DING) is an extension and a program together for the GNOME Shell that renders icons on the desktop. It uses the Gtk4 toolkit and libadwaita, and now also includes a desktop widget layer and a Layout Manager to remember and adapt desktop arrangements across different monitor configurations.
 
-Desktop Icons NG (DING) by Sergio Costas itself is a fork/rewrite of the official 'Desktop Icons' extension, originally by Carlos Soriano.
+Other than using Gtk4 and libadwaita, it has in addition several new features, fixes and enhancements. The application has been rewritten, cleaned up and restructured completely, with several new classes added for cleaner maintenance. It is now developed independently from the original DING project.
 
-This new Gtk4 extension was originally submitted upstream to the DING project as a merge request. It was not merged for quite some time with development continuing on both branches simultaneously. The branches started diverging significantly, and further, the new commit's in the original DING branch were not easily adaptable to changes already made in this gtk4 branch. That made it very difficult to rebase and merge all the new changes to the original branch. A mutual decision was therefore made to continue independent development of both branches. Important bug fixes from branches are still back ported and forward-ported between them. Therefore there are two extensions available, the classic DING that uses Gtk 3, and this newer fork based on Gtk 4 and libadwaita.
+## Overview of capabilities
 
-This fork of DING is ported to use the Gtk4 toolkit, and now has been ported to libadwaita. This, and the original DING can both be installed together, but only one can be activated at a time in the extension Manager. They use different install directories and GSettings schemas, therefore preferences set in one will not carrry through to the other. This is to avoid trampling on the stable branch and isolate errors from this branch.
-
-Other than using the Gtk4 toolkit, and now libadwaita, it has in addition, several new features, fixes and enhancements.
-
-### UPDATE April 2025
-
-Application was rewritten, cleaned up and restructured completely and several new classes added for cleaner mantainance.
-
-### UPDATE October 2025
-
-Uses Libretranslate to automatically translate into multiple languages.
-
-### UPDATE Web Widget Layer April 2026
-
-- Added a desktop web-widget layer like KDE desklets for Gnome Desktop: HTML widgets run in isolated WebKit WebViews (shared WebContext/UCM, jailed `ding-widget://` scheme) with per-monitor layers you can toggle above/below icons.
-- Widgets support preferences via `widget.json` `prefs` paths (any subdirectory) and per-instance config (overwrites on save).
-- Floating/pinned HTML widgets can be reparented between the desktop container and floating widget windows. In that case the host may reload the WebView to recover WebKit rendering, so pinnable widgets should persist meaningful state outside transient page memory.
-- As with any web content, widgets carry the same security considerations as a web page; read the security sections in the widget docs for details.
-- The widget runtime is initialized lazily: if no widgets are enabled or instantiated, no WebKit processes are started, no additional resources are used, and there is no added attack surface beyond normal DING operation.
-- The current widget set includes Today, Weather, World Clock, Metrics, Media Player, and Sticky Note widgets. The heavier widgets were tuned to reduce idle CPU use: weather animations are off by default, the Today calendar backend now preserves event timezone semantics correctly for local display, and the media widgets use a lighter DOM with signal-driven refreshes.
-- The new web-widget layer can optionally launch helper backends defined per widget via `widget.json`. `HtmlWidgetHostWithBackend` spawns those commands directly from the widget bundle and exchanges newline-delimited JSON so widgets can render data produced by applications written in any language. This gives widget authors the power to integrate local system information or custom services well beyond what WebKit alone can access, so treat backend-enabled widgets like local applications and install only from trusted sources.
-- Documentation: [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md). An optional shared stylesheet is available in [Widget Helpers/ding-widget.css](Widget%20Helpers/ding-widget.css) and covered in [Widget_API.md](Widget_API.md#optional-helper-stylesheet-ding-widgetcss).
-- Widgets can still be installed manually by copying folders into the widget directories described in the widget guide, or automatically by using the Add Widget dialog's `Download Latest` button.
-
-### UPDATE Gnome 50
-
-- This release updates support for GNOME Shell 49 and 50.
-- X11 support has been removed; the extension now requires a Wayland session. Therefore compatibility with prior shells dropeed.
-- Removed X11-specific dependencies, legacy window-type emulation, and older Wayland compatibility workarounds.
-- Added desktop dock window-type emulation and improved raised/layered state handling with GNOME Shell.
-- Fixed window tracking and drag behavior for clock, metrics, weather, and media widgets, including pinned windows and widget chrome drag regions.
-- Kept weather animations off by default and moved more widget refresh work onto signal-driven paths to reduce CPU use.
-- Improved widget layer behavior:
-  - better focus/visibility handling when dialogs open/close
-  - restored widget focus after closing dialogs and auxiliary windows
-  - automatically closes auxiliary windows when activating the widget layer
-- Fixed GTK menu/popup positioning edge cases when margins are missing.
-- Improved consent dialog layout with a wider and clearer libadwaita presentation.
-- Updated translations (German, Kazakh, Russian, Chinese Simplified, Georgian) and refreshed `.po` files.
-- Added Arch packaging updates and general code cleanup/formatting improvements.
-
-### UPDATE Floating Widgets March 2026
-
-- Added floating/pinned widget support for HTML desktop widgets.
-- Widgets can now be pinned out of the normal desktop widget container into floating widget windows and returned back again.
-- Pinned widgets keep their monitor-relative placement when moved into the floating layer.
-- HTML widget hosts now detect real parent changes between the desktop container and floating windows and recover WebKit rendering reliably for those transitions.
-- floating/pinned HTML widgets now recover reliably across layer reparenting by reloading the WebView when WebKit fails to repaint after the parent change.
-- Widget authors should treat pinning, unpinning, and floating edit transitions as reload-safe operations and persist meaningful state outside transient page memory.
-- Widget chrome and focus behavior were refined for pinned windows, including improved overlay controls, better focus retention, cleaner selected-state handling, and safer interaction while the widget layer is active.
-- The Today calendar, media player widgets, and other supported HTML widgets can now run as floating widgets.
-- Added a new Sticky Note widget with local config-backed note storage, rich-text editing, checklist support, links, color themes, and explicit pin/move controls for floating mode.
-
-### Media Widget
-
-- The media widgets now include an on-widget control overlay for the active MPRIS player.
-- Controls become visible when the widget host chrome is visible.
-- `Previous`, `Play/Pause`, and `Next` buttons send the matching MPRIS transport commands to the selected player.
-- Volume can be changed with the `-` and `+` buttons in 5% steps.
-- The volume slider sets the player volume directly and updates live while dragging.
-- Scrolling the mouse wheel over the widget also adjusts volume in 5% steps.
-- Volume controls are shown only when the current player reports that volume control is supported.
-- Media widgets are pinnable, and cached playback metadata is used so title, art, and progress restore more smoothly after reloads or host transitions.
-
-### Update June 2026
-
- - The media widget now track multiple players and displays the last interacted one automatically.
- - The main application now runs in its own slice, in its own systemd scope in this slice. Backends run under their own scope under this slice. The main application slice runs under user.app slice, independent of the gnome-shell slice/scope, allowing independent CPU, memory, task accounting and future controls and limits.
-
-### Update August 2026
-
-- Desktop icon GTK initialization is now lazy: the icon widget tree is only created once placement geometry exists, which reduces teardown churn and avoids building actors before they can be shown.
-- The placement-ready wait now resolves from the normal snapshot path or the not-shown fallback, so startup can continue even when an item never reaches a visible snapshot.
-- This reduces memory pressure and cleanup work by avoiding unnecessary widget creation until the icon can actually be placed and rendered.
-- Desktop-state mutations now run through a single FIFO async queue, covering file updates, geometry changes, preferences, drag and drop, sorting, and other user-driven actions.
-- File and geometry updates remain independently coalesced before entering the queue, preventing concurrent state races and stale icon positions while keeping the queue alive when a mutation fails.
-- Serialized updates prevent stale desktop objects, signal handlers, callbacks, and other references from being retained, improving memory footprint and lifecycle management.
-- GTK layout and snapshot handling are stabilized by explicitly sizing the desktop overlay, waiting for valid allocations, guarding zero-sized icon pictures, and retrying manual snapshots with fresh dimensions.
-
-### Update Septembr 2026
-
-- Add an option in Settings/Tweaks, to keep pinned widgets in windows below all applications, directly over the icon layer instead of floating dock like windows. Added Gio.Action and configurable shortcut to move pinned windows between the two layers.
-- Fix keyboard navigation with Sushi, arrow keys can navigate icons on desktop while Sushi is open.
-- DbusUtils cleanup to support wayland parent-handle with Gtk > 4.12, remove legacy file operation manager support.
-
-### October 2026
+Adw-DING provides the familiar desktop file and folder functions, with additional integration with GNOME Shell and GNOME Files. Icons can be placed freely or snapped to a grid, and files can be copied, moved, linked, opened and dragged between the desktop, GNOME Files and supported docks.
 
 - Drop or paste browser links, text, and images onto the desktop, with link titles and supplied custom icons. Use Paste as Link to create symbolic links to copied local files.
 - Improved file drag actions, placement, and GNOME Shell drag completion, with Nautilus-style item count badges.
-- Open folders in a new window with Shift+Return, configurable in shortcuts, when Nautilus (GNOME Files) is the default `inode/directory` handler.
-- More reliable desktop resizing and startup.
-- Fixed calendar timezone and all-day event handling, missing symbolic-link targets, and single-click pointer scaling. Updated translations.
+- Multiple-monitor desktop icons, customizable icon sizes and grid or free positioning, with a new Layout Manager to remember arrangements.
+- HTML desktop widgets that can be placed on the desktop or pinned into floating windows.
+
+New features and fixes are listed in [FEATURES.md](FEATURES.md), and the full release history is in [HISTORY.md](HISTORY.md).
+
+## Layout Manager
+
+I've been thinking about what happens to desktop icons when monitors are disconnected, resolutions change, or the usable area changes. A desktop is more than a collection of coordinates: I remember where groups of files are, which icons sit near an edge, and the space I've left between them. I want Adw-DING to preserve that familiar arrangement rather than make me reorganize it every time my desktop changes.
+
+My starting principle is simple: **the positions the user chose matter more than positions calculated to accommodate a temporary change**. When a familiar monitor configuration returns, the Layout Manager can restore its remembered arrangement. When the configuration is new, it tries to adapt the positions without losing the recognizable layout or unnecessarily moving icons that are already in the right place. I don't want a separate interface for defining groups and anchors; the positions themselves should provide that information.
+
+The Layout Manager keeps persistent profiles for different monitor configurations, with icon and widget positions stored together in an application-owned `layouts.json` file rather than relying only on individual GVfs position metadata. Monitor identity is kept separate from temporary changes in monitor ordering, primary monitor designation and margins. This also allows the application to distinguish between a familiar configuration returning and a new configuration that needs adaptation.
+
+Affine coordinate mapping provides the initial placement when geometry changes. Where needed, WebCoLa refines the spatial relationships between icons, and Hungarian assignment finds suitable distinct grid cells while minimizing movement. The existing sequential placement still resolves any remaining conflicts. The stages are selected according to the type of change, rather than running every solver on every update; free positioning does not need grid assignment. Not every arrangement can be preserved exactly when the available space changes, but the aim is to disturb the familiar desktop as little as possible.
+
+[WebCoLa](https://github.com/tgdwyer/WebCola) is a JavaScript library for constraint-based graph layout by Tim Dwyer and contributors. Version 3.4.0 is bundled with Adw-DING, so there is nothing extra to install. The upstream minified library is used unchanged through its API, with a wrapper for GJS ESM. The full attribution and license information are in the credits below.
+
+See [Layout_Manager_Design.md](Layout_Manager_Design.md) for the design, profile structure, and details of the layout algorithms.
+
+## Desktop Widgets
+
+Added a desktop web-widget layer like KDE desklets for GNOME Desktop: HTML widgets run in WebKit WebViews (shared WebContext/UCM, jailed `ding-widget://` scheme) with per-monitor layers you can toggle above or below icons.
+
+- The current widget set includes Today, Weather, World Clock, Metrics, Media Player, and Sticky Note widgets.
+- Widgets support preferences via `widget.json` `prefs` paths (any subdirectory) and per-instance config (overwrites on save).
+- Widgets can now be pinned out of the normal desktop widget container into floating widget windows and returned back again. Pinned widgets keep their monitor-relative placement when moved into the floating layer.
+- Added an option in Settings/Tweaks to keep pinned widgets in windows below all applications, directly over the icon layer, instead of floating dock-like windows. A configurable shortcut moves pinned windows between the two layers.
+- HTML widget hosts detect parent changes between the desktop container and floating windows and recover WebKit rendering by reloading the WebView when needed. Widget authors should therefore persist meaningful state outside transient page memory.
+- The media widgets include on-widget MPRIS transport and volume controls, track multiple players, and display the last interacted player automatically.
+- The Sticky Note widget has local config-backed note storage, rich-text editing, checklist support, links, color themes, and explicit pin/move controls for floating mode.
+- The heavier widgets were tuned to reduce idle CPU use: weather animations are off by default, the Today calendar backend preserves event timezone semantics correctly for local display, and media widgets use a lighter DOM with signal-driven refreshes.
+- The widget runtime is initialized lazily: if no widgets are enabled or instantiated, no WebKit processes are started, no additional resources are used, and there is no added widget attack surface beyond normal DING operation.
+
+The new web-widget layer can optionally launch helper backends defined per widget via `widget.json`. `HtmlWidgetHostWithBackend` spawns those commands directly from the widget bundle and exchanges newline-delimited JSON so widgets can render data produced by applications written in any language. This gives widget authors the power to integrate local system information or custom services well beyond what WebKit alone can access, so treat backend-enabled widgets like local applications and install only from trusted sources.
+
+Widgets can still be installed manually by copying folders into the widget directories described in the widget guide, or automatically by using the Add Widget dialog's `Download Latest` button.
+
+Documentation: [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md). An optional shared stylesheet is available in [Widget Helpers/ding-widget.css](Widget%20Helpers/ding-widget.css) and covered in [Widget_API.md](Widget_API.md#optional-helper-stylesheet-ding-widgetcss).
+
+## Architecture and GNOME integration
+
+The application is made up of two parts: a small GNOME Shell extension and a Gtk4/libadwaita program that manages and renders the desktop. The extension launches the application, handles GNOME Shell desktop-window integration, and passes changes in monitor geometry and margins to the application.
+
+Desktop-state mutations now run through a single FIFO async queue, covering file updates, geometry changes, preferences, drag and drop, sorting, and other user-driven actions. File and geometry updates remain independently coalesced before entering the queue, preventing concurrent state races and stale icon positions while keeping the queue alive when a mutation fails.
+
+Desktop icon GTK initialization is now lazy: the icon widget tree is only created once placement geometry exists. This reduces teardown churn and avoids building actors before they can be shown.
+
+The main application now runs in its own systemd slice and scope. Widget backends run under their own scopes in that slice, independent of the GNOME Shell slice/scope, allowing independent CPU, memory and task accounting and future controls and limits.
+
+The current GNOME Shell integration requires Wayland. The recent releases support GNOME Shell 49 and 50, with GNOME 51 also listed in the latest release history.
+
+The internal architecture, integration with other extensions, and debugging are discussed in [DEBUGGING.md](DEBUGGING.md).
+
+## Project history and independence
+
+Desktop Icons NG (DING) by Sergio Costas itself is a fork/rewrite of the official 'Desktop Icons' extension, originally by Carlos Soriano.
+
+This new Gtk4 extension was originally submitted upstream to the DING project as a merge request. It was not merged for quite some time with development continuing on both branches simultaneously. The branches started diverging significantly, and further, the new commits in the original DING branch were not easily adaptable to changes already made in this Gtk4 branch. That made it very difficult to rebase and merge all the new changes to the original branch. A mutual decision was therefore made to continue independent development of both branches.
+
+Since then, Adw-DING has been substantially rewritten and restructured, with its own Layout Manager, desktop widgets and other features that go well beyond the original Gtk4 port. The two applications have now diverged to the point that integrating Adw-DING back into the original DING project is no longer practical. **Adw-DING is an independent project and is no longer developed as a fork intended for eventual upstream reintegration.**
+
+There are therefore two independently developed extensions available: the original DING and Adw-DING, both now using Gtk4 (with Adw-DING also using libadwaita). Both can be installed together, but only one can be activated at a time in Extension Manager. They use different install directories and GSettings schemas, so preferences set in one will not carry through to the other. This is to avoid trampling on the other installation and to isolate errors between them.
+
+The original authors and contributors remain acknowledged, and problems with Adw-DING should be reported to this project, not to the original DING project.
 
 ## Security
 
@@ -115,16 +91,13 @@ Uses Libretranslate to automatically translate into multiple languages.
 - **Prefer least privilege.** Keep backend binaries small, audited, and limited to the capabilities they truly need. Forward only sanitized data between WebView and backend.
 - **See** [Widget_API.md](Widget_API.md#htmlwidgethostwithbackend-json-protocol) **for protocol details and additional guidance.**
 
-## Features and Fixes
+## Features, issues, and documentation
 
-New Features and fixes are listed in [FEATURES.md](https://gitlab.com/smedius/desktop-icons-ng/-/blob/main/FEATURES.md?ref_type=heads) in this folder.
+New features and fixes are listed in [FEATURES.md](FEATURES.md) in this folder. The version-by-version development history is in [HISTORY.md](HISTORY.md).
 
+All issues are tracked on the GitLab web site. Please do a search through closed issues as well. All known important issues are listed in [ISSUES.md](ISSUES.md) in this folder.
 
-## Issues
-
-All issues are tracked on the GitLab web site. Please do a search through closed issues as well.
-
-All known important issues are listed in [ISSUES.md](https://gitlab.com/smedius/desktop-icons-ng/-/blob/main/ISSUES.md?ref_type=heads) in this folder. 
+For more information, see [DEBUGGING.md](DEBUGGING.md), [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md), and [Layout_Manager_Design.md](Layout_Manager_Design.md).
 
 ## Requirements
 
@@ -142,7 +115,6 @@ Optional:
 * GIR files for cairo and poppler are optional. They are used for local thumbnailing if default GNOME thumbnailers are unavailable or not working with gnome-desktop3 GIR files.
 * WebKit is optional and used to display desktop widgets. The program works without it, but widgets will be unavailable and desktop functionality remains unaffected.
 * GSConnect extension is optional; the program can connect to your phone through it for file transfers.
-* For X11 xprop should be installed and executable, will work even without it, however things will work better and be more seamless without emulation if it is available.
 * Node.js is build-time tooling, optional for LibreTranslate automatic translations.
 
 ## Downloads
@@ -178,7 +150,7 @@ For <b><u>Nix OS</b></u>, please see additional manual installation instructions
 
 <b><u>Ubuntu</b></u> See Debian for prebuilt deb package, works for Ubuntu as well. Otherwise requires manual installation, see instructions, a system installation is preferred to render thumbnails properly. Direct download from gnome extensions is unlikely to work properly.
 
-For <b><u>Slackware Linux</b></u>, it is available in GFS [here](https://reddoglinux.ddns.net/linux/gnome/46.x/source/extensions/gnome-shell-extension-desktop-icons-ng/). Default install from extensions.gnome.org should also work.
+For <b><u>Slackware Linux</b></u>, it is available in GFS [here](https://reddoglinux.ddns.net/linux/gnome/). Default install from extensions.gnome.org should also work.
 
 ## Manual installation
 
@@ -378,10 +350,6 @@ Fixes are welcome. Please post fixes and new ideas with an MR at GitLab. Post al
 
 There are ESLint rules in the repository, if able, please run ESLint on all contributions so that they follow GJS/Gnome guidelines. The ESLint.json is in the repository. The eslint-gjs.yml and eslint-shell.yml files are in the lint folder of the repository.
 
-**Internal architecture, integration with other extensions, debugging**
-
-The internal architechture and integration with other extensions, as well as debugging is discussed in [DEBUGGING.md](https://gitlab.com/smedius/desktop-icons-ng/-/blob/main/DEBUGGING.md?ref_type=heads) in this folder.
-
 **Translations**
 
 It is 2025, Machine Translation(MT) and LLM's are pretty good at translating. I have decided to leverage MT to translate all strings in the program into as many languages as supported by free tools to make the app useful to users in multiple languages.  The project uses gettext/ngetext, there are PO/POT files in the repository.
@@ -411,9 +379,14 @@ Sundeep Mediratta
 <https://gitlab.com/smedius/desktop-icons-ng>  
 smedius@gmail.com
 
-Sergio Costas is the author for the Original Desktop Icons NG. His project and contact information is here, however any errors in the Gtk4-Desktop
-Icons are all mine, please do not spam him with problems from my fork.
+Sergio Costas is the author for the Original Desktop Icons NG. His project and contact information is here, however any errors in Adw-DING are all mine; please do not report problems with this project to him.
 
 Sergio Costas  
 <https://gitlab.com/rastersoft/desktop-icons-ng>  
 rastersoft@gmail.com
+
+The original GNOME Desktop Icons extension was developed by Carlos Soriano, whose work also forms part of the history of this project.
+
+**WebCoLa** — The Layout Manager uses [WebCoLa](https://github.com/tgdwyer/WebCola) 3.4.0, a JavaScript constraint-based graph layout library by Tim Dwyer and contributors. The upstream minified bundle is included unchanged, wrapped for GJS ESM, and used through its published API. No changes have been made to the upstream library itself.
+
+WebCoLa is licensed under the MIT License (Copyright © 2013 Tim Dwyer), which is compatible with Adw-DING's GPL license. The bundled file includes the original copyright and MIT license notice. The upstream package is available at [npm](https://registry.npmjs.org/webcola/-/webcola-3.4.0.tgz).

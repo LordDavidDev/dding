@@ -21,7 +21,6 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopGrid};
 
-// eslint-disable-next-line no-unused-vars
 const DisplayGrid = class {
     constructor(params) {
         const {
@@ -723,7 +722,6 @@ const DisplayGrid = class {
     // Functions to query and set grid use by Icons and files
 
     _fileAtColumnRow(column, row) {
-
         if (this.Prefs.freePositionIcons)
             return null;
 
@@ -798,8 +796,10 @@ const DisplayGrid = class {
         if (this._destroying)
             return false;
 
-        const {localX, localY, globalX, globalY, width, height, spacing,
-            cell} = placement;
+        const {
+            localX, localY, globalX, globalY, width, height, spacing,
+            cell,
+        } = placement;
 
         fileItem.setCoordinates(
             globalX, globalY, width, height, spacing, this
@@ -855,7 +855,6 @@ const DisplayGrid = class {
         }
 
         for (const [fileItem, [x, y]] of this._fileItems) {
-
             if (fileItem.isStackMarker)
                 continue;
 
@@ -1904,7 +1903,6 @@ const OffsetPicture = GObject.registerClass({
         }
     }
 
-    // eslint-disable-next-line no-unused-vars
     vfunc_snapshot(snapshot) {
         const a = this.get_allocation();
         if (a.width <= 0 || a.height <= 0)

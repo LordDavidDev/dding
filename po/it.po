@@ -19,7 +19,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-15 09:43-0400\n"
+"POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -81,248 +81,249 @@ msgstr "Le scorciatoie sono modificabili solo quando l'estensione è abilitata�
 msgid "Help translate in your web browser"
 msgstr "Aiuta a tradurre dal browser web"
 
-#: app/adwPreferencesWindow.js:630 app/adwPreferencesWindow.js:631
+#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
 msgid "Desktop"
 msgstr "Scrivania"
 
-#: app/adwPreferencesWindow.js:636 app/adwPreferencesWindow.js:637
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Files"
 msgstr "File"
 
-#: app/adwPreferencesWindow.js:642 app/adwPreferencesWindow.js:643
-#: app/adwPreferencesWindow.js:685
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
+#: app/adwPreferencesWindow.js:687
 msgid "Tweaks"
 msgstr "Personalizzazioni"
 
-#: app/adwPreferencesWindow.js:648 app/adwPreferencesWindow.js:649
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
 msgid "More"
 msgstr "Altro"
 
-#: app/adwPreferencesWindow.js:660
+#: app/adwPreferencesWindow.js:662
 msgid "Desktop Settings"
 msgstr "Impostazioni Scrivania"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:661
+#: app/adwPreferencesWindow.js:663
 msgid "Settings for the Desktop Program"
 msgstr "Impostazioni per il programma Scrivania"
 
-#: app/adwPreferencesWindow.js:667
+#: app/adwPreferencesWindow.js:669
 msgid "Desktop Folder"
 msgstr "Cartella Scrivania"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:668
+#: app/adwPreferencesWindow.js:670
 msgid "Current Desktop: "
 msgstr "Scrivania attuale: "
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:678
+#: app/adwPreferencesWindow.js:680
 msgid "Files Settings"
 msgstr "Impostazioni file"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:679
+#: app/adwPreferencesWindow.js:681
 msgid "Settings shared with Gnome Files"
 msgstr "Impostazioni condivise con File"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:688
 msgid "Miscellaneous Tweaks"
 msgstr "Personalizzazioni varie"
 
-#: app/adwPreferencesWindow.js:710
+#: app/adwPreferencesWindow.js:712
 msgid "Size for the desktop icons"
 msgstr "Dimensione delle icone sulla scrivania"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:714
 msgid "Tiny"
 msgstr "Minuscola"
 
-#: app/adwPreferencesWindow.js:713
+#: app/adwPreferencesWindow.js:715
 msgid "Small"
 msgstr "Piccola"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:716
 msgid "Standard"
 msgstr "Normale"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:717
 msgid "Large"
 msgstr "Grande"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:723
 msgid "New icons alignment"
 msgstr "Allineamento delle nuove icone"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:725
 msgid "Top left corner"
 msgstr "In alto a sinistra"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:724
+#: app/adwPreferencesWindow.js:726
 msgid "Top right corner"
 msgstr "In alto a destra"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:727
 msgid "Bottom left corner"
 msgstr "In basso a sinistra"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:728
 msgid "Bottom right corner"
 msgstr "In basso a destra"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:734
 msgid "Add new icons to Secondary Monitors first, if available"
-msgstr "Aggiungere le nuove icone prima negli schermi secondari, se disponibili"
+msgstr ""
+"Aggiungere le nuove icone prima negli schermi secondari, se disponibili"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:736
+#: app/adwPreferencesWindow.js:738
 msgid "Snap icons to grid"
 msgstr "Aggancia le icone alla griglia"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:742
+#: app/adwPreferencesWindow.js:744
 msgid "Show desktop widgets"
 msgstr "Widget desktop"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:747
+#: app/adwPreferencesWindow.js:749
 msgid "New Desktop Folder"
 msgstr "Nuova cartella Scrivania"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:748
+#: app/adwPreferencesWindow.js:750
 msgid "Set a new folder for the desktop"
 msgstr "Impostare una nuova cartella per la Scrivania"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:749 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Scegli"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:754
+#: app/adwPreferencesWindow.js:756
 msgid "Set Desktop back to ~/"
 msgstr "Ripristinare la Scrivania su ~/"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:758
 msgid "Restore Default Desktop Folder"
 msgstr "Ripristina la cartella Scrivania predefinita"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:760
 msgid "Restore"
 msgstr "Ripristina"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:767
+#: app/adwPreferencesWindow.js:769
 msgid "Highlight the drop grid"
 msgstr "Evidenzia la griglia al rilascio"
 
-#: app/adwPreferencesWindow.js:777
+#: app/adwPreferencesWindow.js:779
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:781
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:795
+#: app/adwPreferencesWindow.js:797
 msgid "Add information emblems for links, encryption"
 msgstr "Aggiungi emblemi informativi per link, crittografia"
 
-#: app/adwPreferencesWindow.js:799
+#: app/adwPreferencesWindow.js:801
 msgid "Use dark text in icon labels"
 msgstr "Usa testo scuro nelle etichette delle icone"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:804
+#: app/adwPreferencesWindow.js:806
 msgid "Show the personal folder on the desktop"
 msgstr "Mostra la cartella Home sulla scrivania"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:809
+#: app/adwPreferencesWindow.js:811
 msgid "Show the trash icon on the desktop"
 msgstr "Mostra l'icona del cestino sulla scrivania"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:814
+#: app/adwPreferencesWindow.js:816
 msgid "Show external drives on the desktop"
 msgstr "Mostra i dischi esterni sulla scrivania"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:819
+#: app/adwPreferencesWindow.js:821
 msgid "Show network drives on the desktop"
 msgstr "Mostra i dischi di rete sulla scrivania"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:824
+#: app/adwPreferencesWindow.js:826
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Aggiungi le nuove periferiche sul lato opposto dello schermo"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:829
+#: app/adwPreferencesWindow.js:831
 msgid "Action to Open Items"
 msgstr "Azione per aprire gli elementi"
 
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:833
 msgid "Single click"
 msgstr "Click singolo"
 
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:834
 msgid "Double click"
 msgstr "Doppio click"
 
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:839
 msgid "Show image thumbnails"
 msgstr "Mostra le anteprime delle immagini"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:841
 msgid "Always"
 msgstr "Sempre"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:842
 msgid "On this computer only"
 msgstr "Solo su questo computer"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:843
 msgid "Never"
 msgstr "Mai"
 
-#: app/adwPreferencesWindow.js:846
+#: app/adwPreferencesWindow.js:848
 msgid "Show a context menu item to delete permanently"
 msgstr "Mostra un elemento del menù contestuale per l'eliminazione definitiva"
 
-#: app/adwPreferencesWindow.js:851
+#: app/adwPreferencesWindow.js:853
 msgid "Show hidden files"
 msgstr "Mostra i file nascosti"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:856
+#: app/adwPreferencesWindow.js:858
 msgid "Open folders on drag hover"
 msgstr "Apri cartelle nel al passaggio del mouse durante il trascinamento"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:860
+#: app/adwPreferencesWindow.js:862
 msgid "About..."
 msgstr "Informazioni…"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:873
+#: app/adwPreferencesWindow.js:875
 msgid "Translation"
 msgstr "Traduzione"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:874
+#: app/adwPreferencesWindow.js:876
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -330,17 +331,17 @@ msgstr ""
 "utenti su Weblate."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:879
+#: app/adwPreferencesWindow.js:881
 msgid "Edit Translations"
 msgstr "Modifica le traduzioni"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:880
+#: app/adwPreferencesWindow.js:882
 msgid "Verify, add or correct translation in your web browser"
 msgstr "Verifica, aggiungi o correggi la traduzione dal browser web"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:883
 msgid "Translate"
 msgstr "Traduci"
 
@@ -464,9 +465,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:291 app/desktopManager.js:230
-#: app/desktopManager.js:1365 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3321
+#: app/desktopDropOperations.js:247 app/desktopManager.js:267
+#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "Annulla"
@@ -489,7 +490,7 @@ msgstr "Nome della cartella"
 msgid "File name"
 msgstr "Nome del file"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1363
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "Ok"
@@ -649,40 +650,40 @@ msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr "Archivi più piccoli ma devono essere installati su Windows e Mac."
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:250
+#: app/desktopDropOperations.js:206
 msgid "Copy/Move Failed"
 msgstr "Copia/Sposta fallito"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:251
+#: app/desktopDropOperations.js:207
 msgid "{0} Does not exist"
 msgstr "{0} non esiste"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:290
+#: app/desktopDropOperations.js:246
 msgid "Choose Action for Files"
 msgstr "Scegliere l'azione per i file"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Move"
 msgstr "Sposta"
 
-#: app/desktopDropOperations.js:291 app/fileItemMenu.js:250
+#: app/desktopDropOperations.js:247 app/fileItemMenu.js:250
 msgid "Copy"
 msgstr "Copia"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Link"
 msgstr "Collegamento"
 
-#: app/desktopDropOperations.js:391
+#: app/desktopDropOperations.js:346
 msgid "Making SymLink Failed"
 msgstr "La creazione del collegamento simbolico è fallita"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:392
+#: app/desktopDropOperations.js:347
 msgid "Could not create symbolic link"
 msgstr "Impossibile creare il collegamento simbolico"
 
@@ -753,57 +754,57 @@ msgid "{appName} can not open files of this Type!"
 msgstr "{appName} non può aprire file di questo tipo!"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:101 app/desktopFolderMonitor.js:107
+#: app/desktopFolderMonitor.js:102 app/desktopFolderMonitor.js:108
 msgid "Desktop Folder Change Failed"
 msgstr "Modifica della cartella Scrivania fallita"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:102
+#: app/desktopFolderMonitor.js:103
 msgid "The new Desktop Folder is a Symbolic Link"
 msgstr "La nuova cartella Scrivania è un collegamento simbolico"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:109
+#: app/desktopFolderMonitor.js:110
 msgid "The new Desktop Folder does not exist or is not a Folder!"
 msgstr "La nuova cartella Scrivania non esiste o non è una cartella!"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:120
+#: app/desktopFolderMonitor.js:121
 msgid "Desktop Folder Changed"
 msgstr "La cartella Scrivania è stata cambiata"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:121
+#: app/desktopFolderMonitor.js:122
 msgid "Switching to new Desktop..."
 msgstr "Passaggio alla nuova scrivania..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:67 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Icone sulla scrivania"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2311
+#: app/desktopGrid.js:2097
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "Aggiorna scrivania"
 
-#: app/desktopGrid.js:2312 app/widgetManager.js:1762
+#: app/desktopGrid.js:2098 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2313
+#: app/desktopGrid.js:2099
 msgid "Add Widget..."
 msgstr "Aggiungi widget"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:216
+#: app/desktopManager.js:253
 msgid "Monitor Frame Buffer Scaling is not enabled"
 msgstr "Il framebuffer scaling dello schermo non è abilitato"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:217
+#: app/desktopManager.js:254
 msgid ""
 "Multiple monitors with different zoom settings, recommend per monitor "
 "framebuffer scaling.\n"
@@ -816,7 +817,7 @@ msgstr ""
 "Abilitare nelle impostazioni Dconf di Mutter"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:228
+#: app/desktopManager.js:265
 msgid ""
 "Multiple monitors with different zoom settings.\n"
 "\n"
@@ -828,17 +829,17 @@ msgstr ""
 "Dconf di Mutter?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:231 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
 msgid "Enable"
 msgstr "Abilita"
 
-#: app/desktopManager.js:255 app/desktopManager.js:265
+#: app/desktopManager.js:292 app/desktopManager.js:302
 msgid "Can Not Show the Desktop"
 msgstr "Impossibile mostrare la scrivania"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:257
+#: app/desktopManager.js:294
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -850,7 +851,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:267
+#: app/desktopManager.js:304
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -862,31 +863,31 @@ msgstr ""
 "corretta"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:278
+#: app/desktopManager.js:315
 msgid "GNOME Files not found"
 msgstr "File non trovato"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:279
+#: app/desktopManager.js:316
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "L'applicazione File è richiesta da Gtk4 Desktop Icons NG."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:286
+#: app/desktopManager.js:323
 msgid "There is no default File Manager"
 msgstr "Non esiste un gestore file predefinito"
 
-#: app/desktopManager.js:287
+#: app/desktopManager.js:324
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr ""
 "Non c'è nessuna applicazione per gestire il mimetype \"inode/directory\""
 
 # MT: LibreTranslate
-#: app/desktopManager.js:294
+#: app/desktopManager.js:331
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "File non è registrato come gestore file"
 
-#: app/desktopManager.js:295
+#: app/desktopManager.js:332
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -897,185 +898,194 @@ msgstr ""
 "Controllare l'installazione del file .desktop di File"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:417
+#: app/desktopManager.js:458
 msgid "Clear current selection before new search"
 msgstr "Cancella la selezione corrente prima di una nuova ricerca"
 
-#: app/desktopManager.js:1367
+#: app/desktopManager.js:981
 msgid "Find Files on Desktop"
 msgstr "Trova i file sulla scrivania"
 
-#: app/desktopManager.js:1730 app/desktopMenu.js:982 app/shortcuts.js:10
+#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Nuova cartella"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1764
+#: app/desktopManager.js:1323
 msgid "Folder Creation Failed"
 msgstr "Creazione cartella non riuscita"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1765
+#: app/desktopManager.js:1324
 msgid "Could not create folder"
 msgstr "Impossibile creare la cartella"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:502
+#: app/desktopMenu.js:542
 msgid "Unable to open Desktop in Gnome Files"
 msgstr "Impossibile aprire la scrivania in File"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:521
+#: app/desktopMenu.js:561
 msgid "Preferences Window is Open"
 msgstr "La finestra delle preferenze è aperta"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:522
+#: app/desktopMenu.js:562
 msgid "This Window is open. Please switch to the active window."
 msgstr "Questa finestra è aperta. Passare alla finestra attiva."
 
-#: app/desktopMenu.js:534 app/desktopMenu.js:1037
+#: app/desktopMenu.js:574 app/desktopMenu.js:1071
 msgid "Settings"
 msgstr "Impostazioni"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:824
+#: app/desktopMenu.js:860
 msgid "Template Creation Error"
 msgstr "Errore di creazione del modello"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:825
+#: app/desktopMenu.js:861
 msgid "Could not create document"
 msgstr "Impossibile creare il documento"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:943
+#: app/desktopMenu.js:977
 msgid "Name"
 msgstr "Nome"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:945
+#: app/desktopMenu.js:979
 msgid "Name Z-A"
 msgstr "Nome Z-A"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:947
+#: app/desktopMenu.js:981
 msgid "Modified Time"
 msgstr "Data di modifica"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:949
+#: app/desktopMenu.js:983
 msgid "Type"
 msgstr "Tipo"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:951
+#: app/desktopMenu.js:985
 msgid "Size"
 msgstr "Dimensione"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:956
+#: app/desktopMenu.js:990
 msgid "Keep Arranged…"
 msgstr "Allinea automaticamente…"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:961
+#: app/desktopMenu.js:995
 msgid "Keep Stacked by Type…"
 msgstr "Ordina per tipo…"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:963
+#: app/desktopMenu.js:997
 msgid "Sort Home/Drives/Trash…"
 msgstr "Ordina Home/Periferiche/Cestino…"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:968
+#: app/desktopMenu.js:1002
 msgid "Change Desktop"
 msgstr "Cambiare la Scrivania"
 
-#: app/desktopMenu.js:973
+#: app/desktopMenu.js:1007
 msgid "Restore Default Desktop"
 msgstr "Ripristina la Scrivania predefinita"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:977
+#: app/desktopMenu.js:1011
 msgid "Desktop Icon Settings"
 msgstr "Impostazioni delle icona sulla scrivania"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:979
+#: app/desktopMenu.js:1013
 msgid "Show Shortcuts"
 msgstr "Mostra scorciatoie"
 
-#: app/desktopMenu.js:987 app/shortcuts.js:72
+#: app/desktopMenu.js:1021 app/shortcuts.js:72
 msgid "New Document"
 msgstr "Nuovo documento"
 
-#: app/desktopMenu.js:992 app/shortcuts.js:11
+#: app/desktopMenu.js:1026 app/shortcuts.js:11
 msgid "Paste"
 msgstr "Incolla"
 
-#: app/desktopMenu.js:994
+#: app/desktopMenu.js:1028
 msgid "Paste as Link"
 msgstr ""
 
-#: app/desktopMenu.js:996 app/shortcuts.js:12
+#: app/desktopMenu.js:1030 app/shortcuts.js:12
 msgid "Undo"
 msgstr "Annulla"
 
-#: app/desktopMenu.js:998 app/shortcuts.js:13
+#: app/desktopMenu.js:1032 app/shortcuts.js:13
 msgid "Redo"
 msgstr "Ripeti"
 
-#: app/desktopMenu.js:1004 app/shortcuts.js:14
+#: app/desktopMenu.js:1038 app/shortcuts.js:14
 msgid "Select All"
 msgstr "Seleziona tutto"
 
-#: app/desktopMenu.js:1011
+#: app/desktopMenu.js:1045
 msgid "Arrange Icons"
 msgstr "Disponi icone"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1015
+#: app/desktopMenu.js:1049
 msgid "Arrange By…"
 msgstr "Organizza…"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1023
+#: app/desktopMenu.js:1057
 msgid "Show Desktop In {0}"
 msgstr "Mostra scrivania In {0}"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1028
+#: app/desktopMenu.js:1062
 msgid "Open In {0}"
 msgstr "Apri in {0}"
 
-#: app/desktopMenu.js:1045
+#: app/desktopMenu.js:1079
+msgid "Remember Layout (Test)"
+msgstr ""
+
+#: app/desktopMenu.js:1081
+#, fuzzy
+msgid "Restore Layout (Test)"
+msgstr "Ripristina la Scrivania predefinita"
+
+#: app/desktopMenu.js:1088
 msgid "Edit Widgets…"
 msgstr "Modifica widget"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1052
+#: app/desktopMenu.js:1095
 msgid "Shell Menu…"
 msgstr "Menu contestuale…"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:126
+#: app/fileItemIcon.js:113
 msgid "Folder"
 msgstr "Cartella"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:127
+#: app/fileItemIcon.js:114
 msgid "File"
 msgstr "File"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:373
+#: app/fileItemIcon.js:337
 msgid "Opening File Failed"
 msgstr "L'apertura del file è fallita"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:379
+#: app/fileItemIcon.js:343
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "Nessuna applicazione installata per aprire il file \"{fo}\"."
 
@@ -1540,7 +1550,7 @@ msgstr ""
 msgid "Toggle Pinned Widgets Below Applications"
 msgstr ""
 
-#: app/shortcuts.js:45 app/widgetManager.js:1698
+#: app/shortcuts.js:45 app/widgetManager.js:1847
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
 msgstr "Aggiungi widget"
@@ -1644,70 +1654,70 @@ msgid "Drive"
 msgstr "Periferica"
 
 # MT: LibreTranslate
-#: app/widgetManager.js:2428
+#: app/widgetManager.js:2576
 #, fuzzy
 msgid "Widget preferences"
 msgstr "Preferenze"
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Unpin widget"
 msgstr ""
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 #, fuzzy
 msgid "Pin widget"
 msgstr "Aggiungi widget"
 
-#: app/widgetManager.js:2458
+#: app/widgetManager.js:2606
 msgid "Reposition widget"
 msgstr ""
 
-#: app/widgetManager.js:3074
+#: app/widgetManager.js:3222
 msgid "HTML widget"
 msgstr ""
 
-#: app/widgetManager.js:3076
+#: app/widgetManager.js:3224
 msgid "GTK widget"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "User Installed"
 msgstr "✔ Installato"
 
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "System Installed"
 msgstr "Installer di sistema"
 
-#: app/widgetManager.js:3104
+#: app/widgetManager.js:3252
 msgid "Download Latest Widgets from Repository?"
 msgstr ""
 
-#: app/widgetManager.js:3106
+#: app/widgetManager.js:3254
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr ""
 
-#: app/widgetManager.js:3205
+#: app/widgetManager.js:3353
 msgid "Widgets updated"
 msgstr "Bridge attivati"
 
-#: app/widgetManager.js:3206
+#: app/widgetManager.js:3354
 msgid "The latest widgets were downloaded and installed."
 msgstr ""
 
-#: app/widgetManager.js:3214
+#: app/widgetManager.js:3362
 msgid "Widgets download failed"
 msgstr ""
 
-#: app/widgetManager.js:3320
+#: app/widgetManager.js:3468
 msgid "Allow"
 msgstr "Consenti"
 
-#: app/widgetManager.js:3385
+#: app/widgetManager.js:3533
 msgid "Strict"
 msgstr "Stringente"
 
-#: app/widgetManager.js:3387
+#: app/widgetManager.js:3535
 msgid ""
 "The widget runs in a tightly sandboxed web environment.\n"
 "\n"
@@ -1718,11 +1728,11 @@ msgid ""
 "This is the safest option and is recommended for most widgets."
 msgstr ""
 
-#: app/widgetManager.js:3398
+#: app/widgetManager.js:3546
 msgid "Relaxed"
 msgstr "Rilassato"
 
-#: app/widgetManager.js:3400
+#: app/widgetManager.js:3548
 msgid ""
 "The widget is allowed broader web capabilities.\n"
 "\n"
@@ -1733,11 +1743,11 @@ msgid ""
 "Use this only for widgets you trust."
 msgstr ""
 
-#: app/widgetManager.js:3410
+#: app/widgetManager.js:3558
 msgid "Development"
 msgstr "Sviluppo"
 
-#: app/widgetManager.js:3412
+#: app/widgetManager.js:3560
 msgid ""
 "The widget runs with development-friendly web access.\n"
 "\n"
@@ -1748,62 +1758,62 @@ msgid ""
 msgstr ""
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3421
+#: app/widgetManager.js:3569
 msgid "Default"
 msgstr "Predefinito"
 
-#: app/widgetManager.js:3423
+#: app/widgetManager.js:3571
 msgid ""
 "The widget runs with a predefined web security policy.\n"
 "\n"
 "Web access and capabilities are restricted according to the active policy."
 msgstr ""
 
-#: app/widgetManager.js:3431
+#: app/widgetManager.js:3579
 msgid "Allow web content for {widgetId}?"
 msgstr ""
 
 #. eslint-disable-next-line prefer-template
-#: app/widgetManager.js:3444
+#: app/widgetManager.js:3592
 msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3445
+#: app/widgetManager.js:3593
 msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3481
+#: app/widgetManager.js:3629
 msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3483
+#: app/widgetManager.js:3631
 msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
 msgstr ""
 
-#: app/widgetManager.js:3484
+#: app/widgetManager.js:3632
 msgid ""
 "It can access your files, system resources, and the network according to "
 "your user account permissions.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3487
+#: app/widgetManager.js:3635
 msgid "Command:"
 msgstr "Comando:"
 
-#: app/widgetManager.js:3495
+#: app/widgetManager.js:3643
 msgid "Only allow this for widgets you implicitly trust."
 msgstr ""
 
-#: app/widgetManager.js:3499
+#: app/widgetManager.js:3647
 msgid "Allow widget backend?"
 msgstr ""
 
@@ -1841,7 +1851,7 @@ msgstr ""
 msgid "Choose Desktop Folder"
 msgstr "Scegli cartella Scrivania"
 
-#: app/utils/desktopIconsUtil.js:240
+#: app/utils/desktopIconsUtil.js:251
 msgid "Command not found"
 msgstr "Comando non trovato"
 
@@ -1881,8 +1891,7 @@ msgstr "Visualizza icone sulla scrivania"
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
-msgstr ""
-"desktop;icone;file;cartelle;gestore;ordine;nascondi;mostra;lanciatore;scorciatoie;"
+msgstr "desktop;icone;file;cartelle;gestore;ordine;nascondi;mostra;lanciatore;scorciatoie;"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:21
@@ -1961,7 +1970,8 @@ msgstr ""
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
 msgid "Shows a rectangle in the destination place during DnD"
-msgstr "Mostra un rettangolo nel punto di destinazione durante il trascinamento"
+msgstr ""
+"Mostra un rettangolo nel punto di destinazione durante il trascinamento"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:61
 msgid ""

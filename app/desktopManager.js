@@ -424,7 +424,6 @@ const DesktopManager = class {
     _startWidgetDisplay(layoutRequest = {
         operationFlags: {redisplay: true},
     }) {
-
         return this.widgetManager
         .startWidgetDisplay(this._desktops, layoutRequest);
     }
@@ -546,7 +545,6 @@ const DesktopManager = class {
             ),
         ]);
         this._rememberSettledDesktopLayout(layoutRequest);
-
     }
 
 
@@ -556,10 +554,12 @@ const DesktopManager = class {
         ).map(fileItem => fileItem.uri);
 
         const operationFlags = layoutRequest?.operationFlags ?? {};
-        const capturedIconUris = this.Prefs.keepStacked
-            ? [] : operationFlags.snapToGrid
-                ? this._displayList.map(fileItem => fileItem.uri)
-                : intentionalIconUris;
+        let capturedIconUris = intentionalIconUris;
+
+        if (this.Prefs.keepStacked)
+            capturedIconUris = [];
+        else if (operationFlags.snapToGrid)
+            capturedIconUris = this._displayList.map(fileItem => fileItem.uri);
 
         if (layoutRequest?.individualIconPositions) {
             this.layoutManager.rememberAdaptedLayout(
@@ -727,13 +727,12 @@ const DesktopManager = class {
 
         for (const fileItem of new Set([
             ...this.desktopMonitor.fileList, ...this._displayList,
-            ...(this._compositeStackList ?? []),
+            ...this._compositeStackList ?? [],
         ])) {
             fileItem.dropCoordinates = null;
 
             if (fileItem.pendingPlacementReason === 'user-drop')
                 fileItem.pendingPlacementReason = null;
-
         }
     }
 
@@ -754,7 +753,6 @@ const DesktopManager = class {
     }
 
     reconcileLayout(iconUris = [], widgetIds = [], authority = 'user') {
-
         if (this.windowsPromiseResolve)
             return false;
 
@@ -776,7 +774,6 @@ const DesktopManager = class {
 
     async restoreLayout() {
         await this.runSerializedDesktopMutation(() => {
-
             const plan = this.layoutManager.createRestorePlan(this._desktops);
 
             if (!plan)
@@ -813,9 +810,9 @@ const DesktopManager = class {
 
             // Occupy remembered positions first; ordinary placement then finds
             // space for newcomers. Stacked newcomers wait until unstacking.
-            if (!this.Prefs.keepStacked && newFiles.length) {
+            if (!this.Prefs.keepStacked && newFiles.length)
                 this._addFilesToDesktop(newFiles);
-            }
+
 
             // Stack initialization now saves the restored original positions.
             // Arrangement affects presentation, never the remembered snapshot.
@@ -833,7 +830,6 @@ const DesktopManager = class {
 
                 this.reconcileLayout(intentionalIconUris);
             }
-
         });
     }
 
@@ -1098,7 +1094,6 @@ const DesktopManager = class {
     }
 
     _rememberArrangedLayout() {
-
         if (this.Prefs.keepStacked || this._compositeStackList)
             return;
 

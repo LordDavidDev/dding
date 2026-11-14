@@ -4,7 +4,15 @@
 
 I've been thinking about what happens to desktop icons when monitors are disconnected, resolutions change, or the usable area changes. A desktop is more than a collection of coordinates: I remember where groups of files are, which icons sit near an edge, and the space I've left between them. I want Adw-DING to preserve that familiar arrangement rather than make me reorganize it every time my desktop changes.
 
-My starting principle is simple: **the positions the user chose matter more than positions calculated to accommodate a temporary change**. I want to restore a familiar configuration when it returns, avoid disturbing unaffected icons, and adapt to unfamiliar surfaces without losing the recognizable arrangement. I don't want a UI for manually defining groups or anchors; the positions themselves should provide the starting information.
+My starting principle is simple: **the positions the user choose matter more than positions calculated to accommodate a temporary change**. I want to restore a familiar configuration when it returns, avoid disturbing unaffected icons, and adapt to unfamiliar surfaces without losing the recognizable arrangement. I don't want a UI for manually defining groups or anchors; the positions themselves should provide the starting information.
+
+By the time I finished, the problem had required far more code and complexity than I had anticipated.
+
+However, the computer executes the layout algorithm in milliseconds, while a person might spend minutes reconstructing a familiar arrangement.
+
+Even if the system contains thousands of lines of code, that is potentially a reasonable tradeoff. The computational cost is small compared with the human effort it can eliminate.
+
+Complexity in the implementation can be worthwhile when it removes complexity from the user's experience.
 
 ### 1.5. How the original design evolved
 

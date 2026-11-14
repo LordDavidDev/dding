@@ -1,3 +1,4 @@
+/* eslint-disable require-await -- Test doubles preserve asynchronous contracts. */
 // Run from the repository root: gjs -m tests/layout-storage.gjs.js
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -9,10 +10,8 @@ function getRegisteredProfile(manager) {
 }
 
 function assert(condition, message) {
-
     if (!condition)
         throw new Error(message);
-
 }
 
 function deferred() {
@@ -51,10 +50,20 @@ sourceManager.setNamespace('file:///desktop');
 configure(sourceManager);
 const savedProfile = {
     ...getRegisteredProfile(sourceManager),
-    monitors: {m0: {...getRegisteredProfile(sourceManager).monitors[0],
-        usableWidth: 1920, usableHeight: 1080}},
-    placements: {icons: {iconA: {monitor: 'm0', x: 20, y: 30,
-        authority: 'baseline'}}, widgets: {}},
+    monitors: {
+        m0: {
+            ...getRegisteredProfile(sourceManager).monitors[0],
+            usableWidth: 1920, usableHeight: 1080,
+        },
+    },
+    placements: {
+        icons: {
+            iconA: {
+                monitor: 'm0', x: 20, y: 30,
+                authority: 'baseline',
+            },
+        }, widgets: {},
+    },
 };
 const delayedRead = deferred();
 const delayedWrite = deferred();
@@ -66,17 +75,18 @@ const manager = new LayoutManager(desktopUtilities({
 
         if (writes.length === 1)
             await delayedWrite.promise;
-
     },
 }));
 manager.setNamespace('file:///desktop');
 const ready = manager._loadProfilesPromise;
 configure(manager);
 configure(manager, 1280);
-const activeKeyDuringRead = (getRegisteredProfile(manager)?.key ?? null);
+const activeKeyDuringRead = getRegisteredProfile(manager)?.key ?? null;
 assert(writes.length === 0, 'Write started before loading completed');
-delayedRead.resolve({version: 2, lastActiveProfileKeysByNamespace: {},
-    profiles: [savedProfile]});
+delayedRead.resolve({
+    version: 2, lastActiveProfileKeysByNamespace: {},
+    profiles: [savedProfile],
+});
 await ready;
 assert((getRegisteredProfile(manager)?.key ?? null) === activeKeyDuringRead,
     'Loading changed active configuration');
@@ -104,7 +114,9 @@ assert(writes[0].profiles.length === 2, 'In-flight snapshot mutated');
 assert(writes[1].version === 2, 'Writer did not use the layout schema');
 const restartedManager = new LayoutManager(desktopUtilities({
     read: async () => JSON.parse(JSON.stringify(writes[1])),
-    write: async () => { throw new Error('Unchanged load wrote data'); },
+    write: async () => {
+        throw new Error('Unchanged load wrote data');
+    },
 }));
 await restartedManager._loadProfilesPromise;
 assert(restartedManager._profiles.size === 4, 'Restart round trip failed');
@@ -120,7 +132,6 @@ const failedManager = new LayoutManager(desktopUtilities({
 
         if (failingWrites === 1)
             throw new Error('Disk full');
-
     },
 }));
 failedManager.setNamespace('file:///desktop');
@@ -140,17 +151,23 @@ assert(failingWrites === 2, 'Dirty state was lost after write failure');
 
 for (const invalidState of [
     {version: 99, profiles: []},
-    {version: 2, lastActiveProfileKeysByNamespace: {},
-        profiles: [{...savedProfile, key: 'incorrect'}]},
+    {
+        version: 2, lastActiveProfileKeysByNamespace: {},
+        profiles: [{...savedProfile, key: 'incorrect'}],
+    },
 ]) {
     let writesAfterBadRead = 0;
     const freshManager = new LayoutManager(desktopUtilities({
         read: async () => invalidState,
-        write: async () => { writesAfterBadRead++; },
+        write: async () => {
+            writesAfterBadRead++;
+        },
     }));
+    // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
     await freshManager.waitForProfiles();
     freshManager.setNamespace('file:///desktop');
     configure(freshManager);
+    // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
     await freshManager._savePendingProfiles();
     assert(writesAfterBadRead === 1,
         'Failed read prevented fresh writes');
@@ -160,14 +177,20 @@ for (const invalidState of [
 const layoutSnapshot = {
     key: getRegisteredProfile(sourceManager).key,
     namespace: 'file:///desktop',
-    monitors: {m0: {
-        ...sourceManager._copyLayoutMonitor(getRegisteredProfile(sourceManager)
+    monitors: {
+        m0: {
+            ...sourceManager._copyLayoutMonitor(getRegisteredProfile(sourceManager)
             .monitors[0]), usableWidth: 1920, usableHeight: 1040,
-    }},
+        },
+    },
     placements: {
         icons: {known: {monitor: 'm0', x: 20, y: 30}},
-        widgets: {pinned: {monitor: 'm0', x: -10, y: 40,
-            width: 200, height: 150}},
+        widgets: {
+            pinned: {
+                monitor: 'm0', x: -10, y: 40,
+                width: 200, height: 150,
+            },
+        },
     },
 };
 await sourceManager.waitForProfiles();
@@ -194,26 +217,36 @@ positionRead.resolve(savedLayoutState);
 await positionsLoading;
 assert(positionManager.rememberedLayout.placements.icons.known.x === 20 &&
     positionManager.rememberedLayout.placements.icons.known.authority === 'user',
-    'Icon position or authority lost on restart');
+'Icon position or authority lost on restart');
 assert(positionManager.rememberedLayout.placements.widgets.pinned.x === -10,
     'Negative pinned position lost on restart');
-positionManager.reconcileLayout({...layoutSnapshot,
-    placements: {icons: {}, widgets: {}}});
+positionManager.reconcileLayout({
+    ...layoutSnapshot,
+    placements: {icons: {}, widgets: {}},
+});
 assert(positionManager.rememberedLayout.placements.icons.known.x === 20,
     'Missing file was pruned during startup reconciliation');
 for (const invalidProfile of [
     {...savedLayoutState.profiles[0], placements: {icons: [], widgets: {}}},
-    {...savedLayoutState.profiles[0], placements: {
-        icons: {bad: {monitor: 'unknown', x: 1, y: 2,
-            authority: 'baseline'}}, widgets: {},
-    }},
+    {
+        ...savedLayoutState.profiles[0], placements: {
+            icons: {
+                bad: {
+                    monitor: 'unknown', x: 1, y: 2,
+                    authority: 'baseline',
+                },
+            }, widgets: {},
+        },
+    },
 ]) {
     let rejected = false;
 
     try {
-        positionManager._validateSavedState({version: 2,
+        positionManager._validateSavedState({
+            version: 2,
             lastActiveProfileKeysByNamespace: {},
-            profiles: [invalidProfile]});
+            profiles: [invalidProfile],
+        });
     } catch (_error) {
         rejected = true;
     }
@@ -354,32 +387,37 @@ positionManager._desktopUtilities.writeJsonFile = async (_file, state) => {
 
     if (positionWrites.length === 1)
         await positionWrite.promise;
-
 };
-positionManager.reconcileLayout({...layoutSnapshot, placements: {
-    ...layoutSnapshot.placements,
-    icons: {known: {monitor: 'm0', x: 50, y: 60}},
-}}, ['known']);
+positionManager.reconcileLayout({
+    ...layoutSnapshot, placements: {
+        ...layoutSnapshot.placements,
+        icons: {known: {monitor: 'm0', x: 50, y: 60}},
+    },
+}, ['known']);
 const savingPositions = positionManager._savePendingProfiles();
 await Promise.resolve();
 await Promise.resolve();
-positionManager.reconcileLayout({...layoutSnapshot, placements: {
-    ...layoutSnapshot.placements,
-    icons: {known: {monitor: 'm0', x: 70, y: 80}},
-}}, ['known']);
+positionManager.reconcileLayout({
+    ...layoutSnapshot, placements: {
+        ...layoutSnapshot.placements,
+        icons: {known: {monitor: 'm0', x: 70, y: 80}},
+    },
+}, ['known']);
 positionWrite.resolve();
 await savingPositions;
 assert(positionWrites.length === 2 &&
     positionWrites[0].profiles[0].placements.icons.known.x === 50 &&
     positionWrites[1].profiles[0].placements.icons.known.x === 70,
-    'Concurrent position edit was lost or changed the in-flight snapshot');
+'Concurrent position edit was lost or changed the in-flight snapshot');
 print('Position persistence, readiness, validation and concurrent edits passed');
 
 // Identical accepted edits preserve memory identity and request no disk write.
 let unchangedWrites = 0;
 const unchangedManager = new LayoutManager(desktopUtilities({
     read: async () => null,
-    write: async () => {unchangedWrites++;},
+    write: async () => {
+        unchangedWrites++;
+    },
 }));
 await unchangedManager.waitForProfiles();
 unchangedManager.setNamespace('file:///desktop');
@@ -392,16 +430,24 @@ const reorderedSnapshot = {
     ...layoutSnapshot,
     monitors: {surface: layoutSnapshot.monitors.m0},
     placements: {
-        icons: {known: {...layoutSnapshot.placements.icons.known,
-            monitor: 'surface'}},
-        widgets: {pinned: {...layoutSnapshot.placements.widgets.pinned,
-            monitor: 'surface'}},
+        icons: {
+            known: {
+                ...layoutSnapshot.placements.icons.known,
+                monitor: 'surface',
+            },
+        },
+        widgets: {
+            pinned: {
+                ...layoutSnapshot.placements.widgets.pinned,
+                monitor: 'surface',
+            },
+        },
     },
 };
 unchangedManager.reconcileLayout(reorderedSnapshot, ['known'], ['pinned']);
 assert(unchangedManager.rememberedLayout === establishedLayout &&
     unchangedManager._pendingSave === null,
-    'Identical edit replaced memory or queued a save');
+'Identical edit replaced memory or queued a save');
 await unchangedManager._savePendingProfiles();
 assert(unchangedWrites === establishedWrites,
     'Identical accepted edit wrote the layout file');
@@ -425,6 +471,7 @@ for (const dimension of ['width', 'height']) {
     movedSnapshot.placements.widgets.pinned[dimension]++;
     unchangedManager.reconcileLayout(movedSnapshot, [], ['pinned'],
         'established');
+    // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
     await unchangedManager._savePendingProfiles();
 }
 assert(unchangedWrites === establishedWrites + 4,
@@ -433,7 +480,7 @@ const resizedLayout = unchangedManager.rememberedLayout;
 unchangedManager.reconcileLayout(movedSnapshot, [], ['pinned'], 'established');
 assert(unchangedManager.rememberedLayout === resizedLayout &&
     unchangedManager._pendingSave === null,
-    'Identical widget size edit queued another save');
+'Identical widget size edit queued another save');
 print('Identical edits skip copies/writes; position, size and authority persist');
 
 // Bursts share one timer; explicit flush cancels it and startup waits do not
@@ -462,7 +509,9 @@ const SchedulingLayout = new Function('Gio', 'GLib',
 });
 const schedulingManager = new SchedulingLayout(desktopUtilities({
     read: () => schedulingRead.promise,
-    write: async () => {scheduledWrites++;},
+    write: async () => {
+        scheduledWrites++;
+    },
 }));
 schedulingManager.setNamespace('file:///desktop');
 configure(schedulingManager);
@@ -502,7 +551,7 @@ await unseenStartup.waitForProfiles();
 assert(unseenStartup.profileTransition.source.profileKey === layoutSnapshot.key &&
     unseenStartup.profileTransition.destination.layout === null &&
     unseenStartup.profileTransition.requiresTransformation,
-    'Unseen startup target did not select the last settled source');
+'Unseen startup target did not select the last settled source');
 const lateGeometryStartup = new LayoutManager(desktopUtilities({
     read: async () => savedLayoutState,
     write: async () => {},
@@ -515,7 +564,7 @@ assert(lateGeometryStartup.profileTransition.source.profileKey ===
 configure(lateGeometryStartup);
 assert(lateGeometryStartup.profileTransition.destination.layout !== null &&
     !lateGeometryStartup.profileTransition.requiresTransformation,
-    'Known target incorrectly requested transformation');
+'Known target incorrectly requested transformation');
 print('Last-active persistence and both startup arrival orders passed');
 
 // Accept settled margin geometry and positions atomically, preserving authority.
@@ -529,9 +578,11 @@ marginManager._queueSave = () => marginSaves++;
 marginManager.reconcileLayout(layoutSnapshot, ['known']);
 const beforeMargin = marginManager.rememberedLayout;
 const adaptedSnapshot = JSON.parse(JSON.stringify(layoutSnapshot));
-adaptedSnapshot.monitors = {m9: {
-    ...adaptedSnapshot.monitors.m0, usableWidth: 1800, usableHeight: 1000,
-}};
+adaptedSnapshot.monitors = {
+    m9: {
+        ...adaptedSnapshot.monitors.m0, usableWidth: 1800, usableHeight: 1000,
+    },
+};
 adaptedSnapshot.placements.icons.known = {monitor: 'm9', x: 50, y: 70};
 adaptedSnapshot.placements.widgets.pinned = {
     ...adaptedSnapshot.placements.widgets.pinned,
@@ -545,12 +596,12 @@ assert(afterMargin.monitors.m0.usableWidth === 1800 &&
     afterMargin.placements.icons.known.monitor === 'm0' &&
     afterMargin.placements.icons.known.authority === 'user' &&
     afterMargin.placements.widgets.pinned.x === -20,
-    'Margin acceptance did not retain geometry and both placement kinds');
+'Margin acceptance did not retain geometry and both placement kinds');
 assert(beforeMargin.monitors.m0.usableWidth === 1920 &&
     beforeMargin.placements.icons.known.x === 20 &&
     adaptedSnapshot.placements.icons.known.monitor === 'm9' &&
     Object.isFrozen(afterMargin.monitors.m0),
-    'Margin acceptance mutated its source or retained mutable geometry');
+'Margin acceptance mutated its source or retained mutable geometry');
 const savesBeforeRepeat = marginSaves;
 marginManager.rememberAdaptedLayout(adaptedSnapshot);
 assert(marginSaves === savesBeforeRepeat,
@@ -575,10 +626,14 @@ const validatedGrid = marginManager._validateSavedState({
 assert(validatedGrid.snappedToGrid === true &&
     validatedGrid.monitors[0].grid.columnCount === 15 &&
     validatedGrid.monitors[0].grid.rowCount === 8,
-    'Saved grid mode or counts were discarded during loading');
+'Saved grid mode or counts were discarded during loading');
 for (const corrupt of [
-    profile => {profile.snappedToGrid = 'true';},
-    profile => {profile.monitors.m0.grid.rowCount = -1;},
+    profile => {
+        profile.snappedToGrid = 'true';
+    },
+    profile => {
+        profile.monitors.m0.grid.rowCount = -1;
+    },
 ]) {
     const invalidProfile = JSON.parse(JSON.stringify(savedGridProfile));
     corrupt(invalidProfile);

@@ -190,10 +190,14 @@ test('membership-only changes cannot suppress recovery after a geometry failure'
     const {manager} = fixture();
     const geometry = [{monitorIndex: 0, width: 1920}];
     await manager.updateGridWindows(snapshot(geometry));
-    manager._applyGridWindowsUpdate = () => { throw new Error('partial apply'); };
+    manager._applyGridWindowsUpdate = () => {
+        throw new Error('partial apply');
+    };
     await assert.rejects(manager.updateGridWindows(snapshot([{monitorIndex: 0, width: 1280}])));
     let recovered = false;
-    manager._applyGridWindowsUpdate = () => { recovered = manager._geometryNeedsRecovery; };
+    manager._applyGridWindowsUpdate = () => {
+        recovered = manager._geometryNeedsRecovery;
+    };
     await manager.updateGridWindows(snapshot(geometry, {0: [{connector: 'DP-1'}]}));
     assert.equal(recovered, true);
 });

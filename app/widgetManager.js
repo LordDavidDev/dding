@@ -1420,7 +1420,6 @@ const WidgetManager = class {
         const placements = {};
 
         for (const instance of this._instances.values()) {
-
             if (instance._isAddButton || instance._isGridToggleButton ||
                 !this._surfaces.has(instance.monitorIndex))
                 continue;
@@ -1503,7 +1502,6 @@ const WidgetManager = class {
                 if (parent === widgetContainer) {
                     widgetContainer.move(instance.actor, x, y);
                 } else {
-
                     if (parent)
                         parent.remove(instance.actor);
 
@@ -1513,7 +1511,6 @@ const WidgetManager = class {
                 // Avoid getInstanceFrame's clamp when applying exact frames.
                 if (this._selectedInstanceId === instanceId)
                     this._attachChromeToInstance(instance);
-
             }
         } finally {
             this._suppressStateEvents = previousSuppression;
@@ -1618,7 +1615,6 @@ const WidgetManager = class {
 
         if (schemaVersion < 5) {
             for (const instData of state.instances) {
-
                 if (!instData || typeof instData !== 'object')
                     continue;
 
@@ -1657,8 +1653,10 @@ const WidgetManager = class {
             const [pinnedGlobalX, pinnedGlobalY] =
                 desktop.coordinatesLocalToGlobal(x, y);
 
-            return {monitorIndex, normX, normY, width, height,
-                pinnedGlobalX, pinnedGlobalY};
+            return {
+                monitorIndex, normX, normY, width, height,
+                pinnedGlobalX, pinnedGlobalY,
+            };
         }
 
         // Settings reloads must not reset effective runtime placement.

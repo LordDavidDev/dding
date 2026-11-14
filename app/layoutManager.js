@@ -56,7 +56,6 @@ export class LayoutManager {
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
         this._savingProfiles = null;
         this._loadProfilesPromise = this._initializeProfiles();
-
     }
 
     // Profile configuration and identity
@@ -78,7 +77,6 @@ export class LayoutManager {
 
             this._registerCurrentProfile();
         }
-
     }
 
     updateMonitorConfiguration(desktopList, monitorMembers) {
@@ -187,7 +185,6 @@ export class LayoutManager {
             this._profiles.set(profileKey, this._currentMonitorConfiguration);
             this._queueSave();
         }
-
     }
 
     _createProfileKey(desktopNamespace, logicalMonitors) {
@@ -263,7 +260,6 @@ export class LayoutManager {
      */
     captureLayout(desktops, widgetPlacements, originalIcons = null,
         stacked = false, editedIconUris = [], snappedToGrid = false) {
-
         if (!this._currentMonitorConfiguration)
             return null;
 
@@ -277,7 +273,6 @@ export class LayoutManager {
         const editedIcons = new Set(editedIconUris);
         const individualIcons = originalIcons ?? (stacked ? [] : null);
         const originalPositions = individualIcons?.map(fileItem => {
-
             if (stacked && !editedIcons.has(fileItem.uri)) {
                 const position = rememberedIcons[fileItem.uri];
                 const desktop = position && desktops.find(surface =>
@@ -382,7 +377,6 @@ export class LayoutManager {
     // without claiming whether the compositor or the user initiated the move.
     reconcileLayout(snapshot, iconUris = [], widgetIds = [],
         placementAuthority = 'user') {
-
         if (!snapshot)
             return;
 
@@ -400,7 +394,6 @@ export class LayoutManager {
 
             for (const [identity, position] of
                 Object.entries(snapshot.placements[kind])) {
-
                 const isNew = !Object.hasOwn(
                     rememberedLayout.placements[kind], identity
                 );
@@ -412,7 +405,6 @@ export class LayoutManager {
                             ? placementAuthority : 'baseline',
                     });
                 }
-
             }
         }
 
@@ -422,7 +414,6 @@ export class LayoutManager {
         let updatedLayout = null;
 
         for (const {kind, identity, position, authority} of changes) {
-
             const sourceMonitor = snapshot.monitors[position.monitor];
             const sourceKey = this._createProfileKey('', [sourceMonitor]);
 
@@ -525,7 +516,6 @@ export class LayoutManager {
     }
 
     _rememberLayout(snapshot) {
-
         if (!snapshot ||
             snapshot.key !== this._currentMonitorConfiguration?.key ||
             snapshot.namespace !== this._namespace)
@@ -563,7 +553,6 @@ export class LayoutManager {
     }
 
     _freezeSavedValue(value) {
-
         if (value && typeof value === 'object') {
             Object.values(value).forEach(child =>
                 this._freezeSavedValue(child));
@@ -621,7 +610,6 @@ export class LayoutManager {
     }
 
     async _savePendingProfiles() {
-
         if (this._saveTimeoutId) {
             GLib.source_remove(this._saveTimeoutId);
             this._saveTimeoutId = 0;
@@ -658,9 +646,7 @@ export class LayoutManager {
 
             if (savedState === null)
                 throw new Error('Invalid layout state');
-
         } catch (error) {
-
             if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
                 throw error;
 
@@ -674,12 +660,10 @@ export class LayoutManager {
         // Configurations observed during the read remain in the registry.
         // Do not replace the current snapshot or its active key.
         for (const [profileKey, profile] of this._profiles) {
-
             if (!loadedProfiles.has(profileKey)) {
                 loadedProfiles.set(profileKey, profile);
                 hasNewProfiles = true;
             }
-
         }
 
         const hasRuntimeLayouts = this._rememberedLayouts.size > 0;
@@ -687,13 +671,11 @@ export class LayoutManager {
 
         if (savedState?.version === 2) {
             for (const profile of savedState.profiles) {
-
                 if (profile.placements &&
                     !this._rememberedLayouts.has(profile.key)) {
                     this._rememberedLayouts.set(profile.key,
                         this._freezeSavedValue(profile));
                 }
-
             }
         }
 
@@ -706,7 +688,6 @@ export class LayoutManager {
             this._queueSave();
         else
             this._pendingSave = null;
-
     }
 
     _validateSavedState(savedState) {
@@ -721,8 +702,10 @@ export class LayoutManager {
 
         for (const storedProfile of savedState.profiles) {
             const savedProfile = savedState.version === 2
-                ? {...storedProfile,
-                    monitors: Object.values(storedProfile.monitors ?? {})}
+                ? {
+                    ...storedProfile,
+                    monitors: Object.values(storedProfile.monitors ?? {}),
+                }
                 : storedProfile;
 
             if (savedState.version === 2)
@@ -733,7 +716,6 @@ export class LayoutManager {
                 throw new Error('Invalid saved layout profile');
 
             for (const logicalMonitor of savedProfile.monitors) {
-
                 if (!logicalMonitor ||
                     !Number.isInteger(logicalMonitor.width) ||
                     !Number.isInteger(logicalMonitor.height) ||
@@ -742,13 +724,10 @@ export class LayoutManager {
                     throw new Error('Invalid saved monitor geometry');
 
                 for (const member of logicalMonitor.members) {
-
                     if (!member || ['connector', 'vendor', 'product', 'serial']
                         .some(field => typeof member[field] !== 'string'))
                         throw new Error('Invalid saved monitor specification');
-
                 }
-
             }
 
             const expectedKey = this._createProfileKey(
@@ -782,14 +761,12 @@ export class LayoutManager {
 
             if (profile?.namespace !== namespace || !profile.placements?.icons)
                 throw new Error('Invalid last-active profile reference');
-
         }
 
         return loadedProfiles;
     }
 
     _validateLayout(profile) {
-
         if (!profile || !profile.monitors ||
             typeof profile.monitors !== 'object' ||
             Array.isArray(profile.monitors))
@@ -803,7 +780,6 @@ export class LayoutManager {
             throw new Error('Invalid saved placement mode');
 
         for (const monitor of Object.values(profile.monitors)) {
-
             if (!Number.isFinite(monitor?.usableWidth) ||
                 !Number.isFinite(monitor?.usableHeight) ||
                 monitor.usableWidth <= 0 || monitor.usableHeight <= 0)
@@ -814,7 +790,6 @@ export class LayoutManager {
                     !Number.isInteger(monitor.grid?.rowCount) ||
                     monitor.grid.columnCount < 0 || monitor.grid.rowCount < 0))
                 throw new Error('Invalid saved grid dimensions');
-
         }
 
         for (const kind of ['icons', 'widgets']) {
@@ -840,7 +815,6 @@ export class LayoutManager {
                         !Number.isFinite(position.height) ||
                         position.width <= 0 || position.height <= 0))
                     throw new Error('Invalid widget dimensions');
-
             }
         }
     }
@@ -897,9 +871,7 @@ export class LayoutManager {
             // queued. Failed writes retain the latest request for retry.
             if (this._pendingSave === pendingSave)
                 this._pendingSave = null;
-
         }
-
     }
 
     // Exact restoration
@@ -984,8 +956,10 @@ export class LayoutManager {
             if (!desktop)
                 throw new Error('Drop destination has no desktop surface');
 
-            return {uri: item.uri, savedCoordinates: [x, y],
-                _monitorIndex: desktop.monitorIndex};
+            return {
+                uri: item.uri, savedCoordinates: [x, y],
+                _monitorIndex: desktop.monitorIndex,
+            };
         });
         const snapshot = this.captureLayout(desktops, {}, positions);
 
@@ -1030,8 +1004,6 @@ export class LayoutManager {
                 globalX, globalY, normalizedX, normalizedY,
                 position.monitorIndex,
             ];
-
-
         }
     }
 
@@ -1054,7 +1026,6 @@ export class LayoutManager {
     }
 
     _restoreIconPlacement(fileItem, desktop, localX, localY) {
-
         if (!this._gridGeometries.has(desktop.index))
             return;
 
@@ -1075,7 +1046,6 @@ export class LayoutManager {
                 ...placement, globalX, globalY,
             });
         }
-
     }
 
     _calculateRestoredIconPlacement(gridIndex, x, y, spacing) {
@@ -1214,10 +1184,8 @@ export class LayoutManager {
         const occupiedCells = new Map();
 
         for (let row = 0; row < rowCount; row++) {
-
             for (let column = 0; column < columnCount; column++)
                 occupiedCells.set(row * columnCount + column, new Set());
-
         }
 
         this._gridOccupancy.set(gridIndex, occupiedCells);
@@ -1249,10 +1217,8 @@ export class LayoutManager {
             return false;
 
         for (const cellItems of occupiedCells.values()) {
-
             if (!cellItems.size)
                 return true;
-
         }
 
         return false;
@@ -1307,7 +1273,6 @@ export class LayoutManager {
 
         if (bottomRightColumn !== column && bottomRightRow === row)
             this._occupyCell(gridIndex, bottomRightColumn, row, item);
-
     }
 
     _getCellItems(gridIndex, column, row) {
@@ -1350,7 +1315,6 @@ export class LayoutManager {
 
         if (!cornerInversion[0] && !cornerInversion[1]) {
             fileList.sort((firstFile, secondFile) => {
-
                 if (firstFile.x < secondFile.x)
                     return -1;
 
@@ -1369,7 +1333,6 @@ export class LayoutManager {
 
         if (cornerInversion[0] && cornerInversion[1]) {
             fileList.sort((firstFile, secondFile) => {
-
                 if (firstFile.x < secondFile.x)
                     return 1;
 
@@ -1388,7 +1351,6 @@ export class LayoutManager {
 
         if (cornerInversion[0] && !cornerInversion[1]) {
             fileList.sort((firstFile, secondFile) => {
-
                 if (firstFile.x < secondFile.x)
                     return 1;
 
@@ -1407,7 +1369,6 @@ export class LayoutManager {
 
         if (!cornerInversion[0] && cornerInversion[1]) {
             fileList.sort((firstFile, secondFile) => {
-
                 if (firstFile.x < secondFile.x)
                     return -1;
 
@@ -1432,7 +1393,6 @@ export class LayoutManager {
         const otherFiles = [];
 
         for (const fileItem of fileList) {
-
             if (fileItem._isSpecial) {
                 specialFiles.push(fileItem);
                 continue;
@@ -1519,7 +1479,6 @@ export class LayoutManager {
 
         if (!cornerInversion[0] && !cornerInversion[1]) {
             fileList.sort((firstFile, secondFile) => {
-
                 if (firstFile.X < secondFile.X)
                     return -1;
 
@@ -1538,7 +1497,6 @@ export class LayoutManager {
 
         if (cornerInversion[0] && cornerInversion[1]) {
             fileList.sort((firstFile, secondFile) => {
-
                 if (firstFile.X < secondFile.X)
                     return 1;
 
@@ -1557,7 +1515,6 @@ export class LayoutManager {
 
         if (cornerInversion[0] && !cornerInversion[1]) {
             fileList.sort((firstFile, secondFile) => {
-
                 if (firstFile.X < secondFile.X)
                     return 1;
 
@@ -1576,7 +1533,6 @@ export class LayoutManager {
 
         if (!cornerInversion[0] && cornerInversion[1]) {
             fileList.sort((firstFile, secondFile) => {
-
                 if (firstFile.X < secondFile.X)
                     return -1;
 
@@ -1620,7 +1576,6 @@ export class LayoutManager {
         this._sortFilesByName(fileList);
 
         for (const fileItem of fileList) {
-
             if (fileItem.isSpecial) {
                 specialFiles.push(fileItem);
                 continue;
@@ -1639,7 +1594,6 @@ export class LayoutManager {
                 let hasRepresentative = false;
 
                 for (const representativeFile of otherFiles) {
-
                     if (contentType ===
                         representativeFile.attributeContentType) {
                         stackedFiles.push(fileItem);
@@ -1660,7 +1614,6 @@ export class LayoutManager {
             let hasStackMembers = false;
 
             for (const stackedFile of stackedFiles) {
-
                 if (stackedFile.attributeContentType ===
                     representativeFile.attributeContentType) {
                     hasStackMembers = true;
@@ -1677,12 +1630,10 @@ export class LayoutManager {
         // Non-unique representatives belong to their own stacks too. The
         // caller creates marker actors; membership is complete before that.
         for (const representativeFile of otherFiles) {
-
             if (!representativeFile.stackUnique) {
                 representativeFile.isStackTop = false;
                 stackedFiles.push(representativeFile);
             }
-
         }
 
         return {
@@ -1698,13 +1649,9 @@ export class LayoutManager {
         } = stackGroups;
 
         function updateMarkerSortAttributes() {
-
             for (const visibleFile of otherFiles) {
-
                 if (visibleFile.isStackMarker) {
-
                     for (const stackMember of stackedFiles) {
-
                         if (visibleFile.attributeContentType ===
                             stackMember.attributeContentType) {
                             visibleFile.size = stackMember.fileSize;
@@ -1759,7 +1706,6 @@ export class LayoutManager {
             const contentType = visibleFile.attributeContentType;
 
             for (const stackMember of stackedFiles) {
-
                 if (unstackList.includes(stackMember.attributeContentType) &&
                     (stackMember.attributeContentType === contentType))
                     orderedFiles.push(stackMember);
@@ -1889,7 +1835,6 @@ export class LayoutManager {
             return false;
 
         for (const desktop of desktops) {
-
             const savedMonitor = this._getSavedMonitorForDesktop(
                 rememberedLayout, desktop
             );
@@ -1905,7 +1850,6 @@ export class LayoutManager {
                 savedMonitor.grid.columnCount !== grid.columnCount ||
                 savedMonitor.grid.rowCount !== grid.rowCount)
                 return false;
-
         }
 
         return true;
@@ -1915,7 +1859,6 @@ export class LayoutManager {
     // need affine mapping of the saved positions. Keep those decisions apart.
     _savedLayoutMatchesTargetUsableArea(rememberedLayout, desktops) {
         for (const desktop of desktops) {
-
             const savedMonitor = this._getSavedMonitorForDesktop(
                 rememberedLayout, desktop
             );
@@ -1924,14 +1867,12 @@ export class LayoutManager {
                 savedMonitor.usableWidth !== desktop.normalizedWidth ||
                 savedMonitor.usableHeight !== desktop.normalizedHeight)
                 return false;
-
         }
 
         return true;
     }
 
     _getSavedMonitorForDesktop(rememberedLayout, desktop) {
-
         const currentMonitor =
             this._currentMonitorConfiguration.monitors.find(monitor =>
                 monitor.monitorIndex === desktop.monitorIndex
@@ -2119,7 +2060,6 @@ export class LayoutManager {
     // Seed positions and normalized coordinates without changing source memory.
     _normalizeSourceIconCoordinates(fileList, sourceLayout,
         destinationMonitorIndices, preferredDesktop) {
-
         for (const fileItem of fileList) {
             const sourcePosition = sourceLayout.placements.icons[fileItem.uri];
             const monitorIndex = sourcePosition &&
@@ -2179,11 +2119,9 @@ export class LayoutManager {
     // Missing fields are unknown. Conflicting populated hardware fields veto.
     _getPhysicalMonitorMatchScore(source, current) {
         for (const field of ['vendor', 'product']) {
-
             if (source[field] && current[field] &&
                 source[field] !== current[field])
                 return 0;
-
         }
 
         const usableSerial = serial => {
@@ -2200,7 +2138,6 @@ export class LayoutManager {
             source.connector === current.connector;
 
         if (sourceSerial && currentSerial) {
-
             if (sourceSerial !== currentSerial)
                 return 0;
 
@@ -2311,7 +2248,6 @@ export class LayoutManager {
     // Boundary guides have fixed: 1 and zero size. Validate their positions
     // after solving; WebCoLa can move them when constraints are infeasible.
     _createWebColaInput(fileList, sourceLayout, desktop, preferences) {
-
         const nodes = this._createWebColaIconNodes(
             fileList, sourceLayout, desktop, preferences.freePositionIcons
         );
@@ -2328,13 +2264,14 @@ export class LayoutManager {
 
         this._addWebColaBoundaryGuides(nodes, width, height);
 
-        return {nodes, links, constraints, iconCount,
-            settings: {width, height, maximumIterations: 80}};
+        return {
+            nodes, links, constraints, iconCount,
+            settings: {width, height, maximumIterations: 80},
+        };
     }
 
     _createWebColaIconNodes(fileList, sourceLayout, desktop,
         freePositionIcons) {
-
         const {cellWidth, cellHeight} = this.getGridGeometry(desktop.index);
         const spacing = freePositionIcons ? desktop.elementSpacing : 0;
         const width = cellWidth - 2 * spacing;
@@ -2353,8 +2290,10 @@ export class LayoutManager {
                 ...fileItem.savedCoordinates
             );
 
-            nodes.push({id: fileItem.uri, x: x + width / 2,
-                y: y + height / 2, width, height});
+            nodes.push({
+                id: fileItem.uri, x: x + width / 2,
+                y: y + height / 2, width, height,
+            });
         }
 
         return nodes;
@@ -2377,7 +2316,6 @@ export class LayoutManager {
             const neighbours = [];
 
             nodes.forEach((other, otherIndex) => {
-
                 if (index === otherIndex)
                     return;
 
@@ -2397,12 +2335,13 @@ export class LayoutManager {
                 if (distance <= 2) {
                     // Coincident source positions are valid, but WebCoLa
                     // divides by link length. Allow room for both footprints.
-                    neighbours.push({index: otherIndex, distance,
+                    neighbours.push({
+                        index: otherIndex, distance,
                         length: Math.max(Math.hypot(dx, dy),
                             Math.min(node.width + other.width,
-                                node.height + other.height) / 2)});
+                                node.height + other.height) / 2),
+                    });
                 }
-
             });
 
             neighbours.sort((a, b) =>
@@ -2417,8 +2356,10 @@ export class LayoutManager {
                     continue;
 
                 linkedPairs.add(pairKey);
-                links.push({source: sourceIndex, target: targetIndex,
-                    length: neighbour.length, weight: 1});
+                links.push({
+                    source: sourceIndex, target: targetIndex,
+                    length: neighbour.length, weight: 1,
+                });
             }
         });
 
@@ -2446,12 +2387,16 @@ export class LayoutManager {
                 const nearAttached = nearGap >= 0 && nearGap <= halfSize;
                 const farAttached = farGap >= 0 && farGap <= halfSize;
 
-                constraints.push({axis, left: minimumGuide, right: index,
+                constraints.push({
+                    axis, left: minimumGuide, right: index,
                     gap: halfSize + (nearAttached ? nearGap : 0),
-                    equality: nearAttached});
-                constraints.push({axis, left: index, right: maximumGuide,
+                    equality: nearAttached,
+                });
+                constraints.push({
+                    axis, left: index, right: maximumGuide,
                     gap: halfSize + (farAttached ? farGap : 0),
-                    equality: farAttached});
+                    equality: farAttached,
+                });
             }
         });
 
@@ -2463,7 +2408,6 @@ export class LayoutManager {
 
     _refineAffineLayout(fileList, sourceLayout, desktops, preferences) {
         for (const desktop of desktops) {
-
             if (!this._gridGeometries.has(desktop.index))
                 continue;
 
@@ -2564,8 +2508,10 @@ export class LayoutManager {
                 const [x, y] = this.getCellLocalPosition(
                     desktop.index, column, row
                 );
-                cells.push({x: x + desktop.elementSpacing,
-                    y: y + desktop.elementSpacing});
+                cells.push({
+                    x: x + desktop.elementSpacing,
+                    y: y + desktop.elementSpacing,
+                });
             }
         }
 
@@ -2603,7 +2549,6 @@ export class LayoutManager {
                 let nextColumn = 0;
 
                 for (let column = 1; column <= columnCount; column++) {
-
                     if (visitedColumns[column])
                         continue;
 
@@ -2644,10 +2589,8 @@ export class LayoutManager {
         const assignedColumns = Array(rowCount);
 
         for (let column = 1; column <= columnCount; column++) {
-
             if (matchedRows[column])
                 assignedColumns[matchedRows[column] - 1] = column - 1;
-
         }
 
         return assignedColumns;
@@ -2718,7 +2661,6 @@ export class LayoutManager {
 
                     if (addedToDesktop)
                         break;
-
                 }
             }
 
@@ -2754,7 +2696,6 @@ export class LayoutManager {
 
                     if (addedToDesktop)
                         break;
-
                 }
             }
 
@@ -2806,16 +2747,16 @@ export class LayoutManager {
 
     getPreferredDesktop(desktops, primaryMonitorIndex,
         showOnSecondaryMonitor) {
-
         if (!desktops.length)
             return null;
 
         if (desktops.length === 1)
             return desktops[0];
 
-        if (!showOnSecondaryMonitor && primaryMonitorIndex !== null)
+        if (!showOnSecondaryMonitor && primaryMonitorIndex !== null) {
             return desktops.filter(desktop =>
                 desktop.monitorIndex === primaryMonitorIndex)[0];
+        }
 
         // Preserve the existing array-index-based secondary policy. Array
         // position and monitorIndex are deliberately not interchanged here.
@@ -2823,7 +2764,6 @@ export class LayoutManager {
             arrayIndex !== primaryMonitorIndex);
 
         if (desktops.length > 1) {
-
             if (secondaryDesktops.length === 1)
                 return secondaryDesktops[0];
 
@@ -2843,7 +2783,6 @@ export class LayoutManager {
         // Preserve the original distance cap, strict tie-breaking and surface
         // distance function; do not replace it with a new spatial heuristic.
         for (const desktop of desktops) {
-
             if (!this._hasAvailableCell(desktop.index))
                 continue;
 
@@ -2853,7 +2792,6 @@ export class LayoutManager {
                 closestDesktop = desktop;
                 closestDistance = distance;
             }
-
         }
 
         return closestDesktop;
@@ -2874,7 +2812,6 @@ export class LayoutManager {
         const otherFiles = [];
 
         for (const fileItem of fileList) {
-
             if (!sortSpecialFolders && fileItem._isSpecial) {
                 specialFiles.push(fileItem);
                 continue;
@@ -2906,7 +2843,6 @@ export class LayoutManager {
         this._reserveIconPlacement(fileItem, desktop, placement);
         fileItem.dropCoordinates = null;
         return true;
-
     }
 
     _calculateIconPlacement(fileItem, desktop, globalX, globalY, preferences) {
@@ -3005,9 +2941,7 @@ export class LayoutManager {
                     closestColumn = column;
                     closestRow = row;
                 }
-
             }
-
         }
 
         if (!foundAvailableCell)
@@ -3058,7 +2992,6 @@ export class LayoutManager {
                 localY = 0;
                 positionAdjusted = true;
             }
-
         }
 
         // O(1) arithmetic; cell extents include the same spacing as before.
@@ -3082,11 +3015,11 @@ export class LayoutManager {
             let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
             let desktopY = preferredDesktop.gridGlobalRectangle.y;
 
-            if (fileItem.savedCoordinates) {
+            if (fileItem.savedCoordinates)
                 x = fileItem.savedCoordinates[0];
-            } else if (fileItem.dropCoordinates) {
+            else if (fileItem.dropCoordinates)
                 x = fileItem.dropCoordinates[0];
-            }
+
 
             // Rejected surfaces must not prevent trying another candidate.
             // Keep the existing distance policy and order on successful paths.
@@ -3116,7 +3049,6 @@ export class LayoutManager {
                 console.log('Not enough space to add icons');
                 fileItem.iconCannotBeShown();
             }
-
         }
     }
 

@@ -23,16 +23,30 @@ function fixture(secondary) {
     };
     const preferred = layoutManager.getPreferredDesktop(desktops, 0, secondary);
     const items = [
-        {id: 'saved', savedCoordinates: [20, 20], _monitorIndex: 0,
-            _normalCoordinates: [0.2, 0.3]},
-        {id: 'secondary', savedCoordinates: [520, 20], _monitorIndex: 1,
-            _normalCoordinates: [0.4, 0.5]},
-        {id: 'outside', savedCoordinates: [1500, 800], _monitorIndex: 9,
-            _normalCoordinates: [0.9, 0.9]},
+        {
+            id: 'saved', savedCoordinates: [20, 20], _monitorIndex: 0,
+            _normalCoordinates: [0.2, 0.3],
+        },
+        {
+            id: 'secondary', savedCoordinates: [520, 20], _monitorIndex: 1,
+            _normalCoordinates: [0.4, 0.5],
+        },
+        {
+            id: 'outside', savedCoordinates: [1500, 800], _monitorIndex: 9,
+            _normalCoordinates: [0.9, 0.9],
+        },
         {id: 'new', savedCoordinates: null},
     ].map(item => Object.defineProperties({...item, dropCoordinates: null}, {
-        temporarySavedPosition: {set(value) {this.savedCoordinates = value;}},
-        temporaryMonitorIndex: {set(value) {this._monitorIndex = value;}},
+        temporarySavedPosition: {
+            set(value) {
+                this.savedCoordinates = value;
+            },
+        },
+        temporaryMonitorIndex: {
+            set(value) {
+                this._monitorIndex = value;
+            },
+        },
     }));
     return {
         _displayList: items, events,
@@ -92,8 +106,10 @@ stageManager._rememberedLayouts = new Map([['source', {
     monitors: {}, placements: {icons: {}},
 }]]);
 stageManager._profileTransition = {
-    source: {profileKey: 'source',
-        layout: stageManager._rememberedLayouts.get('source')},
+    source: {
+        profileKey: 'source',
+        layout: stageManager._rememberedLayouts.get('source'),
+    },
     requiresTransformation: true,
 };
 const stageEvents = [];
@@ -150,7 +166,6 @@ for (const column of [-1, 0, 2, 3, 4]) {
 
         if (JSON.stringify(actual) !== JSON.stringify(expected))
             throw new Error('Cell recomputation changed bounds or origin');
-
     }
 }
 print('Cell recomputation bounds, remainder pixels and fallback passed');
@@ -162,13 +177,21 @@ const physicalMember = connector => ({
 });
 const sourceLayout = {
     monitors: {
-        m0: {width: 1920, height: 1080,
-            usableWidth: 1800, usableHeight: 1000, members: [physicalMember('DP-1'), physicalMember('HDMI-1')]},
-        m1: {width: 1920, height: 1080,
-            usableWidth: 1800, usableHeight: 1000, members: [physicalMember('eDP-1')]},
+        m0: {
+            width: 1920, height: 1080,
+            usableWidth: 1800, usableHeight: 1000, members: [physicalMember('DP-1'), physicalMember('HDMI-1')],
+        },
+        m1: {
+            width: 1920, height: 1080,
+            usableWidth: 1800, usableHeight: 1000, members: [physicalMember('eDP-1')],
+        },
     },
-    placements: {icons: {a: {monitor: 'm0', x: 900, y: 250},
-        b: {monitor: 'm1', x: 450, y: 500}}},
+    placements: {
+        icons: {
+            a: {monitor: 'm0', x: 900, y: 250},
+            b: {monitor: 'm1', x: 450, y: 500},
+        },
+    },
 };
 const preferredDesktop = {monitorIndex: 7};
 const correspondenceContext = {
@@ -186,9 +209,12 @@ for (const scenario of ['renumbered', 'removed', 'ambiguous']) {
         {monitorIndex: 7, members: [physicalMember('eDP-1')]},
     ];
 
-    if (scenario !== 'removed')
-        currentMonitors.push({monitorIndex: 2,
-            members: [...sourceLayout.monitors.m0.members].reverse()});
+    if (scenario !== 'removed') {
+        currentMonitors.push({
+            monitorIndex: 2,
+            members: [...sourceLayout.monitors.m0.members].reverse(),
+        });
+    }
 
     if (scenario === 'ambiguous')
         currentMonitors.push({...currentMonitors[1], monitorIndex: 9});
@@ -216,7 +242,6 @@ for (const scenario of ['renumbered', 'removed', 'ambiguous']) {
     if (transformedIndices.length !== 1 || transformedIndices.some(indices =>
         JSON.stringify(indices) !== JSON.stringify(expectedIndices)))
         throw new Error('Transform used stale or ambiguous monitor indices');
-
 }
 print('Physical membership remaps indices before affine transformation');
 
@@ -255,7 +280,9 @@ correspondenceManager._currentMonitorConfiguration = {
 };
 const duplicateFiles = ['a', 'b'].map(uri => ({
     uri, _monitorIndex: 0,
-    set savedCoordinates(position) {this._monitorIndex = position?.[4] ?? null;},
+    set savedCoordinates(position) {
+        this._monitorIndex = position?.[4] ?? null;
+    },
 }));
 transformedIndices.length = 0;
 correspondenceManager._transformLayout(
@@ -273,17 +300,23 @@ print('Serial hierarchy, incomplete data, mirror groups and ambiguity passed');
 const sourceMappingManager = Object.create(LayoutManager.prototype);
 sourceMappingManager._gridGeometries = new Map();
 sourceMappingManager._sortFilesByCurrentPosition = () => {};
-sourceMappingManager._currentMonitorConfiguration = {monitors: [
-    {monitorIndex: 2, members: sourceLayout.monitors.m0.members},
-    {monitorIndex: 7, members: sourceLayout.monitors.m1.members},
-]};
+sourceMappingManager._currentMonitorConfiguration = {
+    monitors: [
+        {monitorIndex: 2, members: sourceLayout.monitors.m0.members},
+        {monitorIndex: 7, members: sourceLayout.monitors.m1.members},
+    ],
+};
 const mappingSurfaces = [
-    {monitorIndex: 2,
+    {
+        monitorIndex: 2,
         setNormalizedCoordinates: (x, y) => [x * 900, y * 600],
-        coordinatesLocalToGlobal: (x, y) => [x - 480, y + 40]},
-    {monitorIndex: 7,
+        coordinatesLocalToGlobal: (x, y) => [x - 480, y + 40],
+    },
+    {
+        monitorIndex: 7,
         setNormalizedCoordinates: (x, y) => [x * 600, y * 400],
-        coordinatesLocalToGlobal: (x, y) => [x + 1000, y + 100]},
+        coordinatesLocalToGlobal: (x, y) => [x + 1000, y + 100],
+    },
 ];
 const sourceBeforeMapping = JSON.stringify(sourceLayout);
 for (const coldStartup of [false, true]) {
@@ -292,22 +325,30 @@ for (const coldStartup of [false, true]) {
         _savedCoordinates: coldStartup ? null : [9999, 9999],
         _normalCoordinates: coldStartup ? null : [0.99, 0.99],
         _monitorIndex: coldStartup ? null : 99,
-        get savedCoordinates() {return this._savedCoordinates;},
+        get savedCoordinates() {
+            return this._savedCoordinates;
+        },
         set savedCoordinates(position) {
             this._savedCoordinates = position?.slice(0, 2) ?? null;
             this._normalCoordinates = position?.slice(2, 4) ?? null;
             this._monitorIndex = position?.[4] ?? null;
         },
-        set temporarySavedPosition(position) {this._savedCoordinates = position;},
-        set temporaryMonitorIndex(index) {this._monitorIndex = index;},
+        set temporarySavedPosition(position) {
+            this._savedCoordinates = position;
+        },
+        set temporaryMonitorIndex(index) {
+            this._monitorIndex = index;
+        },
     }));
     sourceMappingManager._transformLayout(files, sourceLayout, {
         desktops: mappingSurfaces,
         sourceMonitorIndices:
             sourceMappingManager._resolveSourceMonitorIndices(sourceLayout),
         preferences: {freePositionIcons: coldStartup},
-        operationFlags: {initialRead: coldStartup,
-            redisplay: !coldStartup, gridschanged: !coldStartup},
+        operationFlags: {
+            initialRead: coldStartup,
+            redisplay: !coldStartup, gridschanged: !coldStartup,
+        },
     }, mappingSurfaces[1]);
 
     if (JSON.stringify(files.map(file => file.savedCoordinates)) !==
@@ -316,7 +357,6 @@ for (const coldStartup of [false, true]) {
 
     if (files[2].dropCoordinates.join() !== '12,34')
         throw new Error('Unknown icon lost its pending drop');
-
 }
 if (JSON.stringify(sourceLayout) !== sourceBeforeMapping)
     throw new Error('Transformation mutated remembered source positions');

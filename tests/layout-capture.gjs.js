@@ -1,3 +1,4 @@
+/* eslint-disable require-await -- Test doubles preserve asynchronous contracts. */
 // Run: gjs -m tests/layout-capture.gjs.js
 import Gio from 'gi://Gio';
 import {LayoutManager} from './load-layout-manager.gjs.js';
@@ -18,10 +19,8 @@ function loadMethod(fileName, methodName) {
 }
 
 function assert(condition, message) {
-
     if (!condition)
         throw new Error(message);
-
 }
 
 const exportIconPlacements = loadMethod(
@@ -63,7 +62,6 @@ for (const keepArranged of [false, true]) {
 
             assert(movedIcon.savedCoordinates.join(',') === '15,27',
                 'Reconciliation did not receive the settled move');
-
         },
     };
     moveIcons.call({
@@ -106,28 +104,38 @@ const secondDesktop = makeDesktop(2, [
 const unknownDesktop = makeDesktop(99, [
     [{uri: 'unknown-monitor'}, [1, 2]],
 ]);
-const makeSurface = (width, height) => ({grid: {
-    coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
-    coordinatesGlobalToLocal: (x, y) => [x + 1000, y - 40],
-    coordinatesBelongToThisGridWindow: (x, y) =>
-        x >= -1000 && x < -1000 + width && y >= 0 && y < height,
-    normalizedWidth: width,
-    normalizedHeight: height,
-    setNormalizedCoordinates: (x, y) => [x * width, y * height],
-}});
+const makeSurface = (width, height) => ({
+    grid: {
+        coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
+        coordinatesGlobalToLocal: (x, y) => [x + 1000, y - 40],
+        coordinatesBelongToThisGridWindow: (x, y) =>
+            x >= -1000 && x < -1000 + width && y >= 0 && y < height,
+        normalizedWidth: width,
+        normalizedHeight: height,
+        setNormalizedCoordinates: (x, y) => [x * width, y * height],
+    },
+});
 const instances = [
-    {instanceId: 'first', monitorIndex: 7, normX: 0.25, normY: 0.5,
-        width: 200, height: 100},
-    {instanceId: 'clamped', monitorIndex: 2, normX: 0.95, normY: -0.2,
-        width: 150, height: 80},
+    {
+        instanceId: 'first', monitorIndex: 7, normX: 0.25, normY: 0.5,
+        width: 200, height: 100,
+    },
+    {
+        instanceId: 'clamped', monitorIndex: 2, normX: 0.95, normY: -0.2,
+        width: 150, height: 80,
+    },
     {instanceId: 'control', monitorIndex: 7, _isAddButton: true},
     {instanceId: 'toggle', monitorIndex: 7, _isGridToggleButton: true},
-    {instanceId: 'pinned', monitorIndex: 7, pinned: true,
+    {
+        instanceId: 'pinned', monitorIndex: 7, pinned: true,
         normX: 0.2, normY: 0.3, width: 100, height: 80,
-        pinnedGlobalX: -900, pinnedGlobalY: 10},
-    {instanceId: 'fallback', monitorIndex: 7, pinned: true,
+        pinnedGlobalX: -900, pinnedGlobalY: 10,
+    },
+    {
+        instanceId: 'fallback', monitorIndex: 7, pinned: true,
         normX: 0.2, normY: 0.3, width: 100, height: 80,
-        pinnedGlobalX: null, pinnedGlobalY: null},
+        pinnedGlobalX: null, pinnedGlobalY: null,
+    },
     {instanceId: 'missing', monitorIndex: 99},
 ];
 const widgetManager = {
@@ -167,10 +175,10 @@ for (const [globalX, globalY] of [
         'Pinned position change removed edit-layer clamping');
     assert(outsideCapture.x === globalX + 1000 &&
         outsideCapture.y === globalY - 40,
-        'Capture lost an outside pinned position');
+    'Capture lost an outside pinned position');
     assert(outsidePinned.normX === -0.2 &&
         outsidePinned.pinnedGlobalX === globalX,
-        'Frame selection changed stored coordinates');
+    'Frame selection changed stored coordinates');
 }
 
 for (const invalidCoordinate of [null, NaN, Infinity]) {
@@ -281,10 +289,10 @@ const liveDesktops = [
 const plan = layoutManager.createRestorePlan(liveDesktops);
 assert(plan.icons['file:///desktop/b'].monitorIndex === 19 &&
     plan.icons['file:///desktop/b'].x === 234.5,
-    'Restore plan lost exact icon coordinates or correspondence');
+'Restore plan lost exact icon coordinates or correspondence');
 assert(plan.widgets.pinned.monitorIndex === 19 &&
     plan.widgets.pinned.y === -30,
-    'Pinned restore plan lost negative position');
+'Pinned restore plan lost negative position');
 assert(plan.unresolvedMonitors.length === 0, 'Valid monitors unresolved');
 // Widget affine mapping retains size and off-grid positions before acceptance.
 const widgetTargetSurfaces = [
@@ -309,7 +317,7 @@ assert(affineWidgets.pinned.monitorIndex === 19 &&
     affineWidgets.pinned.y === -60 &&
     affineWidgets.pinned.width === plan.widgets.pinned.width &&
     affineWidgets.pinned.height === plan.widgets.pinned.height,
-    'Widget affine mapping lost monitor, off-grid position or fixed size');
+'Widget affine mapping lost monitor, off-grid position or fixed size');
 assert(remembered.placements.widgets.pinned.y === -30,
     'Widget affine mapping mutated its saved source');
 const changedAreaPlan = layoutManager.createRestorePlan([
@@ -317,14 +325,14 @@ const changedAreaPlan = layoutManager.createRestorePlan([
 ]);
 assert(changedAreaPlan.unresolvedMonitors.length === 1 &&
     !changedAreaPlan.widgets.first,
-    'Changed usable area was treated as exact restoration');
+'Changed usable area was treated as exact restoration');
 layoutManager._currentMonitorConfiguration.monitors.push(
     {...firstMonitor, monitorIndex: 20}
 );
 const ambiguousPlan = layoutManager.createRestorePlan(liveDesktops);
 assert(ambiguousPlan.unresolvedMonitors.length === 1 &&
     !ambiguousPlan.icons['file:///desktop/a'],
-    'Ambiguous correspondence silently selected a monitor');
+'Ambiguous correspondence silently selected a monitor');
 assert(layoutManager.rememberedLayout === remembered,
     'Restore planning changed remembered positions');
 manager._desktops = [];
@@ -340,20 +348,28 @@ const restoreLayout = loadMethod('app/desktopManager.js', 'restoreLayout');
 const restorationEvents = [];
 const restorePlan = {
     icons: {'file:///icon': {monitorIndex: 8, x: 10, y: 20}},
-    widgets: {widget: {monitorIndex: 8, x: -12, y: 50,
-        width: 100, height: 80}},
+    widgets: {
+        widget: {
+            monitorIndex: 8, x: -12, y: 50,
+            width: 100, height: 80,
+        },
+    },
     unresolvedMonitors: [],
 };
 const restoreManager = {
     Prefs: {keepStacked: false},
     _compositeStackList: null,
-    _displayList: [{uri: 'file:///icon', removeFromGrid() {
-        restorationEvents.push('remove');
-    }}],
-    _desktops: [{monitorIndex: 8, restoreIconPlacement(item, x, y) {
-        assert(x === 10 && y === 20, 'Icon restoration changed position');
-        restorationEvents.push('icon');
-    }}],
+    _displayList: [{
+        uri: 'file:///icon', removeFromGrid() {
+            restorationEvents.push('remove');
+        },
+    }],
+    _desktops: [{
+        monitorIndex: 8, restoreIconPlacement(item, x, y) {
+            assert(x === 10 && y === 20, 'Icon restoration changed position');
+            restorationEvents.push('icon');
+        },
+    }],
     layoutManager: {
         createRestorePlan: () => restorePlan,
         restoreIconPlacements: LayoutManager.prototype.restoreIconPlacements,
@@ -361,10 +377,12 @@ const restoreManager = {
             desktop.restoreIconPlacement(item, x, y);
         },
     },
-    widgetManager: {restorePlacements(placements) {
-        assert(placements === restorePlan.widgets, 'Wrong widget plan');
-        restorationEvents.push('widget');
-    }},
+    widgetManager: {
+        restorePlacements(placements) {
+            assert(placements === restorePlan.widgets, 'Wrong widget plan');
+            restorationEvents.push('widget');
+        },
+    },
     async runSerializedDesktopMutation(callback) {
         restorationEvents.push('start');
         callback();
@@ -375,9 +393,11 @@ await restoreLayout.call(restoreManager);
 assert(restorationEvents.join(',') === 'start,remove,icon,widget,end',
     'Combined restoration did not share one serialized turn');
 
-const newRestoreIcon = {uri: 'file:///new', removeFromGrid() {
-    restorationEvents.push('remove-new');
-}};
+const newRestoreIcon = {
+    uri: 'file:///new', removeFromGrid() {
+        restorationEvents.push('remove-new');
+    },
+};
 restoreManager._displayList.push(newRestoreIcon);
 restoreManager.Enums = {StoredCoordinates: {OVERWRITE: 2}};
 restoreManager._addFilesToDesktop = files => {
@@ -422,10 +442,14 @@ print('Combined icon/widget restoration and preflight refusal passed');
 
 // Capture stacked originals, not the marker or its displayed coordinates.
 const stackedOriginals = [
-    {uri: 'file:///one', fileName: 'one', savedCoordinates: [900, 600],
-        _monitorIndex: 7},
-    {uri: 'file:///two', fileName: 'two', savedCoordinates: [800, 500],
-        _monitorIndex: 7},
+    {
+        uri: 'file:///one', fileName: 'one', savedCoordinates: [900, 600],
+        _monitorIndex: 7,
+    },
+    {
+        uri: 'file:///two', fileName: 'two', savedCoordinates: [800, 500],
+        _monitorIndex: 7,
+    },
 ];
 firstDesktop.coordinatesGlobalToLocal = (x, y) => [x - 100, y - 40];
 const stackedManager = {
@@ -440,10 +464,12 @@ layoutManager._currentMonitorConfiguration = {
 layoutManager._rememberedLayouts.set('stacked', {
     key: 'stacked', namespace: 'file:///desktop',
     monitors: {m0: {...firstMonitor, usableWidth: 1000, usableHeight: 760}},
-    placements: {icons: {
-        'file:///one': {monitor: 'm0', x: 10, y: 20},
-        'file:///two': {monitor: 'm0', x: 30, y: 40},
-    }, widgets: {}},
+    placements: {
+        icons: {
+            'file:///one': {monitor: 'm0', x: 10, y: 20},
+            'file:///two': {monitor: 'm0', x: 30, y: 40},
+        }, widgets: {},
+    },
 });
 firstDesktop.coordinatesLocalToGlobal = (x, y) => [x + 100, y + 40];
 const stackedCapture = captureLayout.call(stackedManager);
@@ -451,7 +477,7 @@ assert(Object.keys(stackedCapture.placements.icons).length === 2,
     'Stack capture omitted hidden originals');
 assert(stackedCapture.placements.icons['file:///one'].x === 10 &&
     stackedCapture.placements.icons['file:///two'].y === 40,
-    'Stack capture used displayed positions instead of original positions');
+'Stack capture used displayed positions instead of original positions');
 stackedManager._compositeStackList = null;
 stackedManager._displayList = stackedOriginals;
 stackedManager.Prefs.keepArranged = true;
@@ -464,9 +490,13 @@ restorePlan.unresolvedMonitors.length = 0;
 restorationEvents.length = 0;
 const originalIcon = restoreManager._displayList[0];
 originalIcon.fileName = 'icon';
-const marker = {isStackMarker: true, removeFromGrid() {
-    restorationEvents.push('remove-marker');
-}, onDestroy() {restorationEvents.push('destroy-marker');}};
+const marker = {
+    isStackMarker: true, removeFromGrid() {
+        restorationEvents.push('remove-marker');
+    }, onDestroy() {
+        restorationEvents.push('destroy-marker');
+    },
+};
 restoreManager._compositeStackList = [originalIcon];
 restoreManager._displayList = [marker];
 restoreManager.Prefs.keepStacked = true;
@@ -482,7 +512,7 @@ restoreManager._doStacks = () => {
 await restoreLayout.call(restoreManager);
 assert(restorationEvents.indexOf('stack') >
     restorationEvents.indexOf('icon'),
-    'Stacking preceded original restoration');
+'Stacking preceded original restoration');
 assert(restorationEvents.includes('destroy-marker'),
     'Old marker not destroyed');
 const unstack = loadMethod('app/desktopManager.js', '_unstack');
@@ -492,9 +522,13 @@ restoreManager.layoutManager.applyRememberedIconPositions = files => {
 restoreManager.layoutManager.selectLayoutAdaptations = (request, _desktops, prefs) => {
     assert(request.operationFlags.unstack && !prefs.keepStacked &&
         restoreManager._compositeStackList,
-        'Unstack request was not selected before changing the display');
-    return {...request, operationFlags: {...request.operationFlags,
-        restorePositions: true, applyHungarian: true}};
+    'Unstack request was not selected before changing the display');
+    return {
+        ...request, operationFlags: {
+            ...request.operationFlags,
+            restorePositions: true, applyHungarian: true,
+        },
+    };
 };
 restoreManager.layoutManager.captureLayout = () => ({placements: {icons: {}}});
 restoreManager.layoutManager.rememberAdaptedLayout = () =>
@@ -502,7 +536,7 @@ restoreManager.layoutManager.rememberAdaptedLayout = () =>
 restoreManager._placeAllFilesOnGrids = request => {
     assert(request.operationFlags.restorePositions &&
         request.operationFlags.applyHungarian,
-        'Unstack did not pass selected flags to the shared pipeline');
+    'Unstack did not pass selected flags to the shared pipeline');
     restoreManager.layoutManager.applyRememberedIconPositions(
         restoreManager._displayList
     );
@@ -525,7 +559,7 @@ assert(restorationEvents.includes('remember-unstack'),
     'Adapted unstack positions were not accepted before reconciliation');
 assert(restoreManager._displayList[0] === originalIcon &&
     restoreManager._compositeStackList === null,
-    'Unstack retained stack view');
+'Unstack retained stack view');
 restoreManager.Prefs.keepArranged = true;
 restoreManager._doSorts = () => restorationEvents.push('arrange');
 await restoreLayout.call(restoreManager);
@@ -545,7 +579,9 @@ const restoredFile = {
     _parseSavedCoordinates: loadMethod(
         'app/desktopIconItem.js', '_parseSavedCoordinates'
     ),
-    writeSavedCoordinates() {throw new Error('Restoration wrote GVfs');},
+    writeSavedCoordinates() {
+        throw new Error('Restoration wrote GVfs');
+    },
 };
 const restoredGrid = {
     applyIconPlacement, index: 0,
@@ -565,10 +601,10 @@ layoutManager._restoreIconPlacement(restoredFile, restoredGrid, 10, 20);
 assert(restoredFile._savedCoordinates[0] === 110 &&
     restoredFile._savedCoordinates[1] === 60 &&
     restoredFile._monitorIndex === 7,
-    'Renderer did not update underlying saved coordinates');
+'Renderer did not update underlying saved coordinates');
 assert(layoutManager.getItemAtCell(0, 0, 0) === restoredFile &&
     layoutManager.getItemAtCell(0, 1, 1) === restoredFile,
-    'Exact restoration did not reserve overlapping cells');
+'Exact restoration did not reserve overlapping cells');
 print('Restoration seeds stack coordinates without GVfs writes');
 
 // Intentional edits replace only named items, remapping snapshot references.
@@ -581,8 +617,10 @@ const baseline = {
     key: 'edits', namespace: 'desktop',
     monitors: {m0: {...firstMonitor, usableWidth: 1000, usableHeight: 760}},
     placements: {
-        icons: {a: {monitor: 'm0', x: 10, y: 20},
-            b: {monitor: 'm0', x: 30, y: 40}},
+        icons: {
+            a: {monitor: 'm0', x: 10, y: 20},
+            b: {monitor: 'm0', x: 30, y: 40},
+        },
         widgets: {w: {monitor: 'm0', x: 50, y: 60, width: 100, height: 80}},
     },
 };
@@ -592,8 +630,10 @@ const edits = {
     key: 'edits', namespace: 'desktop',
     monitors: {m9: baseline.monitors.m0},
     placements: {
-        icons: {a: {monitor: 'm9', x: 110, y: 120},
-            b: {monitor: 'm9', x: 999, y: 999}},
+        icons: {
+            a: {monitor: 'm9', x: 110, y: 120},
+            b: {monitor: 'm9', x: 999, y: 999},
+        },
         widgets: {w: {monitor: 'm9', x: 150, y: 160, width: 120, height: 90}},
     },
 };
@@ -606,7 +646,7 @@ assert(edited.placements.widgets.w.x === 150 &&
     edited.placements.widgets.w.authority === 'user', 'Widget edit not retained');
 assert(edited.placements.icons.b.x === 30 &&
     edited.placements.icons.b.authority === 'baseline',
-    'Unedited icon was overwritten by an observed position');
+'Unedited icon was overwritten by an observed position');
 assert(originalBaseline.placements.icons.a.x === 10 &&
     edits.placements.icons.a.monitor === 'm9', 'Edit mutated input data');
 assert(Object.isFrozen(edited.placements.icons.a), 'Edit is mutable');
@@ -623,13 +663,13 @@ editManager.reconcileLayout(settledRead);
 const reconciled = editManager.rememberedLayout;
 assert(reconciled.placements.icons.a.x === 110 &&
     reconciled.placements.icons.a.authority === 'user',
-    'Missing item lost its remembered intentional placement');
+'Missing item lost its remembered intentional placement');
 assert(reconciled.placements.icons.b.x === 30,
     'Read promoted automatic placement over an existing position');
 assert(reconciled.placements.icons.c.x === 70 &&
     reconciled.placements.icons.c.authority === 'baseline' &&
     reconciled.placements.icons.c.monitor === 'm0',
-    'New item did not establish a baseline on the remembered monitor');
+'New item did not establish a baseline on the remembered monitor');
 settledRead.placements.icons.a = {monitor: 'm9', x: 777, y: 777};
 editManager.reconcileLayout(settledRead);
 assert(editManager.rememberedLayout === reconciled,
@@ -640,19 +680,29 @@ assert(editManager._pendingSave !== undefined,
 // Drawing does not accept memory; its caller saves after display completes.
 const drawDesktop = loadMethod('app/desktopManager.js', '_drawDesktop');
 const readEvents = [];
-const readItem = {uri: 'file:///new', iconPlaced: Promise.resolve(),
-    async updateIcon() {readEvents.push('load-icon');}};
+const readItem = {
+    uri: 'file:///new', iconPlaced: Promise.resolve(),
+    async updateIcon() {
+        readEvents.push('load-icon');
+    },
+};
 const readManager = {
     Prefs: {keepStacked: false},
-    layoutManager: {selectLayoutAdaptations: request => ({
-        ...request, operationFlags: request.operationFlags ?? {},
-    }), recordDropPositions() {}, applyRememberedIconPositions() {
-        readEvents.push('recover');
-    }},
+    layoutManager: {
+        selectLayoutAdaptations: request => ({
+            ...request, operationFlags: request.operationFlags ?? {},
+        }), recordDropPositions() {}, applyRememberedIconPositions() {
+            readEvents.push('recover');
+        },
+    },
     getCurrentSelectionAsUri: () => null,
     _clearAllFilesFromGrids() {},
-    _placeAllFilesOnGrids() {readEvents.push('place');},
-    reconcileLayout() {readEvents.push('reconcile');},
+    _placeAllFilesOnGrids() {
+        readEvents.push('place');
+    },
+    reconcileLayout() {
+        readEvents.push('reconcile');
+    },
     _refreshMenus() {},
 };
 await drawDesktop.call(readManager, [readItem], {operationFlags: {}});
@@ -686,23 +736,29 @@ const returningFile = {
             .call(this, value);
     },
     _parseSavedCoordinates: restoredFile._parseSavedCoordinates,
-    get savedCoordinates() { return this._savedCoordinates; },
+    get savedCoordinates() {
+        return this._savedCoordinates;
+    },
 };
-const pendingFile = {uri: 'b', dropCoordinates: [300, 400],
+const pendingFile = {
+    uri: 'b', dropCoordinates: [300, 400],
     set savedCoordinates(value) {
         throw new Error('Memory replaced a pending destination');
-    }};
-const newFile = {uri: 'new', dropCoordinates: null,
+    },
+};
+const newFile = {
+    uri: 'new', dropCoordinates: null,
     set savedCoordinates(value) {
         throw new Error('Memory assigned an unknown item');
-    }};
+    },
+};
 recoveryManager.applyRememberedIconPositions(
     [returningFile, pendingFile, newFile], [recoveryDesktop]
 );
 assert(returningFile._savedCoordinates[0] === -890 &&
     returningFile._savedCoordinates[1] === 160 &&
     returningFile._monitorIndex === 7,
-    'Read did not recover local memory into current global coordinates');
+'Read did not recover local memory into current global coordinates');
 
 const originalMemory = recoveryManager.rememberedLayout;
 recoveryManager.applyRememberedIconPositions([], [recoveryDesktop]);
@@ -719,28 +775,34 @@ const pendingMonitor = {
     _positionsForNewFiles: {incoming: [300, 400], 'copyCOPYEXPECTED': [500, 600]},
     DesktopIconsUtil: {getBasenameBeforeCopySuffix: () => 'copy'},
 };
-const incomingItem = {savedCoordinates: [999, 999],
-    forgetSavedCoordinates() {this.savedCoordinates = null;}};
+const incomingItem = {
+    savedCoordinates: [999, 999],
+    forgetSavedCoordinates() {
+        this.savedCoordinates = null;
+    },
+};
 consumePending.call(pendingMonitor, incomingItem, 'incoming');
 assert(incomingItem.pendingPlacementReason === 'user-drop' &&
     incomingItem.dropCoordinates[0] === 300 &&
     incomingItem.savedCoordinates === null,
-    'Incoming placement lost its explicit destination reason');
+'Incoming placement lost its explicit destination reason');
 const returningItem = {savedCoordinates: null};
 consumePending.call(pendingMonitor, returningItem, 'returned');
 assert(returningItem.pendingPlacementReason === 'recovered' &&
     returningItem.savedCoordinates[0] === 100,
-    'Undo recovery was confused with a new intentional destination');
+'Undo recovery was confused with a new intentional destination');
 const copiedItem = {forgetSavedCoordinates() {}};
 consumePending.call(pendingMonitor, copiedItem, 'copy (copy)');
 assert(copiedItem.pendingPlacementReason === 'user-drop' &&
     copiedItem.dropCoordinates[0] === 500, 'Copy collision lost drop intent');
 readItem.pendingPlacementReason = 'user-drop';
-readManager._placeAllFilesOnGrids = () => {readItem.dropCoordinates = null;};
+readManager._placeAllFilesOnGrids = () => {
+    readItem.dropCoordinates = null;
+};
 readManager.reconcileLayout = iconUris => {
     assert(iconUris.length === 1 && iconUris[0] === readItem.uri &&
         readItem.dropCoordinates === null,
-        'Settled read lost intent when placement consumed drop coordinates');
+    'Settled read lost intent when placement consumed drop coordinates');
     readManager.layoutManager.rememberedLayout = {
         placements: {icons: {[readItem.uri]: {x: 10, y: 20}}},
     };
@@ -757,19 +819,31 @@ print('Pending drop/copy intent and undo recovery survive settled placement');
 // Widget lifecycle hooks observe settled instances, not each frame update.
 const widgetEvents = [];
 const lifecycleManager = {
-    _desktopManager: {layoutManager: {createWidgetAffinePlacements: () => ({})},
+    _desktopManager: {
+        layoutManager: {createWidgetAffinePlacements: () => ({})},
         reconcileLayout(...args) {
-        assert(args.length === 0, 'Presentation change claimed manual placement');
-        widgetEvents.push('reconcile');
-    }},
-    _rebuildSurfacesFrom() {widgetEvents.push('surfaces');},
+            assert(args.length === 0, 'Presentation change claimed manual placement');
+            widgetEvents.push('reconcile');
+        },
+    },
+    _rebuildSurfacesFrom() {
+        widgetEvents.push('surfaces');
+    },
     _detachInstancesWithoutSurface() {},
-    async _reattachAllInstances() {widgetEvents.push('attached');},
+    async _reattachAllInstances() {
+        widgetEvents.push('attached');
+    },
     _stopWebkitIfUnneeded() {},
     _loadStatePromise: null, _pendingLoadState: null,
-    async _loadStateInner() {widgetEvents.push('loaded');},
-    _removeActor() {widgetEvents.push('removed');},
-    _stateChanged() {widgetEvents.push('widget-save');},
+    async _loadStateInner() {
+        widgetEvents.push('loaded');
+    },
+    _removeActor() {
+        widgetEvents.push('removed');
+    },
+    _stateChanged() {
+        widgetEvents.push('widget-save');
+    },
 };
 await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
     lifecycleManager, [], {operationFlags: {redisplay: true}}
@@ -786,8 +860,10 @@ widgetEvents.length = 0;
 loadMethod('app/widgetManager.js', 'removeInstance').call(lifecycleManager, 'w');
 assert(widgetEvents.join(',') === 'removed,widget-save,reconcile',
     'Widget removal was not reconciled after removal');
-const pinnableInstance = {instanceId: 'w', pinnable: true, pinned: false,
-    kind: 'native', actor: {}, monitorIndex: 7};
+const pinnableInstance = {
+    instanceId: 'w', pinnable: true, pinned: false,
+    kind: 'native', actor: {}, monitorIndex: 7,
+};
 lifecycleManager._instances = new Map([['w', pinnableInstance]]);
 lifecycleManager._surfaces = new Map();
 lifecycleManager._pinnedWindowManager = {unpinInstance() {}};
@@ -806,33 +882,41 @@ const updatePinnedPosition = loadMethod(
     'app/widgetManager.js', 'updatePinnedWindowPosition'
 );
 const pinnedFeedback = [];
-const feedbackInstance = {pinned: true, monitorIndex: 7,
-    pinnedGlobalX: 100, pinnedGlobalY: 200};
+const feedbackInstance = {
+    pinned: true, monitorIndex: 7,
+    pinnedGlobalX: 100, pinnedGlobalY: 200,
+};
 const feedbackManager = {
     _instances: new Map([['pinned', feedbackInstance]]),
-    _surfaces: new Map([[7, {monitorIndex: 7, grid: {
-        coordinatesBelongToThisGridWindow: () => true,
-        coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
-    }}]]),
+    _surfaces: new Map([[7, {
+        monitorIndex: 7, grid: {
+            coordinatesBelongToThisGridWindow: () => true,
+            coordinatesGlobalToLocal: (x, y) => [x - 100, y - 40],
+        },
+    }]]),
     _suppressStateEvents: false,
     getInstanceFrame: () => ({x: 0, y: 160}),
     setInstanceFrame(instanceId, x, y) {
         pinnedFeedback.push(['frame', instanceId, x, y]);
     },
     _pinnedWindowManager: {refreshInstance() {}},
-    _stateChanged() {pinnedFeedback.push('save');},
-    _desktopManager: {reconcileLayout(icons, widgets, authority) {
-        assert(authority === 'established',
-            'Pinned feedback claimed manual intent');
-        assert(icons.length === 0 && widgets[0] === 'pinned',
-            'Pinned feedback reconciled unrelated positions');
-        pinnedFeedback.push('reconcile');
-    }},
+    _stateChanged() {
+        pinnedFeedback.push('save');
+    },
+    _desktopManager: {
+        reconcileLayout(iconUris, widgetIds, authority) {
+            assert(authority === 'established',
+                'Pinned feedback claimed manual intent');
+            assert(iconUris.length === 0 && widgetIds[0] === 'pinned',
+                'Pinned feedback reconciled unrelated positions');
+            pinnedFeedback.push('reconcile');
+        },
+    },
 };
 updatePinnedPosition.call(feedbackManager, 'pinned', 130, 240);
 assert(pinnedFeedback[0][2] === 30 && pinnedFeedback[0][3] === 200 &&
     pinnedFeedback.slice(1).join(',') === 'reconcile',
-    'Pinned feedback wrote settings or failed to reconcile its position');
+'Pinned feedback wrote settings or failed to reconcile its position');
 pinnedFeedback.length = 0;
 updatePinnedPosition.call(feedbackManager, 'pinned', 130, 240);
 assert(pinnedFeedback.length === 0, 'Unchanged pinned position was reconciled');
@@ -840,7 +924,7 @@ feedbackManager.getInstanceFrame = () => ({x: 40, y: 210});
 updatePinnedPosition.call(feedbackManager, 'pinned', 140, 250);
 assert(pinnedFeedback.includes('reconcile') &&
     !pinnedFeedback.includes('save'),
-    'Accepted global position matching a local frame was not persisted');
+'Accepted global position matching a local frame was not persisted');
 pinnedFeedback.length = 0;
 feedbackManager._suppressStateEvents = true;
 updatePinnedPosition.call(feedbackManager, 'pinned', 150, 260);
@@ -862,20 +946,26 @@ assert(editManager.rememberedLayout.placements.icons.a.authority === 'user',
 
 // Explicit arrangement accepts rendered positions; special icons can be exempt.
 editManager._currentMonitorConfiguration.monitors = [firstMonitor];
-const arrangedItem = {uri: 'a', isSpecial: false,
+const arrangedItem = {
+    uri: 'a', isSpecial: false,
     set savedCoordinates(value) {
         loadMethod('app/desktopIconItem.js', 'set savedCoordinates')
             .call(this, value);
     },
-    _parseSavedCoordinates: restoredFile._parseSavedCoordinates};
+    _parseSavedCoordinates: restoredFile._parseSavedCoordinates,
+};
 const arrangedSpecial = {uri: 'b', isSpecial: true};
 const arrangementManager = {
     Prefs: {keepStacked: false, sortSpecialFolders: false},
     _compositeStackList: null,
     _displayList: [arrangedItem, arrangedSpecial],
-    _desktops: [{...recoveryDesktop,
-        exportIconPlacements: () => ({a: {x: 640, y: 300},
-            b: {x: 999, y: 999}})}],
+    _desktops: [{
+        ...recoveryDesktop,
+        exportIconPlacements: () => ({
+            a: {x: 640, y: 300},
+            b: {x: 999, y: 999},
+        }),
+    }],
     layoutManager: editManager,
     widgetManager: {exportPlacements: () => ({})},
 };
@@ -885,7 +975,7 @@ const rememberArrangement = loadMethod(
 rememberArrangement.call(arrangementManager);
 assert(editManager.rememberedLayout.placements.icons.a.x === 640 &&
     editManager.rememberedLayout.placements.icons.a.authority === 'user',
-    'Explicit arrangement did not establish rendered coordinates');
+'Explicit arrangement did not establish rendered coordinates');
 assert(arrangedItem._savedCoordinates[0] === -360,
     'Arrangement did not update the underlying in-memory position');
 assert(editManager.rememberedLayout.placements.icons.b.x === 30,
@@ -902,9 +992,15 @@ const cleanUp = loadMethod(
 const commandEvents = [];
 const cleanUpManager = {
     Prefs: {keepArranged: false},
-    async runSerializedDesktopMutation(callback) {callback();},
-    _sortAllFilesFromGridsByPosition() {commandEvents.push('place');},
-    _rememberArrangedLayout() {commandEvents.push('remember');},
+    async runSerializedDesktopMutation(callback) {
+        callback();
+    },
+    _sortAllFilesFromGridsByPosition() {
+        commandEvents.push('place');
+    },
+    _rememberArrangedLayout() {
+        commandEvents.push('remember');
+    },
 };
 await cleanUp.call(cleanUpManager);
 assert(commandEvents.join(',') === 'place,remember',
@@ -915,8 +1011,12 @@ const applySortOrder = loadMethod(
 commandEvents.length = 0;
 const sortCommandManager = {
     Prefs: {keepStacked: false},
-    _doSorts() {commandEvents.push('sort');},
-    _rememberArrangedLayout() {commandEvents.push('remember');},
+    _doSorts() {
+        commandEvents.push('sort');
+    },
+    _rememberArrangedLayout() {
+        commandEvents.push('remember');
+    },
 };
 applySortOrder.call(sortCommandManager);
 assert(commandEvents.join(',') === 'sort,remember',
@@ -937,11 +1037,15 @@ const monitorSettings = new Function(
 let settingsCallback;
 let secondaryPreference = false;
 const policyPreferences = {
-    _desktopManager: new Proxy({}, {get() {
-        throw new Error('Preference toggle invoked desktop movement');
-    }}),
+    _desktopManager: new Proxy({}, {
+        get() {
+            throw new Error('Preference toggle invoked desktop movement');
+        },
+    }),
     desktopSettings: {
-        connect(signal, callback) {settingsCallback = callback;},
+        connect(signal, callback) {
+            settingsCallback = callback;
+        },
         get_boolean: () => secondaryPreference,
     },
 };
@@ -958,20 +1062,32 @@ print('Secondary-monitor toggle updates policy without moving icons');
 const startWidgets = loadMethod('app/widgetManager.js', 'startWidgetDisplay');
 const startupWidgetEvents = [];
 let releaseProfiles;
-const startupProfileRead = new Promise(resolve => {releaseProfiles = resolve;});
-const startupWidgetState = {instances: [{instanceId: 'w', pinned: true,
-    normX: 0, normY: 0, config: {keep: true}}]};
-const preparedStartupPlacements = {w: {
-    monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
-}};
+const startupProfileRead = new Promise(resolve => {
+    releaseProfiles = resolve;
+});
+const startupWidgetState = {
+    instances: [{
+        instanceId: 'w', pinned: true,
+        normX: 0, normY: 0, config: {keep: true},
+    }],
+};
+const preparedStartupPlacements = {
+    w: {
+        monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
+    },
+};
 const startupWidgets = {
     _preferences: {widgetState: startupWidgetState},
-    _desktopManager: {layoutManager: {
-        waitForProfiles: () => startupProfileRead,
-        createWidgetAffinePlacements: () => ({w: {
-            monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
-        }}),
-    }},
+    _desktopManager: {
+        layoutManager: {
+            waitForProfiles: () => startupProfileRead,
+            createWidgetAffinePlacements: () => ({
+                w: {
+                    monitorIndex: 7, x: -10, y: 20, width: 200, height: 150,
+                },
+            }),
+        },
+    },
     async loadState(state, placements) {
         assert(placements === preparedStartupPlacements,
             'Startup did not pass prepared placements to state loading');
@@ -983,21 +1099,25 @@ const startupWidgets = {
         'Startup replaced widget settings with position data');
         startupWidgetEvents.push('load');
     },
-    async applyLayoutChange() {startupWidgetEvents.push('attach');},
+    async applyLayoutChange() {
+        startupWidgetEvents.push('attach');
+    },
 };
 const widgetsStarting = startWidgets.call(startupWidgets, [{
     monitorIndex: 7,
     getNormalizedCoordinates: (x, y) => [x / 100, y / 100],
     coordinatesLocalToGlobal: (x, y) => [x + 100, y + 200],
-}], {operationFlags: {redisplay: true},
-    widgetPlacements: preparedStartupPlacements});
+}], {
+    operationFlags: {redisplay: true},
+    widgetPlacements: preparedStartupPlacements,
+});
 await Promise.resolve();
 assert(!startupWidgetEvents.length, 'Widget loaded before profile readiness');
 releaseProfiles();
 await widgetsStarting;
 assert(startupWidgetEvents.join(',') === 'load,attach' &&
     startupWidgetState.instances[0].normX === 0,
-    'Widget startup order changed or persisted settings mutated');
+'Widget startup order changed or persisted settings mutated');
 
 // The first icon draw cannot pass the startup profile read.
 const syncStartup = loadMethod('app/desktopManager.js', '_syncStartupDesktop');
@@ -1019,15 +1139,25 @@ const startupDesktop = {
         requestGeometryUpdate() {}, queue_draw() {},
     },
     async _performSanityChecks() {},
-    desktopMonitor: {async getFileList() {return [];}},
-    async runSerializedDesktopMutation(update) {await update();},
+    desktopMonitor: {
+        async getFileList() {
+            return [];
+        },
+    },
+    async runSerializedDesktopMutation(update) {
+        await update();
+    },
     async _drawDesktop() {
         assert(startupDesktop.windowsPromiseResolve === null,
             'First draw started before startup gate opened');
         startupDrawEvents.push('draw');
     },
-    async _startWidgetDisplay() {startupDrawEvents.push('widgets');},
-    _rememberSettledDesktopLayout() {startupDrawEvents.push('remember');},
+    async _startWidgetDisplay() {
+        startupDrawEvents.push('widgets');
+    },
+    _rememberSettledDesktopLayout() {
+        startupDrawEvents.push('remember');
+    },
 };
 const desktopStarting = syncStartup.call(startupDesktop);
 await Promise.resolve();
@@ -1041,8 +1171,10 @@ assert(startupDrawEvents.join(',') === 'draw,widgets,remember',
 // Native and remote incoming files use the same pending in-memory placement.
 const pendingIncoming = {
     _Prefs: {keepArranged: false, keepStacked: false},
-    currentWorkingList: [{fileName: 'existing.txt', savedCoordinates: [10, 20],
-        normalCoordinates: [0.1, 0.2], monitorIndex: 7}],
+    currentWorkingList: [{
+        fileName: 'existing.txt', savedCoordinates: [10, 20],
+        normalCoordinates: [0.1, 0.2], monitorIndex: 7,
+    }],
 };
 for (const methodName of ['_resetPendingFilePositions',
     '_preserveExistingFilePositions', '_registerIncomingFilePosition']) {
@@ -1059,7 +1191,7 @@ assert(pendingIncoming._positionsForExistingFiles['existing.txt'].join(',') ===
 assert(pendingIncoming._positionsForNewFiles['existing.txtCOPYEXPECTED']
     .join(',') === '50,60' &&
     pendingIncoming._positionsForNewFiles['new.txt'].join(',') === '50,60',
-    'Incoming native/remote drop destinations were not retained in memory');
+'Incoming native/remote drop destinations were not retained in memory');
 
 // Widget settings never supply frames, even if an old file contains them.
 const widgetDesktop = {
@@ -1067,8 +1199,10 @@ const widgetDesktop = {
     getNormalizedCoordinates: (x, y) => [x / 1000, y / 800],
     coordinatesLocalToGlobal: (x, y) => [x - 1000, y + 40],
 };
-const widgetProfileFrame = {monitorIndex: 7, x: -30, y: 70,
-    width: 300, height: 160};
+const widgetProfileFrame = {
+    monitorIndex: 7, x: -30, y: 70,
+    width: 300, height: 160,
+};
 let currentWidgetPlan = {widgets: {w: widgetProfileFrame}};
 const settingsLoader = {
     _instances: new Map(), _surfaces: new Map(), _preferences: {},
@@ -1080,9 +1214,11 @@ const settingsLoader = {
                 currentWidgetPlan?.widgets ?? {},
         },
     },
-    _widgetRegistry: {async getDescriptor() {
-        return {defaultWidth: 250, defaultHeight: 180};
-    }},
+    _widgetRegistry: {
+        async getDescriptor() {
+            return {defaultWidth: 250, defaultHeight: 180};
+        },
+    },
     _normalizeChromePolicy: value => value ?? {},
     _getInitialWidgetPlacement: loadMethod(
         'app/widgetManager.js', '_getInitialWidgetPlacement'
@@ -1092,17 +1228,21 @@ const settingsLoader = {
 const loadWidgetSettings = loadMethod(
     'app/widgetManager.js', '_loadStateInner'
 );
-const settingsInput = {version: 5, instances: [{
-    instanceId: 'w', widgetId: 'clock', pinned: true, config: {color: 'blue'},
-    monitorIndex: 99, normX: 0.9, normY: 0.9,
-    pinnedGlobalX: 9000, pinnedGlobalY: 9000, width: 1, height: 1,
-}]};
+const settingsInput = {
+    version: 5, instances: [{
+        instanceId: 'w', widgetId: 'clock', pinned: true, config: {color: 'blue'},
+        monitorIndex: 99, normX: 0.9, normY: 0.9,
+        pinnedGlobalX: 9000, pinnedGlobalY: 9000, width: 1, height: 1,
+    }],
+};
 await loadWidgetSettings.call(settingsLoader, settingsInput);
 // Prepared startup frames bypass monitor matching and affine recalculation.
 const calculateWidgetPlacements = settingsLoader._desktopManager.layoutManager
     .createWidgetAffinePlacements;
 settingsLoader._desktopManager.layoutManager.createWidgetAffinePlacements =
-    () => {throw new Error('Prepared widget placements were recalculated');};
+    () => {
+        throw new Error('Prepared widget placements were recalculated');
+    };
 await loadWidgetSettings.call(
     settingsLoader, settingsInput, currentWidgetPlan.widgets
 );
@@ -1123,7 +1263,7 @@ const fallbackWidget = settingsLoader._getInitialWidgetPlacement(
 );
 assert(fallbackWidget.monitorIndex === 7 && fallbackWidget.width === 250 &&
     fallbackWidget.normX === 0.375,
-    'Unknown widget did not use descriptor size and preferred surface');
+'Unknown widget did not use descriptor size and preferred surface');
 const exportWidgetSettings = loadMethod('app/widgetManager.js', 'exportState');
 settingsLoader._computeZIndexByInstanceId = () => new Map();
 settingsLoader._sortedInstancesForExport = () => [loadedWidget];
@@ -1135,7 +1275,7 @@ assert(settingsOutput.version === 5 && positionFields.every(field =>
 'Widget settings export retained position fields');
 assert(settingsOutput.instances[0].config.color === 'blue' &&
     settingsOutput.instances[0].pinned,
-    'Settings export lost widget configuration or pinning');
+'Settings export lost widget configuration or pinning');
 const migrateWidgetSettings = loadMethod(
     'app/widgetManager.js', '_migrateToCurrentVersion'
 );
@@ -1156,9 +1296,11 @@ const deferredWidgetStartup = {
     _rebuildSurfacesFrom() {
         throw new Error('Startup attached provisional widget surfaces');
     },
-    _widgetRegistry: {getDescriptor() {
-        throw new Error('Startup loaded widgets before window readiness');
-    }},
+    _widgetRegistry: {
+        getDescriptor() {
+            throw new Error('Startup loaded widgets before window readiness');
+        },
+    },
 };
 await loadWidgetSettings.call(deferredWidgetStartup, settingsInput);
 await loadMethod('app/widgetManager.js', 'applyLayoutChange').call(
@@ -1175,10 +1317,12 @@ print('Widget startup defers settings and attachment until windows are ready');
 // Existing widgets receive destination-profile frames before reattachment.
 const transitionWidget = {
     instanceId: 'transition', monitorIndex: 99, width: 100, height: 100,
-    actor: {set_size_request(width, height) {
-        assert(width === 240 && height === 160,
-            'Profile size was not restored');
-    }},
+    actor: {
+        set_size_request(width, height) {
+            assert(width === 240 && height === 160,
+                'Profile size was not restored');
+        },
+    },
 };
 const transitionSurface = {
     monitorIndex: 7,
@@ -1188,10 +1332,14 @@ const transitionSurface = {
 const widgetTransition = {
     _desktopManager: {
         _desktops: [transitionSurface],
-        layoutManager: {createWidgetAffinePlacements: () => ({
-            transition: {monitorIndex: 7, x: 200, y: 300,
-                width: 240, height: 160},
-        })},
+        layoutManager: {
+            createWidgetAffinePlacements: () => ({
+                transition: {
+                    monitorIndex: 7, x: 200, y: 300,
+                    width: 240, height: 160,
+                },
+            }),
+        },
         reconcileLayout() {},
     },
     _instances: new Map([['transition', transitionWidget]]),
@@ -1208,7 +1356,7 @@ const widgetTransition = {
             transitionWidget.normY === 0.375 &&
             transitionWidget.pinnedGlobalX === 300 &&
             transitionWidget.pinnedGlobalY === 340,
-            'Widget attached before destination-profile restoration');
+        'Widget attached before destination-profile restoration');
     },
     _stopWebkitIfUnneeded() {},
 };
@@ -1223,12 +1371,22 @@ for (const monitorschanged of [false, true]) {
     let destroyed = 0;
     let detached = 0;
     const widgetLayers = {
-        _instances: new Map([['w', {instanceId: 'w', pinned: true,
-            actor: {get_parent: () => ({remove() {detached++;}})}}]]),
+        _instances: new Map([['w', {
+            instanceId: 'w', pinned: true,
+            actor: {
+                get_parent: () => ({
+                    remove() {
+                        detached++;
+                    },
+                }),
+            },
+        }]]),
         _surfaces: new Map(),
         _pinnedWindowManager: {
             hasInstance: () => true,
-            destroyAllWindows() {destroyed++;},
+            destroyAllWindows() {
+                destroyed++;
+            },
         },
     };
     clearWidgetLayers.call(widgetLayers, {
@@ -1236,7 +1394,7 @@ for (const monitorschanged of [false, true]) {
     });
     assert(destroyed === Number(monitorschanged) &&
         detached === Number(monitorschanged),
-        'Operation payload changed pinned-window preservation');
+    'Operation payload changed pinned-window preservation');
 }
 print('Shared operation flags preserve pinned-window lifecycle decisions');
 
@@ -1245,16 +1403,22 @@ const onIconSizeChanged = loadMethod('app/desktopManager.js', 'onIconSizeChanged
 const sizeEvents = [];
 const rebuiltItems = [];
 const sizeManager = {
-    _applyIconSizeChange() {sizeEvents.push('resize');},
-    async runSerializedDesktopMutation(callback) {await callback();},
-    desktopMonitor: {async getFileList() {
-        sizeEvents.push('read');
-        return rebuiltItems;
-    }},
+    _applyIconSizeChange() {
+        sizeEvents.push('resize');
+    },
+    async runSerializedDesktopMutation(callback) {
+        await callback();
+    },
+    desktopMonitor: {
+        async getFileList() {
+            sizeEvents.push('read');
+            return rebuiltItems;
+        },
+    },
     async _runSerializedDrawDesktop(items, request) {
         assert(items === rebuiltItems && request.operationFlags.initialRead &&
             request.operationFlags.iconSizeChanged,
-            'Icon-size draw lost rebuilt items or its triggering reason');
+        'Icon-size draw lost rebuilt items or its triggering reason');
         sizeEvents.push('draw');
     },
 };
@@ -1266,10 +1430,14 @@ sizeManager.desktopMonitor.getFileList = async () => null;
 await onIconSizeChanged.call(sizeManager);
 assert(sizeEvents.join() === 'resize', 'Cancelled read reached desktop drawing');
 const getFileList = loadMethod('app/desktopFolderMonitor.js', 'getFileList');
-const cancelledRead = {_fileList: rebuiltItems, async _doReadAsync() {return null;}};
+const cancelledRead = {
+    _fileList: rebuiltItems, async _doReadAsync() {
+        return null;
+    },
+};
 assert(await getFileList.call(cancelledRead) === null &&
     cancelledRead._fileList === rebuiltItems,
-    'Cancelled manual read replaced the current file list');
+'Cancelled manual read replaced the current file list');
 print('Icon-size resize, direct read and reasoned draw run in awaited order');
 
 // Capture widget affine input before icons can replace shared saved geometry.
@@ -1279,7 +1447,9 @@ const applyCombinedLayout = loadMethod(
 const combinedEvents = [];
 const widgetPlacements = {w: {x: 500, y: -60}};
 let releaseIconDraw;
-const widgetsAttached = new Promise(resolve => {releaseIconDraw = resolve;});
+const widgetsAttached = new Promise(resolve => {
+    releaseIconDraw = resolve;
+});
 await applyCombinedLayout.call({
     _desktops: [],
     _performSanityChecks() {},
@@ -1297,18 +1467,22 @@ await applyCombinedLayout.call({
         await widgetsAttached;
         combinedEvents.push('icons-complete');
     },
-    widgetManager: {async applyLayoutChange(desktops, request) {
-        await Promise.resolve();
-        assert(request.widgetPlacements === widgetPlacements,
-            'Widget update recalculated its source after icon placement');
-        combinedEvents.push('widgets');
-        releaseIconDraw();
-    }},
-    _rememberSettledDesktopLayout() {combinedEvents.push('remember');},
+    widgetManager: {
+        async applyLayoutChange(desktops, request) {
+            await Promise.resolve();
+            assert(request.widgetPlacements === widgetPlacements,
+                'Widget update recalculated its source after icon placement');
+            combinedEvents.push('widgets');
+            releaseIconDraw();
+        },
+    },
+    _rememberSettledDesktopLayout() {
+        combinedEvents.push('remember');
+    },
 }, {operationFlags: {redisplay: true}});
 assert(combinedEvents.join(',') ===
     'affine,icons,widgets,icons-complete,remember',
-    'Shared geometry was accepted before widget affine placement settled');
+'Shared geometry was accepted before widget affine placement settled');
 print('Widget affine preparation and combined acceptance order passed');
 
 // Standalone draws also save in their caller, after the awaited draw finishes.
@@ -1346,12 +1520,16 @@ const presentationManager = {
     _displayList: presentFiles,
     layoutManager: {
         orderFiles: files => files,
-        reconcileLayout() {throw new Error('Stack construction saved memory');},
+        reconcileLayout() {
+            throw new Error('Stack construction saved memory');
+        },
     },
     _rememberArrangedLayout() {
         throw new Error('Sort construction saved memory');
     },
-    _reassignFilesToDesktop() {presentationEvents.push('place');},
+    _reassignFilesToDesktop() {
+        presentationEvents.push('place');
+    },
     _sortAllFilesFromGridsByKindStacked() {
         presentationEvents.push('stack');
     },
@@ -1362,24 +1540,30 @@ assert(presentationEvents.join(',') === 'place,stack,place',
     'Presentation preparation skipped or duplicated sequential placement');
 
 // The final stacked snapshot uses prepared originals and current widget frames.
-const individualPositions = [{uri: 'a', savedCoordinates: [100, 200],
-    _monitorIndex: 7}];
+const individualPositions = [{
+    uri: 'a', savedCoordinates: [100, 200],
+    _monitorIndex: 7,
+}];
 const stackedAcceptance = [];
 loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
     Prefs: {keepStacked: true, freePositionIcons: false},
     _desktops: [], _displayList: [{uri: 'marker', isStackMarker: true}],
     widgetManager: {exportPlacements: () => ({w: {x: 20, y: 30}})},
     layoutManager: {
-        captureLayout(_desktops, widgets, originals, stacked) {
+        captureLayout(_desktops, currentWidgets, originals, stacked) {
             assert(originals === individualPositions && !stacked &&
-                widgets.w.x === 20,
-                'Final snapshot substituted stack-display coordinates');
+                currentWidgets.w.x === 20,
+            'Final snapshot substituted stack-display coordinates');
             stackedAcceptance.push('capture');
             return {};
         },
-        rememberAdaptedLayout() {stackedAcceptance.push('remember');},
+        rememberAdaptedLayout() {
+            stackedAcceptance.push('remember');
+        },
     },
-    reconcileLayout() {stackedAcceptance.push('reconcile');},
+    reconcileLayout() {
+        stackedAcceptance.push('reconcile');
+    },
 }, {individualIconPositions: individualPositions, operationFlags: {}});
 assert(stackedAcceptance.join(',') === 'capture,remember,reconcile',
     'Combined stacked acceptance did not precede ordinary reconciliation');

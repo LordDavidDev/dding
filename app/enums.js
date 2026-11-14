@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 /* DING: Desktop Icons New Generation for GNOME Shell
  *
  * Copyright (C) 2024, 2025 Sundeep Mediratta (smedius@gmail.com)

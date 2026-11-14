@@ -21,12 +21,16 @@ for (const sortSpecialFolders of [false, true]) {
         {id: 'later', x: 200, y: 0},
         {id: 'special', x: 100, y: 0, _isSpecial: true},
         {id: 'earlier', x: 0, y: 0},
-    ].map(item => ({...item, temporarySavedPosition: [item.x, item.y],
-        dropCoordinates: [item.x, item.y]}));
+    ].map(item => ({
+        ...item, temporarySavedPosition: [item.x, item.y],
+        dropCoordinates: [item.x, item.y],
+    }));
     manager.placeFilesOnDesktop = () => {};
-    const result = manager.cleanUpFilesOnDesktop(items, {preferences: {
-        startCorner: [false, false], sortSpecialFolders,
-    }});
+    const result = manager.cleanUpFilesOnDesktop(items, {
+        preferences: {
+            startCorner: [false, false], sortSpecialFolders,
+        },
+    });
     const expected = sortSpecialFolders
         ? 'earlier,special,later' : 'special,earlier,later';
     if (result.map(file => file.id).join() !== expected || result.some(file =>

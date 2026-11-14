@@ -24,7 +24,11 @@ const desktop = {
     ...gridMethods, index: 0, _desktopIndex: 0,
     _monitor: 5, elementSpacing: 2,
     _fileItems: new Map(), gridGlobalRectangle: {x: 500, y: 300},
-    _container: {put(item, x, y) {renderedPositions.set(item, [x, y]);}},
+    _container: {
+        put(item, x, y) {
+            renderedPositions.set(item, [x, y]);
+        },
+    },
     coordinatesGlobalToLocal: (x, y) => [x - 500, y - 300],
     coordinatesLocalToGlobal: (x, y) => [x + 500, y + 300],
     getNormalizedCoordinates: (x, y) => [x / 301, y / 203],
@@ -38,8 +42,12 @@ const preferences = {
 const context = {desktops: [desktop], primaryMonitorIndex: desktop.monitorIndex, preferences};
 const makeItem = (position = null, destination = null) => ({
     container: {}, _position: position, dropCoordinates: destination,
-    get savedCoordinates() {return this._position;},
-    set savedCoordinates(value) {this._position = value.slice(0, 2);},
+    get savedCoordinates() {
+        return this._position;
+    },
+    set savedCoordinates(value) {
+        this._position = value.slice(0, 2);
+    },
     setCoordinates() {},
 });
 manager.resetGridOccupancy(0);
@@ -121,7 +129,9 @@ for (const kind of ['saved', 'drop', 'new']) {
         const rejectedItem = makeItem(kind === 'saved' ? [530, 340] : null,
             kind === 'new' ? null : [710, 410]);
         let hidden = 0;
-        rejectedItem.iconCannotBeShown = () => {hidden++;};
+        rejectedItem.iconCannotBeShown = () => {
+            hidden++;
+        };
         const surfaces = acceptFallback
             ? [rejectedDesktop, acceptingDesktop] : [rejectedDesktop];
         manager.placeFilesOnDesktop([rejectedItem], {
@@ -144,7 +154,6 @@ for (const kind of ['saved', 'drop', 'new']) {
 
             if (hidden !== 1 || retainedDrop !== JSON.stringify(expectedDrop))
                 throw new Error('Rejected placement lost intent or hid twice');
-
         }
     }
 }
@@ -172,12 +181,20 @@ for (const width of [301, 501]) {
     const monitor = {monitorIndex: 5, width, height: 203, members: []};
     savedGeometry.set(width, monitor);
     manager._rememberedLayouts.set(key, {
-        key, snappedToGrid: true, monitors: {m0: {...monitor, usableWidth: width,
-            usableHeight: 203, grid: {columnCount: Math.floor(width / 100),
-                rowCount: 2}}},
-        placements: {icons: {
-            returning: {monitor: 'm0', x: width - 99, y: 103},
-        }, widgets: {}},
+        key, snappedToGrid: true, monitors: {
+            m0: {
+                ...monitor, usableWidth: width,
+                usableHeight: 203, grid: {
+                    columnCount: Math.floor(width / 100),
+                    rowCount: 2,
+                },
+            },
+        },
+        placements: {
+            icons: {
+                returning: {monitor: 'm0', x: width - 99, y: 103},
+            }, widgets: {},
+        },
     });
 }
 returningItem.uri = 'returning';
@@ -194,14 +211,15 @@ for (const width of [301, 501, 301]) {
     manager.placeFilesOnDesktop([returningItem], {
         desktops: [returningDesktop], primaryMonitorIndex: returningDesktop.monitorIndex,
         preferences: {...preferences, freePositionIcons: false},
-        ...manager.selectLayoutAdaptations({operationFlags: {
-            redisplay: true, monitorschanged: true, gridschanged: true,
-        }}, [returningDesktop], {...preferences, freePositionIcons: false}),
+        ...manager.selectLayoutAdaptations({
+            operationFlags: {
+                redisplay: true, monitorschanged: true, gridschanged: true,
+            },
+        }, [returningDesktop], {...preferences, freePositionIcons: false}),
     });
 
     if (JSON.stringify(renderedPositions.get(returningItem.container)) !==
         JSON.stringify([width - 99, 103]))
         throw new Error('Resolution return did not restore remembered position');
-
 }
 print('Resolution A-B-A restores positions after geometry preparation');

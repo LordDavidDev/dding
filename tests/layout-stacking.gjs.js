@@ -19,9 +19,11 @@ if (groups.stackedFiles.map(file => file.id).sort().join() !== 'a,b' ||
     groups.validDesktopFiles[0].id !== 'launcher')
     throw new Error('Stack membership included excluded types or lost members');
 
-const markers = [{id: 'text-stack', labelText: 'text',
-    attributeContentType: 'text', isStackMarker: true},
-    groups.otherFiles.find(file => file.id === 'unique')];
+const markers = [{
+    id: 'text-stack', labelText: 'text',
+    attributeContentType: 'text', isStackMarker: true,
+},
+groups.otherFiles.find(file => file.id === 'unique')];
 for (const expanded of [false, true]) {
     const visible = manager.orderStackedFiles(groups, [...markers],
         expanded ? ['text'] : [], SortOrder.KIND, SortOrder);

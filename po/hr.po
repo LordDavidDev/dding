@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-15 09:43-0400\n"
+"POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -69,248 +69,248 @@ msgstr ""
 msgid "Help translate in your web browser"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:630 app/adwPreferencesWindow.js:631
+#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
 msgid "Desktop"
 msgstr "Stolno računalo"
 
-#: app/adwPreferencesWindow.js:636 app/adwPreferencesWindow.js:637
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Files"
 msgstr "Datoteke"
 
-#: app/adwPreferencesWindow.js:642 app/adwPreferencesWindow.js:643
-#: app/adwPreferencesWindow.js:685
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
+#: app/adwPreferencesWindow.js:687
 msgid "Tweaks"
 msgstr "Podešavanja"
 
-#: app/adwPreferencesWindow.js:648 app/adwPreferencesWindow.js:649
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
 msgid "More"
 msgstr "Više"
 
-#: app/adwPreferencesWindow.js:660
+#: app/adwPreferencesWindow.js:662
 msgid "Desktop Settings"
 msgstr "Postavke radne površine"
 
-#: app/adwPreferencesWindow.js:661
+#: app/adwPreferencesWindow.js:663
 #, fuzzy
 msgid "Settings for the Desktop Program"
 msgstr "Postavke za desktop program"
 
-#: app/adwPreferencesWindow.js:667
+#: app/adwPreferencesWindow.js:669
 msgid "Desktop Folder"
 msgstr "Mapa radne površine"
 
-#: app/adwPreferencesWindow.js:668
+#: app/adwPreferencesWindow.js:670
 #, fuzzy
 msgid "Current Desktop: "
 msgstr "Slomljene datoteke radne površine"
 
-#: app/adwPreferencesWindow.js:678
+#: app/adwPreferencesWindow.js:680
 #, fuzzy
 msgid "Files Settings"
 msgstr "Postavke datoteka"
 
-#: app/adwPreferencesWindow.js:679
+#: app/adwPreferencesWindow.js:681
 #, fuzzy
 msgid "Settings shared with Gnome Files"
 msgstr "Postavke podijeljene s Gnome datotekama"
 
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:688
 #, fuzzy
 msgid "Miscellaneous Tweaks"
 msgstr "Razna podešavanja"
 
-#: app/adwPreferencesWindow.js:710
+#: app/adwPreferencesWindow.js:712
 msgid "Size for the desktop icons"
 msgstr "Veličina ikona radne površine"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:714
 msgid "Tiny"
 msgstr "Sićušno"
 
-#: app/adwPreferencesWindow.js:713
+#: app/adwPreferencesWindow.js:715
 msgid "Small"
 msgstr "Male"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:716
 msgid "Standard"
 msgstr "Standardne"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:717
 msgid "Large"
 msgstr "Velike"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:723
 #, fuzzy
 msgid "New icons alignment"
 msgstr "Novo poravnanje ikona"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:725
 msgid "Top left corner"
 msgstr "Gore lijevo"
 
-#: app/adwPreferencesWindow.js:724
+#: app/adwPreferencesWindow.js:726
 msgid "Top right corner"
 msgstr "Gore desno"
 
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:727
 msgid "Bottom left corner"
 msgstr "Dolje lijevo"
 
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:728
 msgid "Bottom right corner"
 msgstr "Dolje desno"
 
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:734
 #, fuzzy
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "Prvo dodajte nove ikone na sekundarne monitore, ako su dostupne"
 
-#: app/adwPreferencesWindow.js:736
+#: app/adwPreferencesWindow.js:738
 msgid "Snap icons to grid"
 msgstr "Poravnaj s mrežom"
 
-#: app/adwPreferencesWindow.js:742
+#: app/adwPreferencesWindow.js:744
 msgid "Show desktop widgets"
 msgstr "Widgeti radne površine"
 
-#: app/adwPreferencesWindow.js:747
+#: app/adwPreferencesWindow.js:749
 msgid "New Desktop Folder"
 msgstr "Mapa radne površine"
 
-#: app/adwPreferencesWindow.js:748
+#: app/adwPreferencesWindow.js:750
 #, fuzzy
 msgid "Set a new folder for the desktop"
 msgstr "Prikaži osobnu mapu na radnoj površini"
 
-#: app/adwPreferencesWindow.js:749 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Odabir"
 
-#: app/adwPreferencesWindow.js:754
+#: app/adwPreferencesWindow.js:756
 msgid "Set Desktop back to ~/"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:758
 msgid "Restore Default Desktop Folder"
 msgstr "Obnovi zadane vrijednosti"
 
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:760
 msgid "Restore"
 msgstr "Vratiti"
 
-#: app/adwPreferencesWindow.js:767
+#: app/adwPreferencesWindow.js:769
 #, fuzzy
 msgid "Highlight the drop grid"
 msgstr "Označite ispuštenu rešetku tijekom povlačenja i ispuštanja"
 
-#: app/adwPreferencesWindow.js:777
+#: app/adwPreferencesWindow.js:779
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:781
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:795
+#: app/adwPreferencesWindow.js:797
 #, fuzzy
 msgid "Add information emblems for links, encryption"
 msgstr "Dodajte amblem vezama"
 
-#: app/adwPreferencesWindow.js:799
+#: app/adwPreferencesWindow.js:801
 #, fuzzy
 msgid "Use dark text in icon labels"
 msgstr "Koristite tamni tekst u oznakama ikona"
 
-#: app/adwPreferencesWindow.js:804
+#: app/adwPreferencesWindow.js:806
 msgid "Show the personal folder on the desktop"
 msgstr "Prikaži osobnu mapu na radnoj površini"
 
-#: app/adwPreferencesWindow.js:809
+#: app/adwPreferencesWindow.js:811
 msgid "Show the trash icon on the desktop"
 msgstr "Prikaži mapu smeća na radnoj površini"
 
-#: app/adwPreferencesWindow.js:814
+#: app/adwPreferencesWindow.js:816
 #, fuzzy
 msgid "Show external drives on the desktop"
 msgstr "Prikaži vanjske pogone na radnoj površini"
 
-#: app/adwPreferencesWindow.js:819
+#: app/adwPreferencesWindow.js:821
 #, fuzzy
 msgid "Show network drives on the desktop"
 msgstr "Prikaži mrežne pogone na radnoj površini"
 
-#: app/adwPreferencesWindow.js:824
+#: app/adwPreferencesWindow.js:826
 #, fuzzy
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Dodajte nove pogone na suprotnu stranu radne površine"
 
-#: app/adwPreferencesWindow.js:829
+#: app/adwPreferencesWindow.js:831
 #, fuzzy
 msgid "Action to Open Items"
 msgstr "Akcija za otvaranje stavki"
 
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:833
 #, fuzzy
 msgid "Single click"
 msgstr "Jedan klik"
 
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:834
 msgid "Double click"
 msgstr "Pritisni dvaput"
 
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:839
 msgid "Show image thumbnails"
 msgstr "Prikaži sličice"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:841
 msgid "Always"
 msgstr "Uvijek"
 
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:842
 msgid "On this computer only"
 msgstr "Na ovom računalu"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:843
 msgid "Never"
 msgstr "Nikada"
 
-#: app/adwPreferencesWindow.js:846
+#: app/adwPreferencesWindow.js:848
 #, fuzzy
 msgid "Show a context menu item to delete permanently"
 msgstr "Prikažite stavku kontekstnog izbornika za trajno brisanje"
 
-#: app/adwPreferencesWindow.js:851
+#: app/adwPreferencesWindow.js:853
 msgid "Show hidden files"
 msgstr "Prikaži skrivene datoteke"
 
-#: app/adwPreferencesWindow.js:856
+#: app/adwPreferencesWindow.js:858
 #, fuzzy
 msgid "Open folders on drag hover"
 msgstr "Otvorite mape pri povlačenju"
 
-#: app/adwPreferencesWindow.js:860
+#: app/adwPreferencesWindow.js:862
 msgid "About..."
 msgstr "Oko..."
 
-#: app/adwPreferencesWindow.js:873
+#: app/adwPreferencesWindow.js:875
 msgid "Translation"
 msgstr "Prijevod"
 
-#: app/adwPreferencesWindow.js:874
+#: app/adwPreferencesWindow.js:876
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:879
+#: app/adwPreferencesWindow.js:881
 msgid "Edit Translations"
 msgstr "Uredi Tranzicije..."
 
-#: app/adwPreferencesWindow.js:880
+#: app/adwPreferencesWindow.js:882
 msgid "Verify, add or correct translation in your web browser"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:883
 msgid "Translate"
 msgstr "Prevedi"
 
@@ -427,9 +427,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:291 app/desktopManager.js:230
-#: app/desktopManager.js:1365 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3321
+#: app/desktopDropOperations.js:247 app/desktopManager.js:267
+#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "Odustani"
@@ -450,7 +450,7 @@ msgstr "Ime mape"
 msgid "File name"
 msgstr "Ime datoteke"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1363
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "U redu"
@@ -597,37 +597,37 @@ msgstr "Manje arhive, ali samo za Linux i Mac."
 msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr "Manje arhive, ali moraju biti instalirane na Windows i Mac."
 
-#: app/desktopDropOperations.js:250
+#: app/desktopDropOperations.js:206
 msgid "Copy/Move Failed"
 msgstr "Kopiranje nije uspjelo"
 
-#: app/desktopDropOperations.js:251
+#: app/desktopDropOperations.js:207
 msgid "{0} Does not exist"
 msgstr "Ne postoji"
 
-#: app/desktopDropOperations.js:290
+#: app/desktopDropOperations.js:246
 #, fuzzy
 msgid "Choose Action for Files"
 msgstr "Odaberite Akcija za datoteke"
 
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Move"
 msgstr "Potez"
 
-#: app/desktopDropOperations.js:291 app/fileItemMenu.js:250
+#: app/desktopDropOperations.js:247 app/fileItemMenu.js:250
 msgid "Copy"
 msgstr "Kopiraj"
 
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Link"
 msgstr "Poveznica"
 
-#: app/desktopDropOperations.js:391
+#: app/desktopDropOperations.js:346
 #, fuzzy
 msgid "Making SymLink Failed"
 msgstr "Izrada SymLinka nije uspjela"
 
-#: app/desktopDropOperations.js:392
+#: app/desktopDropOperations.js:347
 #, fuzzy
 msgid "Could not create symbolic link"
 msgstr "Nije moguće stvoriti simboličku vezu"
@@ -687,50 +687,50 @@ msgstr "Nije bilo moguće otvoriti datoteku"
 msgid "{appName} can not open files of this Type!"
 msgstr "${appName} ne može otvoriti datoteke ove vrste!"
 
-#: app/desktopFolderMonitor.js:101 app/desktopFolderMonitor.js:107
+#: app/desktopFolderMonitor.js:102 app/desktopFolderMonitor.js:108
 #, fuzzy
 msgid "Desktop Folder Change Failed"
 msgstr "Stvaranje mape nije uspjelo"
 
-#: app/desktopFolderMonitor.js:102
+#: app/desktopFolderMonitor.js:103
 msgid "The new Desktop Folder is a Symbolic Link"
 msgstr ""
 
-#: app/desktopFolderMonitor.js:109
+#: app/desktopFolderMonitor.js:110
 msgid "The new Desktop Folder does not exist or is not a Folder!"
 msgstr ""
 
-#: app/desktopFolderMonitor.js:120
+#: app/desktopFolderMonitor.js:121
 msgid "Desktop Folder Changed"
 msgstr ""
 
-#: app/desktopFolderMonitor.js:121
+#: app/desktopFolderMonitor.js:122
 msgid "Switching to new Desktop..."
 msgstr ""
 
-#: app/desktopGrid.js:67 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "ikona na radnoj površini"
 
-#: app/desktopGrid.js:2311
+#: app/desktopGrid.js:2097
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "Stolno računalo"
 
-#: app/desktopGrid.js:2312 app/widgetManager.js:1762
+#: app/desktopGrid.js:2098 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2313
+#: app/desktopGrid.js:2099
 msgid "Add Widget..."
 msgstr "Dodaj widget"
 
-#: app/desktopManager.js:216
+#: app/desktopManager.js:253
 msgid "Monitor Frame Buffer Scaling is not enabled"
 msgstr ""
 
-#: app/desktopManager.js:217
+#: app/desktopManager.js:254
 msgid ""
 "Multiple monitors with different zoom settings, recommend per monitor "
 "framebuffer scaling.\n"
@@ -738,23 +738,23 @@ msgid ""
 "Please enable in Mutter Dconf Settings"
 msgstr ""
 
-#: app/desktopManager.js:228
+#: app/desktopManager.js:265
 msgid ""
 "Multiple monitors with different zoom settings.\n"
 "\n"
 "Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
 msgstr ""
 
-#: app/desktopManager.js:231 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
 msgid "Enable"
 msgstr "Omogući"
 
-#: app/desktopManager.js:255 app/desktopManager.js:265
+#: app/desktopManager.js:292 app/desktopManager.js:302
 msgid "Can Not Show the Desktop"
 msgstr ""
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:257
+#: app/desktopManager.js:294
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -762,210 +762,219 @@ msgid ""
 msgstr ""
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:267
+#: app/desktopManager.js:304
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
 "Check your xdg-utils installation and set the correct Desktop Folder"
 msgstr ""
 
-#: app/desktopManager.js:278
+#: app/desktopManager.js:315
 msgid "GNOME Files not found"
 msgstr "Datoteka nije pronađena"
 
-#: app/desktopManager.js:279
+#: app/desktopManager.js:316
 #, fuzzy
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "Aplikacija GNOME Files potrebna je za Desktop Icons NG."
 
-#: app/desktopManager.js:286
+#: app/desktopManager.js:323
 msgid "There is no default File Manager"
 msgstr ""
 
-#: app/desktopManager.js:287
+#: app/desktopManager.js:324
 #, fuzzy
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "Nema instalirane aplikacije za otvaranje datoteka vrste \"{foo}\"."
 
-#: app/desktopManager.js:294
+#: app/desktopManager.js:331
 msgid "Gnome Files is not registered as a File Manager"
 msgstr ""
 
-#: app/desktopManager.js:295
+#: app/desktopManager.js:332
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
 "Check Gnome Files .desktop File installation"
 msgstr ""
 
-#: app/desktopManager.js:417
+#: app/desktopManager.js:458
 #, fuzzy
 msgid "Clear current selection before new search"
 msgstr "Očisti trenutni odabir prije novog pretraživanja"
 
-#: app/desktopManager.js:1367
+#: app/desktopManager.js:981
 #, fuzzy
 msgid "Find Files on Desktop"
 msgstr "Pronađite datoteke na radnoj površini"
 
-#: app/desktopManager.js:1730 app/desktopMenu.js:982 app/shortcuts.js:10
+#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Nova mapa"
 
-#: app/desktopManager.js:1764
+#: app/desktopManager.js:1323
 msgid "Folder Creation Failed"
 msgstr "Kreiranje nije uspjelo"
 
-#: app/desktopManager.js:1765
+#: app/desktopManager.js:1324
 msgid "Could not create folder"
 msgstr "Nije moguće stvoriti mapu %s"
 
-#: app/desktopMenu.js:502
+#: app/desktopMenu.js:542
 #, fuzzy
 msgid "Unable to open Desktop in Gnome Files"
 msgstr "Nije moguće kopirati datoteke, nema odredišne mape"
 
-#: app/desktopMenu.js:521
+#: app/desktopMenu.js:561
 #, fuzzy
 msgid "Preferences Window is Open"
 msgstr "Prozor postavki je otvoren"
 
-#: app/desktopMenu.js:522
+#: app/desktopMenu.js:562
 #, fuzzy
 msgid "This Window is open. Please switch to the active window."
 msgstr "Ovaj prozor je otvoren. Prijeđite na aktivni prozor."
 
-#: app/desktopMenu.js:534 app/desktopMenu.js:1037
+#: app/desktopMenu.js:574 app/desktopMenu.js:1071
 msgid "Settings"
 msgstr "Postavke"
 
-#: app/desktopMenu.js:824
+#: app/desktopMenu.js:860
 #, fuzzy
 msgid "Template Creation Error"
 msgstr "Pogreška pri izradi predloška"
 
-#: app/desktopMenu.js:825
+#: app/desktopMenu.js:861
 msgid "Could not create document"
 msgstr "Neuspjelo stvaranje priključnice."
 
-#: app/desktopMenu.js:943
+#: app/desktopMenu.js:977
 msgid "Name"
 msgstr "Ime"
 
-#: app/desktopMenu.js:945
+#: app/desktopMenu.js:979
 msgid "Name Z-A"
 msgstr "Naziv (Ž-A)"
 
-#: app/desktopMenu.js:947
+#: app/desktopMenu.js:981
 msgid "Modified Time"
 msgstr "Promijenjena datoteka"
 
-#: app/desktopMenu.js:949
+#: app/desktopMenu.js:983
 msgid "Type"
 msgstr "Vrsta"
 
-#: app/desktopMenu.js:951
+#: app/desktopMenu.js:985
 msgid "Size"
 msgstr "Veličina"
 
-#: app/desktopMenu.js:956
+#: app/desktopMenu.js:990
 #, fuzzy
 msgid "Keep Arranged…"
 msgstr "Održavajte dogovor…"
 
-#: app/desktopMenu.js:961
+#: app/desktopMenu.js:995
 #, fuzzy
 msgid "Keep Stacked by Type…"
 msgstr "Zadrži naslagano prema vrsti…"
 
-#: app/desktopMenu.js:963
+#: app/desktopMenu.js:997
 #, fuzzy
 msgid "Sort Home/Drives/Trash…"
 msgstr "Poredaj Početna/Pogoni/Otpad…"
 
-#: app/desktopMenu.js:968
+#: app/desktopMenu.js:1002
 #, fuzzy
 msgid "Change Desktop"
 msgstr "Stolno računalo"
 
-#: app/desktopMenu.js:973
+#: app/desktopMenu.js:1007
 msgid "Restore Default Desktop"
 msgstr "Obnovi zadane vrijednosti"
 
-#: app/desktopMenu.js:977
+#: app/desktopMenu.js:1011
 msgid "Desktop Icon Settings"
 msgstr "Postavke radne površine"
 
-#: app/desktopMenu.js:979
+#: app/desktopMenu.js:1013
 msgid "Show Shortcuts"
 msgstr "Pokaži prečace"
 
-#: app/desktopMenu.js:987 app/shortcuts.js:72
+#: app/desktopMenu.js:1021 app/shortcuts.js:72
 msgid "New Document"
 msgstr "Novi dokument"
 
-#: app/desktopMenu.js:992 app/shortcuts.js:11
+#: app/desktopMenu.js:1026 app/shortcuts.js:11
 msgid "Paste"
 msgstr "Zalijepi"
 
-#: app/desktopMenu.js:994
+#: app/desktopMenu.js:1028
 msgid "Paste as Link"
 msgstr ""
 
-#: app/desktopMenu.js:996 app/shortcuts.js:12
+#: app/desktopMenu.js:1030 app/shortcuts.js:12
 msgid "Undo"
 msgstr "Poništi"
 
-#: app/desktopMenu.js:998 app/shortcuts.js:13
+#: app/desktopMenu.js:1032 app/shortcuts.js:13
 msgid "Redo"
 msgstr "Ponovi"
 
-#: app/desktopMenu.js:1004 app/shortcuts.js:14
+#: app/desktopMenu.js:1038 app/shortcuts.js:14
 msgid "Select All"
 msgstr "Označi sve"
 
-#: app/desktopMenu.js:1011
+#: app/desktopMenu.js:1045
 #, fuzzy
 msgid "Arrange Icons"
 msgstr "Rasporedi ikone"
 
-#: app/desktopMenu.js:1015
+#: app/desktopMenu.js:1049
 #, fuzzy
 msgid "Arrange By…"
 msgstr "Poredati po…"
 
-#: app/desktopMenu.js:1023
+#: app/desktopMenu.js:1057
 #, fuzzy
 msgid "Show Desktop In {0}"
 msgstr "Prikaži radnu površinu u Datotekama"
 
-#: app/desktopMenu.js:1028
+#: app/desktopMenu.js:1062
 #, fuzzy
 msgid "Open In {0}"
 msgstr "Otvori pomoću {foo}"
 
-#: app/desktopMenu.js:1045
+#: app/desktopMenu.js:1079
+msgid "Remember Layout (Test)"
+msgstr ""
+
+#: app/desktopMenu.js:1081
+#, fuzzy
+msgid "Restore Layout (Test)"
+msgstr "Obnovi zadane vrijednosti"
+
+#: app/desktopMenu.js:1088
 msgid "Edit Widgets…"
 msgstr "Uredi widgete"
 
-#: app/desktopMenu.js:1052
+#: app/desktopMenu.js:1095
 msgid "Shell Menu…"
 msgstr ""
 
-#: app/fileItemIcon.js:126
+#: app/fileItemIcon.js:113
 msgid "Folder"
 msgstr "Mapa"
 
-#: app/fileItemIcon.js:127
+#: app/fileItemIcon.js:114
 msgid "File"
 msgstr "Datoteka"
 
-#: app/fileItemIcon.js:373
+#: app/fileItemIcon.js:337
 #, fuzzy
 msgid "Opening File Failed"
 msgstr "Otvaranje datoteke nije uspjelo"
 
-#: app/fileItemIcon.js:379
+#: app/fileItemIcon.js:343
 #, fuzzy
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "Nema instalirane aplikacije za otvaranje datoteka vrste \"{foo}\"."
@@ -1399,7 +1408,7 @@ msgstr ""
 msgid "Toggle Pinned Widgets Below Applications"
 msgstr ""
 
-#: app/shortcuts.js:45 app/widgetManager.js:1698
+#: app/shortcuts.js:45 app/widgetManager.js:1847
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
 msgstr "Dodaj widget"
@@ -1493,68 +1502,68 @@ msgstr "Ne mogu otvoriti ovu datoteku jer je neispravna simbolička veza"
 msgid "Drive"
 msgstr "Disk"
 
-#: app/widgetManager.js:2428
+#: app/widgetManager.js:2576
 msgid "Widget preferences"
 msgstr "Osobitosti stranice"
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Unpin widget"
 msgstr ""
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 #, fuzzy
 msgid "Pin widget"
 msgstr "Dodaj widget"
 
-#: app/widgetManager.js:2458
+#: app/widgetManager.js:2606
 msgid "Reposition widget"
 msgstr ""
 
-#: app/widgetManager.js:3074
+#: app/widgetManager.js:3222
 msgid "HTML widget"
 msgstr ""
 
-#: app/widgetManager.js:3076
+#: app/widgetManager.js:3224
 msgid "GTK widget"
 msgstr ""
 
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "User Installed"
 msgstr ""
 
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "System Installed"
 msgstr ""
 
-#: app/widgetManager.js:3104
+#: app/widgetManager.js:3252
 msgid "Download Latest Widgets from Repository?"
 msgstr ""
 
-#: app/widgetManager.js:3106
+#: app/widgetManager.js:3254
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr ""
 
-#: app/widgetManager.js:3205
+#: app/widgetManager.js:3353
 msgid "Widgets updated"
 msgstr "Mostova ažurirano"
 
-#: app/widgetManager.js:3206
+#: app/widgetManager.js:3354
 msgid "The latest widgets were downloaded and installed."
 msgstr ""
 
-#: app/widgetManager.js:3214
+#: app/widgetManager.js:3362
 msgid "Widgets download failed"
 msgstr ""
 
-#: app/widgetManager.js:3320
+#: app/widgetManager.js:3468
 msgid "Allow"
 msgstr "Dozvoli"
 
-#: app/widgetManager.js:3385
+#: app/widgetManager.js:3533
 msgid "Strict"
 msgstr "Strog"
 
-#: app/widgetManager.js:3387
+#: app/widgetManager.js:3535
 msgid ""
 "The widget runs in a tightly sandboxed web environment.\n"
 "\n"
@@ -1565,11 +1574,11 @@ msgid ""
 "This is the safest option and is recommended for most widgets."
 msgstr ""
 
-#: app/widgetManager.js:3398
+#: app/widgetManager.js:3546
 msgid "Relaxed"
 msgstr "Opušteno"
 
-#: app/widgetManager.js:3400
+#: app/widgetManager.js:3548
 msgid ""
 "The widget is allowed broader web capabilities.\n"
 "\n"
@@ -1580,11 +1589,11 @@ msgid ""
 "Use this only for widgets you trust."
 msgstr ""
 
-#: app/widgetManager.js:3410
+#: app/widgetManager.js:3558
 msgid "Development"
 msgstr "Razvoj"
 
-#: app/widgetManager.js:3412
+#: app/widgetManager.js:3560
 msgid ""
 "The widget runs with development-friendly web access.\n"
 "\n"
@@ -1594,62 +1603,62 @@ msgid ""
 "This mode is intended for development and debugging only."
 msgstr ""
 
-#: app/widgetManager.js:3421
+#: app/widgetManager.js:3569
 msgid "Default"
 msgstr "Tvorni?ko"
 
-#: app/widgetManager.js:3423
+#: app/widgetManager.js:3571
 msgid ""
 "The widget runs with a predefined web security policy.\n"
 "\n"
 "Web access and capabilities are restricted according to the active policy."
 msgstr ""
 
-#: app/widgetManager.js:3431
+#: app/widgetManager.js:3579
 msgid "Allow web content for {widgetId}?"
 msgstr ""
 
 #. eslint-disable-next-line prefer-template
-#: app/widgetManager.js:3444
+#: app/widgetManager.js:3592
 msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3445
+#: app/widgetManager.js:3593
 msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3481
+#: app/widgetManager.js:3629
 msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3483
+#: app/widgetManager.js:3631
 msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
 msgstr ""
 
-#: app/widgetManager.js:3484
+#: app/widgetManager.js:3632
 msgid ""
 "It can access your files, system resources, and the network according to "
 "your user account permissions.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3487
+#: app/widgetManager.js:3635
 msgid "Command:"
 msgstr "Naredba:"
 
-#: app/widgetManager.js:3495
+#: app/widgetManager.js:3643
 msgid "Only allow this for widgets you implicitly trust."
 msgstr ""
 
-#: app/widgetManager.js:3499
+#: app/widgetManager.js:3647
 msgid "Allow widget backend?"
 msgstr ""
 
@@ -1681,7 +1690,7 @@ msgstr ""
 msgid "Choose Desktop Folder"
 msgstr "Mapa radne površine"
 
-#: app/utils/desktopIconsUtil.js:240
+#: app/utils/desktopIconsUtil.js:251
 msgid "Command not found"
 msgstr "Naredba nije pronađena"
 

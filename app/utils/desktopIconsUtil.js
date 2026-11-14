@@ -980,13 +980,13 @@ const DesktopIconsUtil = class {
 
             return JSON.parse(new TextDecoder().decode(contents));
         } catch (error) {
-
             if (strict)
                 throw error;
 
-            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
                 console.error(`readJsonFile(${file.get_path?.() ?? '??'}):`,
                     error);
+            }
 
             return null;
         }

@@ -1,3 +1,4 @@
+/* eslint-disable require-await -- Test doubles preserve asynchronous contracts. */
 /* Run from the repository root: gjs tests/monitor-transport.gjs.js */
 const {Gio, GLib} = imports.gi;
 const read = path => new TextDecoder().decode(Gio.File.new_for_path(path).load_contents(null)[1]);
@@ -43,17 +44,23 @@ const producer = new Function('GLib', 'global', 'Main', 'St',
     {layoutManager: {monitors: [{}], primaryIndex: 0}},
     {ThemeContext: {get_for_stage: () => ({scaleFactor: 1})}}
 );
-producer.visibleArea = {getMonitorGeometry: () => ({
-    x: 0, y: 0, width: 1920, height: 1080, scale: 1,
-    marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
-})};
+producer.visibleArea = {
+    getMonitorGeometry: () => ({
+        x: 0, y: 0, width: 1920, height: 1080, scale: 1,
+        marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
+    }),
+};
 
 const manager = Object.create(Manager.prototype);
 const Layout = eval(`(${read('app/layoutManager.js').replace(/^import .*;\n/gm, '').replace('export class LayoutManager', 'class LayoutManager')})`);
 let finishStorageRead;
-const storageRead = new Promise(resolve => { finishStorageRead = resolve; });
+const storageRead = new Promise(resolve => {
+    finishStorageRead = resolve;
+});
 let finishStorageWrite;
-const storageWrite = new Promise(resolve => { finishStorageWrite = resolve; });
+const storageWrite = new Promise(resolve => {
+    finishStorageWrite = resolve;
+});
 let storageReadFinished = false;
 const layoutManager = new Layout({
     getLayoutsStateFile: () => 'test-layouts.json',
@@ -68,13 +75,15 @@ const storageReady = layoutManager._loadProfilesPromise;
 let discardedPending = 0;
 let reappliedProfiles = 0;
 manager._desktopManager = {
-    discardPendingDropDestinations: () => {discardedPending++;},
+    discardPendingDropDestinations: () => {
+        discardedPending++;
+    },
     applyDesktopLayoutChange: async layoutRequest => {
         assert(layoutRequest.operationFlags.redisplay &&
             !layoutRequest.operationFlags.monitorschanged &&
             layoutRequest.geometryTransition === manager.geometryTransition &&
             layoutRequest.geometryTransition.changes.profileChanged,
-            'Identity-only update lost its shared layoutRequest');
+        'Identity-only update lost its shared layoutRequest');
         reappliedProfiles++;
     },
     runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
@@ -109,12 +118,14 @@ let commandSnapshot;
 commandProducer.newdesktops = [{...desktopList[0]}];
 commandProducer.primaryIndex = 0;
 commandProducer._parseOptions = () => {};
-commandProducer.desktopManager = {windowManager: {
-    updateGridWindows: data => {
-        commandSnapshot = data;
-        return Promise.resolve();
+commandProducer.desktopManager = {
+    windowManager: {
+        updateGridWindows: data => {
+            commandSnapshot = data;
+            return Promise.resolve();
+        },
     },
-}};
+};
 commandProducer._onCommandLine({}, {
     get_arguments: () => [], get_is_remote: () => true, set_exit_status: () => {},
 });
@@ -135,8 +146,10 @@ let failure = null;
     assert(manager.monitorMembers[0].length === 2, 'identity-only update was discarded');
     assert(getRegisteredProfile(layoutManager).monitors[0].members.length === 2, 'layout manager missed identity-only update');
     assert(!storageReadFinished, 'Geometry waited for disk read');
-    finishStorageRead({version: 1, profiles: [],
-        lastActiveProfileKeysByNamespace: {}});
+    finishStorageRead({
+        version: 1, profiles: [],
+        lastActiveProfileKeysByNamespace: {},
+    });
     await storageReady;
     const pendingWrite = layoutManager._savePendingProfiles();
     const changed = new GLib.Variant('av', [
@@ -147,12 +160,16 @@ let failure = null;
     ]);
     let release;
     let started;
-    const running = new Promise(resolve => { started = resolve; });
+    const running = new Promise(resolve => {
+        started = resolve;
+    });
     manager._applyGridWindowsUpdate = async data => {
         applied.push(data);
         if (data[0].width === 1280) {
             started();
-            await new Promise(resolve => { release = resolve; });
+            await new Promise(resolve => {
+                release = resolve;
+            });
         }
     };
     const b = manager.updateGridWindows(changed);
@@ -163,7 +180,9 @@ let failure = null;
     assert(applied.length === 3 && applied[2][0].width === 1920, 'A-B-A update lost');
     assert(discardedPending === 3, 'A-B-A profile changes kept pending drops');
     assert(profileErrors.length === 0, 'Profile transition reported an error');
-    manager._applyGridWindowsUpdate = async () => { throw new Error('partial apply'); };
+    manager._applyGridWindowsUpdate = async () => {
+        throw new Error('partial apply');
+    };
     try {
         await manager.updateGridWindows(changed);
         throw new Error('failure not propagated');
@@ -171,7 +190,9 @@ let failure = null;
         assert(error.message === 'partial apply', 'unexpected failure');
     }
     let recovered = false;
-    manager._applyGridWindowsUpdate = async () => { recovered = manager._geometryNeedsRecovery; };
+    manager._applyGridWindowsUpdate = async () => {
+        recovered = manager._geometryNeedsRecovery;
+    };
     await manager.updateGridWindows(snapshot);
     assert(recovered && !manager._geometryNeedsRecovery, 'failed geometry not recovered');
     const previousProfile = getRegisteredProfile(layoutManager);
@@ -179,7 +200,9 @@ let failure = null;
         throw new Error('profile failed');
     };
     let rendered = false;
-    manager._applyGridWindowsUpdate = async () => { rendered = true; };
+    manager._applyGridWindowsUpdate = async () => {
+        rendered = true;
+    };
     await manager.updateGridWindows(changed);
     assert(rendered, 'profile failure blocked geometry');
     assert(profileErrors.some(args => args[0].message === 'profile failed'),
@@ -209,7 +232,9 @@ let failure = null;
         let clearedOperation;
         let appliedOperation;
         probe._desktopManager = {
-            clearAllLayersFromGrids(layoutRequest) {clearedOperation = layoutRequest;},
+            clearAllLayersFromGrids(layoutRequest) {
+                clearedOperation = layoutRequest;
+            },
             async applyDesktopLayoutChange(layoutRequest) {
                 appliedOperation = layoutRequest;
             },
@@ -218,13 +243,18 @@ let failure = null;
             // Exercise renumbering: selection must use destination indices.
             monitorIndex: 0,
             updateGridDescription() {},
-            resizeWindow() {events.push('window');},
-            resizeGrid() {events.push('grid');},
+            resizeWindow() {
+                events.push('window');
+            },
+            resizeGrid() {
+                events.push('grid');
+            },
         }];
         probe.createGridWindows = async () => events.push('rebuild');
         probe.queue_draw = () => {};
         probe._displayDesktopSnapShots = async () => {};
         probe._displayAnimationToLive = () => {};
+        // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
         await probe._applyGridWindowsUpdate(nextGeometry);
         assert(clearedOperation.geometryTransition === probe.geometryTransition,
             'Clearing lost the layoutRequest geometry');
@@ -242,13 +272,21 @@ let failure = null;
             (rebuild || scenario === 'grid'), 'Grid execution override lost');
         assert(appliedOperation.operationFlags.monitorschanged ===
             (rebuild || scenario === 'resize'), 'Monitor override lost');
-        assert(events.join(',') === (rebuild ? 'rebuild' :
-            scenario === 'resize' ? 'window,grid' : 'grid'),
+        let expectedEvents = 'grid';
+
+        if (rebuild)
+            expectedEvents = 'rebuild';
+        else if (scenario === 'resize')
+            expectedEvents = 'window,grid';
+
+        assert(events.join(',') === expectedEvents,
             'Lifecycle or renumbered resize changed');
     }
     finishStorageWrite();
     await pendingWrite;
-})().catch(error => { failure = error; }).finally(() => loop.quit());
+})().catch(error => {
+    failure = error;
+}).finally(() => loop.quit());
 loop.run();
 if (failure)
     throw failure;

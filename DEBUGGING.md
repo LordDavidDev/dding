@@ -1,57 +1,73 @@
+
+
 ## Internal architecture
 
-The code is divided in two parts: a classic Gtk4 program that manages the whole desktop, ding.js in the app folder with it's supporting files, and a little extension (comprised only by the files 'extension.js', 'dingManager.js', 'gnomeShellOverride.js', 'visibleArea.js', 'desktopIconsIngegration.js' and 'emulateX11WindowType.js') that have these roles:
+The code is divided into two parts: a Gtk4/libadwaita program that manages and draws the desktop, with `app/ding.js` and its supporting classes, and a small GNOME Shell extension. The extension starts the application, identifies its desktop windows, integrates them with Mutter, and passes monitor geometry and margins to the application. Adw-DING now requires a Wayland session.
 
-* Launch the desktop program at startup, relaunch it if it dies, and kill it if the extension is disabled.
-* Identify the desktop windows and make them Meta.WindowType.Desktop under Wayland. On X11 the program automatically makes the window type Meta.WindowTypeDesktop using xprop. This leverages mutter to do the heavy lifting. This was recently accomplished after upstream merge in mutter that allowed a privileged process to change the window type on Wayland (December 2023 yay!).
-* If the above fails, or on older versions of mutter without the ability to change window type, identifies, tracks sand keeps all type DESKTOP windows at the bottom of the windows stack, in all desktops, using signals. It effectively emulates window type 'DESKTOP' on both Wayland and X11. This is of course not as seamless and computationally efficient as the prior step.
-* Detect changes in the desktop/monitors geometry and notify the main desktop program of them
+The GNOME Shell extension has these roles:
 
-These last three items are paramount in Wayland systems, because there an application can neither set its role as freely as in X11, nor get that information.
+* Launch the desktop program at startup, restart it if necessary, and stop it when the extension is disabled.
+* Identify the windows belonging to the application and arrange for Mutter to manage them as desktop windows, rather than ordinary application windows.
+* Detect changes to the monitor configuration, desktop geometry and margins, and notify the application.
+* Provide the GNOME Shell integration needed for drag and drop with supported shell actors, including docks.
 
-Of course, to avoid breaking the security model of Wayland, it is paramount to ensure that no other program can pose as gtk4-DING. In old versions, the process for identifying the window was quite convoluted, passing an UUID through STDIN and putting it in the window title. But since Gnome Shell 3.38 there is a new API that allows to check whether a window belongs to an specific process launched from an extension, which makes the code much cleaner and straightforward. These changes allow the privileged process in the extension to change some of the window properties only for it's own (gtk4-DING) windows.
+This separation matters on Wayland. The application cannot simply declare or manipulate every property of its windows itself; the privileged extension has access to the corresponding GNOME Shell and Mutter APIs. The extension must identify its own application windows rather than acting on arbitrary windows, preserving Wayland's security model.
 
-For geometry changes, and if emulation is needed, the extension monitors all 'map' signals. When a window from the DING process previously launched is mapped, it knows that it is the desktop window. It stores that window object, sets it type Meta.WindowType.DESKTOP. If this fails, it sends it to the bottom of the stack, and connects to multiple signals:
+The desktop program and the extension communicate through D-Bus interfaces and actions. The application maintains the file and icon state and draws the desktop, while the extension supplies the shell-specific information it cannot obtain on its own.
 
-* raised: it is called every time the window is sent to the front, so in the callback, the extension sends it again to the bottom.
-* above: calls unmake_above().
-* minimized: undoes the minimize action.
-* position-changed: although the window doesn't have title bar, it still is possible to move it using Alt+F7, or pressing Super and dragging it with the mouse, so this callback returns the window to the right position every time the user tries to move it.
-* unmanaged: called when the window disappears. It deletes the UUID, and waits for the desktop program to be killed (it will be relaunched again by the extension, and, of course, a new UUID will be used).
-* restacked: if another window is pushed to the bottom of the stack with lower() (there is a GNOME shortcut action available to do this), and goes below the DING window, the DING window is lowered again below this window. This unfortunately gives flashing of icons, needs to be fixed in gnome shell so that shortcuts for lower use the tab list, to position the window above the DING window.
-* For geometry changes, gets updates from the shell and sends it over DBus to the program to update window geometry and margins set by the shell.
+Desktop-state mutations now pass through one FIFO asynchronous queue. File and geometry updates are coalesced separately before entering the queue, so each update sees a stable state and an error in one operation does not stop subsequent work. GTK icon actors are initialized lazily once usable placement geometry exists.
 
-It also monitors other signals to ensure that the desktop receives the focus only when there are no other windows in the current desktop, and to keep the icons in the right screen, no matter if the user changes to another virtual desktop.
+### Layout Manager
 
-The extension also sets the skip_taskbar property separately on the window to hide the window from the taskbar if necessary. (Meta.WindowType.DESKTOP property does automatically, if settable, makes window skip_taskbar)
+The Layout Manager is intended to preserve a recognizable desktop when monitors disconnect or return, resolutions change, or usable areas and margins are adjusted. It is not just a matter of scaling every coordinate: a desktop also has groups of files, edge positions and spaces that the user expects to find again.
 
-In addition, both the window, and the application expose DBus interfaces and actions to each other to detect, track and allow drag and drop between limited, chosen shell actors to support drag and drop to and fro to the Dock.
+Profiles are stored in the application-owned `layouts.json` file. They contain the monitor configuration and monitor-local icon and widget placements. Monitor correspondence uses the available hardware identity information, rather than treating GNOME's current monitor indices as permanent identifiers. A familiar configuration can restore its saved positions; an unfamiliar configuration can use the selected adaptation stages.
 
-UPATE 2024
+The pipeline can restore positions, apply affine coordinate mapping, refine spatial relationships with the bundled WebCoLa library, and assign icons to distinct grid cells using Hungarian assignment. The existing sequential placement is still the final step for bounds, conflicts and snapping. These stages are selected for the particular transition; they are not all unconditional. Free placement and grid snapping have different needs.
 
-There is upstream support in Wayland now to make the window Meta.WindowType.DESKTOP. Once marked as such, mutter takes over maintaining the window at the bottom and all the above are not necessary.
+For the rationale, profile format, stage selection and current limitations, see [Layout_Manager_Design.md](Layout_Manager_Design.md).
 
-We still have to make it type DESKTOP for X11, use xporp to make windowType Desktop and skip Taskbar.
+### Desktop widgets and processes
 
-UPDATE 2025
+The desktop widget layer uses WebKit WebViews for HTML widgets. Each widget has its own view, while the widget host shares a WebKit context and network session. Bundled resources are served through the confined `ding-widget://` scheme. Widgets can have a native backend described in `widget.json`, communicating with the host using JSON messages; such backends run with the user's privileges and must be treated as trusted programs.
 
-Complete Rewrite, restructuring and reorganization of the apllication-
+The main application runs in its own systemd slice and scope, with widget backends in separate scopes. This keeps the desktop application and widget processes independent of the GNOME Shell scope and makes CPU, memory and process accounting easier. WebKit processes may account for a substantial part of widget memory use; distinguish them from the main GJS application when investigating resources.
 
-  * Break up desktopManager into different classes to simplify and for long term maintainance. WindowManager- manages all windows. DesktopFolderMonitor just monitors the desktop folder and the templates folder and maintains an updated list of files. DesktopBackgroundMenu and DesktopAction classes just manage those things. The DesktopBackgroundMenu calls a base class TemplatesScriptsManager to construct the right click templates menu. A new DragManager just manages drag and drop related functionality. DesktopManager just initiliazes all these classes correctly in the right order and controls rendering and placing of the icons on desktop.
+For widget installation, the bridge and security model, see [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), and [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md).
 
-  * Break up desktopGrid into three simplified classes, base class DisplayGrid just manages geometry and placement of icons. DrawGrid extends the base class and adds methods for drawing on the grid. Finall DesktopGrid extends that class to add drag and drop functionality. A DesktopGrid is initiated for each window by the WindowManager, which in turn is managed by the DesktopManager.
+### Application classes
 
-  * FileItemMenu is now broken into two classes, FileItemActions that isolates codes for all file right click actions, FileItemMenu just maintains and generates a right click menu that use the FileItemActions and DesktopAction classes. All code dealing with compression decompression in FileItemMenu is moved to DBusUtils class as it leverages DBus fileRoller remotely. FileItemMenu still uses the base class TemplatesScriptsManager to manage and construct the right click scripts menu.
+The main application classes divide responsibilities as follows:
 
-  * FileItem is now simplified, and is extended by new classes for extra functionality. A new DesktopIconFactory file has an IconCreator class initializes all these specialized classes and gives them to the DesktopFolderMonitor to actually create the icons. A new SymLinkIcon class extends FileItem for just symlinks, a new SpecialFolderIcon class extends FileItem for special folders - the home folder and the trashcan. AppImageIcon class extends fileItem with all appImage functionality for icons. A DesktopFileIcon class extends the base FileItem, and manages all .desktop icons and related functionality, has all the code needed to deal with them. A VolumeIcon class extends FileItem to just deal with mounted volumes and network-mounts. In future further classes can be added for special functionality for other icons.
-
-   * Refactor all files in program and all classes and files that make up the extension to 80 chars and add extra vertical whitespace for complex/compund constructs. Removing all unused code, better commenting, more logical flow and renaming. Move all signal and other monitoring code that trigger actions and changes to Preferences class.
-
-  * FileItem parameters have been renamed to better names fileTypeEnum instead of fileExtra, and gioMount instead of custom, representative of the underlying parameter and avoid confusion.
-
-  * Confusing codepath removed, not needed anymore.
-
-  * Confusing naming of mainApp Gtk.Objet and interchanging it with the application ID, using interchangebaly with dingApp remooved. New naming with representative naming with names representing the underlying parameter. 
+* `DesktopManager` initializes the application components and coordinates
+  desktop updates, icon placement and selection.
+* `WindowManager` manages desktop windows and monitor geometry.
+* `DesktopMonitor` watches desktop files, metadata and mounted volumes,
+  maintaining the current icon list.
+* `DisplayGrid` handles grid geometry and placement; `DrawGrid` adds drawing;
+  `ControlGrid` adds drag-and-drop controllers; `WidgetGrid` adds widget
+  placement; `DesktopGrid` adds animated desktop transitions.
+* `DragManager` coordinates dragging, while `DesktopDropOperations` handles
+  drop actions and `DropSession` tracks an individual drop.
+* `ClipboardManager` handles clipboard transfers, and `ShortcutManager`
+  manages keyboard shortcuts.
+* `DesktopBackgroundMenu` builds the desktop context menu, and
+  `DesktopActions` implements desktop actions.
+* `FileItemMenu` builds file context menus, and `FileItemActions` implements
+  their actions. `TemplatesScriptsManager` supplies template and script menus.
+* `DesktopIconItem` provides the shared icon UI; `FileItemIcon` adds file
+  metadata and behavior. `IconCreator` selects the appropriate icon class.
+* `SymLinkIcon`, `SpecialFolderIcon`, `AppImageFileIcon`, `DesktopFileIcon`
+  and `VolumeIcon` handle symlinks, home/trash folders, AppImages, desktop
+  launchers and mounted volumes, respectively.
+* `Preferences` manages settings and reacts to preference changes.
+* `WidgetRegistry` discovers widget definitions; `WidgetManager` manages
+  widget instances, saved state and placement.
+* `HtmlWidgetHost` displays HTML widgets; `HtmlWidgetHostWithBackend` adds
+  native backend communication. `WebWidgetContext` manages shared WebKit
+  resources and widget content loading.
+* `PinnedWindowManager` manages pinned widget windows, represented by
+  `WidgetWindow`.
 
 
 ## Integrating with other extensions
@@ -71,7 +87,7 @@ Other extensions set transparency, and possibly intellihide behavior based on th
 To identify and exclude the gtk4-ding window from other overlapping windows for your object, and to set transparency and intellihide correctly, the following properties can be used on the Meta.Window
 returned to see if it is the gtk4-desktop window-
 * property Meta.WindowType.DESKTOP is true - with all the latest iterations of gtk4-ding with any language call. Same with get_window_type() on all latest versions of the extension and app.
-* get_window_type() will return Meta.WindowType.Desktop in javascript shell code only, even with older version of gtk4-ding even if the property does not show Meta.WindowType.DESKTOP. This was accomplished by javascript overrides - not very pretty.
+* Older releases used JavaScript overrides to emulate desktop window types. Current releases use Mutter desktop-window integration.
 * In javascript shell code, the window has a javascript over-ride object, 'customJS_ding', ie window.customJS_ding will always return true.
 * Will also have property skip_taskbar TRUE. Same for get_skip_taskbar() in any language.
 * get_application_id() will return the app-id 'com.desktop.ding'.
@@ -101,4 +117,21 @@ files must be in the current path.
   * -v: Pass the program version shown in preferences, independent of the version on extensions.gnome.org.
   * -U: Pass the uuid to use as the gtk app-id.
 
-Seen ding.js for all the possible command line parameters.
+See `app/ding.js` for the available command line parameters.
+
+The current regression tests also use Node.js; see the repository test scripts and CI configuration for the supported test commands.
+
+## Using the diagnostics branch
+
+For more detailed startup, desktop, widget, clipboard and drag-and-drop diagnostics, use the separate `debug/startup-branch` branch. This branch is rebased onto `main` frequently, so it contains the current application with additional tracing that is not included in `main`. Save or commit any local changes before switching branches.
+
+```sh
+git fetch origin
+git switch debug/startup-branch
+```
+
+If the branch is not checked out locally, use `git switch --track origin/debug/startup-branch` instead. Check `metadata.json` for the version under test; the debug branch is not tied to a particular release. Install and run the extension using the normal project installation procedure, then reboot and log in if you need to capture startup behavior.
+
+**Read the detailed “Startup debug branch” documentation on that branch before collecting logs.** It explains the `trace.json` selectors, runtime changes without restarting, journal capture commands and how to interpret the `DING-STARTUP` records. By default, tracing is fully enabled when `~/.config/com.desktop.ding/trace.json` is absent; a valid file selects specific operations, while `{"operations": []}` disables diagnostic tracing. Logs are written to the systemd journal, not to `trace.json`. The separate `dingtest` application uses `~/.config/com.desktop.dingtest/trace.json`.
+
+When finished, switch back to `main` with `git switch main`. The diagnostics branch is maintained separately; its tracing code and documentation are not part of the normal `main` build.

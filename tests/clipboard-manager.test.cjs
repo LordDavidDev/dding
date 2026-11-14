@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-await-in-loop -- Exercise each clipboard variant. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

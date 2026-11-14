@@ -61,7 +61,6 @@ const DesktopActions = class {
 
         const restore = Gio.SimpleAction.new('testRestoreLayout', null);
         restore.connect('activate', () => {
-
             if (!this._desktopManager.layoutManager.rememberedLayout) {
                 console.log('[Layout test] Remember a layout first');
                 return;
@@ -101,7 +100,6 @@ const DesktopActions = class {
     // for the actions
 
     _createMenuActionGroup() {
-
         if (!this._mainApp.asDesktop)
             this._createLayoutTestActions();
 

@@ -121,7 +121,7 @@ const DesktopDropOperations = class {
         return fileList.length ? fileList : null;
     }
 
-    async prepareIncomingFilePlacement(fileList, dropCoordinates) {
+    prepareIncomingFilePlacement(fileList, dropCoordinates) {
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
