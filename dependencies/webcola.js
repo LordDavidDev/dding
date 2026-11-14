@@ -1,25 +1,27 @@
 /*
- * WebCoLa 3.4.0 — unchanged upstream minified bundle, wrapped for GJS ESM.
+ * WebCoLa 3.4.0 — upstream unminified bundle, wrapped for GJS ESM.
  * Source: https://github.com/tgdwyer/WebCola
  * Package: https://registry.npmjs.org/webcola/-/webcola-3.4.0.tgz
- * Bundle: package/WebCola/cola.min.js
+ * Bundle: package/WebCola/cola.js
  * Upstream bundle SHA-256:
- * b45eba3fb02d22d9ea9a2bcad07ddbec8296f807f05e96f8c9d4abbc497f65c7
+ * 60f557d86fc3068b85e80f76f75238bdf662e0af98a7288b035172b99ac77cc9
+ * Local changes: removed the inline source map and formatted for readability.
+ * Library logic is unchanged.
  *
  * The MIT License (MIT)
- * 
+ *
  * Copyright (c) 2013 Tim Dwyer
- * 
+ *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
  * in the Software without restriction, including without limitation the rights
  * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
  * copies of the Software, and to permit persons to whom the Software is
  * furnished to do so, subject to the following conditions:
- * 
+ *
  * The above copyright notice and this permission notice shall be included in all
  * copies or substantial portions of the Software.
- * 
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
  * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -31,15 +33,6963 @@
 
 const WebCola = (() => {
     // Supply the CommonJS export target expected by the upstream UMD bundle.
-    const module = {exports: {}};
+    const module = { exports: {} };
     const exports = module.exports;
 
-!function(a){if("object"==typeof exports&&"undefined"!=typeof module)module.exports=a();else if("function"==typeof define&&define.amd)define([],a);else{var b;b="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof self?self:this,b.cola=a()}}(function(){return function(){function a(b,c,d){function e(g,h){if(!c[g]){if(!b[g]){var i="function"==typeof require&&require;if(!h&&i)return i(g,!0);if(f)return f(g,!0);var j=new Error("Cannot find module '"+g+"'");throw j.code="MODULE_NOT_FOUND",j}var k=c[g]={exports:{}};b[g][0].call(k.exports,function(a){return e(b[g][1][a]||a)},k,k.exports,a,b,c,d)}return c[g].exports}for(var f="function"==typeof require&&require,g=0;g<d.length;g++)e(d[g]);return e}return a}()({1:[function(a,b,c){"use strict";function d(a){for(var b in a)c.hasOwnProperty(b)||(c[b]=a[b])}Object.defineProperty(c,"__esModule",{value:!0}),d(a("./src/adaptor")),d(a("./src/d3adaptor")),d(a("./src/descent")),d(a("./src/geom")),d(a("./src/gridrouter")),d(a("./src/handledisconnected")),d(a("./src/layout")),d(a("./src/layout3d")),d(a("./src/linklengths")),d(a("./src/powergraph")),d(a("./src/pqueue")),d(a("./src/rbtree")),d(a("./src/rectangle")),d(a("./src/shortestpaths")),d(a("./src/vpsc")),d(a("./src/batch"))},{"./src/adaptor":2,"./src/batch":3,"./src/d3adaptor":4,"./src/descent":7,"./src/geom":8,"./src/gridrouter":9,"./src/handledisconnected":10,"./src/layout":11,"./src/layout3d":12,"./src/linklengths":13,"./src/powergraph":14,"./src/pqueue":15,"./src/rbtree":16,"./src/rectangle":17,"./src/shortestpaths":18,"./src/vpsc":19}],2:[function(a,b,c){"use strict";function d(a){return new g(a)}var e=this&&this.__extends||function(){var a=function(b,c){return(a=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(a,b){a.__proto__=b}||function(a,b){for(var c in b)b.hasOwnProperty(c)&&(a[c]=b[c])})(b,c)};return function(b,c){function d(){this.constructor=b}a(b,c),b.prototype=null===c?Object.create(c):(d.prototype=c.prototype,new d)}}();Object.defineProperty(c,"__esModule",{value:!0});var f=a("./layout"),g=function(a){function b(b){var c=a.call(this)||this,d=b;return d.trigger&&(c.trigger=d.trigger),d.kick&&(c.kick=d.kick),d.drag&&(c.drag=d.drag),d.on&&(c.on=d.on),c.dragstart=c.dragStart=f.Layout.dragStart,c.dragend=c.dragEnd=f.Layout.dragEnd,c}return e(b,a),b.prototype.trigger=function(a){},b.prototype.kick=function(){},b.prototype.drag=function(){},b.prototype.on=function(a,b){return this},b}(f.Layout);c.LayoutAdaptor=g,c.adaptor=d},{"./layout":11}],3:[function(a,b,c){"use strict";function d(a,b,c,d){return a.cola.start(0,0,0,10,!1),e(a.cola.nodes(),a.cola.groups(),c,d).routeEdges(a.powerGraph.powerEdges,b,function(a){return a.source.routerNode.id},function(a){return a.target.routerNode.id})}function e(a,b,c,d){a.forEach(function(a){a.routerNode={name:a.name,bounds:a.bounds.inflate(-c)}}),b.forEach(function(b){b.routerNode={bounds:b.bounds.inflate(-d),children:(void 0!==b.groups?b.groups.map(function(b){return a.length+b.id}):[]).concat(void 0!==b.leaves?b.leaves.map(function(a){return a.index}):[])}});var e=a.concat(b).map(function(a,b){return a.routerNode.id=b,a.routerNode});return new h.GridRouter(e,{getChildren:function(a){return a.children},getBounds:function(a){return a.bounds}},c-d)}function f(a,b,c){var d;a.nodes.forEach(function(a,b){return a.index=b}),(new g.Layout).avoidOverlaps(!1).nodes(a.nodes).links(a.links).powerGraphGroups(function(a){d=a,d.groups.forEach(function(a){return a.padding=c})});var e=a.nodes.length,f=[],h=a.nodes.slice(0);return h.forEach(function(a,b){return a.index=b}),d.groups.forEach(function(a){var b=a.index=a.id+e;h.push(a),void 0!==a.leaves&&a.leaves.forEach(function(a){return f.push({source:b,target:a.index})}),void 0!==a.groups&&a.groups.forEach(function(a){return f.push({source:b,target:a.id+e})})}),d.powerEdges.forEach(function(a){f.push({source:a.source.index,target:a.target.index})}),(new g.Layout).size(b).nodes(h).links(f).avoidOverlaps(!1).linkDistance(30).symmetricDiffLinkLengths(5).convergenceThreshold(1e-4).start(100,0,0,0,!1),{cola:(new g.Layout).convergenceThreshold(.001).size(b).avoidOverlaps(!0).nodes(a.nodes).links(a.links).groupCompactness(1e-4).linkDistance(30).symmetricDiffLinkLengths(5).powerGraphGroups(function(a){d=a,d.groups.forEach(function(a){a.padding=c})}).start(50,0,100,0,!1),powerGraph:d}}Object.defineProperty(c,"__esModule",{value:!0});var g=a("./layout"),h=a("./gridrouter");c.gridify=d,c.powerGraphGridLayout=f},{"./gridrouter":9,"./layout":11}],4:[function(a,b,c){"use strict";function d(a){return!a||e(a)?new f.D3StyleLayoutAdaptor:new g.D3StyleLayoutAdaptor(a)}function e(a){var b=/^3\./;return a.version&&null!==a.version.match(b)}Object.defineProperty(c,"__esModule",{value:!0});var f=a("./d3v3adaptor"),g=a("./d3v4adaptor");c.d3adaptor=d},{"./d3v3adaptor":5,"./d3v4adaptor":6}],5:[function(a,b,c){"use strict";function d(){return new g}var e=this&&this.__extends||function(){var a=function(b,c){return(a=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(a,b){a.__proto__=b}||function(a,b){for(var c in b)b.hasOwnProperty(c)&&(a[c]=b[c])})(b,c)};return function(b,c){function d(){this.constructor=b}a(b,c),b.prototype=null===c?Object.create(c):(d.prototype=c.prototype,new d)}}();Object.defineProperty(c,"__esModule",{value:!0});var f=a("./layout"),g=function(a){function b(){var b=a.call(this)||this;b.event=d3.dispatch(f.EventType[f.EventType.start],f.EventType[f.EventType.tick],f.EventType[f.EventType.end]);var c=b;return b.drag=function(){if(!a)var a=d3.behavior.drag().origin(f.Layout.dragOrigin).on("dragstart.d3adaptor",f.Layout.dragStart).on("drag.d3adaptor",function(a){f.Layout.drag(a,d3.event),c.resume()}).on("dragend.d3adaptor",f.Layout.dragEnd);if(!arguments.length)return a;this.call(a)},b}return e(b,a),b.prototype.trigger=function(a){var b={type:f.EventType[a.type],alpha:a.alpha,stress:a.stress};this.event[b.type](b)},b.prototype.kick=function(){var b=this;d3.timer(function(){return a.prototype.tick.call(b)})},b.prototype.on=function(a,b){return"string"==typeof a?this.event.on(a,b):this.event.on(f.EventType[a],b),this},b}(f.Layout);c.D3StyleLayoutAdaptor=g,c.d3adaptor=d},{"./layout":11}],6:[function(a,b,c){"use strict";var d=this&&this.__extends||function(){var a=function(b,c){return(a=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(a,b){a.__proto__=b}||function(a,b){for(var c in b)b.hasOwnProperty(c)&&(a[c]=b[c])})(b,c)};return function(b,c){function d(){this.constructor=b}a(b,c),b.prototype=null===c?Object.create(c):(d.prototype=c.prototype,new d)}}();Object.defineProperty(c,"__esModule",{value:!0});var e=a("./layout"),f=function(a){function b(b){var c=a.call(this)||this;c.d3Context=b,c.event=b.dispatch(e.EventType[e.EventType.start],e.EventType[e.EventType.tick],e.EventType[e.EventType.end]);var d=c;return c.drag=function(){if(!a)var a=b.drag().subject(e.Layout.dragOrigin).on("start.d3adaptor",e.Layout.dragStart).on("drag.d3adaptor",function(a){e.Layout.drag(a,b.event),d.resume()}).on("end.d3adaptor",e.Layout.dragEnd);if(!arguments.length)return a;arguments[0].call(a)},c}return d(b,a),b.prototype.trigger=function(a){var b={type:e.EventType[a.type],alpha:a.alpha,stress:a.stress};this.event.call(b.type,b)},b.prototype.kick=function(){var b=this,c=this.d3Context.timer(function(){return a.prototype.tick.call(b)&&c.stop()})},b.prototype.on=function(a,b){return"string"==typeof a?this.event.on(a,b):this.event.on(e.EventType[a],b),this},b}(e.Layout);c.D3StyleLayoutAdaptor=f},{"./layout":11}],7:[function(a,b,c){"use strict";Object.defineProperty(c,"__esModule",{value:!0});var d=function(){function a(){this.locks={}}return a.prototype.add=function(a,b){this.locks[a]=b},a.prototype.clear=function(){this.locks={}},a.prototype.isEmpty=function(){for(var a in this.locks)return!1;return!0},a.prototype.apply=function(a){for(var b in this.locks)a(Number(b),this.locks[b])},a}();c.Locks=d;var e=function(){function a(a,b,c){void 0===c&&(c=null),this.D=b,this.G=c,this.threshold=1e-4,this.numGridSnapNodes=0,this.snapGridSize=100,this.snapStrength=1e3,this.scaleSnapByMaxH=!1,this.random=new f,this.project=null,this.x=a,this.k=a.length;var e=this.n=a[0].length;this.H=new Array(this.k),this.g=new Array(this.k),this.Hd=new Array(this.k),this.a=new Array(this.k),this.b=new Array(this.k),this.c=new Array(this.k),this.d=new Array(this.k),this.e=new Array(this.k),this.ia=new Array(this.k),this.ib=new Array(this.k),this.xtmp=new Array(this.k),this.locks=new d,this.minD=Number.MAX_VALUE;for(var g,h=e;h--;)for(g=e;--g>h;){var i=b[h][g];i>0&&i<this.minD&&(this.minD=i)}for(this.minD===Number.MAX_VALUE&&(this.minD=1),h=this.k;h--;){for(this.g[h]=new Array(e),this.H[h]=new Array(e),g=e;g--;)this.H[h][g]=new Array(e);this.Hd[h]=new Array(e),this.a[h]=new Array(e),this.b[h]=new Array(e),this.c[h]=new Array(e),this.d[h]=new Array(e),this.e[h]=new Array(e),this.ia[h]=new Array(e),this.ib[h]=new Array(e),this.xtmp[h]=new Array(e)}}return a.createSquareMatrix=function(a,b){for(var c=new Array(a),d=0;d<a;++d){c[d]=new Array(a);for(var e=0;e<a;++e)c[d][e]=b(d,e)}return c},a.prototype.offsetDir=function(){for(var a=this,b=new Array(this.k),c=0,d=0;d<this.k;++d){var e=b[d]=this.random.getNextBetween(.01,1)-.5;c+=e*e}return c=Math.sqrt(c),b.map(function(b){return b*=a.minD/c})},a.prototype.computeDerivatives=function(a){var b=this,c=this.n;if(!(c<1)){for(var d,e=new Array(this.k),f=new Array(this.k),g=new Array(this.k),h=0,i=0;i<c;++i){for(d=0;d<this.k;++d)g[d]=this.g[d][i]=0;for(var j=0;j<c;++j)if(i!==j){for(var k=c;k--;){var l=0;for(d=0;d<this.k;++d){var m=e[d]=a[d][i]-a[d][j];l+=f[d]=m*m}if(l>1e-9)break;var n=this.offsetDir();for(d=0;d<this.k;++d)a[d][j]+=n[d]}var o=Math.sqrt(l),p=this.D[i][j],q=null!=this.G?this.G[i][j]:1;if(q>1&&o>p||!isFinite(p))for(d=0;d<this.k;++d)this.H[d][i][j]=0;else{q>1&&(q=1);var r=p*p,s=2*q*(o-p)/(r*o),t=o*o*o,u=2*-q/(r*t);for(isFinite(s)||console.log(s),d=0;d<this.k;++d)this.g[d][i]+=e[d]*s,g[d]-=this.H[d][i][j]=u*(t+p*(f[d]-l)+o*l)}}for(d=0;d<this.k;++d)h=Math.max(h,this.H[d][i][i]=g[d])}for(var v=this.snapGridSize/2,w=this.snapGridSize,x=this.snapStrength,y=x/(v*v),z=this.numGridSnapNodes,i=0;i<z;++i)for(d=0;d<this.k;++d){var A=this.x[d][i],B=A/w,C=B%1,D=B-C,E=Math.abs(C),m=E<=.5?A-D*w:A>0?A-(D+1)*w:A-(D-1)*w;-v<m&&m<=v&&(this.scaleSnapByMaxH?(this.g[d][i]+=h*y*m,this.H[d][i][i]+=h*y):(this.g[d][i]+=y*m,this.H[d][i][i]+=y))}this.locks.isEmpty()||this.locks.apply(function(c,e){for(d=0;d<b.k;++d)b.H[d][c][c]+=h,b.g[d][c]-=h*(e[d]-a[d][c])})}},a.dotProd=function(a,b){for(var c=0,d=a.length;d--;)c+=a[d]*b[d];return c},a.rightMultiply=function(b,c,d){for(var e=b.length;e--;)d[e]=a.dotProd(b[e],c)},a.prototype.computeStepSize=function(b){for(var c=0,d=0,e=0;e<this.k;++e)c+=a.dotProd(this.g[e],b[e]),a.rightMultiply(this.H[e],b[e],this.Hd[e]),d+=a.dotProd(b[e],this.Hd[e]);return 0!==d&&isFinite(d)?1*c/d:0},a.prototype.reduceStress=function(){this.computeDerivatives(this.x);for(var a=this.computeStepSize(this.g),b=0;b<this.k;++b)this.takeDescentStep(this.x[b],this.g[b],a);return this.computeStress()},a.copy=function(a,b){for(var c=a.length,d=b[0].length,e=0;e<c;++e)for(var f=0;f<d;++f)b[e][f]=a[e][f]},a.prototype.stepAndProject=function(b,c,d,e){a.copy(b,c),this.takeDescentStep(c[0],d[0],e),this.project&&this.project[0](b[0],b[1],c[0]),this.takeDescentStep(c[1],d[1],e),this.project&&this.project[1](c[0],b[1],c[1]);for(var f=2;f<this.k;f++)this.takeDescentStep(c[f],d[f],e)},a.mApply=function(a,b,c){for(var d=a;d-- >0;)for(var e=b;e-- >0;)c(d,e)},a.prototype.matrixApply=function(b){a.mApply(this.k,this.n,b)},a.prototype.computeNextPosition=function(a,b){var c=this;this.computeDerivatives(a);var d=this.computeStepSize(this.g);if(this.stepAndProject(a,b,this.g,d),this.project){this.matrixApply(function(d,e){return c.e[d][e]=a[d][e]-b[d][e]});var e=this.computeStepSize(this.e);e=Math.max(.2,Math.min(e,1)),this.stepAndProject(a,b,this.e,e)}},a.prototype.run=function(a){for(var b=Number.MAX_VALUE,c=!1;!c&&a-- >0;){var d=this.rungeKutta();c=Math.abs(b/d-1)<this.threshold,b=d}return b},a.prototype.rungeKutta=function(){var b=this;this.computeNextPosition(this.x,this.a),a.mid(this.x,this.a,this.ia),this.computeNextPosition(this.ia,this.b),a.mid(this.x,this.b,this.ib),this.computeNextPosition(this.ib,this.c),this.computeNextPosition(this.c,this.d);var c=0;return this.matrixApply(function(a,d){var e=(b.a[a][d]+2*b.b[a][d]+2*b.c[a][d]+b.d[a][d])/6,f=b.x[a][d]-e;c+=f*f,b.x[a][d]=e}),c},a.mid=function(b,c,d){a.mApply(b.length,b[0].length,function(a,e){return d[a][e]=b[a][e]+(c[a][e]-b[a][e])/2})},a.prototype.takeDescentStep=function(a,b,c){for(var d=0;d<this.n;++d)a[d]=a[d]-c*b[d]},a.prototype.computeStress=function(){for(var a=0,b=0,c=this.n-1;b<c;++b)for(var d=b+1,e=this.n;d<e;++d){for(var f=0,g=0;g<this.k;++g){var h=this.x[g][b]-this.x[g][d];f+=h*h}f=Math.sqrt(f);var i=this.D[b][d];if(isFinite(i)){var j=i-f,k=i*i;a+=j*j/k}}return a},a.zeroDistance=1e-10,a}();c.Descent=e;var f=function(){function a(a){void 0===a&&(a=1),this.seed=a,this.a=214013,this.c=2531011,this.m=2147483648,this.range=32767}return a.prototype.getNext=function(){return this.seed=(this.seed*this.a+this.c)%this.m,(this.seed>>16)/this.range},a.prototype.getNextBetween=function(a,b){return a+this.getNext()*(b-a)},a}();c.PseudoRandom=f},{}],8:[function(a,b,c){"use strict";function d(a,b,c){return(b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y)}function e(a,b,c){return d(a,b,c)>0}function f(a,b,c){return d(a,b,c)<0}function g(a){var b,c=a.slice(0).sort(function(a,b){return a.x!==b.x?b.x-a.x:b.y-a.y}),e=a.length,f=c[0].x;for(b=1;b<e&&c[b].x===f;++b);var g=b-1,h=[];if(h.push(c[0]),g===e-1)c[g].y!==c[0].y&&h.push(c[g]);else{var i,j=e-1,k=c[e-1].x;for(b=e-2;b>=0&&c[b].x===k;b--);for(i=b+1,b=g;++b<=i;)if(!(d(c[0],c[i],c[b])>=0&&b<i)){for(;h.length>1&&!(d(h[h.length-2],h[h.length-1],c[b])>0);)h.length-=1;0!=b&&h.push(c[b])}j!=i&&h.push(c[j]);var l=h.length;for(b=i;--b>=g;)if(!(d(c[j],c[g],c[b])>=0&&b>g)){for(;h.length>l&&!(d(h[h.length-2],h[h.length-1],c[b])>0);)h.length-=1;0!=b&&h.push(c[b])}}return h}function h(a,b,c){b.slice(0).sort(function(b,c){return Math.atan2(b.y-a.y,b.x-a.x)-Math.atan2(c.y-a.y,c.x-a.x)}).forEach(c)}function i(a,b){var c=b.slice(0);return c.push(b[0]),{rtan:j(a,c),ltan:k(a,c)}}function j(a,b){var c,d,g,h,i,j=b.length-1;if(f(a,b[1],b[0])&&!e(a,b[j-1],b[0]))return 0;for(c=0,d=j;;){if(d-c==1)return e(a,b[c],b[d])?c:d;if(g=Math.floor((c+d)/2),(i=f(a,b[g+1],b[g]))&&!e(a,b[g-1],b[g]))return g;h=e(a,b[c+1],b[c]),h?i?d=g:e(a,b[c],b[g])?d=g:c=g:i&&f(a,b[c],b[g])?d=g:c=g}}function k(a,b){var c,d,g,h,i,j=b.length-1;if(e(a,b[j-1],b[0])&&!f(a,b[1],b[0]))return 0;for(c=0,d=j;;){if(d-c==1)return f(a,b[c],b[d])?c:d;if(g=Math.floor((c+d)/2),i=f(a,b[g+1],b[g]),e(a,b[g-1],b[g])&&!i)return g;h=f(a,b[c+1],b[c]),h?i?f(a,b[c],b[g])?d=g:c=g:d=g:i?c=g:e(a,b[c],b[g])?d=g:c=g}}function l(a,b,c,d,e,f){var g,h;g=c(b[0],a),h=d(a[g],b);for(var i=!1;!i;){for(i=!0;;){if(g===a.length-1&&(g=0),e(b[h],a[g],a[g+1]))break;++g}for(;;){if(0===h&&(h=b.length-1),f(a[g],b[h],b[h-1]))break;--h,i=!1}}return{t1:g,t2:h}}function m(a,b){var c=n(b,a);return{t1:c.t2,t2:c.t1}}function n(a,b){return l(a,b,j,k,e,f)}function o(a,b){return l(a,b,k,k,f,f)}function p(a,b){return l(a,b,j,j,e,e)}function q(a,b){for(var c=[],d=1,e=b.length;d<e;++d){var f=w.Rectangle.lineIntersection(a.x1,a.y1,a.x2,a.y2,b[d-1].x,b[d-1].y,b[d].x,b[d].y);f&&c.push(f)}return c}function r(a,b){for(var c=a.length-1,e=b.length-1,f=new B,g=0;g<c;++g)for(var h=0;h<e;++h){var i=a[0==g?c-1:g-1],j=a[g],k=a[g+1],l=b[0==h?e-1:h-1],m=b[h],n=b[h+1],o=d(i,j,m),p=d(j,l,m),q=d(j,m,n),r=d(l,m,j),s=d(m,i,j),t=d(m,j,k);o>=0&&p>=0&&q<0&&r>=0&&s>=0&&t<0?f.ll=new A(g,h):o<=0&&p<=0&&q>0&&r<=0&&s<=0&&t>0?f.rr=new A(g,h):o<=0&&p>0&&q<=0&&r>=0&&s<0&&t>=0?f.rl=new A(g,h):o>=0&&p<0&&q>=0&&r<=0&&s>0&&t<=0&&(f.lr=new A(g,h))}return f}function s(a,b){for(var c=1,d=b.length;c<d;++c)if(f(b[c-1],b[c],a))return!1;return!0}function t(a,b){return!a.every(function(a){return!s(a,b)})}function u(a,b){if(t(a,b))return!0;if(t(b,a))return!0;for(var c=1,d=a.length;c<d;++c){var e=a[c],f=a[c-1];if(q(new y(f.x,f.y,e.x,e.y),b).length>0)return!0}return!1}var v=this&&this.__extends||function(){var a=function(b,c){return(a=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(a,b){a.__proto__=b}||function(a,b){for(var c in b)b.hasOwnProperty(c)&&(a[c]=b[c])})(b,c)};return function(b,c){function d(){this.constructor=b}a(b,c),b.prototype=null===c?Object.create(c):(d.prototype=c.prototype,new d)}}();Object.defineProperty(c,"__esModule",{value:!0});var w=a("./rectangle"),x=function(){function a(){}return a}();c.Point=x;var y=function(){function a(a,b,c,d){this.x1=a,this.y1=b,this.x2=c,this.y2=d}return a}();c.LineSegment=y;var z=function(a){function b(){return null!==a&&a.apply(this,arguments)||this}return v(b,a),b}(x);c.PolyPoint=z,c.isLeft=d,c.ConvexHull=g,c.clockwiseRadialSweep=h,c.tangent_PolyPolyC=l,c.LRtangent_PolyPolyC=m,c.RLtangent_PolyPolyC=n,c.LLtangent_PolyPolyC=o,c.RRtangent_PolyPolyC=p;var A=function(){function a(a,b){this.t1=a,this.t2=b}return a}();c.BiTangent=A;var B=function(){function a(){}return a}();c.BiTangents=B;var C=function(a){function b(){return null!==a&&a.apply(this,arguments)||this}return v(b,a),b}(x);c.TVGPoint=C;var D=function(){function a(a,b,c,d){this.id=a,this.polyid=b,this.polyvertid=c,this.p=d,d.vv=this}return a}();c.VisibilityVertex=D;var E=function(){function a(a,b){this.source=a,this.target=b}return a.prototype.length=function(){var a=this.source.p.x-this.target.p.x,b=this.source.p.y-this.target.p.y;return Math.sqrt(a*a+b*b)},a}();c.VisibilityEdge=E;var F=function(){function a(a,b){if(this.P=a,this.V=[],this.E=[],b)this.V=b.V.slice(0),this.E=b.E.slice(0);else{for(var c=a.length,d=0;d<c;d++){for(var e=a[d],f=0;f<e.length;++f){var g=e[f],h=new D(this.V.length,d,f,g);this.V.push(h),f>0&&this.E.push(new E(e[f-1].vv,h))}e.length>1&&this.E.push(new E(e[0].vv,e[e.length-1].vv))}for(var d=0;d<c-1;d++)for(var i=a[d],f=d+1;f<c;f++){var j=a[f],k=r(i,j);for(var l in k){var m=k[l],n=i[m.t1],o=j[m.t2];this.addEdgeIfVisible(n,o,d,f)}}}}return a.prototype.addEdgeIfVisible=function(a,b,c,d){this.intersectsPolys(new y(a.x,a.y,b.x,b.y),c,d)||this.E.push(new E(a.vv,b.vv))},a.prototype.addPoint=function(a,b){var c=this.P.length;this.V.push(new D(this.V.length,c,0,a));for(var d=0;d<c;++d)if(d!==b){var e=this.P[d],f=i(a,e);this.addEdgeIfVisible(a,e[f.ltan],b,d),this.addEdgeIfVisible(a,e[f.rtan],b,d)}return a.vv},a.prototype.intersectsPolys=function(a,b,c){for(var d=0,e=this.P.length;d<e;++d)if(d!=b&&d!=c&&q(a,this.P[d]).length>0)return!0;return!1},a}();c.TangentVisibilityGraph=F,c.tangents=r,c.polysOverlap=u},{"./rectangle":17}],9:[function(a,b,c){"use strict";Object.defineProperty(c,"__esModule",{value:!0});var d=a("./rectangle"),e=a("./vpsc"),f=a("./shortestpaths"),g=function(){function a(a,b,c){this.id=a,this.rect=b,this.children=c,this.leaf=void 0===c||0===c.length}return a}();c.NodeWrapper=g;var h=function(){function a(a,b,c,d,e){void 0===d&&(d=null),void 0===e&&(e=null),this.id=a,this.x=b,this.y=c,this.node=d,this.line=e}return a}();c.Vert=h;var i=function(){function a(b,c){this.s=b,this.t=c;var d=a.findMatch(b,c),e=c.slice(0).reverse(),f=a.findMatch(b,e);d.length>=f.length?(this.length=d.length,this.si=d.si,this.ti=d.ti,this.reversed=!1):(this.length=f.length,this.si=f.si,this.ti=c.length-f.ti-f.length,this.reversed=!0)}return a.findMatch=function(a,b){for(var c=a.length,d=b.length,e={length:0,si:-1,ti:-1},f=new Array(c),g=0;g<c;g++){f[g]=new Array(d);for(var h=0;h<d;h++)if(a[g]===b[h]){var i=f[g][h]=0===g||0===h?1:f[g-1][h-1]+1;i>e.length&&(e.length=i,e.si=g-i+1,e.ti=h-i+1)}else f[g][h]=0}return e},a.prototype.getSequence=function(){return this.length>=0?this.s.slice(this.si,this.si+this.length):[]},a}();c.LongestCommonSubsequence=i;var j=function(){function a(a,b,c){var e=this;void 0===c&&(c=12),this.originalnodes=a,this.groupPadding=c,this.leaves=null,this.nodes=a.map(function(a,c){return new g(c,b.getBounds(a),b.getChildren(a))}),this.leaves=this.nodes.filter(function(a){return a.leaf}),this.groups=this.nodes.filter(function(a){return!a.leaf}),this.cols=this.getGridLines("x"),this.rows=this.getGridLines("y"),this.groups.forEach(function(a){return a.children.forEach(function(b){return e.nodes[b].parent=a})}),this.root={children:[]},this.nodes.forEach(function(a){void 0===a.parent&&(a.parent=e.root,e.root.children.push(a.id)),a.ports=[]}),this.backToFront=this.nodes.slice(0),this.backToFront.sort(function(a,b){return e.getDepth(a)-e.getDepth(b)}),this.backToFront.slice(0).reverse().filter(function(a){return!a.leaf}).forEach(function(a){var b=d.Rectangle.empty();a.children.forEach(function(a){return b=b.union(e.nodes[a].rect)}),a.rect=b.inflate(e.groupPadding)});var f=this.midPoints(this.cols.map(function(a){return a.pos})),i=this.midPoints(this.rows.map(function(a){return a.pos})),j=f[0],k=f[f.length-1],l=i[0],m=i[i.length-1],n=this.rows.map(function(a){return{x1:j,x2:k,y1:a.pos,y2:a.pos}}).concat(i.map(function(a){return{x1:j,x2:k,y1:a,y2:a}})),o=this.cols.map(function(a){return{x1:a.pos,x2:a.pos,y1:l,y2:m}}).concat(f.map(function(a){return{x1:a,x2:a,y1:l,y2:m}})),p=n.concat(o);p.forEach(function(a){return a.verts=[]}),this.verts=[],this.edges=[],n.forEach(function(a){return o.forEach(function(b){var c=new h(e.verts.length,b.x1,a.y1);a.verts.push(c),b.verts.push(c),e.verts.push(c);for(var d=e.backToFront.length;d-- >0;){var f=e.backToFront[d],g=f.rect,i=Math.abs(c.x-g.cx()),j=Math.abs(c.y-g.cy());if(i<g.width()/2&&j<g.height()/2){c.node=f;break}}})}),p.forEach(function(a,b){e.nodes.forEach(function(b,c){b.rect.lineIntersections(a.x1,a.y1,a.x2,a.y2).forEach(function(c,d){var f=new h(e.verts.length,c.x,c.y,b,a);e.verts.push(f),a.verts.push(f),b.ports.push(f)})});var c=Math.abs(a.y1-a.y2)<.1,d=function(a,b){return c?b.x-a.x:b.y-a.y};a.verts.sort(d);for(var f=1;f<a.verts.length;f++){var g=a.verts[f-1],i=a.verts[f];g.node&&g.node===i.node&&g.node.leaf||e.edges.push({source:g.id,target:i.id,length:Math.abs(d(g,i))})}})}return a.prototype.avg=function(a){return a.reduce(function(a,b){return a+b})/a.length},a.prototype.getGridLines=function(a){for(var b=[],c=this.leaves.slice(0,this.leaves.length);c.length>0;){var d=c.filter(function(b){return b.rect["overlap"+a.toUpperCase()](c[0].rect)}),e={nodes:d,pos:this.avg(d.map(function(b){return b.rect["c"+a]()}))};b.push(e),e.nodes.forEach(function(a){return c.splice(c.indexOf(a),1)})}return b.sort(function(a,b){return a.pos-b.pos}),b},a.prototype.getDepth=function(a){for(var b=0;a.parent!==this.root;)b++,a=a.parent;return b},a.prototype.midPoints=function(a){for(var b=a[1]-a[0],c=[a[0]-b/2],d=1;d<a.length;d++)c.push((a[d]+a[d-1])/2);return c.push(a[a.length-1]+b/2),c},a.prototype.findLineage=function(a){var b=[a];do{a=a.parent,b.push(a)}while(a!==this.root);return b.reverse()},a.prototype.findAncestorPathBetween=function(a,b){for(var c=this.findLineage(a),d=this.findLineage(b),e=0;c[e]===d[e];)e++;return{commonAncestor:c[e-1],lineages:c.slice(e).concat(d.slice(e))}},a.prototype.siblingObstacles=function(a,b){var c=this,d=this.findAncestorPathBetween(a,b),e={};d.lineages.forEach(function(a){return e[a.id]={}});var f=d.commonAncestor.children.filter(function(a){return!(a in e)});return d.lineages.filter(function(a){return a.parent!==d.commonAncestor}).forEach(function(a){return f=f.concat(a.parent.children.filter(function(b){return b!==a.id}))}),f.map(function(a){return c.nodes[a]})},a.getSegmentSets=function(a,b,c){for(var d=[],e=0;e<a.length;e++)for(var f=a[e],g=0;g<f.length;g++){var h=f[g];h.edgeid=e,h.i=g;var i=h[1][b]-h[0][b];Math.abs(i)<.1&&d.push(h)}d.sort(function(a,c){return a[0][b]-c[0][b]});for(var j=[],k=null,l=0;l<d.length;l++){var h=d[l];(!k||Math.abs(h[0][b]-k.pos)>.1)&&(k={pos:h[0][b],segments:[]},j.push(k)),k.segments.push(h)}return j},a.nudgeSegs=function(a,b,c,d,f,g){var h=d.length;if(!(h<=1)){for(var i=d.map(function(b){return new e.Variable(b[0][a])}),j=[],k=0;k<h;k++)for(var l=0;l<h;l++)if(k!==l){var m=d[k],n=d[l],o=m.edgeid,p=n.edgeid,q=-1,r=-1;"x"==a?f(o,p)&&(m[0][b]<m[1][b]?(q=l,r=k):(q=k,r=l)):f(o,p)&&(m[0][b]<m[1][b]?(q=k,r=l):(q=l,r=k)),q>=0&&j.push(new e.Constraint(i[q],i[r],g))}new e.Solver(i,j).solve(),i.forEach(function(b,e){var f=d[e],g=b.position();f[0][a]=f[1][a]=g;var h=c[f.edgeid];f.i>0&&(h[f.i-1][1][a]=g),f.i<h.length-1&&(h[f.i+1][0][a]=g)})}},a.nudgeSegments=function(b,c,d,e,f){for(var g=a.getSegmentSets(b,c,d),h=0;h<g.length;h++){for(var i=g[h],j=[],k=0;k<i.segments.length;k++){var l=i.segments[k];j.push({type:0,s:l,pos:Math.min(l[0][d],l[1][d])}),j.push({type:1,s:l,pos:Math.max(l[0][d],l[1][d])})}j.sort(function(a,b){return a.pos-b.pos+a.type-b.type});var m=[],n=0;j.forEach(function(g){0===g.type?(m.push(g.s),n++):n--,0==n&&(a.nudgeSegs(c,d,b,m,e,f),m=[])})}},a.prototype.routeEdges=function(b,c,d,e){var f=this,g=b.map(function(a){return f.route(d(a),e(a))}),h=a.orderEdges(g),i=g.map(function(b){return a.makeSegments(b)});return a.nudgeSegments(i,"x","y",h,c),a.nudgeSegments(i,"y","x",h,c),a.unreverseEdges(i,g),i},a.unreverseEdges=function(a,b){a.forEach(function(a,c){b[c].reversed&&(a.reverse(),a.forEach(function(a){a.reverse()}))})},a.angleBetween2Lines=function(a,b){var c=Math.atan2(a[0].y-a[1].y,a[0].x-a[1].x),d=Math.atan2(b[0].y-b[1].y,b[0].x-b[1].x),e=c-d;return(e>Math.PI||e<-Math.PI)&&(e=d-c),e},a.isLeft=function(a,b,c){return(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)<=0},a.getOrder=function(a){for(var b={},c=0;c<a.length;c++){var d=a[c];void 0===b[d.l]&&(b[d.l]={}),b[d.l][d.r]=!0}return function(a,c){return void 0!==b[a]&&b[a][c]}},a.orderEdges=function(b){for(var c=[],d=0;d<b.length-1;d++)for(var e=d+1;e<b.length;e++){var f,g,h,j=b[d],k=b[e],l=new i(j,k);0!==l.length&&(l.reversed&&(k.reverse(),k.reversed=!0,l=new i(j,k)),(l.si<=0||l.ti<=0)&&(l.si+l.length>=j.length||l.ti+l.length>=k.length)?c.push({l:d,r:e}):(l.si+l.length>=j.length||l.ti+l.length>=k.length?(f=j[l.si+1],h=j[l.si-1],g=k[l.ti-1]):(f=j[l.si+l.length-2],g=j[l.si+l.length],h=k[l.ti+l.length]),a.isLeft(f,g,h)?c.push({l:e,r:d}):c.push({l:d,r:e})))}return a.getOrder(c)},a.makeSegments=function(a){function b(a){return{x:a.x,y:a.y}}for(var c=[],d=b(a[0]),e=1;e<a.length;e++){var f=b(a[e]),g=e<a.length-1?a[e+1]:null;g&&function(a,b,c){return Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))<.001}(d,f,g)||(c.push([d,f]),d=f)}return c},a.prototype.route=function(a,b){var c=this,d=this.nodes[a],e=this.nodes[b];this.obstacles=this.siblingObstacles(d,e);var g={};this.obstacles.forEach(function(a){return g[a.id]=a}),this.passableEdges=this.edges.filter(function(a){var b=c.verts[a.source],d=c.verts[a.target];return!(b.node&&b.node.id in g||d.node&&d.node.id in g)});for(var h=1;h<d.ports.length;h++){var i=d.ports[0].id,j=d.ports[h].id;this.passableEdges.push({source:i,target:j,length:0})}for(var h=1;h<e.ports.length;h++){var i=e.ports[0].id,j=e.ports[h].id;this.passableEdges.push({source:i,target:j,length:0})}var k=function(a){return a.source},l=function(a){return a.target},m=function(a){return a.length},n=new f.Calculator(this.verts.length,this.passableEdges,k,l,m),o=function(a,b,f){var g=c.verts[a],h=c.verts[b],i=c.verts[f],j=Math.abs(i.x-g.x),k=Math.abs(i.y-g.y);return g.node===d&&g.node===h.node||h.node===e&&h.node===i.node?0:j>1&&k>1?1e3:0},p=n.PathFromNodeToNodeWithPrevCost(d.ports[0].id,e.ports[0].id,o),q=p.reverse().map(function(a){return c.verts[a]});return q.push(this.nodes[e.id].ports[0]),q.filter(function(a,b){return!(b<q.length-1&&q[b+1].node===d&&a.node===d||b>0&&a.node===e&&q[b-1].node===e)})},a.getRoutePath=function(b,c,d,e){var f={routepath:"M "+b[0][0].x+" "+b[0][0].y+" ",arrowpath:""};if(b.length>1)for(var g=0;g<b.length;g++){var h=b[g],i=h[1].x,j=h[1].y,k=i-h[0].x,l=j-h[0].y;if(g<b.length-1){Math.abs(k)>0?i-=k/Math.abs(k)*c:j-=l/Math.abs(l)*c,f.routepath+="L "+i+" "+j+" ";var m=b[g+1],n=m[0].x,o=m[0].y,p=m[1].x,q=m[1].y;k=p-n,l=q-o;var r,s,t=a.angleBetween2Lines(h,m)<0?1:0;Math.abs(k)>0?(r=n+k/Math.abs(k)*c,s=o):(r=n,s=o+l/Math.abs(l)*c);var u=Math.abs(r-i),v=Math.abs(s-j);f.routepath+="A "+u+" "+v+" 0 0 "+t+" "+r+" "+s+" "}else{var w,x,y=[i,j];Math.abs(k)>0?(i-=k/Math.abs(k)*e,w=[i,j+d],x=[i,j-d]):(j-=l/Math.abs(l)*e,w=[i+d,j],x=[i-d,j]),f.routepath+="L "+i+" "+j+" ",e>0&&(f.arrowpath="M "+y[0]+" "+y[1]+" L "+w[0]+" "+w[1]+" L "+x[0]+" "+x[1])}}else{var w,x,h=b[0],i=h[1].x,j=h[1].y,k=i-h[0].x,l=j-h[0].y,y=[i,j];Math.abs(k)>0?(i-=k/Math.abs(k)*e,w=[i,j+d],x=[i,j-d]):(j-=l/Math.abs(l)*e,w=[i+d,j],x=[i-d,j]),f.routepath+="L "+i+" "+j+" ",e>0&&(f.arrowpath="M "+y[0]+" "+y[1]+" L "+w[0]+" "+w[1]+" L "+x[0]+" "+x[1])}return f},a}();c.GridRouter=j},{"./rectangle":17,"./shortestpaths":18,"./vpsc":19}],10:[function(a,b,c){"use strict";function d(a,b,c,d,e,g){function h(a,b){t=[],p=0,q=0,s=m;for(var c=0;c<a.length;c++){i(a[c],b)}return Math.abs(k()-e)}function i(a,b){for(var c=void 0,d=0;d<t.length;d++)if(t[d].space_left>=a.height&&t[d].x+t[d].width+a.width+f.PADDING-b<=f.FLOAT_EPSILON){c=t[d];break}t.push(a),void 0!==c?(a.x=c.x+c.width+f.PADDING,a.y=c.bottom,a.space_left=a.height,a.bottom=a.y,c.space_left-=a.height+f.PADDING,c.bottom+=a.height+f.PADDING):(a.y=s,s+=a.height+f.PADDING,a.x=l,a.bottom=a.y,a.space_left=a.height),a.y+a.height-q>-f.FLOAT_EPSILON&&(q=a.y+a.height-m),a.x+a.width-p>-f.FLOAT_EPSILON&&(p=a.x+a.width-l)}function j(a){var b=0;return a.forEach(function(a){return b+=a.width+f.PADDING}),b}function k(){return p/q}void 0===e&&(e=1),void 0===g&&(g=!0);var l=0,m=0,n=b,o=c,e=void 0!==e?e:1,d=void 0!==d?d:0,p=0,q=0,r=0,s=0,t=[];0!=a.length&&(function(a){function b(a){var b=Number.MAX_VALUE,c=Number.MAX_VALUE,e=0,f=0;a.array.forEach(function(a){var g=void 0!==a.width?a.width:d,h=void 0!==a.height?a.height:d;g/=2,h/=2,e=Math.max(a.x+g,e),b=Math.min(a.x-g,b),f=Math.max(a.y+h,f),c=Math.min(a.y-h,c)}),a.width=e-b,a.height=f-c}a.forEach(function(a){b(a)})}(a),function(a,b){var c=Number.POSITIVE_INFINITY,d=0;a.sort(function(a,b){return b.height-a.height}),r=a.reduce(function(a,b){return a.width<b.width?a.width:b.width});for(var e=p=r,g=q=j(a),i=0,k=Number.MAX_VALUE,l=Number.MAX_VALUE,m=-1,n=Number.MAX_VALUE,o=Number.MAX_VALUE;n>r||o>f.FLOAT_EPSILON;){if(1!=m)var p=g-(g-e)/f.GOLDEN_SECTION,k=h(a,p);if(0!=m)var q=e+(g-e)/f.GOLDEN_SECTION,l=h(a,q);if(n=Math.abs(p-q),o=Math.abs(k-l),k<c&&(c=k,d=p),l<c&&(c=l,d=q),k>l?(e=p,p=q,k=l,m=1):(g=q,q=p,l=k,m=0),i++>100)break}h(a,d)}(a),g&&function(a){a.forEach(function(a){var b={x:0,y:0};a.array.forEach(function(a){b.x+=a.x,b.y+=a.y}),b.x/=a.array.length,b.y/=a.array.length;var c={x:b.x-a.width/2,y:b.y-a.height/2},d={x:a.x-c.x+n/2-p/2,y:a.y-c.y+o/2-q/2};a.array.forEach(function(a){a.x+=d.x,a.y+=d.y})})}(a))}function e(a,b){function c(a,b){if(void 0===d[a.index]){b&&(g++,f.push({array:[]})),d[a.index]=g,f[g-1].array.push(a);var h=e[a.index];if(h)for(var i=0;i<h.length;i++)c(h[i],!1)}}for(var d={},e={},f=[],g=0,h=0;h<b.length;h++){var i=b[h],j=i.source,k=i.target;e[j.index]?e[j.index].push(k):e[j.index]=[k],e[k.index]?e[k.index].push(j):e[k.index]=[j]}for(var h=0;h<a.length;h++){var l=a[h];d[l.index]||c(l,!0)}return f}Object.defineProperty(c,"__esModule",{value:!0});var f={PADDING:10,GOLDEN_SECTION:(1+Math.sqrt(5))/2,FLOAT_EPSILON:1e-4,MAX_INERATIONS:100};c.applyPacking=d,c.separateGraphs=e},{}],11:[function(a,b,c){"use strict";function d(a){return void 0!==a.leaves||void 0!==a.groups}Object.defineProperty(c,"__esModule",{value:!0});var e,f=a("./powergraph"),g=a("./linklengths"),h=a("./descent"),i=a("./rectangle"),j=a("./shortestpaths"),k=a("./geom"),l=a("./handledisconnected");!function(a){a[a.start=0]="start",a[a.tick=1]="tick",a[a.end=2]="end"}(e=c.EventType||(c.EventType={}));var m=function(){function a(){var b=this;this._canvasSize=[1,1],this._linkDistance=20,this._defaultNodeSize=10,this._linkLengthCalculator=null,this._linkType=null,this._avoidOverlaps=!1,this._handleDisconnected=!0,this._running=!1,this._nodes=[],
-this._groups=[],this._rootGroup=null,this._links=[],this._constraints=[],this._distanceMatrix=null,this._descent=null,this._directedLinkConstraints=null,this._threshold=.01,this._visibilityGraph=null,this._groupCompactness=1e-6,this.event=null,this.linkAccessor={getSourceIndex:a.getSourceIndex,getTargetIndex:a.getTargetIndex,setLength:a.setLinkLength,getType:function(a){return"function"==typeof b._linkType?b._linkType(a):0}}}return a.prototype.on=function(a,b){return this.event||(this.event={}),"string"==typeof a?this.event[e[a]]=b:this.event[a]=b,this},a.prototype.trigger=function(a){this.event&&void 0!==this.event[a.type]&&this.event[a.type](a)},a.prototype.kick=function(){for(;!this.tick(););},a.prototype.tick=function(){if(this._alpha<this._threshold)return this._running=!1,this.trigger({type:e.end,alpha:this._alpha=0,stress:this._lastStress}),!0;var a,b,c=this._nodes.length;this._links.length;for(this._descent.locks.clear(),b=0;b<c;++b)if(a=this._nodes[b],a.fixed){void 0!==a.px&&void 0!==a.py||(a.px=a.x,a.py=a.y);var d=[a.px,a.py];this._descent.locks.add(b,d)}var f=this._descent.rungeKutta();return 0===f?this._alpha=0:void 0!==this._lastStress&&(this._alpha=f),this._lastStress=f,this.updateNodePositions(),this.trigger({type:e.tick,alpha:this._alpha,stress:this._lastStress}),!1},a.prototype.updateNodePositions=function(){for(var a,b=this._descent.x[0],c=this._descent.x[1],d=this._nodes.length;d--;)a=this._nodes[d],a.x=b[d],a.y=c[d]},a.prototype.nodes=function(a){if(!a){if(0===this._nodes.length&&this._links.length>0){var b=0;this._links.forEach(function(a){b=Math.max(b,a.source,a.target)}),this._nodes=new Array(++b);for(var c=0;c<b;++c)this._nodes[c]={}}return this._nodes}return this._nodes=a,this},a.prototype.groups=function(a){var b=this;return a?(this._groups=a,this._rootGroup={},this._groups.forEach(function(a){void 0===a.padding&&(a.padding=1),void 0!==a.leaves&&a.leaves.forEach(function(c,d){"number"==typeof c&&((a.leaves[d]=b._nodes[c]).parent=a)}),void 0!==a.groups&&a.groups.forEach(function(c,d){"number"==typeof c&&((a.groups[d]=b._groups[c]).parent=a)})}),this._rootGroup.leaves=this._nodes.filter(function(a){return void 0===a.parent}),this._rootGroup.groups=this._groups.filter(function(a){return void 0===a.parent}),this):this._groups},a.prototype.powerGraphGroups=function(a){var b=f.getGroups(this._nodes,this._links,this.linkAccessor,this._rootGroup);return this.groups(b.groups),a(b),this},a.prototype.avoidOverlaps=function(a){return arguments.length?(this._avoidOverlaps=a,this):this._avoidOverlaps},a.prototype.handleDisconnected=function(a){return arguments.length?(this._handleDisconnected=a,this):this._handleDisconnected},a.prototype.flowLayout=function(a,b){return arguments.length||(a="y"),this._directedLinkConstraints={axis:a,getMinSeparation:"number"==typeof b?function(){return b}:b},this},a.prototype.links=function(a){return arguments.length?(this._links=a,this):this._links},a.prototype.constraints=function(a){return arguments.length?(this._constraints=a,this):this._constraints},a.prototype.distanceMatrix=function(a){return arguments.length?(this._distanceMatrix=a,this):this._distanceMatrix},a.prototype.size=function(a){return a?(this._canvasSize=a,this):this._canvasSize},a.prototype.defaultNodeSize=function(a){return a?(this._defaultNodeSize=a,this):this._defaultNodeSize},a.prototype.groupCompactness=function(a){return a?(this._groupCompactness=a,this):this._groupCompactness},a.prototype.linkDistance=function(a){return a?(this._linkDistance="function"==typeof a?a:+a,this._linkLengthCalculator=null,this):this._linkDistance},a.prototype.linkType=function(a){return this._linkType=a,this},a.prototype.convergenceThreshold=function(a){return a?(this._threshold="function"==typeof a?a:+a,this):this._threshold},a.prototype.alpha=function(a){return arguments.length?(a=+a,this._alpha?this._alpha=a>0?a:0:a>0&&(this._running||(this._running=!0,this.trigger({type:e.start,alpha:this._alpha=a}),this.kick())),this):this._alpha},a.prototype.getLinkLength=function(a){return"function"==typeof this._linkDistance?+this._linkDistance(a):this._linkDistance},a.setLinkLength=function(a,b){a.length=b},a.prototype.getLinkType=function(a){return"function"==typeof this._linkType?this._linkType(a):0},a.prototype.symmetricDiffLinkLengths=function(a,b){var c=this;return void 0===b&&(b=1),this.linkDistance(function(b){return a*b.length}),this._linkLengthCalculator=function(){return g.symmetricDiffLinkLengths(c._links,c.linkAccessor,b)},this},a.prototype.jaccardLinkLengths=function(a,b){var c=this;return void 0===b&&(b=1),this.linkDistance(function(b){return a*b.length}),this._linkLengthCalculator=function(){return g.jaccardLinkLengths(c._links,c.linkAccessor,b)},this},a.prototype.start=function(b,c,d,e,f,k){var l=this;void 0===b&&(b=0),void 0===c&&(c=0),void 0===d&&(d=0),void 0===e&&(e=0),void 0===f&&(f=!0),void 0===k&&(k=!0);var m,n=this.nodes().length,o=n+2*this._groups.length,p=(this._links.length,this._canvasSize[0]),q=this._canvasSize[1],r=new Array(o),s=new Array(o),t=null,u=this._avoidOverlaps;this._nodes.forEach(function(a,b){a.index=b,void 0===a.x&&(a.x=p/2,a.y=q/2),r[b]=a.x,s[b]=a.y}),this._linkLengthCalculator&&this._linkLengthCalculator();var v;this._distanceMatrix?v=this._distanceMatrix:(v=new j.Calculator(o,this._links,a.getSourceIndex,a.getTargetIndex,function(a){return l.getLinkLength(a)}).DistanceMatrix(),t=h.Descent.createSquareMatrix(o,function(){return 2}),this._links.forEach(function(a){"number"==typeof a.source&&(a.source=l._nodes[a.source]),"number"==typeof a.target&&(a.target=l._nodes[a.target])}),this._links.forEach(function(b){var c=a.getSourceIndex(b),d=a.getTargetIndex(b);t[c][d]=t[d][c]=b.weight||1}));var w=h.Descent.createSquareMatrix(o,function(a,b){return v[a][b]});if(this._rootGroup&&void 0!==this._rootGroup.groups){var m=n,x=function(a,b,c,d){t[a][b]=t[b][a]=c,w[a][b]=w[b][a]=d};this._groups.forEach(function(a){x(m,m+1,l._groupCompactness,.1),r[m]=0,s[m++]=0,r[m]=0,s[m++]=0})}else this._rootGroup={leaves:this._nodes,groups:[]};var y=this._constraints||[];this._directedLinkConstraints&&(this.linkAccessor.getMinSeparation=this._directedLinkConstraints.getMinSeparation,y=y.concat(g.generateDirectedEdgeConstraints(n,this._links,this._directedLinkConstraints.axis,this.linkAccessor))),this.avoidOverlaps(!1),this._descent=new h.Descent([r,s],w),this._descent.locks.clear();for(var m=0;m<n;++m){var z=this._nodes[m];if(z.fixed){z.px=z.x,z.py=z.y;var A=[z.x,z.y];this._descent.locks.add(m,A)}}if(this._descent.threshold=this._threshold,this.initialLayout(b,r,s),y.length>0&&(this._descent.project=new i.Projection(this._nodes,this._groups,this._rootGroup,y).projectFunctions()),this._descent.run(c),this.separateOverlappingComponents(p,q,k),this.avoidOverlaps(u),u&&(this._nodes.forEach(function(a,b){a.x=r[b],a.y=s[b]}),this._descent.project=new i.Projection(this._nodes,this._groups,this._rootGroup,y,!0).projectFunctions(),this._nodes.forEach(function(a,b){r[b]=a.x,s[b]=a.y})),this._descent.G=t,this._descent.run(d),e){this._descent.snapStrength=1e3,this._descent.snapGridSize=this._nodes[0].width,this._descent.numGridSnapNodes=n,this._descent.scaleSnapByMaxH=n!=o;var B=h.Descent.createSquareMatrix(o,function(a,b){return a>=n||b>=n?t[a][b]:0});this._descent.G=B,this._descent.run(e)}return this.updateNodePositions(),this.separateOverlappingComponents(p,q,k),f?this.resume():this},a.prototype.initialLayout=function(b,c,d){if(this._groups.length>0&&b>0){var e=this._nodes.length,f=this._links.map(function(a){return{source:a.source.index,target:a.target.index}}),g=this._nodes.map(function(a){return{index:a.index}});this._groups.forEach(function(a,b){g.push({index:a.index=e+b})}),this._groups.forEach(function(a,b){void 0!==a.leaves&&a.leaves.forEach(function(b){return f.push({source:a.index,target:b.index})}),void 0!==a.groups&&a.groups.forEach(function(b){return f.push({source:a.index,target:b.index})})}),(new a).size(this.size()).nodes(g).links(f).avoidOverlaps(!1).linkDistance(this.linkDistance()).symmetricDiffLinkLengths(5).convergenceThreshold(1e-4).start(b,0,0,0,!1),this._nodes.forEach(function(a){c[a.index]=g[a.index].x,d[a.index]=g[a.index].y})}else this._descent.run(b)},a.prototype.separateOverlappingComponents=function(a,b,c){var d=this;if(void 0===c&&(c=!0),!this._distanceMatrix&&this._handleDisconnected){var e=this._descent.x[0],f=this._descent.x[1];this._nodes.forEach(function(a,b){a.x=e[b],a.y=f[b]});var g=l.separateGraphs(this._nodes,this._links);l.applyPacking(g,a,b,this._defaultNodeSize,1,c),this._nodes.forEach(function(a,b){d._descent.x[0][b]=a.x,d._descent.x[1][b]=a.y,a.bounds&&(a.bounds.setXCentre(a.x),a.bounds.setYCentre(a.y))})}},a.prototype.resume=function(){return this.alpha(.1)},a.prototype.stop=function(){return this.alpha(0)},a.prototype.prepareEdgeRouting=function(a){void 0===a&&(a=0),this._visibilityGraph=new k.TangentVisibilityGraph(this._nodes.map(function(b){return b.bounds.inflate(-a).vertices()}))},a.prototype.routeEdge=function(a,b,c){void 0===b&&(b=5);var d=[],e=new k.TangentVisibilityGraph(this._visibilityGraph.P,{V:this._visibilityGraph.V,E:this._visibilityGraph.E}),f={x:a.source.x,y:a.source.y},g={x:a.target.x,y:a.target.y},h=e.addPoint(f,a.source.index),l=e.addPoint(g,a.target.index);e.addEdgeIfVisible(f,g,a.source.index,a.target.index),void 0!==c&&c(e);var m=function(a){return a.source.id},n=function(a){return a.target.id},o=function(a){return a.length()},p=new j.Calculator(e.V.length,e.E,m,n,o),q=p.PathFromNodeToNode(h.id,l.id);if(1===q.length||q.length===e.V.length){var r=i.makeEdgeBetween(a.source.innerBounds,a.target.innerBounds,b);d=[r.sourceIntersection,r.arrowStart]}else{for(var s=q.length-2,t=e.V[q[s]].p,u=e.V[q[0]].p,d=[a.source.innerBounds.rayIntersection(t.x,t.y)],v=s;v>=0;--v)d.push(e.V[q[v]].p);d.push(i.makeEdgeTo(u,a.target.innerBounds,b))}return d},a.getSourceIndex=function(a){return"number"==typeof a.source?a.source:a.source.index},a.getTargetIndex=function(a){return"number"==typeof a.target?a.target:a.target.index},a.linkId=function(b){return a.getSourceIndex(b)+"-"+a.getTargetIndex(b)},a.dragStart=function(b){d(b)?a.storeOffset(b,a.dragOrigin(b)):(a.stopNode(b),b.fixed|=2)},a.stopNode=function(a){a.px=a.x,a.py=a.y},a.storeOffset=function(b,c){void 0!==b.leaves&&b.leaves.forEach(function(b){b.fixed|=2,a.stopNode(b),b._dragGroupOffsetX=b.x-c.x,b._dragGroupOffsetY=b.y-c.y}),void 0!==b.groups&&b.groups.forEach(function(b){return a.storeOffset(b,c)})},a.dragOrigin=function(a){return d(a)?{x:a.bounds.cx(),y:a.bounds.cy()}:a},a.drag=function(b,c){d(b)?(void 0!==b.leaves&&b.leaves.forEach(function(a){b.bounds.setXCentre(c.x),b.bounds.setYCentre(c.y),a.px=a._dragGroupOffsetX+c.x,a.py=a._dragGroupOffsetY+c.y}),void 0!==b.groups&&b.groups.forEach(function(b){return a.drag(b,c)})):(b.px=c.x,b.py=c.y)},a.dragEnd=function(b){d(b)?(void 0!==b.leaves&&b.leaves.forEach(function(b){a.dragEnd(b),delete b._dragGroupOffsetX,delete b._dragGroupOffsetY}),void 0!==b.groups&&b.groups.forEach(a.dragEnd)):b.fixed&=-7},a.mouseOver=function(a){a.fixed|=4,a.px=a.x,a.py=a.y},a.mouseOut=function(a){a.fixed&=-5},a}();c.Layout=m},{"./descent":7,"./geom":8,"./handledisconnected":10,"./linklengths":13,"./powergraph":14,"./rectangle":17,"./shortestpaths":18}],12:[function(a,b,c){"use strict";Object.defineProperty(c,"__esModule",{value:!0});var d=a("./shortestpaths"),e=a("./descent"),f=a("./rectangle"),g=a("./linklengths"),h=function(){function a(a,b){this.source=a,this.target=b}return a.prototype.actualLength=function(a){var b=this;return Math.sqrt(a.reduce(function(a,c){var d=c[b.target]-c[b.source];return a+d*d},0))},a}();c.Link3D=h;var i=function(){function a(a,b,c){void 0===a&&(a=0),void 0===b&&(b=0),void 0===c&&(c=0),this.x=a,this.y=b,this.z=c}return a}();c.Node3D=i;var j=function(){function a(b,c,d){var e=this;void 0===d&&(d=1),this.nodes=b,this.links=c,this.idealLinkLength=d,this.constraints=null,this.useJaccardLinkLengths=!0,this.result=new Array(a.k);for(var f=0;f<a.k;++f)this.result[f]=new Array(b.length);b.forEach(function(b,c){for(var d=0,f=a.dims;d<f.length;d++){var g=f[d];void 0===b[g]&&(b[g]=Math.random())}e.result[0][c]=b.x,e.result[1][c]=b.y,e.result[2][c]=b.z})}return a.prototype.linkLength=function(a){return a.actualLength(this.result)},a.prototype.start=function(a){var b=this;void 0===a&&(a=100);var c=this.nodes.length,h=new k;this.useJaccardLinkLengths&&g.jaccardLinkLengths(this.links,h,1.5),this.links.forEach(function(a){return a.length*=b.idealLinkLength});var i=new d.Calculator(c,this.links,function(a){return a.source},function(a){return a.target},function(a){return a.length}).DistanceMatrix(),j=e.Descent.createSquareMatrix(c,function(a,b){return i[a][b]}),l=e.Descent.createSquareMatrix(c,function(){return 2});this.links.forEach(function(a){var b=a.source,c=a.target;return l[b][c]=l[c][b]=1}),this.descent=new e.Descent(this.result,j),this.descent.threshold=.001,this.descent.G=l,this.constraints&&(this.descent.project=new f.Projection(this.nodes,null,null,this.constraints).projectFunctions());for(var m=0;m<this.nodes.length;m++){var n=this.nodes[m];n.fixed&&this.descent.locks.add(m,[n.x,n.y,n.z])}return this.descent.run(a),this},a.prototype.tick=function(){this.descent.locks.clear();for(var a=0;a<this.nodes.length;a++){var b=this.nodes[a];b.fixed&&this.descent.locks.add(a,[b.x,b.y,b.z])}return this.descent.rungeKutta()},a.dims=["x","y","z"],a.k=a.dims.length,a}();c.Layout3D=j;var k=function(){function a(){}return a.prototype.getSourceIndex=function(a){return a.source},a.prototype.getTargetIndex=function(a){return a.target},a.prototype.getLength=function(a){return a.length},a.prototype.setLength=function(a,b){a.length=b},a}()},{"./descent":7,"./linklengths":13,"./rectangle":17,"./shortestpaths":18}],13:[function(a,b,c){"use strict";function d(a,b){var c={};for(var d in a)c[d]={};for(var d in b)c[d]={};return Object.keys(c).length}function e(a,b){var c=0;for(var d in a)void 0!==b[d]&&++c;return c}function f(a,b){var c={},d=function(a,b){void 0===c[a]&&(c[a]={}),c[a][b]={}};return a.forEach(function(a){var c=b.getSourceIndex(a),e=b.getTargetIndex(a);d(c,e),d(e,c)}),c}function g(a,b,c,d){var e=f(a,d);a.forEach(function(a){var f=e[d.getSourceIndex(a)],g=e[d.getTargetIndex(a)];d.setLength(a,1+b*c(f,g))})}function h(a,b,c){void 0===c&&(c=1),g(a,c,function(a,b){return Math.sqrt(d(a,b)-e(a,b))},b)}function i(a,b,c){void 0===c&&(c=1),g(a,c,function(a,b){return Math.min(Object.keys(a).length,Object.keys(b).length)<1.1?0:e(a,b)/d(a,b)},b)}function j(a,b,c,d){var e=k(a,b,d),f={};e.forEach(function(a,b){return a.forEach(function(a){return f[a]=b})});var g=[];return b.forEach(function(a){var b=d.getSourceIndex(a),e=d.getTargetIndex(a);f[b]!==f[e]&&g.push({axis:c,left:b,right:e,gap:d.getMinSeparation(a)})}),g}function k(a,b,c){function d(a){a.index=a.lowlink=f++,g.push(a),a.onStack=!0;for(var b=0,c=a.out;b<c.length;b++){var e=c[b];void 0===e.index?(d(e),a.lowlink=Math.min(a.lowlink,e.lowlink)):e.onStack&&(a.lowlink=Math.min(a.lowlink,e.index))}if(a.lowlink===a.index){for(var i=[];g.length&&(e=g.pop(),e.onStack=!1,i.push(e),e!==a););h.push(i.map(function(a){return a.id}))}}for(var e=[],f=0,g=[],h=[],i=0;i<a;i++)e.push({id:i,out:[]});for(var j=0,k=b;j<k.length;j++){var l=k[j],m=e[c.getSourceIndex(l)],n=e[c.getTargetIndex(l)];m.out.push(n)}for(var o=0,p=e;o<p.length;o++){var q=p[o];void 0===q.index&&d(q)}return h}Object.defineProperty(c,"__esModule",{value:!0}),c.symmetricDiffLinkLengths=h,c.jaccardLinkLengths=i,c.generateDirectedEdgeConstraints=j,c.stronglyConnectedComponents=k},{}],14:[function(a,b,c){"use strict";function d(a,b,c){a.forAll(function(a){if(a.isLeaf())b.leaves||(b.leaves=[]),b.leaves.push(a.id);else{var e=b;if(a.gid=c.length,!a.isIsland()||a.isPredefined()){if(e={id:a.gid},a.isPredefined())for(var f in a.definition)e[f]=a.definition[f];b.groups||(b.groups=[]),b.groups.push(a.gid),c.push(e)}d(a.children,e,c)}})}function e(a,b){var c={};for(var d in a)d in b&&(c[d]=a[d]);return c}function f(a,b,c,d){for(var e=a.length,f=new h(e,b,c,d);f.greedyMerge(););var g=[],i=f.getGroupHierarchy(g);return g.forEach(function(b){var c=function(c){var d=b[c];"number"==typeof d&&(b[c]=a[d])};c("source"),c("target")}),{groups:i,powerEdges:g}}Object.defineProperty(c,"__esModule",{value:!0});var g=function(){function a(a,b,c){this.source=a,this.target=b,this.type=c}return a}();c.PowerEdge=g;var h=function(){function a(a,b,c,d){var e=this;if(this.linkAccessor=c,this.modules=new Array(a),this.roots=[],d)this.initModulesFromGroup(d);else{this.roots.push(new j);for(var f=0;f<a;++f)this.roots[0].add(this.modules[f]=new i(f))}this.R=b.length,b.forEach(function(a){var b=e.modules[c.getSourceIndex(a)],d=e.modules[c.getTargetIndex(a)],f=c.getType(a);b.outgoing.add(f,d),d.incoming.add(f,b)})}return a.prototype.initModulesFromGroup=function(a){var b=new j;this.roots.push(b);for(var c=0;c<a.leaves.length;++c){var d=a.leaves[c],e=new i(d.id);this.modules[d.id]=e,b.add(e)}if(a.groups)for(var f=0;f<a.groups.length;++f){var g=a.groups[f],h={};for(var l in g)"leaves"!==l&&"groups"!==l&&g.hasOwnProperty(l)&&(h[l]=g[l]);b.add(new i(-1-f,new k,new k,this.initModulesFromGroup(g),h))}return b},a.prototype.merge=function(a,b,c){void 0===c&&(c=0);var d=a.incoming.intersection(b.incoming),e=a.outgoing.intersection(b.outgoing),f=new j;f.add(a),f.add(b);var g=new i(this.modules.length,e,d,f);this.modules.push(g);var h=function(c,d,e){c.forAll(function(c,f){c.forAll(function(c){var h=c[d];h.add(f,g),h.remove(f,a),h.remove(f,b),a[e].remove(f,c),b[e].remove(f,c)})})};return h(e,"incoming","outgoing"),h(d,"outgoing","incoming"),this.R-=d.count()+e.count(),this.roots[c].remove(a),this.roots[c].remove(b),this.roots[c].add(g),g},a.prototype.rootMerges=function(a){void 0===a&&(a=0);for(var b=this.roots[a].modules(),c=b.length,d=new Array(c*(c-1)),e=0,f=0,g=c-1;f<g;++f)for(var h=f+1;h<c;++h){var i=b[f],j=b[h];d[e]={id:e,nEdges:this.nEdges(i,j),a:i,b:j},e++}return d},a.prototype.greedyMerge=function(){for(var a=0;a<this.roots.length;++a)if(!(this.roots[a].modules().length<2)){var b=this.rootMerges(a).sort(function(a,b){return a.nEdges==b.nEdges?a.id-b.id:a.nEdges-b.nEdges}),c=b[0];if(!(c.nEdges>=this.R))return this.merge(c.a,c.b,a),!0}},a.prototype.nEdges=function(a,b){var c=a.incoming.intersection(b.incoming),d=a.outgoing.intersection(b.outgoing);return this.R-c.count()-d.count()},a.prototype.getGroupHierarchy=function(a){var b=this,c=[],e={};return d(this.roots[0],e,c),this.allEdges().forEach(function(d){var e=b.modules[d.source],f=b.modules[d.target];a.push(new g(void 0===e.gid?d.source:c[e.gid],void 0===f.gid?d.target:c[f.gid],d.type))}),c},a.prototype.allEdges=function(){var b=[];return a.getEdges(this.roots[0],b),b},a.getEdges=function(b,c){b.forAll(function(b){b.getEdges(c),a.getEdges(b.children,c)})},a}();c.Configuration=h;var i=function(){function a(a,b,c,d,e){void 0===b&&(b=new k),void 0===c&&(c=new k),void 0===d&&(d=new j),this.id=a,this.outgoing=b,this.incoming=c,this.children=d,this.definition=e}return a.prototype.getEdges=function(a){var b=this;this.outgoing.forAll(function(c,d){c.forAll(function(c){a.push(new g(b.id,c.id,d))})})},a.prototype.isLeaf=function(){return 0===this.children.count()},a.prototype.isIsland=function(){return 0===this.outgoing.count()&&0===this.incoming.count()},a.prototype.isPredefined=function(){return void 0!==this.definition},a}();c.Module=i;var j=function(){function a(){this.table={}}return a.prototype.count=function(){return Object.keys(this.table).length},a.prototype.intersection=function(b){var c=new a;return c.table=e(this.table,b.table),c},a.prototype.intersectionCount=function(a){return this.intersection(a).count()},a.prototype.contains=function(a){return a in this.table},a.prototype.add=function(a){this.table[a.id]=a},a.prototype.remove=function(a){delete this.table[a.id]},a.prototype.forAll=function(a){for(var b in this.table)a(this.table[b])},a.prototype.modules=function(){var a=[];return this.forAll(function(b){b.isPredefined()||a.push(b)}),a},a}();c.ModuleSet=j;var k=function(){function a(){this.sets={},this.n=0}return a.prototype.count=function(){return this.n},a.prototype.contains=function(a){var b=!1;return this.forAllModules(function(c){b||c.id!=a||(b=!0)}),b},a.prototype.add=function(a,b){(a in this.sets?this.sets[a]:this.sets[a]=new j).add(b),++this.n},a.prototype.remove=function(a,b){var c=this.sets[a];c.remove(b),0===c.count()&&delete this.sets[a],--this.n},a.prototype.forAll=function(a){for(var b in this.sets)a(this.sets[b],Number(b))},a.prototype.forAllModules=function(a){this.forAll(function(b,c){return b.forAll(a)})},a.prototype.intersection=function(b){var c=new a;return this.forAll(function(a,d){if(d in b.sets){var e=a.intersection(b.sets[d]),f=e.count();f>0&&(c.sets[d]=e,c.n+=f)}}),c},a}();c.LinkSets=k,c.getGroups=f},{}],15:[function(a,b,c){"use strict";Object.defineProperty(c,"__esModule",{value:!0});var d=function(){function a(a){this.elem=a,this.subheaps=[]}return a.prototype.toString=function(a){for(var b="",c=!1,d=0;d<this.subheaps.length;++d){var e=this.subheaps[d];e.elem?(c&&(b+=","),b+=e.toString(a),c=!0):c=!1}return""!==b&&(b="("+b+")"),(this.elem?a(this.elem):"")+b},a.prototype.forEach=function(a){this.empty()||(a(this.elem,this),this.subheaps.forEach(function(b){return b.forEach(a)}))},a.prototype.count=function(){return this.empty()?0:1+this.subheaps.reduce(function(a,b){return a+b.count()},0)},a.prototype.min=function(){return this.elem},a.prototype.empty=function(){return null==this.elem},a.prototype.contains=function(a){if(this===a)return!0;for(var b=0;b<this.subheaps.length;b++)if(this.subheaps[b].contains(a))return!0;return!1},a.prototype.isHeap=function(a){var b=this;return this.subheaps.every(function(c){return a(b.elem,c.elem)&&c.isHeap(a)})},a.prototype.insert=function(b,c){return this.merge(new a(b),c)},a.prototype.merge=function(a,b){return this.empty()?a:a.empty()?this:b(this.elem,a.elem)?(this.subheaps.push(a),this):(a.subheaps.push(this),a)},a.prototype.removeMin=function(a){return this.empty()?null:this.mergePairs(a)},a.prototype.mergePairs=function(b){if(0==this.subheaps.length)return new a(null);if(1==this.subheaps.length)return this.subheaps[0];var c=this.subheaps.pop().merge(this.subheaps.pop(),b),d=this.mergePairs(b);return c.merge(d,b)},a.prototype.decreaseKey=function(b,c,d,e){var f=b.removeMin(e);b.elem=f.elem,b.subheaps=f.subheaps,null!==d&&null!==f.elem&&d(b.elem,b);var g=new a(c);return null!==d&&d(c,g),this.merge(g,e)},a}();c.PairingHeap=d;var e=function(){function a(a){this.lessThan=a}return a.prototype.top=function(){return this.empty()?null:this.root.elem},a.prototype.push=function(){for(var a=[],b=0;b<arguments.length;b++)a[b]=arguments[b];for(var c,e,f=0;e=a[f];++f)c=new d(e),this.root=this.empty()?c:this.root.merge(c,this.lessThan);return c},a.prototype.empty=function(){return!this.root||!this.root.elem},a.prototype.isHeap=function(){return this.root.isHeap(this.lessThan)},a.prototype.forEach=function(a){this.root.forEach(a)},a.prototype.pop=function(){if(this.empty())return null;var a=this.root.min();return this.root=this.root.removeMin(this.lessThan),a},a.prototype.reduceKey=function(a,b,c){void 0===c&&(c=null),this.root=this.root.decreaseKey(a,b,c,this.lessThan)},a.prototype.toString=function(a){return this.root.toString(a)},a.prototype.count=function(){return this.root.count()},a}();c.PriorityQueue=e},{}],16:[function(a,b,c){"use strict";var d=this&&this.__extends||function(){var a=function(b,c){return(a=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(a,b){a.__proto__=b}||function(a,b){for(var c in b)b.hasOwnProperty(c)&&(a[c]=b[c])})(b,c)};return function(b,c){function d(){this.constructor=b}a(b,c),b.prototype=null===c?Object.create(c):(d.prototype=c.prototype,new d)}}();Object.defineProperty(c,"__esModule",{value:!0});var e=function(){function a(){this.findIter=function(a){for(var b=this._root,c=this.iterator();null!==b;){var d=this._comparator(a,b.data);if(0===d)return c._cursor=b,c;c._ancestors.push(b),b=b.get_child(d>0)}return null}}return a.prototype.clear=function(){this._root=null,this.size=0},a.prototype.find=function(a){for(var b=this._root;null!==b;){var c=this._comparator(a,b.data);if(0===c)return b.data;b=b.get_child(c>0)}return null},a.prototype.lowerBound=function(a){return this._bound(a,this._comparator)},a.prototype.upperBound=function(a){function b(a,b){return c(b,a)}var c=this._comparator;return this._bound(a,b)},a.prototype.min=function(){var a=this._root;if(null===a)return null;for(;null!==a.left;)a=a.left;return a.data},a.prototype.max=function(){var a=this._root;if(null===a)return null;for(;null!==a.right;)a=a.right;return a.data},a.prototype.iterator=function(){return new f(this)},a.prototype.each=function(a){for(var b,c=this.iterator();null!==(b=c.next());)a(b)},a.prototype.reach=function(a){for(var b,c=this.iterator();null!==(b=c.prev());)a(b)},a.prototype._bound=function(a,b){for(var c=this._root,d=this.iterator();null!==c;){var e=this._comparator(a,c.data);if(0===e)return d._cursor=c,d;d._ancestors.push(c),c=c.get_child(e>0)}for(var f=d._ancestors.length-1;f>=0;--f)if(c=d._ancestors[f],b(a,c.data)>0)return d._cursor=c,d._ancestors.length=f,d;return d._ancestors.length=0,d},a}();c.TreeBase=e;var f=function(){function a(a){this._tree=a,this._ancestors=[],this._cursor=null}return a.prototype.data=function(){return null!==this._cursor?this._cursor.data:null},a.prototype.next=function(){if(null===this._cursor){var a=this._tree._root;null!==a&&this._minNode(a)}else if(null===this._cursor.right){var b;do{if(b=this._cursor,!this._ancestors.length){this._cursor=null;break}this._cursor=this._ancestors.pop()}while(this._cursor.right===b)}else this._ancestors.push(this._cursor),this._minNode(this._cursor.right);return null!==this._cursor?this._cursor.data:null},a.prototype.prev=function(){if(null===this._cursor){var a=this._tree._root;null!==a&&this._maxNode(a)}else if(null===this._cursor.left){var b;do{if(b=this._cursor,!this._ancestors.length){this._cursor=null;break}this._cursor=this._ancestors.pop()}while(this._cursor.left===b)}else this._ancestors.push(this._cursor),this._maxNode(this._cursor.left);return null!==this._cursor?this._cursor.data:null},a.prototype._minNode=function(a){for(;null!==a.left;)this._ancestors.push(a),a=a.left;this._cursor=a},a.prototype._maxNode=function(a){for(;null!==a.right;)this._ancestors.push(a),a=a.right;this._cursor=a},a}();c.Iterator=f;var g=function(){function a(a){this.data=a,this.left=null,this.right=null,this.red=!0}return a.prototype.get_child=function(a){return a?this.right:this.left},a.prototype.set_child=function(a,b){a?this.right=b:this.left=b},a}(),h=function(a){function b(b){var c=a.call(this)||this;return c._root=null,c._comparator=b,c.size=0,c}return d(b,a),b.prototype.insert=function(a){var c=!1;if(null===this._root)this._root=new g(a),c=!0,this.size++;else{var d=new g(void 0),e=!1,f=!1,h=null,i=d,j=null,k=this._root;for(i.right=this._root;;){if(null===k?(k=new g(a),j.set_child(e,k),c=!0,this.size++):b.is_red(k.left)&&b.is_red(k.right)&&(k.red=!0,k.left.red=!1,k.right.red=!1),b.is_red(k)&&b.is_red(j)){var l=i.right===h;k===j.get_child(f)?i.set_child(l,b.single_rotate(h,!f)):i.set_child(l,b.double_rotate(h,!f))}var m=this._comparator(k.data,a);if(0===m)break;f=e,e=m<0,null!==h&&(i=h),h=j,j=k,k=k.get_child(e)}this._root=d.right}return this._root.red=!1,c},b.prototype.remove=function(a){if(null===this._root)return!1;var c=new g(void 0),d=c;d.right=this._root;for(var e=null,f=null,h=null,i=!0;null!==d.get_child(i);){var j=i;f=e,e=d,d=d.get_child(i);var k=this._comparator(a,d.data);if(i=k>0,0===k&&(h=d),!b.is_red(d)&&!b.is_red(d.get_child(i)))if(b.is_red(d.get_child(!i))){var l=b.single_rotate(d,i);e.set_child(j,l),e=l}else if(!b.is_red(d.get_child(!i))){var m=e.get_child(!j);if(null!==m)if(b.is_red(m.get_child(!j))||b.is_red(m.get_child(j))){var n=f.right===e;b.is_red(m.get_child(j))?f.set_child(n,b.double_rotate(e,j)):b.is_red(m.get_child(!j))&&f.set_child(n,b.single_rotate(e,j));var o=f.get_child(n);o.red=!0,d.red=!0,o.left.red=!1,o.right.red=!1}else e.red=!1,m.red=!0,d.red=!0}}return null!==h&&(h.data=d.data,e.set_child(e.right===d,d.get_child(null===d.left)),this.size--),this._root=c.right,null!==this._root&&(this._root.red=!1),null!==h},b.is_red=function(a){return null!==a&&a.red},b.single_rotate=function(a,b){var c=a.get_child(!b);return a.set_child(!b,c.get_child(b)),c.set_child(b,a),a.red=!0,c.red=!1,c},b.double_rotate=function(a,c){return a.set_child(!c,b.single_rotate(a.get_child(!c),!c)),b.single_rotate(a,c)},b}(e);c.RBTree=h},{}],17:[function(a,b,c){"use strict";function d(a){return a.bounds=void 0!==a.leaves?a.leaves.reduce(function(a,b){return b.bounds.union(a)},u.empty()):u.empty(),void 0!==a.groups&&(a.bounds=a.groups.reduce(function(a,b){return d(b).union(a)},a.bounds)),a.bounds=a.bounds.inflate(a.padding),a.bounds}function e(a,b,c){var d=a.rayIntersection(b.cx(),b.cy())||{x:a.cx(),y:a.cy()},e=b.rayIntersection(a.cx(),a.cy())||{x:b.cx(),y:b.cy()},f=e.x-d.x,g=e.y-d.y,h=Math.sqrt(f*f+g*g),i=h-c;return{sourceIntersection:d,targetIntersection:e,arrowStart:{x:d.x+i*f/h,y:d.y+i*g/h}}}function f(a,b,c){var d=b.rayIntersection(a.x,a.y);d||(d={x:b.cx(),y:b.cy()});var e=d.x-a.x,f=d.y-a.y,g=Math.sqrt(e*e+f*f);return{x:d.x-c*e/g,y:d.y-c*f/g}}function g(a,b){return a.pos>b.pos?1:a.pos<b.pos?-1:a.isOpen?-1:b.isOpen?1:0}function h(){return new t.RBTree(function(a,b){return a.pos-b.pos})}function i(a,b,c,d){void 0===d&&(d=!1);var e=a.padding,f=void 0!==a.groups?a.groups.length:0,g=void 0!==a.leaves?a.leaves.length:0,h=f?a.groups.reduce(function(a,d){return a.concat(i(d,b,c,!0))},[]):[],k=(d?2:0)+g+f,l=new Array(k),m=new Array(k),n=0,o=function(a,b){m[n]=a,l[n++]=b};if(d){var p=a.bounds,q=b.getCentre(p),r=b.getSize(p)/2,s=b.getOpen(p),t=b.getClose(p),u=q-r+e/2,v=q+r-e/2;a.minVar.desiredPosition=u,o(b.makeRect(s,t,u,e),a.minVar),a.maxVar.desiredPosition=v,o(b.makeRect(s,t,v,e),a.maxVar)}g&&a.leaves.forEach(function(a){return o(a.bounds,a.variable)}),f&&a.groups.forEach(function(a){var c=a.bounds;o(b.makeRect(b.getOpen(c),b.getClose(c),b.getCentre(c),b.getSize(c)),a.minVar)});var w=j(m,l,b,c);return f&&(l.forEach(function(a){a.cOut=[],a.cIn=[]}),w.forEach(function(a){a.left.cOut.push(a),a.right.cIn.push(a)}),a.groups.forEach(function(a){var c=(a.padding-b.getSize(a.bounds))/2;a.minVar.cIn.forEach(function(a){return a.gap+=c}),a.minVar.cOut.forEach(function(b){b.left=a.maxVar,b.gap+=c})})),h.concat(w)}function j(a,b,c,d){var e,f=a.length,i=2*f;console.assert(b.length>=f);var j=new Array(i);for(e=0;e<f;++e){var k=a[e],l=new v(b[e],k,c.getCentre(k));j[e]=new w(!0,l,c.getOpen(k)),j[e+f]=new w(!1,l,c.getClose(k))}j.sort(g);var m=new Array,n=h();for(e=0;e<i;++e){var o=j[e],l=o.v;if(o.isOpen)n.insert(l),c.findNeighbours(l,n);else{n.remove(l);var p=function(a,b){var e=(c.getSize(a.r)+c.getSize(b.r))/2+d;m.push(new s.Constraint(a.v,b.v,e))},q=function(a,b,c){for(var d,e=l[a].iterator();null!==(d=e[a]());)c(d,l),d[b].remove(l)};q("prev","next",function(a,b){return p(a,b)}),q("next","prev",function(a,b){return p(b,a)})}}return console.assert(0===n.size),m}function k(a,b){var c=function(c,d){for(var e,f=b.findIter(a);null!==(e=f[c]());){var g=e.r.overlapX(a.r);if((g<=0||g<=e.r.overlapY(a.r))&&(a[c].insert(e),e[d].insert(a)),g<=0)break}};c("next","prev"),c("prev","next")}function l(a,b){var c=function(c,d){var e=b.findIter(a)[c]();null!==e&&e.r.overlapX(a.r)>0&&(a[c].insert(e),e[d].insert(a))};c("next","prev"),c("prev","next")}function m(a,b){return j(a,b,x,1e-6)}function n(a,b){return j(a,b,y,1e-6)}function o(a){return i(a,x,1e-6)}function p(a){return i(a,y,1e-6)}function q(a){var b=a.map(function(a){return new s.Variable(a.cx())}),c=m(a,b),d=new s.Solver(b,c);d.solve(),b.forEach(function(b,c){return a[c].setXCentre(b.position())}),b=a.map(function(a){return new s.Variable(a.cy())}),c=n(a,b),d=new s.Solver(b,c),
-d.solve(),b.forEach(function(b,c){return a[c].setYCentre(b.position())})}var r=this&&this.__extends||function(){var a=function(b,c){return(a=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(a,b){a.__proto__=b}||function(a,b){for(var c in b)b.hasOwnProperty(c)&&(a[c]=b[c])})(b,c)};return function(b,c){function d(){this.constructor=b}a(b,c),b.prototype=null===c?Object.create(c):(d.prototype=c.prototype,new d)}}();Object.defineProperty(c,"__esModule",{value:!0});var s=a("./vpsc"),t=a("./rbtree");c.computeGroupBounds=d;var u=function(){function a(a,b,c,d){this.x=a,this.X=b,this.y=c,this.Y=d}return a.empty=function(){return new a(Number.POSITIVE_INFINITY,Number.NEGATIVE_INFINITY,Number.POSITIVE_INFINITY,Number.NEGATIVE_INFINITY)},a.prototype.cx=function(){return(this.x+this.X)/2},a.prototype.cy=function(){return(this.y+this.Y)/2},a.prototype.overlapX=function(a){var b=this.cx(),c=a.cx();return b<=c&&a.x<this.X?this.X-a.x:c<=b&&this.x<a.X?a.X-this.x:0},a.prototype.overlapY=function(a){var b=this.cy(),c=a.cy();return b<=c&&a.y<this.Y?this.Y-a.y:c<=b&&this.y<a.Y?a.Y-this.y:0},a.prototype.setXCentre=function(a){var b=a-this.cx();this.x+=b,this.X+=b},a.prototype.setYCentre=function(a){var b=a-this.cy();this.y+=b,this.Y+=b},a.prototype.width=function(){return this.X-this.x},a.prototype.height=function(){return this.Y-this.y},a.prototype.union=function(b){return new a(Math.min(this.x,b.x),Math.max(this.X,b.X),Math.min(this.y,b.y),Math.max(this.Y,b.Y))},a.prototype.lineIntersections=function(b,c,d,e){for(var f=[[this.x,this.y,this.X,this.y],[this.X,this.y,this.X,this.Y],[this.X,this.Y,this.x,this.Y],[this.x,this.Y,this.x,this.y]],g=[],h=0;h<4;++h){var i=a.lineIntersection(b,c,d,e,f[h][0],f[h][1],f[h][2],f[h][3]);null!==i&&g.push({x:i.x,y:i.y})}return g},a.prototype.rayIntersection=function(a,b){var c=this.lineIntersections(this.cx(),this.cy(),a,b);return c.length>0?c[0]:null},a.prototype.vertices=function(){return[{x:this.x,y:this.y},{x:this.X,y:this.y},{x:this.X,y:this.Y},{x:this.x,y:this.Y}]},a.lineIntersection=function(a,b,c,d,e,f,g,h){var i=c-a,j=g-e,k=d-b,l=h-f,m=l*i-j*k;if(0==m)return null;var n=a-e,o=b-f,p=j*o-l*n,q=p/m,r=i*o-k*n,s=r/m;return q>=0&&q<=1&&s>=0&&s<=1?{x:a+q*i,y:b+q*k}:null},a.prototype.inflate=function(b){return new a(this.x-b,this.X+b,this.y-b,this.Y+b)},a}();c.Rectangle=u,c.makeEdgeBetween=e,c.makeEdgeTo=f;var v=function(){function a(a,b,c){this.v=a,this.r=b,this.pos=c,this.prev=h(),this.next=h()}return a}(),w=function(){function a(a,b,c){this.isOpen=a,this.v=b,this.pos=c}return a}(),x={getCentre:function(a){return a.cx()},getOpen:function(a){return a.y},getClose:function(a){return a.Y},getSize:function(a){return a.width()},makeRect:function(a,b,c,d){return new u(c-d/2,c+d/2,a,b)},findNeighbours:k},y={getCentre:function(a){return a.cy()},getOpen:function(a){return a.x},getClose:function(a){return a.X},getSize:function(a){return a.height()},makeRect:function(a,b,c,d){return new u(a,b,c-d/2,c+d/2)},findNeighbours:l};c.generateXConstraints=m,c.generateYConstraints=n,c.generateXGroupConstraints=o,c.generateYGroupConstraints=p,c.removeOverlaps=q;var z=function(a){function b(b,c){var d=a.call(this,0,c)||this;return d.index=b,d}return r(b,a),b}(s.Variable);c.IndexedVariable=z;var A=function(){function a(a,b,c,e,f){var g=this;if(void 0===c&&(c=null),void 0===e&&(e=null),void 0===f&&(f=!1),this.nodes=a,this.groups=b,this.rootGroup=c,this.avoidOverlaps=f,this.variables=a.map(function(a,b){return a.variable=new z(b,1)}),e&&this.createConstraints(e),f&&c&&void 0!==c.groups){a.forEach(function(a){if(!a.width||!a.height)return void(a.bounds=new u(a.x,a.x,a.y,a.y));var b=a.width/2,c=a.height/2;a.bounds=new u(a.x-b,a.x+b,a.y-c,a.y+c)}),d(c);var h=a.length;b.forEach(function(a){g.variables[h]=a.minVar=new z(h++,void 0!==a.stiffness?a.stiffness:.01),g.variables[h]=a.maxVar=new z(h++,void 0!==a.stiffness?a.stiffness:.01)})}}return a.prototype.createSeparation=function(a){return new s.Constraint(this.nodes[a.left].variable,this.nodes[a.right].variable,a.gap,void 0!==a.equality&&a.equality)},a.prototype.makeFeasible=function(a){var b=this;if(this.avoidOverlaps){var c="x",d="width";"x"===a.axis&&(c="y",d="height");var e=a.offsets.map(function(a){return b.nodes[a.node]}).sort(function(a,b){return a[c]-b[c]}),f=null;e.forEach(function(a){if(f){var b=f[c]+f[d];b>a[c]&&(a[c]=b)}f=a})}},a.prototype.createAlignment=function(a){var b=this,c=this.nodes[a.offsets[0].node].variable;this.makeFeasible(a);var d="x"===a.axis?this.xConstraints:this.yConstraints;a.offsets.slice(1).forEach(function(a){var e=b.nodes[a.node].variable;d.push(new s.Constraint(c,e,a.offset,!0))})},a.prototype.createConstraints=function(a){var b=this,c=function(a){return void 0===a.type||"separation"===a.type};this.xConstraints=a.filter(function(a){return"x"===a.axis&&c(a)}).map(function(a){return b.createSeparation(a)}),this.yConstraints=a.filter(function(a){return"y"===a.axis&&c(a)}).map(function(a){return b.createSeparation(a)}),a.filter(function(a){return"alignment"===a.type}).forEach(function(a){return b.createAlignment(a)})},a.prototype.setupVariablesAndBounds=function(a,b,c,d){this.nodes.forEach(function(e,f){e.fixed?(e.variable.weight=e.fixedWeight?e.fixedWeight:1e3,c[f]=d(e)):e.variable.weight=1;var g=(e.width||0)/2,h=(e.height||0)/2,i=a[f],j=b[f];e.bounds=new u(i-g,i+g,j-h,j+h)})},a.prototype.xProject=function(a,b,c){(this.rootGroup||this.avoidOverlaps||this.xConstraints)&&this.project(a,b,a,c,function(a){return a.px},this.xConstraints,o,function(a){return a.bounds.setXCentre(c[a.variable.index]=a.variable.position())},function(a){var b=c[a.minVar.index]=a.minVar.position(),d=c[a.maxVar.index]=a.maxVar.position(),e=a.padding/2;a.bounds.x=b-e,a.bounds.X=d+e})},a.prototype.yProject=function(a,b,c){(this.rootGroup||this.yConstraints)&&this.project(a,b,b,c,function(a){return a.py},this.yConstraints,p,function(a){return a.bounds.setYCentre(c[a.variable.index]=a.variable.position())},function(a){var b=c[a.minVar.index]=a.minVar.position(),d=c[a.maxVar.index]=a.maxVar.position(),e=a.padding/2;a.bounds.y=b-e,a.bounds.Y=d+e})},a.prototype.projectFunctions=function(){var a=this;return[function(b,c,d){return a.xProject(b,c,d)},function(b,c,d){return a.yProject(b,c,d)}]},a.prototype.project=function(a,b,c,e,f,g,h,i,j){this.setupVariablesAndBounds(a,b,e,f),this.rootGroup&&this.avoidOverlaps&&(d(this.rootGroup),g=g.concat(h(this.rootGroup))),this.solve(this.variables,g,c,e),this.nodes.forEach(i),this.rootGroup&&this.avoidOverlaps&&(this.groups.forEach(j),d(this.rootGroup))},a.prototype.solve=function(a,b,c,d){var e=new s.Solver(a,b);e.setStartingPositions(c),e.setDesiredPositions(d),e.solve()},a}();c.Projection=A},{"./rbtree":16,"./vpsc":19}],18:[function(a,b,c){"use strict";Object.defineProperty(c,"__esModule",{value:!0});var d=a("./pqueue"),e=function(){function a(a,b){this.id=a,this.distance=b}return a}(),f=function(){function a(a){this.id=a,this.neighbours=[]}return a}(),g=function(){function a(a,b,c){this.node=a,this.prev=b,this.d=c}return a}(),h=function(){function a(a,b,c,d,g){this.n=a,this.es=b,this.neighbours=new Array(this.n);for(var h=this.n;h--;)this.neighbours[h]=new f(h);for(h=this.es.length;h--;){var i=this.es[h],j=c(i),k=d(i),l=g(i);this.neighbours[j].neighbours.push(new e(k,l)),this.neighbours[k].neighbours.push(new e(j,l))}}return a.prototype.DistanceMatrix=function(){for(var a=new Array(this.n),b=0;b<this.n;++b)a[b]=this.dijkstraNeighbours(b);return a},a.prototype.DistancesFromNode=function(a){return this.dijkstraNeighbours(a)},a.prototype.PathFromNodeToNode=function(a,b){return this.dijkstraNeighbours(a,b)},a.prototype.PathFromNodeToNodeWithPrevCost=function(a,b,c){var e=new d.PriorityQueue(function(a,b){return a.d<=b.d}),f=this.neighbours[a],h=new g(f,null,0),i={};for(e.push(h);!e.empty()&&(h=e.pop(),f=h.node,f.id!==b);)for(var j=f.neighbours.length;j--;){var k=f.neighbours[j],l=this.neighbours[k.id];if(!h.prev||l.id!==h.prev.node.id){var m=l.id+","+f.id;if(!(m in i&&i[m]<=h.d)){var n=h.prev?c(h.prev.node.id,f.id,l.id):0,o=h.d+k.distance+n;i[m]=o,e.push(new g(l,h,o))}}}for(var p=[];h.prev;)h=h.prev,p.push(h.node.id);return p},a.prototype.dijkstraNeighbours=function(a,b){void 0===b&&(b=-1);for(var c=new d.PriorityQueue(function(a,b){return a.d<=b.d}),e=this.neighbours.length,f=new Array(e);e--;){var g=this.neighbours[e];g.d=e===a?0:Number.POSITIVE_INFINITY,g.q=c.push(g)}for(;!c.empty();){var h=c.pop();if(f[h.id]=h.d,h.id===b){for(var i=[],j=h;void 0!==j.prev;)i.push(j.prev.id),j=j.prev;return i}for(e=h.neighbours.length;e--;){var k=h.neighbours[e],j=this.neighbours[k.id],l=h.d+k.distance;h.d!==Number.MAX_VALUE&&j.d>l&&(j.d=l,j.prev=h,c.reduceKey(j.q,j,function(a,b){return a.q=b}))}}return f},a}();c.Calculator=h},{"./pqueue":15}],19:[function(a,b,c){"use strict";function d(a,b,c){for(var d=a.map(function(a){return new g(a.desiredCenter)}),e=[],h=a.length,i=0;i<h-1;i++){var k=a[i],l=a[i+1];e.push(new f(d[i],d[i+1],(k.size+l.size)/2))}var m=d[0],n=d[h-1],o=a[0].size/2,p=a[h-1].size/2,q=null,r=null;return b&&(q=new g(b,1e3*m.weight),d.push(q),e.push(new f(q,m,o))),c&&(r=new g(c,1e3*n.weight),d.push(r),e.push(new f(n,r,p))),new j(d,e).solve(),{newCenters:d.slice(0,a.length).map(function(a){return a.position()}),lowerBound:q?q.position():m.position()-o,upperBound:r?r.position():n.position()+p}}Object.defineProperty(c,"__esModule",{value:!0});var e=function(){function a(a){this.scale=a,this.AB=0,this.AD=0,this.A2=0}return a.prototype.addVariable=function(a){var b=this.scale/a.scale,c=a.offset/a.scale,d=a.weight;this.AB+=d*b*c,this.AD+=d*b*a.desiredPosition,this.A2+=d*b*b},a.prototype.getPosn=function(){return(this.AD-this.AB)/this.A2},a}();c.PositionStats=e;var f=function(){function a(a,b,c,d){void 0===d&&(d=!1),this.left=a,this.right=b,this.gap=c,this.equality=d,this.active=!1,this.unsatisfiable=!1,this.left=a,this.right=b,this.gap=c,this.equality=d}return a.prototype.slack=function(){return this.unsatisfiable?Number.MAX_VALUE:this.right.scale*this.right.position()-this.gap-this.left.scale*this.left.position()},a}();c.Constraint=f;var g=function(){function a(a,b,c){void 0===b&&(b=1),void 0===c&&(c=1),this.desiredPosition=a,this.weight=b,this.scale=c,this.offset=0}return a.prototype.dfdv=function(){return 2*this.weight*(this.position()-this.desiredPosition)},a.prototype.position=function(){return(this.block.ps.scale*this.block.posn+this.offset)/this.scale},a.prototype.visitNeighbours=function(a,b){var c=function(c,d){return c.active&&a!==d&&b(c,d)};this.cOut.forEach(function(a){return c(a,a.right)}),this.cIn.forEach(function(a){return c(a,a.left)})},a}();c.Variable=g;var h=function(){function a(a){this.vars=[],a.offset=0,this.ps=new e(a.scale),this.addVariable(a)}return a.prototype.addVariable=function(a){a.block=this,this.vars.push(a),this.ps.addVariable(a),this.posn=this.ps.getPosn()},a.prototype.updateWeightedPosition=function(){this.ps.AB=this.ps.AD=this.ps.A2=0;for(var a=0,b=this.vars.length;a<b;++a)this.ps.addVariable(this.vars[a]);this.posn=this.ps.getPosn()},a.prototype.compute_lm=function(a,b,c){var d=this,e=a.dfdv();return a.visitNeighbours(b,function(b,f){var g=d.compute_lm(f,a,c);f===b.right?(e+=g*b.left.scale,b.lm=g):(e+=g*b.right.scale,b.lm=-g),c(b)}),e/a.scale},a.prototype.populateSplitBlock=function(a,b){var c=this;a.visitNeighbours(b,function(b,d){d.offset=a.offset+(d===b.right?b.gap:-b.gap),c.addVariable(d),c.populateSplitBlock(d,a)})},a.prototype.traverse=function(a,b,c,d){var e=this;void 0===c&&(c=this.vars[0]),void 0===d&&(d=null),c.visitNeighbours(d,function(d,f){b.push(a(d)),e.traverse(a,b,f,c)})},a.prototype.findMinLM=function(){var a=null;return this.compute_lm(this.vars[0],null,function(b){!b.equality&&(null===a||b.lm<a.lm)&&(a=b)}),a},a.prototype.findMinLMBetween=function(a,b){this.compute_lm(a,null,function(){});var c=null;return this.findPath(a,null,b,function(a,b){!a.equality&&a.right===b&&(null===c||a.lm<c.lm)&&(c=a)}),c},a.prototype.findPath=function(a,b,c,d){var e=this,f=!1;return a.visitNeighbours(b,function(b,g){f||g!==c&&!e.findPath(g,a,c,d)||(f=!0,d(b,g))}),f},a.prototype.isActiveDirectedPathBetween=function(a,b){if(a===b)return!0;for(var c=a.cOut.length;c--;){var d=a.cOut[c];if(d.active&&this.isActiveDirectedPathBetween(d.right,b))return!0}return!1},a.split=function(b){return b.active=!1,[a.createSplitBlock(b.left),a.createSplitBlock(b.right)]},a.createSplitBlock=function(b){var c=new a(b);return c.populateSplitBlock(b,null),c},a.prototype.splitBetween=function(b,c){var d=this.findMinLMBetween(b,c);if(null!==d){var e=a.split(d);return{constraint:d,lb:e[0],rb:e[1]}}return null},a.prototype.mergeAcross=function(a,b,c){b.active=!0;for(var d=0,e=a.vars.length;d<e;++d){var f=a.vars[d];f.offset+=c,this.addVariable(f)}this.posn=this.ps.getPosn()},a.prototype.cost=function(){for(var a=0,b=this.vars.length;b--;){var c=this.vars[b],d=c.position()-c.desiredPosition;a+=d*d*c.weight}return a},a}();c.Block=h;var i=function(){function a(a){this.vs=a;var b=a.length;for(this.list=new Array(b);b--;){var c=new h(a[b]);this.list[b]=c,c.blockInd=b}}return a.prototype.cost=function(){for(var a=0,b=this.list.length;b--;)a+=this.list[b].cost();return a},a.prototype.insert=function(a){a.blockInd=this.list.length,this.list.push(a)},a.prototype.remove=function(a){var b=this.list.length-1,c=this.list[b];this.list.length=b,a!==c&&(this.list[a.blockInd]=c,c.blockInd=a.blockInd)},a.prototype.merge=function(a){var b=a.left.block,c=a.right.block,d=a.right.offset-a.left.offset-a.gap;b.vars.length<c.vars.length?(c.mergeAcross(b,a,d),this.remove(b)):(b.mergeAcross(c,a,-d),this.remove(c))},a.prototype.forEach=function(a){this.list.forEach(a)},a.prototype.updateBlockPositions=function(){this.list.forEach(function(a){return a.updateWeightedPosition()})},a.prototype.split=function(a){var b=this;this.updateBlockPositions(),this.list.forEach(function(c){var d=c.findMinLM();null!==d&&d.lm<j.LAGRANGIAN_TOLERANCE&&(c=d.left.block,h.split(d).forEach(function(a){return b.insert(a)}),b.remove(c),a.push(d))})},a}();c.Blocks=i;var j=function(){function a(a,b){this.vs=a,this.cs=b,this.vs=a,a.forEach(function(a){a.cIn=[],a.cOut=[]}),this.cs=b,b.forEach(function(a){a.left.cOut.push(a),a.right.cIn.push(a)}),this.inactive=b.map(function(a){return a.active=!1,a}),this.bs=null}return a.prototype.cost=function(){return this.bs.cost()},a.prototype.setStartingPositions=function(a){this.inactive=this.cs.map(function(a){return a.active=!1,a}),this.bs=new i(this.vs),this.bs.forEach(function(b,c){return b.posn=a[c]})},a.prototype.setDesiredPositions=function(a){this.vs.forEach(function(b,c){return b.desiredPosition=a[c]})},a.prototype.mostViolated=function(){for(var b=Number.MAX_VALUE,c=null,d=this.inactive,e=d.length,f=e,g=0;g<e;++g){var h=d[g];if(!h.unsatisfiable){var i=h.slack();if((h.equality||i<b)&&(b=i,c=h,f=g,h.equality))break}}return f!==e&&(b<a.ZERO_UPPERBOUND&&!c.active||c.equality)&&(d[f]=d[e-1],d.length=e-1),c},a.prototype.satisfy=function(){null==this.bs&&(this.bs=new i(this.vs)),this.bs.split(this.inactive);for(var b=null;(b=this.mostViolated())&&(b.equality||b.slack()<a.ZERO_UPPERBOUND&&!b.active);){var c=b.left.block;if(c!==b.right.block)this.bs.merge(b);else{if(c.isActiveDirectedPathBetween(b.right,b.left)){b.unsatisfiable=!0;continue}var d=c.splitBetween(b.left,b.right);if(null===d){b.unsatisfiable=!0;continue}this.bs.insert(d.lb),this.bs.insert(d.rb),this.bs.remove(c),this.inactive.push(d.constraint),b.slack()>=0?this.inactive.push(b):this.bs.merge(b)}}},a.prototype.solve=function(){this.satisfy();for(var a=Number.MAX_VALUE,b=this.bs.cost();Math.abs(a-b)>1e-4;)this.satisfy(),a=b,b=this.bs.cost();return b},a.LAGRANGIAN_TOLERANCE=-1e-4,a.ZERO_UPPERBOUND=-1e-10,a}();c.Solver=j,c.removeOverlapInOneDimension=d},{}]},{},[1])(1)});
-//# sourceMappingURL=cola.min.js.map
+    (function (f) {
+        if (typeof exports === "object" && typeof module !== "undefined") {
+            module.exports = f();
+        } else if (typeof define === "function" && define.amd) {
+            define([], f);
+        } else {
+            var g;
+            if (typeof window !== "undefined") {
+                g = window;
+            } else if (typeof global !== "undefined") {
+                g = global;
+            } else if (typeof self !== "undefined") {
+                g = self;
+            } else {
+                g = this;
+            }
+            g.cola = f();
+        }
+    })(function () {
+        var define, module, exports;
+        return (function () {
+            function r(e, n, t) {
+                function o(i, f) {
+                    if (!n[i]) {
+                        if (!e[i]) {
+                            var c = "function" == typeof require && require;
+                            if (!f && c) return c(i, !0);
+                            if (u) return u(i, !0);
+                            var a = new Error("Cannot find module '" + i + "'");
+                            throw ((a.code = "MODULE_NOT_FOUND"), a);
+                        }
+                        var p = (n[i] = { exports: {} });
+                        e[i][0].call(
+                            p.exports,
+                            function (r) {
+                                var n = e[i][1][r];
+                                return o(n || r);
+                            },
+                            p,
+                            p.exports,
+                            r,
+                            e,
+                            n,
+                            t,
+                        );
+                    }
+                    return n[i].exports;
+                }
+                for (
+                    var u = "function" == typeof require && require, i = 0;
+                    i < t.length;
+                    i++
+                )
+                    o(t[i]);
+                return o;
+            }
+            return r;
+        })()(
+            {
+                1: [
+                    function (require, module, exports) {
+                        "use strict";
+                        function __export(m) {
+                            for (var p in m)
+                                if (!exports.hasOwnProperty(p))
+                                    exports[p] = m[p];
+                        }
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        __export(require("./src/adaptor"));
+                        __export(require("./src/d3adaptor"));
+                        __export(require("./src/descent"));
+                        __export(require("./src/geom"));
+                        __export(require("./src/gridrouter"));
+                        __export(require("./src/handledisconnected"));
+                        __export(require("./src/layout"));
+                        __export(require("./src/layout3d"));
+                        __export(require("./src/linklengths"));
+                        __export(require("./src/powergraph"));
+                        __export(require("./src/pqueue"));
+                        __export(require("./src/rbtree"));
+                        __export(require("./src/rectangle"));
+                        __export(require("./src/shortestpaths"));
+                        __export(require("./src/vpsc"));
+                        __export(require("./src/batch"));
+                    },
+                    {
+                        "./src/adaptor": 2,
+                        "./src/batch": 3,
+                        "./src/d3adaptor": 4,
+                        "./src/descent": 7,
+                        "./src/geom": 8,
+                        "./src/gridrouter": 9,
+                        "./src/handledisconnected": 10,
+                        "./src/layout": 11,
+                        "./src/layout3d": 12,
+                        "./src/linklengths": 13,
+                        "./src/powergraph": 14,
+                        "./src/pqueue": 15,
+                        "./src/rbtree": 16,
+                        "./src/rectangle": 17,
+                        "./src/shortestpaths": 18,
+                        "./src/vpsc": 19,
+                    },
+                ],
+                2: [
+                    function (require, module, exports) {
+                        "use strict";
+                        var __extends =
+                            (this && this.__extends) ||
+                            (function () {
+                                var extendStatics = function (d, b) {
+                                    extendStatics =
+                                        Object.setPrototypeOf ||
+                                        ({ __proto__: [] } instanceof Array &&
+                                            function (d, b) {
+                                                d.__proto__ = b;
+                                            }) ||
+                                        function (d, b) {
+                                            for (var p in b)
+                                                if (b.hasOwnProperty(p))
+                                                    d[p] = b[p];
+                                        };
+                                    return extendStatics(d, b);
+                                };
+                                return function (d, b) {
+                                    extendStatics(d, b);
+                                    function __() {
+                                        this.constructor = d;
+                                    }
+                                    d.prototype =
+                                        b === null
+                                            ? Object.create(b)
+                                            : ((__.prototype = b.prototype),
+                                              new __());
+                                };
+                            })();
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var layout_1 = require("./layout");
+                        var LayoutAdaptor = (function (_super) {
+                            __extends(LayoutAdaptor, _super);
+                            function LayoutAdaptor(options) {
+                                var _this = _super.call(this) || this;
+                                var self = _this;
+                                var o = options;
+                                if (o.trigger) {
+                                    _this.trigger = o.trigger;
+                                }
+                                if (o.kick) {
+                                    _this.kick = o.kick;
+                                }
+                                if (o.drag) {
+                                    _this.drag = o.drag;
+                                }
+                                if (o.on) {
+                                    _this.on = o.on;
+                                }
+                                _this.dragstart = _this.dragStart =
+                                    layout_1.Layout.dragStart;
+                                _this.dragend = _this.dragEnd =
+                                    layout_1.Layout.dragEnd;
+                                return _this;
+                            }
+                            LayoutAdaptor.prototype.trigger = function (e) {};
+                            LayoutAdaptor.prototype.kick = function () {};
+                            LayoutAdaptor.prototype.drag = function () {};
+                            LayoutAdaptor.prototype.on = function (
+                                eventType,
+                                listener,
+                            ) {
+                                return this;
+                            };
+                            return LayoutAdaptor;
+                        })(layout_1.Layout);
+                        exports.LayoutAdaptor = LayoutAdaptor;
+                        function adaptor(options) {
+                            return new LayoutAdaptor(options);
+                        }
+                        exports.adaptor = adaptor;
+                    },
+                    { "./layout": 11 },
+                ],
+                3: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var layout_1 = require("./layout");
+                        var gridrouter_1 = require("./gridrouter");
+                        function gridify(
+                            pgLayout,
+                            nudgeGap,
+                            margin,
+                            groupMargin,
+                        ) {
+                            pgLayout.cola.start(0, 0, 0, 10, false);
+                            var gridrouter = route(
+                                pgLayout.cola.nodes(),
+                                pgLayout.cola.groups(),
+                                margin,
+                                groupMargin,
+                            );
+                            return gridrouter.routeEdges(
+                                pgLayout.powerGraph.powerEdges,
+                                nudgeGap,
+                                function (e) {
+                                    return e.source.routerNode.id;
+                                },
+                                function (e) {
+                                    return e.target.routerNode.id;
+                                },
+                            );
+                        }
+                        exports.gridify = gridify;
+                        function route(nodes, groups, margin, groupMargin) {
+                            nodes.forEach(function (d) {
+                                d.routerNode = {
+                                    name: d.name,
+                                    bounds: d.bounds.inflate(-margin),
+                                };
+                            });
+                            groups.forEach(function (d) {
+                                d.routerNode = {
+                                    bounds: d.bounds.inflate(-groupMargin),
+                                    children: (typeof d.groups !== "undefined"
+                                        ? d.groups.map(function (c) {
+                                              return nodes.length + c.id;
+                                          })
+                                        : []
+                                    ).concat(
+                                        typeof d.leaves !== "undefined"
+                                            ? d.leaves.map(function (c) {
+                                                  return c.index;
+                                              })
+                                            : [],
+                                    ),
+                                };
+                            });
+                            var gridRouterNodes = nodes
+                                .concat(groups)
+                                .map(function (d, i) {
+                                    d.routerNode.id = i;
+                                    return d.routerNode;
+                                });
+                            return new gridrouter_1.GridRouter(
+                                gridRouterNodes,
+                                {
+                                    getChildren: function (v) {
+                                        return v.children;
+                                    },
+                                    getBounds: function (v) {
+                                        return v.bounds;
+                                    },
+                                },
+                                margin - groupMargin,
+                            );
+                        }
+                        function powerGraphGridLayout(
+                            graph,
+                            size,
+                            grouppadding,
+                        ) {
+                            var powerGraph;
+                            graph.nodes.forEach(function (v, i) {
+                                return (v.index = i);
+                            });
+                            new layout_1.Layout()
+                                .avoidOverlaps(false)
+                                .nodes(graph.nodes)
+                                .links(graph.links)
+                                .powerGraphGroups(function (d) {
+                                    powerGraph = d;
+                                    powerGraph.groups.forEach(function (v) {
+                                        return (v.padding = grouppadding);
+                                    });
+                                });
+                            var n = graph.nodes.length;
+                            var edges = [];
+                            var vs = graph.nodes.slice(0);
+                            vs.forEach(function (v, i) {
+                                return (v.index = i);
+                            });
+                            powerGraph.groups.forEach(function (g) {
+                                var sourceInd = (g.index = g.id + n);
+                                vs.push(g);
+                                if (typeof g.leaves !== "undefined")
+                                    g.leaves.forEach(function (v) {
+                                        return edges.push({
+                                            source: sourceInd,
+                                            target: v.index,
+                                        });
+                                    });
+                                if (typeof g.groups !== "undefined")
+                                    g.groups.forEach(function (gg) {
+                                        return edges.push({
+                                            source: sourceInd,
+                                            target: gg.id + n,
+                                        });
+                                    });
+                            });
+                            powerGraph.powerEdges.forEach(function (e) {
+                                edges.push({
+                                    source: e.source.index,
+                                    target: e.target.index,
+                                });
+                            });
+                            new layout_1.Layout()
+                                .size(size)
+                                .nodes(vs)
+                                .links(edges)
+                                .avoidOverlaps(false)
+                                .linkDistance(30)
+                                .symmetricDiffLinkLengths(5)
+                                .convergenceThreshold(1e-4)
+                                .start(100, 0, 0, 0, false);
+                            return {
+                                cola: new layout_1.Layout()
+                                    .convergenceThreshold(1e-3)
+                                    .size(size)
+                                    .avoidOverlaps(true)
+                                    .nodes(graph.nodes)
+                                    .links(graph.links)
+                                    .groupCompactness(1e-4)
+                                    .linkDistance(30)
+                                    .symmetricDiffLinkLengths(5)
+                                    .powerGraphGroups(function (d) {
+                                        powerGraph = d;
+                                        powerGraph.groups.forEach(function (v) {
+                                            v.padding = grouppadding;
+                                        });
+                                    })
+                                    .start(50, 0, 100, 0, false),
+                                powerGraph: powerGraph,
+                            };
+                        }
+                        exports.powerGraphGridLayout = powerGraphGridLayout;
+                    },
+                    { "./gridrouter": 9, "./layout": 11 },
+                ],
+                4: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var d3v3 = require("./d3v3adaptor");
+                        var d3v4 = require("./d3v4adaptor");
+                        function d3adaptor(d3Context) {
+                            if (!d3Context || isD3V3(d3Context)) {
+                                return new d3v3.D3StyleLayoutAdaptor();
+                            }
+                            return new d3v4.D3StyleLayoutAdaptor(d3Context);
+                        }
+                        exports.d3adaptor = d3adaptor;
+                        function isD3V3(d3Context) {
+                            var v3exp = /^3\./;
+                            return (
+                                d3Context.version &&
+                                d3Context.version.match(v3exp) !== null
+                            );
+                        }
+                    },
+                    { "./d3v3adaptor": 5, "./d3v4adaptor": 6 },
+                ],
+                5: [
+                    function (require, module, exports) {
+                        "use strict";
+                        var __extends =
+                            (this && this.__extends) ||
+                            (function () {
+                                var extendStatics = function (d, b) {
+                                    extendStatics =
+                                        Object.setPrototypeOf ||
+                                        ({ __proto__: [] } instanceof Array &&
+                                            function (d, b) {
+                                                d.__proto__ = b;
+                                            }) ||
+                                        function (d, b) {
+                                            for (var p in b)
+                                                if (b.hasOwnProperty(p))
+                                                    d[p] = b[p];
+                                        };
+                                    return extendStatics(d, b);
+                                };
+                                return function (d, b) {
+                                    extendStatics(d, b);
+                                    function __() {
+                                        this.constructor = d;
+                                    }
+                                    d.prototype =
+                                        b === null
+                                            ? Object.create(b)
+                                            : ((__.prototype = b.prototype),
+                                              new __());
+                                };
+                            })();
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var layout_1 = require("./layout");
+                        var D3StyleLayoutAdaptor = (function (_super) {
+                            __extends(D3StyleLayoutAdaptor, _super);
+                            function D3StyleLayoutAdaptor() {
+                                var _this = _super.call(this) || this;
+                                _this.event = d3.dispatch(
+                                    layout_1.EventType[
+                                        layout_1.EventType.start
+                                    ],
+                                    layout_1.EventType[layout_1.EventType.tick],
+                                    layout_1.EventType[layout_1.EventType.end],
+                                );
+                                var d3layout = _this;
+                                var drag;
+                                _this.drag = function () {
+                                    if (!drag) {
+                                        var drag = d3.behavior
+                                            .drag()
+                                            .origin(layout_1.Layout.dragOrigin)
+                                            .on(
+                                                "dragstart.d3adaptor",
+                                                layout_1.Layout.dragStart,
+                                            )
+                                            .on("drag.d3adaptor", function (d) {
+                                                layout_1.Layout.drag(
+                                                    d,
+                                                    d3.event,
+                                                );
+                                                d3layout.resume();
+                                            })
+                                            .on(
+                                                "dragend.d3adaptor",
+                                                layout_1.Layout.dragEnd,
+                                            );
+                                    }
+                                    if (!arguments.length) return drag;
+                                    this.call(drag);
+                                };
+                                return _this;
+                            }
+                            D3StyleLayoutAdaptor.prototype.trigger = function (
+                                e,
+                            ) {
+                                var d3event = {
+                                    type: layout_1.EventType[e.type],
+                                    alpha: e.alpha,
+                                    stress: e.stress,
+                                };
+                                this.event[d3event.type](d3event);
+                            };
+                            D3StyleLayoutAdaptor.prototype.kick = function () {
+                                var _this = this;
+                                d3.timer(function () {
+                                    return _super.prototype.tick.call(_this);
+                                });
+                            };
+                            D3StyleLayoutAdaptor.prototype.on = function (
+                                eventType,
+                                listener,
+                            ) {
+                                if (typeof eventType === "string") {
+                                    this.event.on(eventType, listener);
+                                } else {
+                                    this.event.on(
+                                        layout_1.EventType[eventType],
+                                        listener,
+                                    );
+                                }
+                                return this;
+                            };
+                            return D3StyleLayoutAdaptor;
+                        })(layout_1.Layout);
+                        exports.D3StyleLayoutAdaptor = D3StyleLayoutAdaptor;
+                        function d3adaptor() {
+                            return new D3StyleLayoutAdaptor();
+                        }
+                        exports.d3adaptor = d3adaptor;
+                    },
+                    { "./layout": 11 },
+                ],
+                6: [
+                    function (require, module, exports) {
+                        "use strict";
+                        var __extends =
+                            (this && this.__extends) ||
+                            (function () {
+                                var extendStatics = function (d, b) {
+                                    extendStatics =
+                                        Object.setPrototypeOf ||
+                                        ({ __proto__: [] } instanceof Array &&
+                                            function (d, b) {
+                                                d.__proto__ = b;
+                                            }) ||
+                                        function (d, b) {
+                                            for (var p in b)
+                                                if (b.hasOwnProperty(p))
+                                                    d[p] = b[p];
+                                        };
+                                    return extendStatics(d, b);
+                                };
+                                return function (d, b) {
+                                    extendStatics(d, b);
+                                    function __() {
+                                        this.constructor = d;
+                                    }
+                                    d.prototype =
+                                        b === null
+                                            ? Object.create(b)
+                                            : ((__.prototype = b.prototype),
+                                              new __());
+                                };
+                            })();
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var layout_1 = require("./layout");
+                        var D3StyleLayoutAdaptor = (function (_super) {
+                            __extends(D3StyleLayoutAdaptor, _super);
+                            function D3StyleLayoutAdaptor(d3Context) {
+                                var _this = _super.call(this) || this;
+                                _this.d3Context = d3Context;
+                                _this.event = d3Context.dispatch(
+                                    layout_1.EventType[
+                                        layout_1.EventType.start
+                                    ],
+                                    layout_1.EventType[layout_1.EventType.tick],
+                                    layout_1.EventType[layout_1.EventType.end],
+                                );
+                                var d3layout = _this;
+                                var drag;
+                                _this.drag = function () {
+                                    if (!drag) {
+                                        var drag = d3Context
+                                            .drag()
+                                            .subject(layout_1.Layout.dragOrigin)
+                                            .on(
+                                                "start.d3adaptor",
+                                                layout_1.Layout.dragStart,
+                                            )
+                                            .on("drag.d3adaptor", function (d) {
+                                                layout_1.Layout.drag(
+                                                    d,
+                                                    d3Context.event,
+                                                );
+                                                d3layout.resume();
+                                            })
+                                            .on(
+                                                "end.d3adaptor",
+                                                layout_1.Layout.dragEnd,
+                                            );
+                                    }
+                                    if (!arguments.length) return drag;
+                                    arguments[0].call(drag);
+                                };
+                                return _this;
+                            }
+                            D3StyleLayoutAdaptor.prototype.trigger = function (
+                                e,
+                            ) {
+                                var d3event = {
+                                    type: layout_1.EventType[e.type],
+                                    alpha: e.alpha,
+                                    stress: e.stress,
+                                };
+                                this.event.call(d3event.type, d3event);
+                            };
+                            D3StyleLayoutAdaptor.prototype.kick = function () {
+                                var _this = this;
+                                var t = this.d3Context.timer(function () {
+                                    return (
+                                        _super.prototype.tick.call(_this) &&
+                                        t.stop()
+                                    );
+                                });
+                            };
+                            D3StyleLayoutAdaptor.prototype.on = function (
+                                eventType,
+                                listener,
+                            ) {
+                                if (typeof eventType === "string") {
+                                    this.event.on(eventType, listener);
+                                } else {
+                                    this.event.on(
+                                        layout_1.EventType[eventType],
+                                        listener,
+                                    );
+                                }
+                                return this;
+                            };
+                            return D3StyleLayoutAdaptor;
+                        })(layout_1.Layout);
+                        exports.D3StyleLayoutAdaptor = D3StyleLayoutAdaptor;
+                    },
+                    { "./layout": 11 },
+                ],
+                7: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var Locks = (function () {
+                            function Locks() {
+                                this.locks = {};
+                            }
+                            Locks.prototype.add = function (id, x) {
+                                this.locks[id] = x;
+                            };
+                            Locks.prototype.clear = function () {
+                                this.locks = {};
+                            };
+                            Locks.prototype.isEmpty = function () {
+                                for (var l in this.locks) return false;
+                                return true;
+                            };
+                            Locks.prototype.apply = function (f) {
+                                for (var l in this.locks) {
+                                    f(Number(l), this.locks[l]);
+                                }
+                            };
+                            return Locks;
+                        })();
+                        exports.Locks = Locks;
+                        var Descent = (function () {
+                            function Descent(x, D, G) {
+                                if (G === void 0) {
+                                    G = null;
+                                }
+                                this.D = D;
+                                this.G = G;
+                                this.threshold = 0.0001;
+                                this.numGridSnapNodes = 0;
+                                this.snapGridSize = 100;
+                                this.snapStrength = 1000;
+                                this.scaleSnapByMaxH = false;
+                                this.random = new PseudoRandom();
+                                this.project = null;
+                                this.x = x;
+                                this.k = x.length;
+                                var n = (this.n = x[0].length);
+                                this.H = new Array(this.k);
+                                this.g = new Array(this.k);
+                                this.Hd = new Array(this.k);
+                                this.a = new Array(this.k);
+                                this.b = new Array(this.k);
+                                this.c = new Array(this.k);
+                                this.d = new Array(this.k);
+                                this.e = new Array(this.k);
+                                this.ia = new Array(this.k);
+                                this.ib = new Array(this.k);
+                                this.xtmp = new Array(this.k);
+                                this.locks = new Locks();
+                                this.minD = Number.MAX_VALUE;
+                                var i = n,
+                                    j;
+                                while (i--) {
+                                    j = n;
+                                    while (--j > i) {
+                                        var d = D[i][j];
+                                        if (d > 0 && d < this.minD) {
+                                            this.minD = d;
+                                        }
+                                    }
+                                }
+                                if (this.minD === Number.MAX_VALUE)
+                                    this.minD = 1;
+                                i = this.k;
+                                while (i--) {
+                                    this.g[i] = new Array(n);
+                                    this.H[i] = new Array(n);
+                                    j = n;
+                                    while (j--) {
+                                        this.H[i][j] = new Array(n);
+                                    }
+                                    this.Hd[i] = new Array(n);
+                                    this.a[i] = new Array(n);
+                                    this.b[i] = new Array(n);
+                                    this.c[i] = new Array(n);
+                                    this.d[i] = new Array(n);
+                                    this.e[i] = new Array(n);
+                                    this.ia[i] = new Array(n);
+                                    this.ib[i] = new Array(n);
+                                    this.xtmp[i] = new Array(n);
+                                }
+                            }
+                            Descent.createSquareMatrix = function (n, f) {
+                                var M = new Array(n);
+                                for (var i = 0; i < n; ++i) {
+                                    M[i] = new Array(n);
+                                    for (var j = 0; j < n; ++j) {
+                                        M[i][j] = f(i, j);
+                                    }
+                                }
+                                return M;
+                            };
+                            Descent.prototype.offsetDir = function () {
+                                var _this = this;
+                                var u = new Array(this.k);
+                                var l = 0;
+                                for (var i = 0; i < this.k; ++i) {
+                                    var x = (u[i] =
+                                        this.random.getNextBetween(0.01, 1) -
+                                        0.5);
+                                    l += x * x;
+                                }
+                                l = Math.sqrt(l);
+                                return u.map(function (x) {
+                                    return (x *= _this.minD / l);
+                                });
+                            };
+                            Descent.prototype.computeDerivatives = function (
+                                x,
+                            ) {
+                                var _this = this;
+                                var n = this.n;
+                                if (n < 1) return;
+                                var i;
+                                var d = new Array(this.k);
+                                var d2 = new Array(this.k);
+                                var Huu = new Array(this.k);
+                                var maxH = 0;
+                                for (var u = 0; u < n; ++u) {
+                                    for (i = 0; i < this.k; ++i)
+                                        Huu[i] = this.g[i][u] = 0;
+                                    for (var v = 0; v < n; ++v) {
+                                        if (u === v) continue;
+                                        var maxDisplaces = n;
+                                        while (maxDisplaces--) {
+                                            var sd2 = 0;
+                                            for (i = 0; i < this.k; ++i) {
+                                                var dx = (d[i] =
+                                                    x[i][u] - x[i][v]);
+                                                sd2 += d2[i] = dx * dx;
+                                            }
+                                            if (sd2 > 1e-9) break;
+                                            var rd = this.offsetDir();
+                                            for (i = 0; i < this.k; ++i)
+                                                x[i][v] += rd[i];
+                                        }
+                                        var l = Math.sqrt(sd2);
+                                        var D = this.D[u][v];
+                                        var weight =
+                                            this.G != null ? this.G[u][v] : 1;
+                                        if (
+                                            (weight > 1 && l > D) ||
+                                            !isFinite(D)
+                                        ) {
+                                            for (i = 0; i < this.k; ++i)
+                                                this.H[i][u][v] = 0;
+                                            continue;
+                                        }
+                                        if (weight > 1) {
+                                            weight = 1;
+                                        }
+                                        var D2 = D * D;
+                                        var gs =
+                                            (2 * weight * (l - D)) / (D2 * l);
+                                        var l3 = l * l * l;
+                                        var hs = (2 * -weight) / (D2 * l3);
+                                        if (!isFinite(gs)) console.log(gs);
+                                        for (i = 0; i < this.k; ++i) {
+                                            this.g[i][u] += d[i] * gs;
+                                            Huu[i] -= this.H[i][u][v] =
+                                                hs *
+                                                (l3 +
+                                                    D * (d2[i] - sd2) +
+                                                    l * sd2);
+                                        }
+                                    }
+                                    for (i = 0; i < this.k; ++i)
+                                        maxH = Math.max(
+                                            maxH,
+                                            (this.H[i][u][u] = Huu[i]),
+                                        );
+                                }
+                                var r = this.snapGridSize / 2;
+                                var g = this.snapGridSize;
+                                var w = this.snapStrength;
+                                var k = w / (r * r);
+                                var numNodes = this.numGridSnapNodes;
+                                for (var u = 0; u < numNodes; ++u) {
+                                    for (i = 0; i < this.k; ++i) {
+                                        var xiu = this.x[i][u];
+                                        var m = xiu / g;
+                                        var f = m % 1;
+                                        var q = m - f;
+                                        var a = Math.abs(f);
+                                        var dx =
+                                            a <= 0.5
+                                                ? xiu - q * g
+                                                : xiu > 0
+                                                  ? xiu - (q + 1) * g
+                                                  : xiu - (q - 1) * g;
+                                        if (-r < dx && dx <= r) {
+                                            if (this.scaleSnapByMaxH) {
+                                                this.g[i][u] += maxH * k * dx;
+                                                this.H[i][u][u] += maxH * k;
+                                            } else {
+                                                this.g[i][u] += k * dx;
+                                                this.H[i][u][u] += k;
+                                            }
+                                        }
+                                    }
+                                }
+                                if (!this.locks.isEmpty()) {
+                                    this.locks.apply(function (u, p) {
+                                        for (i = 0; i < _this.k; ++i) {
+                                            _this.H[i][u][u] += maxH;
+                                            _this.g[i][u] -=
+                                                maxH * (p[i] - x[i][u]);
+                                        }
+                                    });
+                                }
+                            };
+                            Descent.dotProd = function (a, b) {
+                                var x = 0,
+                                    i = a.length;
+                                while (i--) x += a[i] * b[i];
+                                return x;
+                            };
+                            Descent.rightMultiply = function (m, v, r) {
+                                var i = m.length;
+                                while (i--) r[i] = Descent.dotProd(m[i], v);
+                            };
+                            Descent.prototype.computeStepSize = function (d) {
+                                var numerator = 0,
+                                    denominator = 0;
+                                for (var i = 0; i < this.k; ++i) {
+                                    numerator += Descent.dotProd(
+                                        this.g[i],
+                                        d[i],
+                                    );
+                                    Descent.rightMultiply(
+                                        this.H[i],
+                                        d[i],
+                                        this.Hd[i],
+                                    );
+                                    denominator += Descent.dotProd(
+                                        d[i],
+                                        this.Hd[i],
+                                    );
+                                }
+                                if (denominator === 0 || !isFinite(denominator))
+                                    return 0;
+                                return (1 * numerator) / denominator;
+                            };
+                            Descent.prototype.reduceStress = function () {
+                                this.computeDerivatives(this.x);
+                                var alpha = this.computeStepSize(this.g);
+                                for (var i = 0; i < this.k; ++i) {
+                                    this.takeDescentStep(
+                                        this.x[i],
+                                        this.g[i],
+                                        alpha,
+                                    );
+                                }
+                                return this.computeStress();
+                            };
+                            Descent.copy = function (a, b) {
+                                var m = a.length,
+                                    n = b[0].length;
+                                for (var i = 0; i < m; ++i) {
+                                    for (var j = 0; j < n; ++j) {
+                                        b[i][j] = a[i][j];
+                                    }
+                                }
+                            };
+                            Descent.prototype.stepAndProject = function (
+                                x0,
+                                r,
+                                d,
+                                stepSize,
+                            ) {
+                                Descent.copy(x0, r);
+                                this.takeDescentStep(r[0], d[0], stepSize);
+                                if (this.project)
+                                    this.project[0](x0[0], x0[1], r[0]);
+                                this.takeDescentStep(r[1], d[1], stepSize);
+                                if (this.project)
+                                    this.project[1](r[0], x0[1], r[1]);
+                                for (var i = 2; i < this.k; i++)
+                                    this.takeDescentStep(r[i], d[i], stepSize);
+                            };
+                            Descent.mApply = function (m, n, f) {
+                                var i = m;
+                                while (i-- > 0) {
+                                    var j = n;
+                                    while (j-- > 0) f(i, j);
+                                }
+                            };
+                            Descent.prototype.matrixApply = function (f) {
+                                Descent.mApply(this.k, this.n, f);
+                            };
+                            Descent.prototype.computeNextPosition = function (
+                                x0,
+                                r,
+                            ) {
+                                var _this = this;
+                                this.computeDerivatives(x0);
+                                var alpha = this.computeStepSize(this.g);
+                                this.stepAndProject(x0, r, this.g, alpha);
+                                if (this.project) {
+                                    this.matrixApply(function (i, j) {
+                                        return (_this.e[i][j] =
+                                            x0[i][j] - r[i][j]);
+                                    });
+                                    var beta = this.computeStepSize(this.e);
+                                    beta = Math.max(0.2, Math.min(beta, 1));
+                                    this.stepAndProject(x0, r, this.e, beta);
+                                }
+                            };
+                            Descent.prototype.run = function (iterations) {
+                                var stress = Number.MAX_VALUE,
+                                    converged = false;
+                                while (!converged && iterations-- > 0) {
+                                    var s = this.rungeKutta();
+                                    converged =
+                                        Math.abs(stress / s - 1) <
+                                        this.threshold;
+                                    stress = s;
+                                }
+                                return stress;
+                            };
+                            Descent.prototype.rungeKutta = function () {
+                                var _this = this;
+                                this.computeNextPosition(this.x, this.a);
+                                Descent.mid(this.x, this.a, this.ia);
+                                this.computeNextPosition(this.ia, this.b);
+                                Descent.mid(this.x, this.b, this.ib);
+                                this.computeNextPosition(this.ib, this.c);
+                                this.computeNextPosition(this.c, this.d);
+                                var disp = 0;
+                                this.matrixApply(function (i, j) {
+                                    var x =
+                                            (_this.a[i][j] +
+                                                2.0 * _this.b[i][j] +
+                                                2.0 * _this.c[i][j] +
+                                                _this.d[i][j]) /
+                                            6.0,
+                                        d = _this.x[i][j] - x;
+                                    disp += d * d;
+                                    _this.x[i][j] = x;
+                                });
+                                return disp;
+                            };
+                            Descent.mid = function (a, b, m) {
+                                Descent.mApply(
+                                    a.length,
+                                    a[0].length,
+                                    function (i, j) {
+                                        return (m[i][j] =
+                                            a[i][j] +
+                                            (b[i][j] - a[i][j]) / 2.0);
+                                    },
+                                );
+                            };
+                            Descent.prototype.takeDescentStep = function (
+                                x,
+                                d,
+                                stepSize,
+                            ) {
+                                for (var i = 0; i < this.n; ++i) {
+                                    x[i] = x[i] - stepSize * d[i];
+                                }
+                            };
+                            Descent.prototype.computeStress = function () {
+                                var stress = 0;
+                                for (
+                                    var u = 0, nMinus1 = this.n - 1;
+                                    u < nMinus1;
+                                    ++u
+                                ) {
+                                    for (
+                                        var v = u + 1, n = this.n;
+                                        v < n;
+                                        ++v
+                                    ) {
+                                        var l = 0;
+                                        for (var i = 0; i < this.k; ++i) {
+                                            var dx =
+                                                this.x[i][u] - this.x[i][v];
+                                            l += dx * dx;
+                                        }
+                                        l = Math.sqrt(l);
+                                        var d = this.D[u][v];
+                                        if (!isFinite(d)) continue;
+                                        var rl = d - l;
+                                        var d2 = d * d;
+                                        stress += (rl * rl) / d2;
+                                    }
+                                }
+                                return stress;
+                            };
+                            Descent.zeroDistance = 1e-10;
+                            return Descent;
+                        })();
+                        exports.Descent = Descent;
+                        var PseudoRandom = (function () {
+                            function PseudoRandom(seed) {
+                                if (seed === void 0) {
+                                    seed = 1;
+                                }
+                                this.seed = seed;
+                                this.a = 214013;
+                                this.c = 2531011;
+                                this.m = 2147483648;
+                                this.range = 32767;
+                            }
+                            PseudoRandom.prototype.getNext = function () {
+                                this.seed =
+                                    (this.seed * this.a + this.c) % this.m;
+                                return (this.seed >> 16) / this.range;
+                            };
+                            PseudoRandom.prototype.getNextBetween = function (
+                                min,
+                                max,
+                            ) {
+                                return min + this.getNext() * (max - min);
+                            };
+                            return PseudoRandom;
+                        })();
+                        exports.PseudoRandom = PseudoRandom;
+                    },
+                    {},
+                ],
+                8: [
+                    function (require, module, exports) {
+                        "use strict";
+                        var __extends =
+                            (this && this.__extends) ||
+                            (function () {
+                                var extendStatics = function (d, b) {
+                                    extendStatics =
+                                        Object.setPrototypeOf ||
+                                        ({ __proto__: [] } instanceof Array &&
+                                            function (d, b) {
+                                                d.__proto__ = b;
+                                            }) ||
+                                        function (d, b) {
+                                            for (var p in b)
+                                                if (b.hasOwnProperty(p))
+                                                    d[p] = b[p];
+                                        };
+                                    return extendStatics(d, b);
+                                };
+                                return function (d, b) {
+                                    extendStatics(d, b);
+                                    function __() {
+                                        this.constructor = d;
+                                    }
+                                    d.prototype =
+                                        b === null
+                                            ? Object.create(b)
+                                            : ((__.prototype = b.prototype),
+                                              new __());
+                                };
+                            })();
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var rectangle_1 = require("./rectangle");
+                        var Point = (function () {
+                            function Point() {}
+                            return Point;
+                        })();
+                        exports.Point = Point;
+                        var LineSegment = (function () {
+                            function LineSegment(x1, y1, x2, y2) {
+                                this.x1 = x1;
+                                this.y1 = y1;
+                                this.x2 = x2;
+                                this.y2 = y2;
+                            }
+                            return LineSegment;
+                        })();
+                        exports.LineSegment = LineSegment;
+                        var PolyPoint = (function (_super) {
+                            __extends(PolyPoint, _super);
+                            function PolyPoint() {
+                                return (
+                                    (_super !== null &&
+                                        _super.apply(this, arguments)) ||
+                                    this
+                                );
+                            }
+                            return PolyPoint;
+                        })(Point);
+                        exports.PolyPoint = PolyPoint;
+                        function isLeft(P0, P1, P2) {
+                            return (
+                                (P1.x - P0.x) * (P2.y - P0.y) -
+                                (P2.x - P0.x) * (P1.y - P0.y)
+                            );
+                        }
+                        exports.isLeft = isLeft;
+                        function above(p, vi, vj) {
+                            return isLeft(p, vi, vj) > 0;
+                        }
+                        function below(p, vi, vj) {
+                            return isLeft(p, vi, vj) < 0;
+                        }
+                        function ConvexHull(S) {
+                            var P = S.slice(0).sort(function (a, b) {
+                                return a.x !== b.x ? b.x - a.x : b.y - a.y;
+                            });
+                            var n = S.length,
+                                i;
+                            var minmin = 0;
+                            var xmin = P[0].x;
+                            for (i = 1; i < n; ++i) {
+                                if (P[i].x !== xmin) break;
+                            }
+                            var minmax = i - 1;
+                            var H = [];
+                            H.push(P[minmin]);
+                            if (minmax === n - 1) {
+                                if (P[minmax].y !== P[minmin].y)
+                                    H.push(P[minmax]);
+                            } else {
+                                var maxmin,
+                                    maxmax = n - 1;
+                                var xmax = P[n - 1].x;
+                                for (i = n - 2; i >= 0; i--)
+                                    if (P[i].x !== xmax) break;
+                                maxmin = i + 1;
+                                i = minmax;
+                                while (++i <= maxmin) {
+                                    if (
+                                        isLeft(P[minmin], P[maxmin], P[i]) >=
+                                            0 &&
+                                        i < maxmin
+                                    )
+                                        continue;
+                                    while (H.length > 1) {
+                                        if (
+                                            isLeft(
+                                                H[H.length - 2],
+                                                H[H.length - 1],
+                                                P[i],
+                                            ) > 0
+                                        )
+                                            break;
+                                        else H.length -= 1;
+                                    }
+                                    if (i != minmin) H.push(P[i]);
+                                }
+                                if (maxmax != maxmin) H.push(P[maxmax]);
+                                var bot = H.length;
+                                i = maxmin;
+                                while (--i >= minmax) {
+                                    if (
+                                        isLeft(P[maxmax], P[minmax], P[i]) >=
+                                            0 &&
+                                        i > minmax
+                                    )
+                                        continue;
+                                    while (H.length > bot) {
+                                        if (
+                                            isLeft(
+                                                H[H.length - 2],
+                                                H[H.length - 1],
+                                                P[i],
+                                            ) > 0
+                                        )
+                                            break;
+                                        else H.length -= 1;
+                                    }
+                                    if (i != minmin) H.push(P[i]);
+                                }
+                            }
+                            return H;
+                        }
+                        exports.ConvexHull = ConvexHull;
+                        function clockwiseRadialSweep(p, P, f) {
+                            P.slice(0)
+                                .sort(function (a, b) {
+                                    return (
+                                        Math.atan2(a.y - p.y, a.x - p.x) -
+                                        Math.atan2(b.y - p.y, b.x - p.x)
+                                    );
+                                })
+                                .forEach(f);
+                        }
+                        exports.clockwiseRadialSweep = clockwiseRadialSweep;
+                        function nextPolyPoint(p, ps) {
+                            if (p.polyIndex === ps.length - 1) return ps[0];
+                            return ps[p.polyIndex + 1];
+                        }
+                        function prevPolyPoint(p, ps) {
+                            if (p.polyIndex === 0) return ps[ps.length - 1];
+                            return ps[p.polyIndex - 1];
+                        }
+                        function tangent_PointPolyC(P, V) {
+                            var Vclosed = V.slice(0);
+                            Vclosed.push(V[0]);
+                            return {
+                                rtan: Rtangent_PointPolyC(P, Vclosed),
+                                ltan: Ltangent_PointPolyC(P, Vclosed),
+                            };
+                        }
+                        function Rtangent_PointPolyC(P, V) {
+                            var n = V.length - 1;
+                            var a, b, c;
+                            var upA, dnC;
+                            if (
+                                below(P, V[1], V[0]) &&
+                                !above(P, V[n - 1], V[0])
+                            )
+                                return 0;
+                            for (a = 0, b = n; ; ) {
+                                if (b - a === 1)
+                                    if (above(P, V[a], V[b])) return a;
+                                    else return b;
+                                c = Math.floor((a + b) / 2);
+                                dnC = below(P, V[c + 1], V[c]);
+                                if (dnC && !above(P, V[c - 1], V[c])) return c;
+                                upA = above(P, V[a + 1], V[a]);
+                                if (upA) {
+                                    if (dnC) b = c;
+                                    else {
+                                        if (above(P, V[a], V[c])) b = c;
+                                        else a = c;
+                                    }
+                                } else {
+                                    if (!dnC) a = c;
+                                    else {
+                                        if (below(P, V[a], V[c])) b = c;
+                                        else a = c;
+                                    }
+                                }
+                            }
+                        }
+                        function Ltangent_PointPolyC(P, V) {
+                            var n = V.length - 1;
+                            var a, b, c;
+                            var dnA, dnC;
+                            if (
+                                above(P, V[n - 1], V[0]) &&
+                                !below(P, V[1], V[0])
+                            )
+                                return 0;
+                            for (a = 0, b = n; ; ) {
+                                if (b - a === 1)
+                                    if (below(P, V[a], V[b])) return a;
+                                    else return b;
+                                c = Math.floor((a + b) / 2);
+                                dnC = below(P, V[c + 1], V[c]);
+                                if (above(P, V[c - 1], V[c]) && !dnC) return c;
+                                dnA = below(P, V[a + 1], V[a]);
+                                if (dnA) {
+                                    if (!dnC) b = c;
+                                    else {
+                                        if (below(P, V[a], V[c])) b = c;
+                                        else a = c;
+                                    }
+                                } else {
+                                    if (dnC) a = c;
+                                    else {
+                                        if (above(P, V[a], V[c])) b = c;
+                                        else a = c;
+                                    }
+                                }
+                            }
+                        }
+                        function tangent_PolyPolyC(V, W, t1, t2, cmp1, cmp2) {
+                            var ix1, ix2;
+                            ix1 = t1(W[0], V);
+                            ix2 = t2(V[ix1], W);
+                            var done = false;
+                            while (!done) {
+                                done = true;
+                                while (true) {
+                                    if (ix1 === V.length - 1) ix1 = 0;
+                                    if (cmp1(W[ix2], V[ix1], V[ix1 + 1])) break;
+                                    ++ix1;
+                                }
+                                while (true) {
+                                    if (ix2 === 0) ix2 = W.length - 1;
+                                    if (cmp2(V[ix1], W[ix2], W[ix2 - 1])) break;
+                                    --ix2;
+                                    done = false;
+                                }
+                            }
+                            return { t1: ix1, t2: ix2 };
+                        }
+                        exports.tangent_PolyPolyC = tangent_PolyPolyC;
+                        function LRtangent_PolyPolyC(V, W) {
+                            var rl = RLtangent_PolyPolyC(W, V);
+                            return { t1: rl.t2, t2: rl.t1 };
+                        }
+                        exports.LRtangent_PolyPolyC = LRtangent_PolyPolyC;
+                        function RLtangent_PolyPolyC(V, W) {
+                            return tangent_PolyPolyC(
+                                V,
+                                W,
+                                Rtangent_PointPolyC,
+                                Ltangent_PointPolyC,
+                                above,
+                                below,
+                            );
+                        }
+                        exports.RLtangent_PolyPolyC = RLtangent_PolyPolyC;
+                        function LLtangent_PolyPolyC(V, W) {
+                            return tangent_PolyPolyC(
+                                V,
+                                W,
+                                Ltangent_PointPolyC,
+                                Ltangent_PointPolyC,
+                                below,
+                                below,
+                            );
+                        }
+                        exports.LLtangent_PolyPolyC = LLtangent_PolyPolyC;
+                        function RRtangent_PolyPolyC(V, W) {
+                            return tangent_PolyPolyC(
+                                V,
+                                W,
+                                Rtangent_PointPolyC,
+                                Rtangent_PointPolyC,
+                                above,
+                                above,
+                            );
+                        }
+                        exports.RRtangent_PolyPolyC = RRtangent_PolyPolyC;
+                        var BiTangent = (function () {
+                            function BiTangent(t1, t2) {
+                                this.t1 = t1;
+                                this.t2 = t2;
+                            }
+                            return BiTangent;
+                        })();
+                        exports.BiTangent = BiTangent;
+                        var BiTangents = (function () {
+                            function BiTangents() {}
+                            return BiTangents;
+                        })();
+                        exports.BiTangents = BiTangents;
+                        var TVGPoint = (function (_super) {
+                            __extends(TVGPoint, _super);
+                            function TVGPoint() {
+                                return (
+                                    (_super !== null &&
+                                        _super.apply(this, arguments)) ||
+                                    this
+                                );
+                            }
+                            return TVGPoint;
+                        })(Point);
+                        exports.TVGPoint = TVGPoint;
+                        var VisibilityVertex = (function () {
+                            function VisibilityVertex(
+                                id,
+                                polyid,
+                                polyvertid,
+                                p,
+                            ) {
+                                this.id = id;
+                                this.polyid = polyid;
+                                this.polyvertid = polyvertid;
+                                this.p = p;
+                                p.vv = this;
+                            }
+                            return VisibilityVertex;
+                        })();
+                        exports.VisibilityVertex = VisibilityVertex;
+                        var VisibilityEdge = (function () {
+                            function VisibilityEdge(source, target) {
+                                this.source = source;
+                                this.target = target;
+                            }
+                            VisibilityEdge.prototype.length = function () {
+                                var dx = this.source.p.x - this.target.p.x;
+                                var dy = this.source.p.y - this.target.p.y;
+                                return Math.sqrt(dx * dx + dy * dy);
+                            };
+                            return VisibilityEdge;
+                        })();
+                        exports.VisibilityEdge = VisibilityEdge;
+                        var TangentVisibilityGraph = (function () {
+                            function TangentVisibilityGraph(P, g0) {
+                                this.P = P;
+                                this.V = [];
+                                this.E = [];
+                                if (!g0) {
+                                    var n = P.length;
+                                    for (var i = 0; i < n; i++) {
+                                        var p = P[i];
+                                        for (var j = 0; j < p.length; ++j) {
+                                            var pj = p[j],
+                                                vv = new VisibilityVertex(
+                                                    this.V.length,
+                                                    i,
+                                                    j,
+                                                    pj,
+                                                );
+                                            this.V.push(vv);
+                                            if (j > 0)
+                                                this.E.push(
+                                                    new VisibilityEdge(
+                                                        p[j - 1].vv,
+                                                        vv,
+                                                    ),
+                                                );
+                                        }
+                                        if (p.length > 1)
+                                            this.E.push(
+                                                new VisibilityEdge(
+                                                    p[0].vv,
+                                                    p[p.length - 1].vv,
+                                                ),
+                                            );
+                                    }
+                                    for (var i = 0; i < n - 1; i++) {
+                                        var Pi = P[i];
+                                        for (var j = i + 1; j < n; j++) {
+                                            var Pj = P[j],
+                                                t = tangents(Pi, Pj);
+                                            for (var q in t) {
+                                                var c = t[q],
+                                                    source = Pi[c.t1],
+                                                    target = Pj[c.t2];
+                                                this.addEdgeIfVisible(
+                                                    source,
+                                                    target,
+                                                    i,
+                                                    j,
+                                                );
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    this.V = g0.V.slice(0);
+                                    this.E = g0.E.slice(0);
+                                }
+                            }
+                            TangentVisibilityGraph.prototype.addEdgeIfVisible =
+                                function (u, v, i1, i2) {
+                                    if (
+                                        !this.intersectsPolys(
+                                            new LineSegment(u.x, u.y, v.x, v.y),
+                                            i1,
+                                            i2,
+                                        )
+                                    ) {
+                                        this.E.push(
+                                            new VisibilityEdge(u.vv, v.vv),
+                                        );
+                                    }
+                                };
+                            TangentVisibilityGraph.prototype.addPoint =
+                                function (p, i1) {
+                                    var n = this.P.length;
+                                    this.V.push(
+                                        new VisibilityVertex(
+                                            this.V.length,
+                                            n,
+                                            0,
+                                            p,
+                                        ),
+                                    );
+                                    for (var i = 0; i < n; ++i) {
+                                        if (i === i1) continue;
+                                        var poly = this.P[i],
+                                            t = tangent_PointPolyC(p, poly);
+                                        this.addEdgeIfVisible(
+                                            p,
+                                            poly[t.ltan],
+                                            i1,
+                                            i,
+                                        );
+                                        this.addEdgeIfVisible(
+                                            p,
+                                            poly[t.rtan],
+                                            i1,
+                                            i,
+                                        );
+                                    }
+                                    return p.vv;
+                                };
+                            TangentVisibilityGraph.prototype.intersectsPolys =
+                                function (l, i1, i2) {
+                                    for (
+                                        var i = 0, n = this.P.length;
+                                        i < n;
+                                        ++i
+                                    ) {
+                                        if (
+                                            i != i1 &&
+                                            i != i2 &&
+                                            intersects(l, this.P[i]).length > 0
+                                        ) {
+                                            return true;
+                                        }
+                                    }
+                                    return false;
+                                };
+                            return TangentVisibilityGraph;
+                        })();
+                        exports.TangentVisibilityGraph = TangentVisibilityGraph;
+                        function intersects(l, P) {
+                            var ints = [];
+                            for (var i = 1, n = P.length; i < n; ++i) {
+                                var int =
+                                    rectangle_1.Rectangle.lineIntersection(
+                                        l.x1,
+                                        l.y1,
+                                        l.x2,
+                                        l.y2,
+                                        P[i - 1].x,
+                                        P[i - 1].y,
+                                        P[i].x,
+                                        P[i].y,
+                                    );
+                                if (int) ints.push(int);
+                            }
+                            return ints;
+                        }
+                        function tangents(V, W) {
+                            var m = V.length - 1,
+                                n = W.length - 1;
+                            var bt = new BiTangents();
+                            for (var i = 0; i < m; ++i) {
+                                for (var j = 0; j < n; ++j) {
+                                    var v1 = V[i == 0 ? m - 1 : i - 1];
+                                    var v2 = V[i];
+                                    var v3 = V[i + 1];
+                                    var w1 = W[j == 0 ? n - 1 : j - 1];
+                                    var w2 = W[j];
+                                    var w3 = W[j + 1];
+                                    var v1v2w2 = isLeft(v1, v2, w2);
+                                    var v2w1w2 = isLeft(v2, w1, w2);
+                                    var v2w2w3 = isLeft(v2, w2, w3);
+                                    var w1w2v2 = isLeft(w1, w2, v2);
+                                    var w2v1v2 = isLeft(w2, v1, v2);
+                                    var w2v2v3 = isLeft(w2, v2, v3);
+                                    if (
+                                        v1v2w2 >= 0 &&
+                                        v2w1w2 >= 0 &&
+                                        v2w2w3 < 0 &&
+                                        w1w2v2 >= 0 &&
+                                        w2v1v2 >= 0 &&
+                                        w2v2v3 < 0
+                                    ) {
+                                        bt.ll = new BiTangent(i, j);
+                                    } else if (
+                                        v1v2w2 <= 0 &&
+                                        v2w1w2 <= 0 &&
+                                        v2w2w3 > 0 &&
+                                        w1w2v2 <= 0 &&
+                                        w2v1v2 <= 0 &&
+                                        w2v2v3 > 0
+                                    ) {
+                                        bt.rr = new BiTangent(i, j);
+                                    } else if (
+                                        v1v2w2 <= 0 &&
+                                        v2w1w2 > 0 &&
+                                        v2w2w3 <= 0 &&
+                                        w1w2v2 >= 0 &&
+                                        w2v1v2 < 0 &&
+                                        w2v2v3 >= 0
+                                    ) {
+                                        bt.rl = new BiTangent(i, j);
+                                    } else if (
+                                        v1v2w2 >= 0 &&
+                                        v2w1w2 < 0 &&
+                                        v2w2w3 >= 0 &&
+                                        w1w2v2 <= 0 &&
+                                        w2v1v2 > 0 &&
+                                        w2v2v3 <= 0
+                                    ) {
+                                        bt.lr = new BiTangent(i, j);
+                                    }
+                                }
+                            }
+                            return bt;
+                        }
+                        exports.tangents = tangents;
+                        function isPointInsidePoly(p, poly) {
+                            for (var i = 1, n = poly.length; i < n; ++i)
+                                if (below(poly[i - 1], poly[i], p))
+                                    return false;
+                            return true;
+                        }
+                        function isAnyPInQ(p, q) {
+                            return !p.every(function (v) {
+                                return !isPointInsidePoly(v, q);
+                            });
+                        }
+                        function polysOverlap(p, q) {
+                            if (isAnyPInQ(p, q)) return true;
+                            if (isAnyPInQ(q, p)) return true;
+                            for (var i = 1, n = p.length; i < n; ++i) {
+                                var v = p[i],
+                                    u = p[i - 1];
+                                if (
+                                    intersects(
+                                        new LineSegment(u.x, u.y, v.x, v.y),
+                                        q,
+                                    ).length > 0
+                                )
+                                    return true;
+                            }
+                            return false;
+                        }
+                        exports.polysOverlap = polysOverlap;
+                    },
+                    { "./rectangle": 17 },
+                ],
+                9: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var rectangle_1 = require("./rectangle");
+                        var vpsc_1 = require("./vpsc");
+                        var shortestpaths_1 = require("./shortestpaths");
+                        var NodeWrapper = (function () {
+                            function NodeWrapper(id, rect, children) {
+                                this.id = id;
+                                this.rect = rect;
+                                this.children = children;
+                                this.leaf =
+                                    typeof children === "undefined" ||
+                                    children.length === 0;
+                            }
+                            return NodeWrapper;
+                        })();
+                        exports.NodeWrapper = NodeWrapper;
+                        var Vert = (function () {
+                            function Vert(id, x, y, node, line) {
+                                if (node === void 0) {
+                                    node = null;
+                                }
+                                if (line === void 0) {
+                                    line = null;
+                                }
+                                this.id = id;
+                                this.x = x;
+                                this.y = y;
+                                this.node = node;
+                                this.line = line;
+                            }
+                            return Vert;
+                        })();
+                        exports.Vert = Vert;
+                        var LongestCommonSubsequence = (function () {
+                            function LongestCommonSubsequence(s, t) {
+                                this.s = s;
+                                this.t = t;
+                                var mf = LongestCommonSubsequence.findMatch(
+                                    s,
+                                    t,
+                                );
+                                var tr = t.slice(0).reverse();
+                                var mr = LongestCommonSubsequence.findMatch(
+                                    s,
+                                    tr,
+                                );
+                                if (mf.length >= mr.length) {
+                                    this.length = mf.length;
+                                    this.si = mf.si;
+                                    this.ti = mf.ti;
+                                    this.reversed = false;
+                                } else {
+                                    this.length = mr.length;
+                                    this.si = mr.si;
+                                    this.ti = t.length - mr.ti - mr.length;
+                                    this.reversed = true;
+                                }
+                            }
+                            LongestCommonSubsequence.findMatch = function (
+                                s,
+                                t,
+                            ) {
+                                var m = s.length;
+                                var n = t.length;
+                                var match = { length: 0, si: -1, ti: -1 };
+                                var l = new Array(m);
+                                for (var i = 0; i < m; i++) {
+                                    l[i] = new Array(n);
+                                    for (var j = 0; j < n; j++)
+                                        if (s[i] === t[j]) {
+                                            var v = (l[i][j] =
+                                                i === 0 || j === 0
+                                                    ? 1
+                                                    : l[i - 1][j - 1] + 1);
+                                            if (v > match.length) {
+                                                match.length = v;
+                                                match.si = i - v + 1;
+                                                match.ti = j - v + 1;
+                                            }
+                                        } else l[i][j] = 0;
+                                }
+                                return match;
+                            };
+                            LongestCommonSubsequence.prototype.getSequence =
+                                function () {
+                                    return this.length >= 0
+                                        ? this.s.slice(
+                                              this.si,
+                                              this.si + this.length,
+                                          )
+                                        : [];
+                                };
+                            return LongestCommonSubsequence;
+                        })();
+                        exports.LongestCommonSubsequence =
+                            LongestCommonSubsequence;
+                        var GridRouter = (function () {
+                            function GridRouter(
+                                originalnodes,
+                                accessor,
+                                groupPadding,
+                            ) {
+                                var _this = this;
+                                if (groupPadding === void 0) {
+                                    groupPadding = 12;
+                                }
+                                this.originalnodes = originalnodes;
+                                this.groupPadding = groupPadding;
+                                this.leaves = null;
+                                this.nodes = originalnodes.map(function (v, i) {
+                                    return new NodeWrapper(
+                                        i,
+                                        accessor.getBounds(v),
+                                        accessor.getChildren(v),
+                                    );
+                                });
+                                this.leaves = this.nodes.filter(function (v) {
+                                    return v.leaf;
+                                });
+                                this.groups = this.nodes.filter(function (g) {
+                                    return !g.leaf;
+                                });
+                                this.cols = this.getGridLines("x");
+                                this.rows = this.getGridLines("y");
+                                this.groups.forEach(function (v) {
+                                    return v.children.forEach(function (c) {
+                                        return (_this.nodes[c].parent = v);
+                                    });
+                                });
+                                this.root = { children: [] };
+                                this.nodes.forEach(function (v) {
+                                    if (typeof v.parent === "undefined") {
+                                        v.parent = _this.root;
+                                        _this.root.children.push(v.id);
+                                    }
+                                    v.ports = [];
+                                });
+                                this.backToFront = this.nodes.slice(0);
+                                this.backToFront.sort(function (x, y) {
+                                    return (
+                                        _this.getDepth(x) - _this.getDepth(y)
+                                    );
+                                });
+                                var frontToBackGroups = this.backToFront
+                                    .slice(0)
+                                    .reverse()
+                                    .filter(function (g) {
+                                        return !g.leaf;
+                                    });
+                                frontToBackGroups.forEach(function (v) {
+                                    var r = rectangle_1.Rectangle.empty();
+                                    v.children.forEach(function (c) {
+                                        return (r = r.union(
+                                            _this.nodes[c].rect,
+                                        ));
+                                    });
+                                    v.rect = r.inflate(_this.groupPadding);
+                                });
+                                var colMids = this.midPoints(
+                                    this.cols.map(function (r) {
+                                        return r.pos;
+                                    }),
+                                );
+                                var rowMids = this.midPoints(
+                                    this.rows.map(function (r) {
+                                        return r.pos;
+                                    }),
+                                );
+                                var rowx = colMids[0],
+                                    rowX = colMids[colMids.length - 1];
+                                var coly = rowMids[0],
+                                    colY = rowMids[rowMids.length - 1];
+                                var hlines = this.rows
+                                    .map(function (r) {
+                                        return {
+                                            x1: rowx,
+                                            x2: rowX,
+                                            y1: r.pos,
+                                            y2: r.pos,
+                                        };
+                                    })
+                                    .concat(
+                                        rowMids.map(function (m) {
+                                            return {
+                                                x1: rowx,
+                                                x2: rowX,
+                                                y1: m,
+                                                y2: m,
+                                            };
+                                        }),
+                                    );
+                                var vlines = this.cols
+                                    .map(function (c) {
+                                        return {
+                                            x1: c.pos,
+                                            x2: c.pos,
+                                            y1: coly,
+                                            y2: colY,
+                                        };
+                                    })
+                                    .concat(
+                                        colMids.map(function (m) {
+                                            return {
+                                                x1: m,
+                                                x2: m,
+                                                y1: coly,
+                                                y2: colY,
+                                            };
+                                        }),
+                                    );
+                                var lines = hlines.concat(vlines);
+                                lines.forEach(function (l) {
+                                    return (l.verts = []);
+                                });
+                                this.verts = [];
+                                this.edges = [];
+                                hlines.forEach(function (h) {
+                                    return vlines.forEach(function (v) {
+                                        var p = new Vert(
+                                            _this.verts.length,
+                                            v.x1,
+                                            h.y1,
+                                        );
+                                        h.verts.push(p);
+                                        v.verts.push(p);
+                                        _this.verts.push(p);
+                                        var i = _this.backToFront.length;
+                                        while (i-- > 0) {
+                                            var node = _this.backToFront[i],
+                                                r = node.rect;
+                                            var dx = Math.abs(p.x - r.cx()),
+                                                dy = Math.abs(p.y - r.cy());
+                                            if (
+                                                dx < r.width() / 2 &&
+                                                dy < r.height() / 2
+                                            ) {
+                                                p.node = node;
+                                                break;
+                                            }
+                                        }
+                                    });
+                                });
+                                lines.forEach(function (l, li) {
+                                    _this.nodes.forEach(function (v, i) {
+                                        v.rect
+                                            .lineIntersections(
+                                                l.x1,
+                                                l.y1,
+                                                l.x2,
+                                                l.y2,
+                                            )
+                                            .forEach(function (intersect, j) {
+                                                var p = new Vert(
+                                                    _this.verts.length,
+                                                    intersect.x,
+                                                    intersect.y,
+                                                    v,
+                                                    l,
+                                                );
+                                                _this.verts.push(p);
+                                                l.verts.push(p);
+                                                v.ports.push(p);
+                                            });
+                                    });
+                                    var isHoriz = Math.abs(l.y1 - l.y2) < 0.1;
+                                    var delta = function (a, b) {
+                                        return isHoriz ? b.x - a.x : b.y - a.y;
+                                    };
+                                    l.verts.sort(delta);
+                                    for (var i = 1; i < l.verts.length; i++) {
+                                        var u = l.verts[i - 1],
+                                            v = l.verts[i];
+                                        if (
+                                            u.node &&
+                                            u.node === v.node &&
+                                            u.node.leaf
+                                        )
+                                            continue;
+                                        _this.edges.push({
+                                            source: u.id,
+                                            target: v.id,
+                                            length: Math.abs(delta(u, v)),
+                                        });
+                                    }
+                                });
+                            }
+                            GridRouter.prototype.avg = function (a) {
+                                return (
+                                    a.reduce(function (x, y) {
+                                        return x + y;
+                                    }) / a.length
+                                );
+                            };
+                            GridRouter.prototype.getGridLines = function (
+                                axis,
+                            ) {
+                                var columns = [];
+                                var ls = this.leaves.slice(
+                                    0,
+                                    this.leaves.length,
+                                );
+                                while (ls.length > 0) {
+                                    var overlapping = ls.filter(function (v) {
+                                        return v.rect[
+                                            "overlap" + axis.toUpperCase()
+                                        ](ls[0].rect);
+                                    });
+                                    var col = {
+                                        nodes: overlapping,
+                                        pos: this.avg(
+                                            overlapping.map(function (v) {
+                                                return v.rect["c" + axis]();
+                                            }),
+                                        ),
+                                    };
+                                    columns.push(col);
+                                    col.nodes.forEach(function (v) {
+                                        return ls.splice(ls.indexOf(v), 1);
+                                    });
+                                }
+                                columns.sort(function (a, b) {
+                                    return a.pos - b.pos;
+                                });
+                                return columns;
+                            };
+                            GridRouter.prototype.getDepth = function (v) {
+                                var depth = 0;
+                                while (v.parent !== this.root) {
+                                    depth++;
+                                    v = v.parent;
+                                }
+                                return depth;
+                            };
+                            GridRouter.prototype.midPoints = function (a) {
+                                var gap = a[1] - a[0];
+                                var mids = [a[0] - gap / 2];
+                                for (var i = 1; i < a.length; i++) {
+                                    mids.push((a[i] + a[i - 1]) / 2);
+                                }
+                                mids.push(a[a.length - 1] + gap / 2);
+                                return mids;
+                            };
+                            GridRouter.prototype.findLineage = function (v) {
+                                var lineage = [v];
+                                do {
+                                    v = v.parent;
+                                    lineage.push(v);
+                                } while (v !== this.root);
+                                return lineage.reverse();
+                            };
+                            GridRouter.prototype.findAncestorPathBetween =
+                                function (a, b) {
+                                    var aa = this.findLineage(a),
+                                        ba = this.findLineage(b),
+                                        i = 0;
+                                    while (aa[i] === ba[i]) i++;
+                                    return {
+                                        commonAncestor: aa[i - 1],
+                                        lineages: aa
+                                            .slice(i)
+                                            .concat(ba.slice(i)),
+                                    };
+                                };
+                            GridRouter.prototype.siblingObstacles = function (
+                                a,
+                                b,
+                            ) {
+                                var _this = this;
+                                var path = this.findAncestorPathBetween(a, b);
+                                var lineageLookup = {};
+                                path.lineages.forEach(function (v) {
+                                    return (lineageLookup[v.id] = {});
+                                });
+                                var obstacles =
+                                    path.commonAncestor.children.filter(
+                                        function (v) {
+                                            return !(v in lineageLookup);
+                                        },
+                                    );
+                                path.lineages
+                                    .filter(function (v) {
+                                        return v.parent !== path.commonAncestor;
+                                    })
+                                    .forEach(function (v) {
+                                        return (obstacles = obstacles.concat(
+                                            v.parent.children.filter(
+                                                function (c) {
+                                                    return c !== v.id;
+                                                },
+                                            ),
+                                        ));
+                                    });
+                                return obstacles.map(function (v) {
+                                    return _this.nodes[v];
+                                });
+                            };
+                            GridRouter.getSegmentSets = function (
+                                routes,
+                                x,
+                                y,
+                            ) {
+                                var vsegments = [];
+                                for (var ei = 0; ei < routes.length; ei++) {
+                                    var route = routes[ei];
+                                    for (var si = 0; si < route.length; si++) {
+                                        var s = route[si];
+                                        s.edgeid = ei;
+                                        s.i = si;
+                                        var sdx = s[1][x] - s[0][x];
+                                        if (Math.abs(sdx) < 0.1) {
+                                            vsegments.push(s);
+                                        }
+                                    }
+                                }
+                                vsegments.sort(function (a, b) {
+                                    return a[0][x] - b[0][x];
+                                });
+                                var vsegmentsets = [];
+                                var segmentset = null;
+                                for (var i = 0; i < vsegments.length; i++) {
+                                    var s = vsegments[i];
+                                    if (
+                                        !segmentset ||
+                                        Math.abs(s[0][x] - segmentset.pos) > 0.1
+                                    ) {
+                                        segmentset = {
+                                            pos: s[0][x],
+                                            segments: [],
+                                        };
+                                        vsegmentsets.push(segmentset);
+                                    }
+                                    segmentset.segments.push(s);
+                                }
+                                return vsegmentsets;
+                            };
+                            GridRouter.nudgeSegs = function (
+                                x,
+                                y,
+                                routes,
+                                segments,
+                                leftOf,
+                                gap,
+                            ) {
+                                var n = segments.length;
+                                if (n <= 1) return;
+                                var vs = segments.map(function (s) {
+                                    return new vpsc_1.Variable(s[0][x]);
+                                });
+                                var cs = [];
+                                for (var i = 0; i < n; i++) {
+                                    for (var j = 0; j < n; j++) {
+                                        if (i === j) continue;
+                                        var s1 = segments[i],
+                                            s2 = segments[j],
+                                            e1 = s1.edgeid,
+                                            e2 = s2.edgeid,
+                                            lind = -1,
+                                            rind = -1;
+                                        if (x == "x") {
+                                            if (leftOf(e1, e2)) {
+                                                if (s1[0][y] < s1[1][y]) {
+                                                    ((lind = j), (rind = i));
+                                                } else {
+                                                    ((lind = i), (rind = j));
+                                                }
+                                            }
+                                        } else {
+                                            if (leftOf(e1, e2)) {
+                                                if (s1[0][y] < s1[1][y]) {
+                                                    ((lind = i), (rind = j));
+                                                } else {
+                                                    ((lind = j), (rind = i));
+                                                }
+                                            }
+                                        }
+                                        if (lind >= 0) {
+                                            cs.push(
+                                                new vpsc_1.Constraint(
+                                                    vs[lind],
+                                                    vs[rind],
+                                                    gap,
+                                                ),
+                                            );
+                                        }
+                                    }
+                                }
+                                var solver = new vpsc_1.Solver(vs, cs);
+                                solver.solve();
+                                vs.forEach(function (v, i) {
+                                    var s = segments[i];
+                                    var pos = v.position();
+                                    s[0][x] = s[1][x] = pos;
+                                    var route = routes[s.edgeid];
+                                    if (s.i > 0) route[s.i - 1][1][x] = pos;
+                                    if (s.i < route.length - 1)
+                                        route[s.i + 1][0][x] = pos;
+                                });
+                            };
+                            GridRouter.nudgeSegments = function (
+                                routes,
+                                x,
+                                y,
+                                leftOf,
+                                gap,
+                            ) {
+                                var vsegmentsets = GridRouter.getSegmentSets(
+                                    routes,
+                                    x,
+                                    y,
+                                );
+                                for (var i = 0; i < vsegmentsets.length; i++) {
+                                    var ss = vsegmentsets[i];
+                                    var events = [];
+                                    for (
+                                        var j = 0;
+                                        j < ss.segments.length;
+                                        j++
+                                    ) {
+                                        var s = ss.segments[j];
+                                        events.push({
+                                            type: 0,
+                                            s: s,
+                                            pos: Math.min(s[0][y], s[1][y]),
+                                        });
+                                        events.push({
+                                            type: 1,
+                                            s: s,
+                                            pos: Math.max(s[0][y], s[1][y]),
+                                        });
+                                    }
+                                    events.sort(function (a, b) {
+                                        return a.pos - b.pos + a.type - b.type;
+                                    });
+                                    var open = [];
+                                    var openCount = 0;
+                                    events.forEach(function (e) {
+                                        if (e.type === 0) {
+                                            open.push(e.s);
+                                            openCount++;
+                                        } else {
+                                            openCount--;
+                                        }
+                                        if (openCount == 0) {
+                                            GridRouter.nudgeSegs(
+                                                x,
+                                                y,
+                                                routes,
+                                                open,
+                                                leftOf,
+                                                gap,
+                                            );
+                                            open = [];
+                                        }
+                                    });
+                                }
+                            };
+                            GridRouter.prototype.routeEdges = function (
+                                edges,
+                                nudgeGap,
+                                source,
+                                target,
+                            ) {
+                                var _this = this;
+                                var routePaths = edges.map(function (e) {
+                                    return _this.route(source(e), target(e));
+                                });
+                                var order = GridRouter.orderEdges(routePaths);
+                                var routes = routePaths.map(function (e) {
+                                    return GridRouter.makeSegments(e);
+                                });
+                                GridRouter.nudgeSegments(
+                                    routes,
+                                    "x",
+                                    "y",
+                                    order,
+                                    nudgeGap,
+                                );
+                                GridRouter.nudgeSegments(
+                                    routes,
+                                    "y",
+                                    "x",
+                                    order,
+                                    nudgeGap,
+                                );
+                                GridRouter.unreverseEdges(routes, routePaths);
+                                return routes;
+                            };
+                            GridRouter.unreverseEdges = function (
+                                routes,
+                                routePaths,
+                            ) {
+                                routes.forEach(function (segments, i) {
+                                    var path = routePaths[i];
+                                    if (path.reversed) {
+                                        segments.reverse();
+                                        segments.forEach(function (segment) {
+                                            segment.reverse();
+                                        });
+                                    }
+                                });
+                            };
+                            GridRouter.angleBetween2Lines = function (
+                                line1,
+                                line2,
+                            ) {
+                                var angle1 = Math.atan2(
+                                    line1[0].y - line1[1].y,
+                                    line1[0].x - line1[1].x,
+                                );
+                                var angle2 = Math.atan2(
+                                    line2[0].y - line2[1].y,
+                                    line2[0].x - line2[1].x,
+                                );
+                                var diff = angle1 - angle2;
+                                if (diff > Math.PI || diff < -Math.PI) {
+                                    diff = angle2 - angle1;
+                                }
+                                return diff;
+                            };
+                            GridRouter.isLeft = function (a, b, c) {
+                                return (
+                                    (b.x - a.x) * (c.y - a.y) -
+                                        (b.y - a.y) * (c.x - a.x) <=
+                                    0
+                                );
+                            };
+                            GridRouter.getOrder = function (pairs) {
+                                var outgoing = {};
+                                for (var i = 0; i < pairs.length; i++) {
+                                    var p = pairs[i];
+                                    if (typeof outgoing[p.l] === "undefined")
+                                        outgoing[p.l] = {};
+                                    outgoing[p.l][p.r] = true;
+                                }
+                                return function (l, r) {
+                                    return (
+                                        typeof outgoing[l] !== "undefined" &&
+                                        outgoing[l][r]
+                                    );
+                                };
+                            };
+                            GridRouter.orderEdges = function (edges) {
+                                var edgeOrder = [];
+                                for (var i = 0; i < edges.length - 1; i++) {
+                                    for (var j = i + 1; j < edges.length; j++) {
+                                        var e = edges[i],
+                                            f = edges[j],
+                                            lcs = new LongestCommonSubsequence(
+                                                e,
+                                                f,
+                                            );
+                                        var u, vi, vj;
+                                        if (lcs.length === 0) continue;
+                                        if (lcs.reversed) {
+                                            f.reverse();
+                                            f.reversed = true;
+                                            lcs = new LongestCommonSubsequence(
+                                                e,
+                                                f,
+                                            );
+                                        }
+                                        if (
+                                            (lcs.si <= 0 || lcs.ti <= 0) &&
+                                            (lcs.si + lcs.length >= e.length ||
+                                                lcs.ti + lcs.length >= f.length)
+                                        ) {
+                                            edgeOrder.push({ l: i, r: j });
+                                            continue;
+                                        }
+                                        if (
+                                            lcs.si + lcs.length >= e.length ||
+                                            lcs.ti + lcs.length >= f.length
+                                        ) {
+                                            u = e[lcs.si + 1];
+                                            vj = e[lcs.si - 1];
+                                            vi = f[lcs.ti - 1];
+                                        } else {
+                                            u = e[lcs.si + lcs.length - 2];
+                                            vi = e[lcs.si + lcs.length];
+                                            vj = f[lcs.ti + lcs.length];
+                                        }
+                                        if (GridRouter.isLeft(u, vi, vj)) {
+                                            edgeOrder.push({ l: j, r: i });
+                                        } else {
+                                            edgeOrder.push({ l: i, r: j });
+                                        }
+                                    }
+                                }
+                                return GridRouter.getOrder(edgeOrder);
+                            };
+                            GridRouter.makeSegments = function (path) {
+                                function copyPoint(p) {
+                                    return { x: p.x, y: p.y };
+                                }
+                                var isStraight = function (a, b, c) {
+                                    return (
+                                        Math.abs(
+                                            (b.x - a.x) * (c.y - a.y) -
+                                                (b.y - a.y) * (c.x - a.x),
+                                        ) < 0.001
+                                    );
+                                };
+                                var segments = [];
+                                var a = copyPoint(path[0]);
+                                for (var i = 1; i < path.length; i++) {
+                                    var b = copyPoint(path[i]),
+                                        c =
+                                            i < path.length - 1
+                                                ? path[i + 1]
+                                                : null;
+                                    if (!c || !isStraight(a, b, c)) {
+                                        segments.push([a, b]);
+                                        a = b;
+                                    }
+                                }
+                                return segments;
+                            };
+                            GridRouter.prototype.route = function (s, t) {
+                                var _this = this;
+                                var source = this.nodes[s],
+                                    target = this.nodes[t];
+                                this.obstacles = this.siblingObstacles(
+                                    source,
+                                    target,
+                                );
+                                var obstacleLookup = {};
+                                this.obstacles.forEach(function (o) {
+                                    return (obstacleLookup[o.id] = o);
+                                });
+                                this.passableEdges = this.edges.filter(
+                                    function (e) {
+                                        var u = _this.verts[e.source],
+                                            v = _this.verts[e.target];
+                                        return !(
+                                            (u.node &&
+                                                u.node.id in obstacleLookup) ||
+                                            (v.node &&
+                                                v.node.id in obstacleLookup)
+                                        );
+                                    },
+                                );
+                                for (var i = 1; i < source.ports.length; i++) {
+                                    var u = source.ports[0].id;
+                                    var v = source.ports[i].id;
+                                    this.passableEdges.push({
+                                        source: u,
+                                        target: v,
+                                        length: 0,
+                                    });
+                                }
+                                for (var i = 1; i < target.ports.length; i++) {
+                                    var u = target.ports[0].id;
+                                    var v = target.ports[i].id;
+                                    this.passableEdges.push({
+                                        source: u,
+                                        target: v,
+                                        length: 0,
+                                    });
+                                }
+                                var getSource = function (e) {
+                                        return e.source;
+                                    },
+                                    getTarget = function (e) {
+                                        return e.target;
+                                    },
+                                    getLength = function (e) {
+                                        return e.length;
+                                    };
+                                var shortestPathCalculator =
+                                    new shortestpaths_1.Calculator(
+                                        this.verts.length,
+                                        this.passableEdges,
+                                        getSource,
+                                        getTarget,
+                                        getLength,
+                                    );
+                                var bendPenalty = function (u, v, w) {
+                                    var a = _this.verts[u],
+                                        b = _this.verts[v],
+                                        c = _this.verts[w];
+                                    var dx = Math.abs(c.x - a.x),
+                                        dy = Math.abs(c.y - a.y);
+                                    if (
+                                        (a.node === source &&
+                                            a.node === b.node) ||
+                                        (b.node === target && b.node === c.node)
+                                    )
+                                        return 0;
+                                    return dx > 1 && dy > 1 ? 1000 : 0;
+                                };
+                                var shortestPath =
+                                    shortestPathCalculator.PathFromNodeToNodeWithPrevCost(
+                                        source.ports[0].id,
+                                        target.ports[0].id,
+                                        bendPenalty,
+                                    );
+                                var pathPoints = shortestPath
+                                    .reverse()
+                                    .map(function (vi) {
+                                        return _this.verts[vi];
+                                    });
+                                pathPoints.push(this.nodes[target.id].ports[0]);
+                                return pathPoints.filter(function (v, i) {
+                                    return !(
+                                        (i < pathPoints.length - 1 &&
+                                            pathPoints[i + 1].node === source &&
+                                            v.node === source) ||
+                                        (i > 0 &&
+                                            v.node === target &&
+                                            pathPoints[i - 1].node === target)
+                                    );
+                                });
+                            };
+                            GridRouter.getRoutePath = function (
+                                route,
+                                cornerradius,
+                                arrowwidth,
+                                arrowheight,
+                            ) {
+                                var result = {
+                                    routepath:
+                                        "M " +
+                                        route[0][0].x +
+                                        " " +
+                                        route[0][0].y +
+                                        " ",
+                                    arrowpath: "",
+                                };
+                                if (route.length > 1) {
+                                    for (var i = 0; i < route.length; i++) {
+                                        var li = route[i];
+                                        var x = li[1].x,
+                                            y = li[1].y;
+                                        var dx = x - li[0].x;
+                                        var dy = y - li[0].y;
+                                        if (i < route.length - 1) {
+                                            if (Math.abs(dx) > 0) {
+                                                x -=
+                                                    (dx / Math.abs(dx)) *
+                                                    cornerradius;
+                                            } else {
+                                                y -=
+                                                    (dy / Math.abs(dy)) *
+                                                    cornerradius;
+                                            }
+                                            result.routepath +=
+                                                "L " + x + " " + y + " ";
+                                            var l = route[i + 1];
+                                            var x0 = l[0].x,
+                                                y0 = l[0].y;
+                                            var x1 = l[1].x;
+                                            var y1 = l[1].y;
+                                            dx = x1 - x0;
+                                            dy = y1 - y0;
+                                            var angle =
+                                                GridRouter.angleBetween2Lines(
+                                                    li,
+                                                    l,
+                                                ) < 0
+                                                    ? 1
+                                                    : 0;
+                                            var x2, y2;
+                                            if (Math.abs(dx) > 0) {
+                                                x2 =
+                                                    x0 +
+                                                    (dx / Math.abs(dx)) *
+                                                        cornerradius;
+                                                y2 = y0;
+                                            } else {
+                                                x2 = x0;
+                                                y2 =
+                                                    y0 +
+                                                    (dy / Math.abs(dy)) *
+                                                        cornerradius;
+                                            }
+                                            var cx = Math.abs(x2 - x);
+                                            var cy = Math.abs(y2 - y);
+                                            result.routepath +=
+                                                "A " +
+                                                cx +
+                                                " " +
+                                                cy +
+                                                " 0 0 " +
+                                                angle +
+                                                " " +
+                                                x2 +
+                                                " " +
+                                                y2 +
+                                                " ";
+                                        } else {
+                                            var arrowtip = [x, y];
+                                            var arrowcorner1, arrowcorner2;
+                                            if (Math.abs(dx) > 0) {
+                                                x -=
+                                                    (dx / Math.abs(dx)) *
+                                                    arrowheight;
+                                                arrowcorner1 = [
+                                                    x,
+                                                    y + arrowwidth,
+                                                ];
+                                                arrowcorner2 = [
+                                                    x,
+                                                    y - arrowwidth,
+                                                ];
+                                            } else {
+                                                y -=
+                                                    (dy / Math.abs(dy)) *
+                                                    arrowheight;
+                                                arrowcorner1 = [
+                                                    x + arrowwidth,
+                                                    y,
+                                                ];
+                                                arrowcorner2 = [
+                                                    x - arrowwidth,
+                                                    y,
+                                                ];
+                                            }
+                                            result.routepath +=
+                                                "L " + x + " " + y + " ";
+                                            if (arrowheight > 0) {
+                                                result.arrowpath =
+                                                    "M " +
+                                                    arrowtip[0] +
+                                                    " " +
+                                                    arrowtip[1] +
+                                                    " L " +
+                                                    arrowcorner1[0] +
+                                                    " " +
+                                                    arrowcorner1[1] +
+                                                    " L " +
+                                                    arrowcorner2[0] +
+                                                    " " +
+                                                    arrowcorner2[1];
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    var li = route[0];
+                                    var x = li[1].x,
+                                        y = li[1].y;
+                                    var dx = x - li[0].x;
+                                    var dy = y - li[0].y;
+                                    var arrowtip = [x, y];
+                                    var arrowcorner1, arrowcorner2;
+                                    if (Math.abs(dx) > 0) {
+                                        x -= (dx / Math.abs(dx)) * arrowheight;
+                                        arrowcorner1 = [x, y + arrowwidth];
+                                        arrowcorner2 = [x, y - arrowwidth];
+                                    } else {
+                                        y -= (dy / Math.abs(dy)) * arrowheight;
+                                        arrowcorner1 = [x + arrowwidth, y];
+                                        arrowcorner2 = [x - arrowwidth, y];
+                                    }
+                                    result.routepath +=
+                                        "L " + x + " " + y + " ";
+                                    if (arrowheight > 0) {
+                                        result.arrowpath =
+                                            "M " +
+                                            arrowtip[0] +
+                                            " " +
+                                            arrowtip[1] +
+                                            " L " +
+                                            arrowcorner1[0] +
+                                            " " +
+                                            arrowcorner1[1] +
+                                            " L " +
+                                            arrowcorner2[0] +
+                                            " " +
+                                            arrowcorner2[1];
+                                    }
+                                }
+                                return result;
+                            };
+                            return GridRouter;
+                        })();
+                        exports.GridRouter = GridRouter;
+                    },
+                    { "./rectangle": 17, "./shortestpaths": 18, "./vpsc": 19 },
+                ],
+                10: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var packingOptions = {
+                            PADDING: 10,
+                            GOLDEN_SECTION: (1 + Math.sqrt(5)) / 2,
+                            FLOAT_EPSILON: 0.0001,
+                            MAX_INERATIONS: 100,
+                        };
+                        function applyPacking(
+                            graphs,
+                            w,
+                            h,
+                            node_size,
+                            desired_ratio,
+                            centerGraph,
+                        ) {
+                            if (desired_ratio === void 0) {
+                                desired_ratio = 1;
+                            }
+                            if (centerGraph === void 0) {
+                                centerGraph = true;
+                            }
+                            var init_x = 0,
+                                init_y = 0,
+                                svg_width = w,
+                                svg_height = h,
+                                desired_ratio =
+                                    typeof desired_ratio !== "undefined"
+                                        ? desired_ratio
+                                        : 1,
+                                node_size =
+                                    typeof node_size !== "undefined"
+                                        ? node_size
+                                        : 0,
+                                real_width = 0,
+                                real_height = 0,
+                                min_width = 0,
+                                global_bottom = 0,
+                                line = [];
+                            if (graphs.length == 0) return;
+                            calculate_bb(graphs);
+                            apply(graphs, desired_ratio);
+                            if (centerGraph) {
+                                put_nodes_to_right_positions(graphs);
+                            }
+                            function calculate_bb(graphs) {
+                                graphs.forEach(function (g) {
+                                    calculate_single_bb(g);
+                                });
+                                function calculate_single_bb(graph) {
+                                    var min_x = Number.MAX_VALUE,
+                                        min_y = Number.MAX_VALUE,
+                                        max_x = 0,
+                                        max_y = 0;
+                                    graph.array.forEach(function (v) {
+                                        var w =
+                                            typeof v.width !== "undefined"
+                                                ? v.width
+                                                : node_size;
+                                        var h =
+                                            typeof v.height !== "undefined"
+                                                ? v.height
+                                                : node_size;
+                                        w /= 2;
+                                        h /= 2;
+                                        max_x = Math.max(v.x + w, max_x);
+                                        min_x = Math.min(v.x - w, min_x);
+                                        max_y = Math.max(v.y + h, max_y);
+                                        min_y = Math.min(v.y - h, min_y);
+                                    });
+                                    graph.width = max_x - min_x;
+                                    graph.height = max_y - min_y;
+                                }
+                            }
+                            function put_nodes_to_right_positions(graphs) {
+                                graphs.forEach(function (g) {
+                                    var center = { x: 0, y: 0 };
+                                    g.array.forEach(function (node) {
+                                        center.x += node.x;
+                                        center.y += node.y;
+                                    });
+                                    center.x /= g.array.length;
+                                    center.y /= g.array.length;
+                                    var corner = {
+                                        x: center.x - g.width / 2,
+                                        y: center.y - g.height / 2,
+                                    };
+                                    var offset = {
+                                        x:
+                                            g.x -
+                                            corner.x +
+                                            svg_width / 2 -
+                                            real_width / 2,
+                                        y:
+                                            g.y -
+                                            corner.y +
+                                            svg_height / 2 -
+                                            real_height / 2,
+                                    };
+                                    g.array.forEach(function (node) {
+                                        node.x += offset.x;
+                                        node.y += offset.y;
+                                    });
+                                });
+                            }
+                            function apply(data, desired_ratio) {
+                                var curr_best_f = Number.POSITIVE_INFINITY;
+                                var curr_best = 0;
+                                data.sort(function (a, b) {
+                                    return b.height - a.height;
+                                });
+                                min_width = data.reduce(function (a, b) {
+                                    return a.width < b.width
+                                        ? a.width
+                                        : b.width;
+                                });
+                                var left = (x1 = min_width);
+                                var right = (x2 = get_entire_width(data));
+                                var iterationCounter = 0;
+                                var f_x1 = Number.MAX_VALUE;
+                                var f_x2 = Number.MAX_VALUE;
+                                var flag = -1;
+                                var dx = Number.MAX_VALUE;
+                                var df = Number.MAX_VALUE;
+                                while (
+                                    dx > min_width ||
+                                    df > packingOptions.FLOAT_EPSILON
+                                ) {
+                                    if (flag != 1) {
+                                        var x1 =
+                                            right -
+                                            (right - left) /
+                                                packingOptions.GOLDEN_SECTION;
+                                        var f_x1 = step(data, x1);
+                                    }
+                                    if (flag != 0) {
+                                        var x2 =
+                                            left +
+                                            (right - left) /
+                                                packingOptions.GOLDEN_SECTION;
+                                        var f_x2 = step(data, x2);
+                                    }
+                                    dx = Math.abs(x1 - x2);
+                                    df = Math.abs(f_x1 - f_x2);
+                                    if (f_x1 < curr_best_f) {
+                                        curr_best_f = f_x1;
+                                        curr_best = x1;
+                                    }
+                                    if (f_x2 < curr_best_f) {
+                                        curr_best_f = f_x2;
+                                        curr_best = x2;
+                                    }
+                                    if (f_x1 > f_x2) {
+                                        left = x1;
+                                        x1 = x2;
+                                        f_x1 = f_x2;
+                                        flag = 1;
+                                    } else {
+                                        right = x2;
+                                        x2 = x1;
+                                        f_x2 = f_x1;
+                                        flag = 0;
+                                    }
+                                    if (iterationCounter++ > 100) {
+                                        break;
+                                    }
+                                }
+                                step(data, curr_best);
+                            }
+                            function step(data, max_width) {
+                                line = [];
+                                real_width = 0;
+                                real_height = 0;
+                                global_bottom = init_y;
+                                for (var i = 0; i < data.length; i++) {
+                                    var o = data[i];
+                                    put_rect(o, max_width);
+                                }
+                                return Math.abs(
+                                    get_real_ratio() - desired_ratio,
+                                );
+                            }
+                            function put_rect(rect, max_width) {
+                                var parent = undefined;
+                                for (var i = 0; i < line.length; i++) {
+                                    if (
+                                        line[i].space_left >= rect.height &&
+                                        line[i].x +
+                                            line[i].width +
+                                            rect.width +
+                                            packingOptions.PADDING -
+                                            max_width <=
+                                            packingOptions.FLOAT_EPSILON
+                                    ) {
+                                        parent = line[i];
+                                        break;
+                                    }
+                                }
+                                line.push(rect);
+                                if (parent !== undefined) {
+                                    rect.x =
+                                        parent.x +
+                                        parent.width +
+                                        packingOptions.PADDING;
+                                    rect.y = parent.bottom;
+                                    rect.space_left = rect.height;
+                                    rect.bottom = rect.y;
+                                    parent.space_left -=
+                                        rect.height + packingOptions.PADDING;
+                                    parent.bottom +=
+                                        rect.height + packingOptions.PADDING;
+                                } else {
+                                    rect.y = global_bottom;
+                                    global_bottom +=
+                                        rect.height + packingOptions.PADDING;
+                                    rect.x = init_x;
+                                    rect.bottom = rect.y;
+                                    rect.space_left = rect.height;
+                                }
+                                if (
+                                    rect.y + rect.height - real_height >
+                                    -packingOptions.FLOAT_EPSILON
+                                )
+                                    real_height = rect.y + rect.height - init_y;
+                                if (
+                                    rect.x + rect.width - real_width >
+                                    -packingOptions.FLOAT_EPSILON
+                                )
+                                    real_width = rect.x + rect.width - init_x;
+                            }
+                            function get_entire_width(data) {
+                                var width = 0;
+                                data.forEach(function (d) {
+                                    return (width +=
+                                        d.width + packingOptions.PADDING);
+                                });
+                                return width;
+                            }
+                            function get_real_ratio() {
+                                return real_width / real_height;
+                            }
+                        }
+                        exports.applyPacking = applyPacking;
+                        function separateGraphs(nodes, links) {
+                            var marks = {};
+                            var ways = {};
+                            var graphs = [];
+                            var clusters = 0;
+                            for (var i = 0; i < links.length; i++) {
+                                var link = links[i];
+                                var n1 = link.source;
+                                var n2 = link.target;
+                                if (ways[n1.index]) ways[n1.index].push(n2);
+                                else ways[n1.index] = [n2];
+                                if (ways[n2.index]) ways[n2.index].push(n1);
+                                else ways[n2.index] = [n1];
+                            }
+                            for (var i = 0; i < nodes.length; i++) {
+                                var node = nodes[i];
+                                if (marks[node.index]) continue;
+                                explore_node(node, true);
+                            }
+                            function explore_node(n, is_new) {
+                                if (marks[n.index] !== undefined) return;
+                                if (is_new) {
+                                    clusters++;
+                                    graphs.push({ array: [] });
+                                }
+                                marks[n.index] = clusters;
+                                graphs[clusters - 1].array.push(n);
+                                var adjacent = ways[n.index];
+                                if (!adjacent) return;
+                                for (var j = 0; j < adjacent.length; j++) {
+                                    explore_node(adjacent[j], false);
+                                }
+                            }
+                            return graphs;
+                        }
+                        exports.separateGraphs = separateGraphs;
+                    },
+                    {},
+                ],
+                11: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var powergraph = require("./powergraph");
+                        var linklengths_1 = require("./linklengths");
+                        var descent_1 = require("./descent");
+                        var rectangle_1 = require("./rectangle");
+                        var shortestpaths_1 = require("./shortestpaths");
+                        var geom_1 = require("./geom");
+                        var handledisconnected_1 = require("./handledisconnected");
+                        var EventType;
+                        (function (EventType) {
+                            EventType[(EventType["start"] = 0)] = "start";
+                            EventType[(EventType["tick"] = 1)] = "tick";
+                            EventType[(EventType["end"] = 2)] = "end";
+                        })(
+                            (EventType =
+                                exports.EventType || (exports.EventType = {})),
+                        );
+                        function isGroup(g) {
+                            return (
+                                typeof g.leaves !== "undefined" ||
+                                typeof g.groups !== "undefined"
+                            );
+                        }
+                        var Layout = (function () {
+                            function Layout() {
+                                var _this = this;
+                                this._canvasSize = [1, 1];
+                                this._linkDistance = 20;
+                                this._defaultNodeSize = 10;
+                                this._linkLengthCalculator = null;
+                                this._linkType = null;
+                                this._avoidOverlaps = false;
+                                this._handleDisconnected = true;
+                                this._running = false;
+                                this._nodes = [];
+                                this._groups = [];
+                                this._rootGroup = null;
+                                this._links = [];
+                                this._constraints = [];
+                                this._distanceMatrix = null;
+                                this._descent = null;
+                                this._directedLinkConstraints = null;
+                                this._threshold = 0.01;
+                                this._visibilityGraph = null;
+                                this._groupCompactness = 1e-6;
+                                this.event = null;
+                                this.linkAccessor = {
+                                    getSourceIndex: Layout.getSourceIndex,
+                                    getTargetIndex: Layout.getTargetIndex,
+                                    setLength: Layout.setLinkLength,
+                                    getType: function (l) {
+                                        return typeof _this._linkType ===
+                                            "function"
+                                            ? _this._linkType(l)
+                                            : 0;
+                                    },
+                                };
+                            }
+                            Layout.prototype.on = function (e, listener) {
+                                if (!this.event) this.event = {};
+                                if (typeof e === "string") {
+                                    this.event[EventType[e]] = listener;
+                                } else {
+                                    this.event[e] = listener;
+                                }
+                                return this;
+                            };
+                            Layout.prototype.trigger = function (e) {
+                                if (
+                                    this.event &&
+                                    typeof this.event[e.type] !== "undefined"
+                                ) {
+                                    this.event[e.type](e);
+                                }
+                            };
+                            Layout.prototype.kick = function () {
+                                while (!this.tick());
+                            };
+                            Layout.prototype.tick = function () {
+                                if (this._alpha < this._threshold) {
+                                    this._running = false;
+                                    this.trigger({
+                                        type: EventType.end,
+                                        alpha: (this._alpha = 0),
+                                        stress: this._lastStress,
+                                    });
+                                    return true;
+                                }
+                                var n = this._nodes.length,
+                                    m = this._links.length;
+                                var o, i;
+                                this._descent.locks.clear();
+                                for (i = 0; i < n; ++i) {
+                                    o = this._nodes[i];
+                                    if (o.fixed) {
+                                        if (
+                                            typeof o.px === "undefined" ||
+                                            typeof o.py === "undefined"
+                                        ) {
+                                            o.px = o.x;
+                                            o.py = o.y;
+                                        }
+                                        var p = [o.px, o.py];
+                                        this._descent.locks.add(i, p);
+                                    }
+                                }
+                                var s1 = this._descent.rungeKutta();
+                                if (s1 === 0) {
+                                    this._alpha = 0;
+                                } else if (
+                                    typeof this._lastStress !== "undefined"
+                                ) {
+                                    this._alpha = s1;
+                                }
+                                this._lastStress = s1;
+                                this.updateNodePositions();
+                                this.trigger({
+                                    type: EventType.tick,
+                                    alpha: this._alpha,
+                                    stress: this._lastStress,
+                                });
+                                return false;
+                            };
+                            Layout.prototype.updateNodePositions = function () {
+                                var x = this._descent.x[0],
+                                    y = this._descent.x[1];
+                                var o,
+                                    i = this._nodes.length;
+                                while (i--) {
+                                    o = this._nodes[i];
+                                    o.x = x[i];
+                                    o.y = y[i];
+                                }
+                            };
+                            Layout.prototype.nodes = function (v) {
+                                if (!v) {
+                                    if (
+                                        this._nodes.length === 0 &&
+                                        this._links.length > 0
+                                    ) {
+                                        var n = 0;
+                                        this._links.forEach(function (l) {
+                                            n = Math.max(n, l.source, l.target);
+                                        });
+                                        this._nodes = new Array(++n);
+                                        for (var i = 0; i < n; ++i) {
+                                            this._nodes[i] = {};
+                                        }
+                                    }
+                                    return this._nodes;
+                                }
+                                this._nodes = v;
+                                return this;
+                            };
+                            Layout.prototype.groups = function (x) {
+                                var _this = this;
+                                if (!x) return this._groups;
+                                this._groups = x;
+                                this._rootGroup = {};
+                                this._groups.forEach(function (g) {
+                                    if (typeof g.padding === "undefined")
+                                        g.padding = 1;
+                                    if (typeof g.leaves !== "undefined") {
+                                        g.leaves.forEach(function (v, i) {
+                                            if (typeof v === "number")
+                                                (g.leaves[i] =
+                                                    _this._nodes[v]).parent = g;
+                                        });
+                                    }
+                                    if (typeof g.groups !== "undefined") {
+                                        g.groups.forEach(function (gi, i) {
+                                            if (typeof gi === "number")
+                                                (g.groups[i] =
+                                                    _this._groups[gi]).parent =
+                                                    g;
+                                        });
+                                    }
+                                });
+                                this._rootGroup.leaves = this._nodes.filter(
+                                    function (v) {
+                                        return typeof v.parent === "undefined";
+                                    },
+                                );
+                                this._rootGroup.groups = this._groups.filter(
+                                    function (g) {
+                                        return typeof g.parent === "undefined";
+                                    },
+                                );
+                                return this;
+                            };
+                            Layout.prototype.powerGraphGroups = function (f) {
+                                var g = powergraph.getGroups(
+                                    this._nodes,
+                                    this._links,
+                                    this.linkAccessor,
+                                    this._rootGroup,
+                                );
+                                this.groups(g.groups);
+                                f(g);
+                                return this;
+                            };
+                            Layout.prototype.avoidOverlaps = function (v) {
+                                if (!arguments.length)
+                                    return this._avoidOverlaps;
+                                this._avoidOverlaps = v;
+                                return this;
+                            };
+                            Layout.prototype.handleDisconnected = function (v) {
+                                if (!arguments.length)
+                                    return this._handleDisconnected;
+                                this._handleDisconnected = v;
+                                return this;
+                            };
+                            Layout.prototype.flowLayout = function (
+                                axis,
+                                minSeparation,
+                            ) {
+                                if (!arguments.length) axis = "y";
+                                this._directedLinkConstraints = {
+                                    axis: axis,
+                                    getMinSeparation:
+                                        typeof minSeparation === "number"
+                                            ? function () {
+                                                  return minSeparation;
+                                              }
+                                            : minSeparation,
+                                };
+                                return this;
+                            };
+                            Layout.prototype.links = function (x) {
+                                if (!arguments.length) return this._links;
+                                this._links = x;
+                                return this;
+                            };
+                            Layout.prototype.constraints = function (c) {
+                                if (!arguments.length) return this._constraints;
+                                this._constraints = c;
+                                return this;
+                            };
+                            Layout.prototype.distanceMatrix = function (d) {
+                                if (!arguments.length)
+                                    return this._distanceMatrix;
+                                this._distanceMatrix = d;
+                                return this;
+                            };
+                            Layout.prototype.size = function (x) {
+                                if (!x) return this._canvasSize;
+                                this._canvasSize = x;
+                                return this;
+                            };
+                            Layout.prototype.defaultNodeSize = function (x) {
+                                if (!x) return this._defaultNodeSize;
+                                this._defaultNodeSize = x;
+                                return this;
+                            };
+                            Layout.prototype.groupCompactness = function (x) {
+                                if (!x) return this._groupCompactness;
+                                this._groupCompactness = x;
+                                return this;
+                            };
+                            Layout.prototype.linkDistance = function (x) {
+                                if (!x) {
+                                    return this._linkDistance;
+                                }
+                                this._linkDistance =
+                                    typeof x === "function" ? x : +x;
+                                this._linkLengthCalculator = null;
+                                return this;
+                            };
+                            Layout.prototype.linkType = function (f) {
+                                this._linkType = f;
+                                return this;
+                            };
+                            Layout.prototype.convergenceThreshold = function (
+                                x,
+                            ) {
+                                if (!x) return this._threshold;
+                                this._threshold =
+                                    typeof x === "function" ? x : +x;
+                                return this;
+                            };
+                            Layout.prototype.alpha = function (x) {
+                                if (!arguments.length) return this._alpha;
+                                else {
+                                    x = +x;
+                                    if (this._alpha) {
+                                        if (x > 0) this._alpha = x;
+                                        else this._alpha = 0;
+                                    } else if (x > 0) {
+                                        if (!this._running) {
+                                            this._running = true;
+                                            this.trigger({
+                                                type: EventType.start,
+                                                alpha: (this._alpha = x),
+                                            });
+                                            this.kick();
+                                        }
+                                    }
+                                    return this;
+                                }
+                            };
+                            Layout.prototype.getLinkLength = function (link) {
+                                return typeof this._linkDistance === "function"
+                                    ? +this._linkDistance(link)
+                                    : this._linkDistance;
+                            };
+                            Layout.setLinkLength = function (link, length) {
+                                link.length = length;
+                            };
+                            Layout.prototype.getLinkType = function (link) {
+                                return typeof this._linkType === "function"
+                                    ? this._linkType(link)
+                                    : 0;
+                            };
+                            Layout.prototype.symmetricDiffLinkLengths =
+                                function (idealLength, w) {
+                                    var _this = this;
+                                    if (w === void 0) {
+                                        w = 1;
+                                    }
+                                    this.linkDistance(function (l) {
+                                        return idealLength * l.length;
+                                    });
+                                    this._linkLengthCalculator = function () {
+                                        return linklengths_1.symmetricDiffLinkLengths(
+                                            _this._links,
+                                            _this.linkAccessor,
+                                            w,
+                                        );
+                                    };
+                                    return this;
+                                };
+                            Layout.prototype.jaccardLinkLengths = function (
+                                idealLength,
+                                w,
+                            ) {
+                                var _this = this;
+                                if (w === void 0) {
+                                    w = 1;
+                                }
+                                this.linkDistance(function (l) {
+                                    return idealLength * l.length;
+                                });
+                                this._linkLengthCalculator = function () {
+                                    return linklengths_1.jaccardLinkLengths(
+                                        _this._links,
+                                        _this.linkAccessor,
+                                        w,
+                                    );
+                                };
+                                return this;
+                            };
+                            Layout.prototype.start = function (
+                                initialUnconstrainedIterations,
+                                initialUserConstraintIterations,
+                                initialAllConstraintsIterations,
+                                gridSnapIterations,
+                                keepRunning,
+                                centerGraph,
+                            ) {
+                                var _this = this;
+                                if (initialUnconstrainedIterations === void 0) {
+                                    initialUnconstrainedIterations = 0;
+                                }
+                                if (
+                                    initialUserConstraintIterations === void 0
+                                ) {
+                                    initialUserConstraintIterations = 0;
+                                }
+                                if (
+                                    initialAllConstraintsIterations === void 0
+                                ) {
+                                    initialAllConstraintsIterations = 0;
+                                }
+                                if (gridSnapIterations === void 0) {
+                                    gridSnapIterations = 0;
+                                }
+                                if (keepRunning === void 0) {
+                                    keepRunning = true;
+                                }
+                                if (centerGraph === void 0) {
+                                    centerGraph = true;
+                                }
+                                var i,
+                                    j,
+                                    n = this.nodes().length,
+                                    N = n + 2 * this._groups.length,
+                                    m = this._links.length,
+                                    w = this._canvasSize[0],
+                                    h = this._canvasSize[1];
+                                var x = new Array(N),
+                                    y = new Array(N);
+                                var G = null;
+                                var ao = this._avoidOverlaps;
+                                this._nodes.forEach(function (v, i) {
+                                    v.index = i;
+                                    if (typeof v.x === "undefined") {
+                                        ((v.x = w / 2), (v.y = h / 2));
+                                    }
+                                    ((x[i] = v.x), (y[i] = v.y));
+                                });
+                                if (this._linkLengthCalculator)
+                                    this._linkLengthCalculator();
+                                var distances;
+                                if (this._distanceMatrix) {
+                                    distances = this._distanceMatrix;
+                                } else {
+                                    distances = new shortestpaths_1.Calculator(
+                                        N,
+                                        this._links,
+                                        Layout.getSourceIndex,
+                                        Layout.getTargetIndex,
+                                        function (l) {
+                                            return _this.getLinkLength(l);
+                                        },
+                                    ).DistanceMatrix();
+                                    G = descent_1.Descent.createSquareMatrix(
+                                        N,
+                                        function () {
+                                            return 2;
+                                        },
+                                    );
+                                    this._links.forEach(function (l) {
+                                        if (typeof l.source == "number")
+                                            l.source = _this._nodes[l.source];
+                                        if (typeof l.target == "number")
+                                            l.target = _this._nodes[l.target];
+                                    });
+                                    this._links.forEach(function (e) {
+                                        var u = Layout.getSourceIndex(e),
+                                            v = Layout.getTargetIndex(e);
+                                        G[u][v] = G[v][u] = e.weight || 1;
+                                    });
+                                }
+                                var D = descent_1.Descent.createSquareMatrix(
+                                    N,
+                                    function (i, j) {
+                                        return distances[i][j];
+                                    },
+                                );
+                                if (
+                                    this._rootGroup &&
+                                    typeof this._rootGroup.groups !==
+                                        "undefined"
+                                ) {
+                                    var i = n;
+                                    var addAttraction = function (
+                                        i,
+                                        j,
+                                        strength,
+                                        idealDistance,
+                                    ) {
+                                        G[i][j] = G[j][i] = strength;
+                                        D[i][j] = D[j][i] = idealDistance;
+                                    };
+                                    this._groups.forEach(function (g) {
+                                        addAttraction(
+                                            i,
+                                            i + 1,
+                                            _this._groupCompactness,
+                                            0.1,
+                                        );
+                                        ((x[i] = 0), (y[i++] = 0));
+                                        ((x[i] = 0), (y[i++] = 0));
+                                    });
+                                } else
+                                    this._rootGroup = {
+                                        leaves: this._nodes,
+                                        groups: [],
+                                    };
+                                var curConstraints = this._constraints || [];
+                                if (this._directedLinkConstraints) {
+                                    this.linkAccessor.getMinSeparation =
+                                        this._directedLinkConstraints.getMinSeparation;
+                                    curConstraints = curConstraints.concat(
+                                        linklengths_1.generateDirectedEdgeConstraints(
+                                            n,
+                                            this._links,
+                                            this._directedLinkConstraints.axis,
+                                            this.linkAccessor,
+                                        ),
+                                    );
+                                }
+                                this.avoidOverlaps(false);
+                                this._descent = new descent_1.Descent(
+                                    [x, y],
+                                    D,
+                                );
+                                this._descent.locks.clear();
+                                for (var i = 0; i < n; ++i) {
+                                    var o = this._nodes[i];
+                                    if (o.fixed) {
+                                        o.px = o.x;
+                                        o.py = o.y;
+                                        var p = [o.x, o.y];
+                                        this._descent.locks.add(i, p);
+                                    }
+                                }
+                                this._descent.threshold = this._threshold;
+                                this.initialLayout(
+                                    initialUnconstrainedIterations,
+                                    x,
+                                    y,
+                                );
+                                if (curConstraints.length > 0)
+                                    this._descent.project =
+                                        new rectangle_1.Projection(
+                                            this._nodes,
+                                            this._groups,
+                                            this._rootGroup,
+                                            curConstraints,
+                                        ).projectFunctions();
+                                this._descent.run(
+                                    initialUserConstraintIterations,
+                                );
+                                this.separateOverlappingComponents(
+                                    w,
+                                    h,
+                                    centerGraph,
+                                );
+                                this.avoidOverlaps(ao);
+                                if (ao) {
+                                    this._nodes.forEach(function (v, i) {
+                                        ((v.x = x[i]), (v.y = y[i]));
+                                    });
+                                    this._descent.project =
+                                        new rectangle_1.Projection(
+                                            this._nodes,
+                                            this._groups,
+                                            this._rootGroup,
+                                            curConstraints,
+                                            true,
+                                        ).projectFunctions();
+                                    this._nodes.forEach(function (v, i) {
+                                        ((x[i] = v.x), (y[i] = v.y));
+                                    });
+                                }
+                                this._descent.G = G;
+                                this._descent.run(
+                                    initialAllConstraintsIterations,
+                                );
+                                if (gridSnapIterations) {
+                                    this._descent.snapStrength = 1000;
+                                    this._descent.snapGridSize =
+                                        this._nodes[0].width;
+                                    this._descent.numGridSnapNodes = n;
+                                    this._descent.scaleSnapByMaxH = n != N;
+                                    var G0 =
+                                        descent_1.Descent.createSquareMatrix(
+                                            N,
+                                            function (i, j) {
+                                                if (i >= n || j >= n)
+                                                    return G[i][j];
+                                                return 0;
+                                            },
+                                        );
+                                    this._descent.G = G0;
+                                    this._descent.run(gridSnapIterations);
+                                }
+                                this.updateNodePositions();
+                                this.separateOverlappingComponents(
+                                    w,
+                                    h,
+                                    centerGraph,
+                                );
+                                return keepRunning ? this.resume() : this;
+                            };
+                            Layout.prototype.initialLayout = function (
+                                iterations,
+                                x,
+                                y,
+                            ) {
+                                if (this._groups.length > 0 && iterations > 0) {
+                                    var n = this._nodes.length;
+                                    var edges = this._links.map(function (e) {
+                                        return {
+                                            source: e.source.index,
+                                            target: e.target.index,
+                                        };
+                                    });
+                                    var vs = this._nodes.map(function (v) {
+                                        return { index: v.index };
+                                    });
+                                    this._groups.forEach(function (g, i) {
+                                        vs.push({ index: (g.index = n + i) });
+                                    });
+                                    this._groups.forEach(function (g, i) {
+                                        if (typeof g.leaves !== "undefined")
+                                            g.leaves.forEach(function (v) {
+                                                return edges.push({
+                                                    source: g.index,
+                                                    target: v.index,
+                                                });
+                                            });
+                                        if (typeof g.groups !== "undefined")
+                                            g.groups.forEach(function (gg) {
+                                                return edges.push({
+                                                    source: g.index,
+                                                    target: gg.index,
+                                                });
+                                            });
+                                    });
+                                    new Layout()
+                                        .size(this.size())
+                                        .nodes(vs)
+                                        .links(edges)
+                                        .avoidOverlaps(false)
+                                        .linkDistance(this.linkDistance())
+                                        .symmetricDiffLinkLengths(5)
+                                        .convergenceThreshold(1e-4)
+                                        .start(iterations, 0, 0, 0, false);
+                                    this._nodes.forEach(function (v) {
+                                        x[v.index] = vs[v.index].x;
+                                        y[v.index] = vs[v.index].y;
+                                    });
+                                } else {
+                                    this._descent.run(iterations);
+                                }
+                            };
+                            Layout.prototype.separateOverlappingComponents =
+                                function (width, height, centerGraph) {
+                                    var _this = this;
+                                    if (centerGraph === void 0) {
+                                        centerGraph = true;
+                                    }
+                                    if (
+                                        !this._distanceMatrix &&
+                                        this._handleDisconnected
+                                    ) {
+                                        var x_1 = this._descent.x[0],
+                                            y_1 = this._descent.x[1];
+                                        this._nodes.forEach(function (v, i) {
+                                            ((v.x = x_1[i]), (v.y = y_1[i]));
+                                        });
+                                        var graphs =
+                                            handledisconnected_1.separateGraphs(
+                                                this._nodes,
+                                                this._links,
+                                            );
+                                        handledisconnected_1.applyPacking(
+                                            graphs,
+                                            width,
+                                            height,
+                                            this._defaultNodeSize,
+                                            1,
+                                            centerGraph,
+                                        );
+                                        this._nodes.forEach(function (v, i) {
+                                            ((_this._descent.x[0][i] = v.x),
+                                                (_this._descent.x[1][i] = v.y));
+                                            if (v.bounds) {
+                                                v.bounds.setXCentre(v.x);
+                                                v.bounds.setYCentre(v.y);
+                                            }
+                                        });
+                                    }
+                                };
+                            Layout.prototype.resume = function () {
+                                return this.alpha(0.1);
+                            };
+                            Layout.prototype.stop = function () {
+                                return this.alpha(0);
+                            };
+                            Layout.prototype.prepareEdgeRouting = function (
+                                nodeMargin,
+                            ) {
+                                if (nodeMargin === void 0) {
+                                    nodeMargin = 0;
+                                }
+                                this._visibilityGraph =
+                                    new geom_1.TangentVisibilityGraph(
+                                        this._nodes.map(function (v) {
+                                            return v.bounds
+                                                .inflate(-nodeMargin)
+                                                .vertices();
+                                        }),
+                                    );
+                            };
+                            Layout.prototype.routeEdge = function (
+                                edge,
+                                ah,
+                                draw,
+                            ) {
+                                if (ah === void 0) {
+                                    ah = 5;
+                                }
+                                var lineData = [];
+                                var vg2 = new geom_1.TangentVisibilityGraph(
+                                        this._visibilityGraph.P,
+                                        {
+                                            V: this._visibilityGraph.V,
+                                            E: this._visibilityGraph.E,
+                                        },
+                                    ),
+                                    port1 = {
+                                        x: edge.source.x,
+                                        y: edge.source.y,
+                                    },
+                                    port2 = {
+                                        x: edge.target.x,
+                                        y: edge.target.y,
+                                    },
+                                    start = vg2.addPoint(
+                                        port1,
+                                        edge.source.index,
+                                    ),
+                                    end = vg2.addPoint(
+                                        port2,
+                                        edge.target.index,
+                                    );
+                                vg2.addEdgeIfVisible(
+                                    port1,
+                                    port2,
+                                    edge.source.index,
+                                    edge.target.index,
+                                );
+                                if (typeof draw !== "undefined") {
+                                    draw(vg2);
+                                }
+                                var sourceInd = function (e) {
+                                        return e.source.id;
+                                    },
+                                    targetInd = function (e) {
+                                        return e.target.id;
+                                    },
+                                    length = function (e) {
+                                        return e.length();
+                                    },
+                                    spCalc = new shortestpaths_1.Calculator(
+                                        vg2.V.length,
+                                        vg2.E,
+                                        sourceInd,
+                                        targetInd,
+                                        length,
+                                    ),
+                                    shortestPath = spCalc.PathFromNodeToNode(
+                                        start.id,
+                                        end.id,
+                                    );
+                                if (
+                                    shortestPath.length === 1 ||
+                                    shortestPath.length === vg2.V.length
+                                ) {
+                                    var route = rectangle_1.makeEdgeBetween(
+                                        edge.source.innerBounds,
+                                        edge.target.innerBounds,
+                                        ah,
+                                    );
+                                    lineData = [
+                                        route.sourceIntersection,
+                                        route.arrowStart,
+                                    ];
+                                } else {
+                                    var n = shortestPath.length - 2,
+                                        p = vg2.V[shortestPath[n]].p,
+                                        q = vg2.V[shortestPath[0]].p,
+                                        lineData = [
+                                            edge.source.innerBounds.rayIntersection(
+                                                p.x,
+                                                p.y,
+                                            ),
+                                        ];
+                                    for (var i = n; i >= 0; --i)
+                                        lineData.push(vg2.V[shortestPath[i]].p);
+                                    lineData.push(
+                                        rectangle_1.makeEdgeTo(
+                                            q,
+                                            edge.target.innerBounds,
+                                            ah,
+                                        ),
+                                    );
+                                }
+                                return lineData;
+                            };
+                            Layout.getSourceIndex = function (e) {
+                                return typeof e.source === "number"
+                                    ? e.source
+                                    : e.source.index;
+                            };
+                            Layout.getTargetIndex = function (e) {
+                                return typeof e.target === "number"
+                                    ? e.target
+                                    : e.target.index;
+                            };
+                            Layout.linkId = function (e) {
+                                return (
+                                    Layout.getSourceIndex(e) +
+                                    "-" +
+                                    Layout.getTargetIndex(e)
+                                );
+                            };
+                            Layout.dragStart = function (d) {
+                                if (isGroup(d)) {
+                                    Layout.storeOffset(d, Layout.dragOrigin(d));
+                                } else {
+                                    Layout.stopNode(d);
+                                    d.fixed |= 2;
+                                }
+                            };
+                            Layout.stopNode = function (v) {
+                                v.px = v.x;
+                                v.py = v.y;
+                            };
+                            Layout.storeOffset = function (d, origin) {
+                                if (typeof d.leaves !== "undefined") {
+                                    d.leaves.forEach(function (v) {
+                                        v.fixed |= 2;
+                                        Layout.stopNode(v);
+                                        v._dragGroupOffsetX = v.x - origin.x;
+                                        v._dragGroupOffsetY = v.y - origin.y;
+                                    });
+                                }
+                                if (typeof d.groups !== "undefined") {
+                                    d.groups.forEach(function (g) {
+                                        return Layout.storeOffset(g, origin);
+                                    });
+                                }
+                            };
+                            Layout.dragOrigin = function (d) {
+                                if (isGroup(d)) {
+                                    return {
+                                        x: d.bounds.cx(),
+                                        y: d.bounds.cy(),
+                                    };
+                                } else {
+                                    return d;
+                                }
+                            };
+                            Layout.drag = function (d, position) {
+                                if (isGroup(d)) {
+                                    if (typeof d.leaves !== "undefined") {
+                                        d.leaves.forEach(function (v) {
+                                            d.bounds.setXCentre(position.x);
+                                            d.bounds.setYCentre(position.y);
+                                            v.px =
+                                                v._dragGroupOffsetX +
+                                                position.x;
+                                            v.py =
+                                                v._dragGroupOffsetY +
+                                                position.y;
+                                        });
+                                    }
+                                    if (typeof d.groups !== "undefined") {
+                                        d.groups.forEach(function (g) {
+                                            return Layout.drag(g, position);
+                                        });
+                                    }
+                                } else {
+                                    d.px = position.x;
+                                    d.py = position.y;
+                                }
+                            };
+                            Layout.dragEnd = function (d) {
+                                if (isGroup(d)) {
+                                    if (typeof d.leaves !== "undefined") {
+                                        d.leaves.forEach(function (v) {
+                                            Layout.dragEnd(v);
+                                            delete v._dragGroupOffsetX;
+                                            delete v._dragGroupOffsetY;
+                                        });
+                                    }
+                                    if (typeof d.groups !== "undefined") {
+                                        d.groups.forEach(Layout.dragEnd);
+                                    }
+                                } else {
+                                    d.fixed &= ~6;
+                                }
+                            };
+                            Layout.mouseOver = function (d) {
+                                d.fixed |= 4;
+                                ((d.px = d.x), (d.py = d.y));
+                            };
+                            Layout.mouseOut = function (d) {
+                                d.fixed &= ~4;
+                            };
+                            return Layout;
+                        })();
+                        exports.Layout = Layout;
+                    },
+                    {
+                        "./descent": 7,
+                        "./geom": 8,
+                        "./handledisconnected": 10,
+                        "./linklengths": 13,
+                        "./powergraph": 14,
+                        "./rectangle": 17,
+                        "./shortestpaths": 18,
+                    },
+                ],
+                12: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var shortestpaths_1 = require("./shortestpaths");
+                        var descent_1 = require("./descent");
+                        var rectangle_1 = require("./rectangle");
+                        var linklengths_1 = require("./linklengths");
+                        var Link3D = (function () {
+                            function Link3D(source, target) {
+                                this.source = source;
+                                this.target = target;
+                            }
+                            Link3D.prototype.actualLength = function (x) {
+                                var _this = this;
+                                return Math.sqrt(
+                                    x.reduce(function (c, v) {
+                                        var dx =
+                                            v[_this.target] - v[_this.source];
+                                        return c + dx * dx;
+                                    }, 0),
+                                );
+                            };
+                            return Link3D;
+                        })();
+                        exports.Link3D = Link3D;
+                        var Node3D = (function () {
+                            function Node3D(x, y, z) {
+                                if (x === void 0) {
+                                    x = 0;
+                                }
+                                if (y === void 0) {
+                                    y = 0;
+                                }
+                                if (z === void 0) {
+                                    z = 0;
+                                }
+                                this.x = x;
+                                this.y = y;
+                                this.z = z;
+                            }
+                            return Node3D;
+                        })();
+                        exports.Node3D = Node3D;
+                        var Layout3D = (function () {
+                            function Layout3D(nodes, links, idealLinkLength) {
+                                var _this = this;
+                                if (idealLinkLength === void 0) {
+                                    idealLinkLength = 1;
+                                }
+                                this.nodes = nodes;
+                                this.links = links;
+                                this.idealLinkLength = idealLinkLength;
+                                this.constraints = null;
+                                this.useJaccardLinkLengths = true;
+                                this.result = new Array(Layout3D.k);
+                                for (var i = 0; i < Layout3D.k; ++i) {
+                                    this.result[i] = new Array(nodes.length);
+                                }
+                                nodes.forEach(function (v, i) {
+                                    for (
+                                        var _i = 0, _a = Layout3D.dims;
+                                        _i < _a.length;
+                                        _i++
+                                    ) {
+                                        var dim = _a[_i];
+                                        if (typeof v[dim] == "undefined")
+                                            v[dim] = Math.random();
+                                    }
+                                    _this.result[0][i] = v.x;
+                                    _this.result[1][i] = v.y;
+                                    _this.result[2][i] = v.z;
+                                });
+                            }
+                            Layout3D.prototype.linkLength = function (l) {
+                                return l.actualLength(this.result);
+                            };
+                            Layout3D.prototype.start = function (iterations) {
+                                var _this = this;
+                                if (iterations === void 0) {
+                                    iterations = 100;
+                                }
+                                var n = this.nodes.length;
+                                var linkAccessor = new LinkAccessor();
+                                if (this.useJaccardLinkLengths)
+                                    linklengths_1.jaccardLinkLengths(
+                                        this.links,
+                                        linkAccessor,
+                                        1.5,
+                                    );
+                                this.links.forEach(function (e) {
+                                    return (e.length *= _this.idealLinkLength);
+                                });
+                                var distanceMatrix =
+                                    new shortestpaths_1.Calculator(
+                                        n,
+                                        this.links,
+                                        function (e) {
+                                            return e.source;
+                                        },
+                                        function (e) {
+                                            return e.target;
+                                        },
+                                        function (e) {
+                                            return e.length;
+                                        },
+                                    ).DistanceMatrix();
+                                var D = descent_1.Descent.createSquareMatrix(
+                                    n,
+                                    function (i, j) {
+                                        return distanceMatrix[i][j];
+                                    },
+                                );
+                                var G = descent_1.Descent.createSquareMatrix(
+                                    n,
+                                    function () {
+                                        return 2;
+                                    },
+                                );
+                                this.links.forEach(function (_a) {
+                                    var source = _a.source,
+                                        target = _a.target;
+                                    return (G[source][target] = G[target][
+                                        source
+                                    ] =
+                                        1);
+                                });
+                                this.descent = new descent_1.Descent(
+                                    this.result,
+                                    D,
+                                );
+                                this.descent.threshold = 1e-3;
+                                this.descent.G = G;
+                                if (this.constraints)
+                                    this.descent.project =
+                                        new rectangle_1.Projection(
+                                            this.nodes,
+                                            null,
+                                            null,
+                                            this.constraints,
+                                        ).projectFunctions();
+                                for (var i = 0; i < this.nodes.length; i++) {
+                                    var v = this.nodes[i];
+                                    if (v.fixed) {
+                                        this.descent.locks.add(i, [
+                                            v.x,
+                                            v.y,
+                                            v.z,
+                                        ]);
+                                    }
+                                }
+                                this.descent.run(iterations);
+                                return this;
+                            };
+                            Layout3D.prototype.tick = function () {
+                                this.descent.locks.clear();
+                                for (var i = 0; i < this.nodes.length; i++) {
+                                    var v = this.nodes[i];
+                                    if (v.fixed) {
+                                        this.descent.locks.add(i, [
+                                            v.x,
+                                            v.y,
+                                            v.z,
+                                        ]);
+                                    }
+                                }
+                                return this.descent.rungeKutta();
+                            };
+                            Layout3D.dims = ["x", "y", "z"];
+                            Layout3D.k = Layout3D.dims.length;
+                            return Layout3D;
+                        })();
+                        exports.Layout3D = Layout3D;
+                        var LinkAccessor = (function () {
+                            function LinkAccessor() {}
+                            LinkAccessor.prototype.getSourceIndex = function (
+                                e,
+                            ) {
+                                return e.source;
+                            };
+                            LinkAccessor.prototype.getTargetIndex = function (
+                                e,
+                            ) {
+                                return e.target;
+                            };
+                            LinkAccessor.prototype.getLength = function (e) {
+                                return e.length;
+                            };
+                            LinkAccessor.prototype.setLength = function (e, l) {
+                                e.length = l;
+                            };
+                            return LinkAccessor;
+                        })();
+                    },
+                    {
+                        "./descent": 7,
+                        "./linklengths": 13,
+                        "./rectangle": 17,
+                        "./shortestpaths": 18,
+                    },
+                ],
+                13: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        function unionCount(a, b) {
+                            var u = {};
+                            for (var i in a) u[i] = {};
+                            for (var i in b) u[i] = {};
+                            return Object.keys(u).length;
+                        }
+                        function intersectionCount(a, b) {
+                            var n = 0;
+                            for (var i in a)
+                                if (typeof b[i] !== "undefined") ++n;
+                            return n;
+                        }
+                        function getNeighbours(links, la) {
+                            var neighbours = {};
+                            var addNeighbours = function (u, v) {
+                                if (typeof neighbours[u] === "undefined")
+                                    neighbours[u] = {};
+                                neighbours[u][v] = {};
+                            };
+                            links.forEach(function (e) {
+                                var u = la.getSourceIndex(e),
+                                    v = la.getTargetIndex(e);
+                                addNeighbours(u, v);
+                                addNeighbours(v, u);
+                            });
+                            return neighbours;
+                        }
+                        function computeLinkLengths(links, w, f, la) {
+                            var neighbours = getNeighbours(links, la);
+                            links.forEach(function (l) {
+                                var a = neighbours[la.getSourceIndex(l)];
+                                var b = neighbours[la.getTargetIndex(l)];
+                                la.setLength(l, 1 + w * f(a, b));
+                            });
+                        }
+                        function symmetricDiffLinkLengths(links, la, w) {
+                            if (w === void 0) {
+                                w = 1;
+                            }
+                            computeLinkLengths(
+                                links,
+                                w,
+                                function (a, b) {
+                                    return Math.sqrt(
+                                        unionCount(a, b) -
+                                            intersectionCount(a, b),
+                                    );
+                                },
+                                la,
+                            );
+                        }
+                        exports.symmetricDiffLinkLengths =
+                            symmetricDiffLinkLengths;
+                        function jaccardLinkLengths(links, la, w) {
+                            if (w === void 0) {
+                                w = 1;
+                            }
+                            computeLinkLengths(
+                                links,
+                                w,
+                                function (a, b) {
+                                    return Math.min(
+                                        Object.keys(a).length,
+                                        Object.keys(b).length,
+                                    ) < 1.1
+                                        ? 0
+                                        : intersectionCount(a, b) /
+                                              unionCount(a, b);
+                                },
+                                la,
+                            );
+                        }
+                        exports.jaccardLinkLengths = jaccardLinkLengths;
+                        function generateDirectedEdgeConstraints(
+                            n,
+                            links,
+                            axis,
+                            la,
+                        ) {
+                            var components = stronglyConnectedComponents(
+                                n,
+                                links,
+                                la,
+                            );
+                            var nodes = {};
+                            components.forEach(function (c, i) {
+                                return c.forEach(function (v) {
+                                    return (nodes[v] = i);
+                                });
+                            });
+                            var constraints = [];
+                            links.forEach(function (l) {
+                                var ui = la.getSourceIndex(l),
+                                    vi = la.getTargetIndex(l),
+                                    u = nodes[ui],
+                                    v = nodes[vi];
+                                if (u !== v) {
+                                    constraints.push({
+                                        axis: axis,
+                                        left: ui,
+                                        right: vi,
+                                        gap: la.getMinSeparation(l),
+                                    });
+                                }
+                            });
+                            return constraints;
+                        }
+                        exports.generateDirectedEdgeConstraints =
+                            generateDirectedEdgeConstraints;
+                        function stronglyConnectedComponents(
+                            numVertices,
+                            edges,
+                            la,
+                        ) {
+                            var nodes = [];
+                            var index = 0;
+                            var stack = [];
+                            var components = [];
+                            function strongConnect(v) {
+                                v.index = v.lowlink = index++;
+                                stack.push(v);
+                                v.onStack = true;
+                                for (
+                                    var _i = 0, _a = v.out;
+                                    _i < _a.length;
+                                    _i++
+                                ) {
+                                    var w = _a[_i];
+                                    if (typeof w.index === "undefined") {
+                                        strongConnect(w);
+                                        v.lowlink = Math.min(
+                                            v.lowlink,
+                                            w.lowlink,
+                                        );
+                                    } else if (w.onStack) {
+                                        v.lowlink = Math.min(
+                                            v.lowlink,
+                                            w.index,
+                                        );
+                                    }
+                                }
+                                if (v.lowlink === v.index) {
+                                    var component = [];
+                                    while (stack.length) {
+                                        w = stack.pop();
+                                        w.onStack = false;
+                                        component.push(w);
+                                        if (w === v) break;
+                                    }
+                                    components.push(
+                                        component.map(function (v) {
+                                            return v.id;
+                                        }),
+                                    );
+                                }
+                            }
+                            for (var i = 0; i < numVertices; i++) {
+                                nodes.push({ id: i, out: [] });
+                            }
+                            for (
+                                var _i = 0, edges_1 = edges;
+                                _i < edges_1.length;
+                                _i++
+                            ) {
+                                var e = edges_1[_i];
+                                var v_1 = nodes[la.getSourceIndex(e)],
+                                    w = nodes[la.getTargetIndex(e)];
+                                v_1.out.push(w);
+                            }
+                            for (
+                                var _a = 0, nodes_1 = nodes;
+                                _a < nodes_1.length;
+                                _a++
+                            ) {
+                                var v = nodes_1[_a];
+                                if (typeof v.index === "undefined")
+                                    strongConnect(v);
+                            }
+                            return components;
+                        }
+                        exports.stronglyConnectedComponents =
+                            stronglyConnectedComponents;
+                    },
+                    {},
+                ],
+                14: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var PowerEdge = (function () {
+                            function PowerEdge(source, target, type) {
+                                this.source = source;
+                                this.target = target;
+                                this.type = type;
+                            }
+                            return PowerEdge;
+                        })();
+                        exports.PowerEdge = PowerEdge;
+                        var Configuration = (function () {
+                            function Configuration(
+                                n,
+                                edges,
+                                linkAccessor,
+                                rootGroup,
+                            ) {
+                                var _this = this;
+                                this.linkAccessor = linkAccessor;
+                                this.modules = new Array(n);
+                                this.roots = [];
+                                if (rootGroup) {
+                                    this.initModulesFromGroup(rootGroup);
+                                } else {
+                                    this.roots.push(new ModuleSet());
+                                    for (var i = 0; i < n; ++i)
+                                        this.roots[0].add(
+                                            (this.modules[i] = new Module(i)),
+                                        );
+                                }
+                                this.R = edges.length;
+                                edges.forEach(function (e) {
+                                    var s =
+                                            _this.modules[
+                                                linkAccessor.getSourceIndex(e)
+                                            ],
+                                        t =
+                                            _this.modules[
+                                                linkAccessor.getTargetIndex(e)
+                                            ],
+                                        type = linkAccessor.getType(e);
+                                    s.outgoing.add(type, t);
+                                    t.incoming.add(type, s);
+                                });
+                            }
+                            Configuration.prototype.initModulesFromGroup =
+                                function (group) {
+                                    var moduleSet = new ModuleSet();
+                                    this.roots.push(moduleSet);
+                                    for (
+                                        var i = 0;
+                                        i < group.leaves.length;
+                                        ++i
+                                    ) {
+                                        var node = group.leaves[i];
+                                        var module = new Module(node.id);
+                                        this.modules[node.id] = module;
+                                        moduleSet.add(module);
+                                    }
+                                    if (group.groups) {
+                                        for (
+                                            var j = 0;
+                                            j < group.groups.length;
+                                            ++j
+                                        ) {
+                                            var child = group.groups[j];
+                                            var definition = {};
+                                            for (var prop in child)
+                                                if (
+                                                    prop !== "leaves" &&
+                                                    prop !== "groups" &&
+                                                    child.hasOwnProperty(prop)
+                                                )
+                                                    definition[prop] =
+                                                        child[prop];
+                                            moduleSet.add(
+                                                new Module(
+                                                    -1 - j,
+                                                    new LinkSets(),
+                                                    new LinkSets(),
+                                                    this.initModulesFromGroup(
+                                                        child,
+                                                    ),
+                                                    definition,
+                                                ),
+                                            );
+                                        }
+                                    }
+                                    return moduleSet;
+                                };
+                            Configuration.prototype.merge = function (a, b, k) {
+                                if (k === void 0) {
+                                    k = 0;
+                                }
+                                var inInt = a.incoming.intersection(b.incoming),
+                                    outInt = a.outgoing.intersection(
+                                        b.outgoing,
+                                    );
+                                var children = new ModuleSet();
+                                children.add(a);
+                                children.add(b);
+                                var m = new Module(
+                                    this.modules.length,
+                                    outInt,
+                                    inInt,
+                                    children,
+                                );
+                                this.modules.push(m);
+                                var update = function (s, i, o) {
+                                    s.forAll(function (ms, linktype) {
+                                        ms.forAll(function (n) {
+                                            var nls = n[i];
+                                            nls.add(linktype, m);
+                                            nls.remove(linktype, a);
+                                            nls.remove(linktype, b);
+                                            a[o].remove(linktype, n);
+                                            b[o].remove(linktype, n);
+                                        });
+                                    });
+                                };
+                                update(outInt, "incoming", "outgoing");
+                                update(inInt, "outgoing", "incoming");
+                                this.R -= inInt.count() + outInt.count();
+                                this.roots[k].remove(a);
+                                this.roots[k].remove(b);
+                                this.roots[k].add(m);
+                                return m;
+                            };
+                            Configuration.prototype.rootMerges = function (k) {
+                                if (k === void 0) {
+                                    k = 0;
+                                }
+                                var rs = this.roots[k].modules();
+                                var n = rs.length;
+                                var merges = new Array(n * (n - 1));
+                                var ctr = 0;
+                                for (var i = 0, i_ = n - 1; i < i_; ++i) {
+                                    for (var j = i + 1; j < n; ++j) {
+                                        var a = rs[i],
+                                            b = rs[j];
+                                        merges[ctr] = {
+                                            id: ctr,
+                                            nEdges: this.nEdges(a, b),
+                                            a: a,
+                                            b: b,
+                                        };
+                                        ctr++;
+                                    }
+                                }
+                                return merges;
+                            };
+                            Configuration.prototype.greedyMerge = function () {
+                                for (var i = 0; i < this.roots.length; ++i) {
+                                    if (this.roots[i].modules().length < 2)
+                                        continue;
+                                    var ms = this.rootMerges(i).sort(
+                                        function (a, b) {
+                                            return a.nEdges == b.nEdges
+                                                ? a.id - b.id
+                                                : a.nEdges - b.nEdges;
+                                        },
+                                    );
+                                    var m = ms[0];
+                                    if (m.nEdges >= this.R) continue;
+                                    this.merge(m.a, m.b, i);
+                                    return true;
+                                }
+                            };
+                            Configuration.prototype.nEdges = function (a, b) {
+                                var inInt = a.incoming.intersection(b.incoming),
+                                    outInt = a.outgoing.intersection(
+                                        b.outgoing,
+                                    );
+                                return this.R - inInt.count() - outInt.count();
+                            };
+                            Configuration.prototype.getGroupHierarchy =
+                                function (retargetedEdges) {
+                                    var _this = this;
+                                    var groups = [];
+                                    var root = {};
+                                    toGroups(this.roots[0], root, groups);
+                                    var es = this.allEdges();
+                                    es.forEach(function (e) {
+                                        var a = _this.modules[e.source];
+                                        var b = _this.modules[e.target];
+                                        retargetedEdges.push(
+                                            new PowerEdge(
+                                                typeof a.gid === "undefined"
+                                                    ? e.source
+                                                    : groups[a.gid],
+                                                typeof b.gid === "undefined"
+                                                    ? e.target
+                                                    : groups[b.gid],
+                                                e.type,
+                                            ),
+                                        );
+                                    });
+                                    return groups;
+                                };
+                            Configuration.prototype.allEdges = function () {
+                                var es = [];
+                                Configuration.getEdges(this.roots[0], es);
+                                return es;
+                            };
+                            Configuration.getEdges = function (modules, es) {
+                                modules.forAll(function (m) {
+                                    m.getEdges(es);
+                                    Configuration.getEdges(m.children, es);
+                                });
+                            };
+                            return Configuration;
+                        })();
+                        exports.Configuration = Configuration;
+                        function toGroups(modules, group, groups) {
+                            modules.forAll(function (m) {
+                                if (m.isLeaf()) {
+                                    if (!group.leaves) group.leaves = [];
+                                    group.leaves.push(m.id);
+                                } else {
+                                    var g = group;
+                                    m.gid = groups.length;
+                                    if (!m.isIsland() || m.isPredefined()) {
+                                        g = { id: m.gid };
+                                        if (m.isPredefined())
+                                            for (var prop in m.definition)
+                                                g[prop] = m.definition[prop];
+                                        if (!group.groups) group.groups = [];
+                                        group.groups.push(m.gid);
+                                        groups.push(g);
+                                    }
+                                    toGroups(m.children, g, groups);
+                                }
+                            });
+                        }
+                        var Module = (function () {
+                            function Module(
+                                id,
+                                outgoing,
+                                incoming,
+                                children,
+                                definition,
+                            ) {
+                                if (outgoing === void 0) {
+                                    outgoing = new LinkSets();
+                                }
+                                if (incoming === void 0) {
+                                    incoming = new LinkSets();
+                                }
+                                if (children === void 0) {
+                                    children = new ModuleSet();
+                                }
+                                this.id = id;
+                                this.outgoing = outgoing;
+                                this.incoming = incoming;
+                                this.children = children;
+                                this.definition = definition;
+                            }
+                            Module.prototype.getEdges = function (es) {
+                                var _this = this;
+                                this.outgoing.forAll(function (ms, edgetype) {
+                                    ms.forAll(function (target) {
+                                        es.push(
+                                            new PowerEdge(
+                                                _this.id,
+                                                target.id,
+                                                edgetype,
+                                            ),
+                                        );
+                                    });
+                                });
+                            };
+                            Module.prototype.isLeaf = function () {
+                                return this.children.count() === 0;
+                            };
+                            Module.prototype.isIsland = function () {
+                                return (
+                                    this.outgoing.count() === 0 &&
+                                    this.incoming.count() === 0
+                                );
+                            };
+                            Module.prototype.isPredefined = function () {
+                                return typeof this.definition !== "undefined";
+                            };
+                            return Module;
+                        })();
+                        exports.Module = Module;
+                        function intersection(m, n) {
+                            var i = {};
+                            for (var v in m) if (v in n) i[v] = m[v];
+                            return i;
+                        }
+                        var ModuleSet = (function () {
+                            function ModuleSet() {
+                                this.table = {};
+                            }
+                            ModuleSet.prototype.count = function () {
+                                return Object.keys(this.table).length;
+                            };
+                            ModuleSet.prototype.intersection = function (
+                                other,
+                            ) {
+                                var result = new ModuleSet();
+                                result.table = intersection(
+                                    this.table,
+                                    other.table,
+                                );
+                                return result;
+                            };
+                            ModuleSet.prototype.intersectionCount = function (
+                                other,
+                            ) {
+                                return this.intersection(other).count();
+                            };
+                            ModuleSet.prototype.contains = function (id) {
+                                return id in this.table;
+                            };
+                            ModuleSet.prototype.add = function (m) {
+                                this.table[m.id] = m;
+                            };
+                            ModuleSet.prototype.remove = function (m) {
+                                delete this.table[m.id];
+                            };
+                            ModuleSet.prototype.forAll = function (f) {
+                                for (var mid in this.table) {
+                                    f(this.table[mid]);
+                                }
+                            };
+                            ModuleSet.prototype.modules = function () {
+                                var vs = [];
+                                this.forAll(function (m) {
+                                    if (!m.isPredefined()) vs.push(m);
+                                });
+                                return vs;
+                            };
+                            return ModuleSet;
+                        })();
+                        exports.ModuleSet = ModuleSet;
+                        var LinkSets = (function () {
+                            function LinkSets() {
+                                this.sets = {};
+                                this.n = 0;
+                            }
+                            LinkSets.prototype.count = function () {
+                                return this.n;
+                            };
+                            LinkSets.prototype.contains = function (id) {
+                                var result = false;
+                                this.forAllModules(function (m) {
+                                    if (!result && m.id == id) {
+                                        result = true;
+                                    }
+                                });
+                                return result;
+                            };
+                            LinkSets.prototype.add = function (linktype, m) {
+                                var s =
+                                    linktype in this.sets
+                                        ? this.sets[linktype]
+                                        : (this.sets[linktype] =
+                                              new ModuleSet());
+                                s.add(m);
+                                ++this.n;
+                            };
+                            LinkSets.prototype.remove = function (linktype, m) {
+                                var ms = this.sets[linktype];
+                                ms.remove(m);
+                                if (ms.count() === 0) {
+                                    delete this.sets[linktype];
+                                }
+                                --this.n;
+                            };
+                            LinkSets.prototype.forAll = function (f) {
+                                for (var linktype in this.sets) {
+                                    f(this.sets[linktype], Number(linktype));
+                                }
+                            };
+                            LinkSets.prototype.forAllModules = function (f) {
+                                this.forAll(function (ms, lt) {
+                                    return ms.forAll(f);
+                                });
+                            };
+                            LinkSets.prototype.intersection = function (other) {
+                                var result = new LinkSets();
+                                this.forAll(function (ms, lt) {
+                                    if (lt in other.sets) {
+                                        var i = ms.intersection(other.sets[lt]),
+                                            n = i.count();
+                                        if (n > 0) {
+                                            result.sets[lt] = i;
+                                            result.n += n;
+                                        }
+                                    }
+                                });
+                                return result;
+                            };
+                            return LinkSets;
+                        })();
+                        exports.LinkSets = LinkSets;
+                        function intersectionCount(m, n) {
+                            return Object.keys(intersection(m, n)).length;
+                        }
+                        function getGroups(nodes, links, la, rootGroup) {
+                            var n = nodes.length,
+                                c = new Configuration(n, links, la, rootGroup);
+                            while (c.greedyMerge());
+                            var powerEdges = [];
+                            var g = c.getGroupHierarchy(powerEdges);
+                            powerEdges.forEach(function (e) {
+                                var f = function (end) {
+                                    var g = e[end];
+                                    if (typeof g == "number") e[end] = nodes[g];
+                                };
+                                f("source");
+                                f("target");
+                            });
+                            return { groups: g, powerEdges: powerEdges };
+                        }
+                        exports.getGroups = getGroups;
+                    },
+                    {},
+                ],
+                15: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var PairingHeap = (function () {
+                            function PairingHeap(elem) {
+                                this.elem = elem;
+                                this.subheaps = [];
+                            }
+                            PairingHeap.prototype.toString = function (
+                                selector,
+                            ) {
+                                var str = "",
+                                    needComma = false;
+                                for (var i = 0; i < this.subheaps.length; ++i) {
+                                    var subheap = this.subheaps[i];
+                                    if (!subheap.elem) {
+                                        needComma = false;
+                                        continue;
+                                    }
+                                    if (needComma) {
+                                        str = str + ",";
+                                    }
+                                    str = str + subheap.toString(selector);
+                                    needComma = true;
+                                }
+                                if (str !== "") {
+                                    str = "(" + str + ")";
+                                }
+                                return (
+                                    (this.elem ? selector(this.elem) : "") + str
+                                );
+                            };
+                            PairingHeap.prototype.forEach = function (f) {
+                                if (!this.empty()) {
+                                    f(this.elem, this);
+                                    this.subheaps.forEach(function (s) {
+                                        return s.forEach(f);
+                                    });
+                                }
+                            };
+                            PairingHeap.prototype.count = function () {
+                                return this.empty()
+                                    ? 0
+                                    : 1 +
+                                          this.subheaps.reduce(function (n, h) {
+                                              return n + h.count();
+                                          }, 0);
+                            };
+                            PairingHeap.prototype.min = function () {
+                                return this.elem;
+                            };
+                            PairingHeap.prototype.empty = function () {
+                                return this.elem == null;
+                            };
+                            PairingHeap.prototype.contains = function (h) {
+                                if (this === h) return true;
+                                for (var i = 0; i < this.subheaps.length; i++) {
+                                    if (this.subheaps[i].contains(h))
+                                        return true;
+                                }
+                                return false;
+                            };
+                            PairingHeap.prototype.isHeap = function (lessThan) {
+                                var _this = this;
+                                return this.subheaps.every(function (h) {
+                                    return (
+                                        lessThan(_this.elem, h.elem) &&
+                                        h.isHeap(lessThan)
+                                    );
+                                });
+                            };
+                            PairingHeap.prototype.insert = function (
+                                obj,
+                                lessThan,
+                            ) {
+                                return this.merge(
+                                    new PairingHeap(obj),
+                                    lessThan,
+                                );
+                            };
+                            PairingHeap.prototype.merge = function (
+                                heap2,
+                                lessThan,
+                            ) {
+                                if (this.empty()) return heap2;
+                                else if (heap2.empty()) return this;
+                                else if (lessThan(this.elem, heap2.elem)) {
+                                    this.subheaps.push(heap2);
+                                    return this;
+                                } else {
+                                    heap2.subheaps.push(this);
+                                    return heap2;
+                                }
+                            };
+                            PairingHeap.prototype.removeMin = function (
+                                lessThan,
+                            ) {
+                                if (this.empty()) return null;
+                                else return this.mergePairs(lessThan);
+                            };
+                            PairingHeap.prototype.mergePairs = function (
+                                lessThan,
+                            ) {
+                                if (this.subheaps.length == 0)
+                                    return new PairingHeap(null);
+                                else if (this.subheaps.length == 1) {
+                                    return this.subheaps[0];
+                                } else {
+                                    var firstPair = this.subheaps
+                                        .pop()
+                                        .merge(this.subheaps.pop(), lessThan);
+                                    var remaining = this.mergePairs(lessThan);
+                                    return firstPair.merge(remaining, lessThan);
+                                }
+                            };
+                            PairingHeap.prototype.decreaseKey = function (
+                                subheap,
+                                newValue,
+                                setHeapNode,
+                                lessThan,
+                            ) {
+                                var newHeap = subheap.removeMin(lessThan);
+                                subheap.elem = newHeap.elem;
+                                subheap.subheaps = newHeap.subheaps;
+                                if (
+                                    setHeapNode !== null &&
+                                    newHeap.elem !== null
+                                ) {
+                                    setHeapNode(subheap.elem, subheap);
+                                }
+                                var pairingNode = new PairingHeap(newValue);
+                                if (setHeapNode !== null) {
+                                    setHeapNode(newValue, pairingNode);
+                                }
+                                return this.merge(pairingNode, lessThan);
+                            };
+                            return PairingHeap;
+                        })();
+                        exports.PairingHeap = PairingHeap;
+                        var PriorityQueue = (function () {
+                            function PriorityQueue(lessThan) {
+                                this.lessThan = lessThan;
+                            }
+                            PriorityQueue.prototype.top = function () {
+                                if (this.empty()) {
+                                    return null;
+                                }
+                                return this.root.elem;
+                            };
+                            PriorityQueue.prototype.push = function () {
+                                var args = [];
+                                for (var _i = 0; _i < arguments.length; _i++) {
+                                    args[_i] = arguments[_i];
+                                }
+                                var pairingNode;
+                                for (var i = 0, arg; (arg = args[i]); ++i) {
+                                    pairingNode = new PairingHeap(arg);
+                                    this.root = this.empty()
+                                        ? pairingNode
+                                        : this.root.merge(
+                                              pairingNode,
+                                              this.lessThan,
+                                          );
+                                }
+                                return pairingNode;
+                            };
+                            PriorityQueue.prototype.empty = function () {
+                                return !this.root || !this.root.elem;
+                            };
+                            PriorityQueue.prototype.isHeap = function () {
+                                return this.root.isHeap(this.lessThan);
+                            };
+                            PriorityQueue.prototype.forEach = function (f) {
+                                this.root.forEach(f);
+                            };
+                            PriorityQueue.prototype.pop = function () {
+                                if (this.empty()) {
+                                    return null;
+                                }
+                                var obj = this.root.min();
+                                this.root = this.root.removeMin(this.lessThan);
+                                return obj;
+                            };
+                            PriorityQueue.prototype.reduceKey = function (
+                                heapNode,
+                                newKey,
+                                setHeapNode,
+                            ) {
+                                if (setHeapNode === void 0) {
+                                    setHeapNode = null;
+                                }
+                                this.root = this.root.decreaseKey(
+                                    heapNode,
+                                    newKey,
+                                    setHeapNode,
+                                    this.lessThan,
+                                );
+                            };
+                            PriorityQueue.prototype.toString = function (
+                                selector,
+                            ) {
+                                return this.root.toString(selector);
+                            };
+                            PriorityQueue.prototype.count = function () {
+                                return this.root.count();
+                            };
+                            return PriorityQueue;
+                        })();
+                        exports.PriorityQueue = PriorityQueue;
+                    },
+                    {},
+                ],
+                16: [
+                    function (require, module, exports) {
+                        "use strict";
+                        var __extends =
+                            (this && this.__extends) ||
+                            (function () {
+                                var extendStatics = function (d, b) {
+                                    extendStatics =
+                                        Object.setPrototypeOf ||
+                                        ({ __proto__: [] } instanceof Array &&
+                                            function (d, b) {
+                                                d.__proto__ = b;
+                                            }) ||
+                                        function (d, b) {
+                                            for (var p in b)
+                                                if (b.hasOwnProperty(p))
+                                                    d[p] = b[p];
+                                        };
+                                    return extendStatics(d, b);
+                                };
+                                return function (d, b) {
+                                    extendStatics(d, b);
+                                    function __() {
+                                        this.constructor = d;
+                                    }
+                                    d.prototype =
+                                        b === null
+                                            ? Object.create(b)
+                                            : ((__.prototype = b.prototype),
+                                              new __());
+                                };
+                            })();
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var TreeBase = (function () {
+                            function TreeBase() {
+                                this.findIter = function (data) {
+                                    var res = this._root;
+                                    var iter = this.iterator();
+                                    while (res !== null) {
+                                        var c = this._comparator(
+                                            data,
+                                            res.data,
+                                        );
+                                        if (c === 0) {
+                                            iter._cursor = res;
+                                            return iter;
+                                        } else {
+                                            iter._ancestors.push(res);
+                                            res = res.get_child(c > 0);
+                                        }
+                                    }
+                                    return null;
+                                };
+                            }
+                            TreeBase.prototype.clear = function () {
+                                this._root = null;
+                                this.size = 0;
+                            };
+                            TreeBase.prototype.find = function (data) {
+                                var res = this._root;
+                                while (res !== null) {
+                                    var c = this._comparator(data, res.data);
+                                    if (c === 0) {
+                                        return res.data;
+                                    } else {
+                                        res = res.get_child(c > 0);
+                                    }
+                                }
+                                return null;
+                            };
+                            TreeBase.prototype.lowerBound = function (data) {
+                                return this._bound(data, this._comparator);
+                            };
+                            TreeBase.prototype.upperBound = function (data) {
+                                var cmp = this._comparator;
+                                function reverse_cmp(a, b) {
+                                    return cmp(b, a);
+                                }
+                                return this._bound(data, reverse_cmp);
+                            };
+                            TreeBase.prototype.min = function () {
+                                var res = this._root;
+                                if (res === null) {
+                                    return null;
+                                }
+                                while (res.left !== null) {
+                                    res = res.left;
+                                }
+                                return res.data;
+                            };
+                            TreeBase.prototype.max = function () {
+                                var res = this._root;
+                                if (res === null) {
+                                    return null;
+                                }
+                                while (res.right !== null) {
+                                    res = res.right;
+                                }
+                                return res.data;
+                            };
+                            TreeBase.prototype.iterator = function () {
+                                return new Iterator(this);
+                            };
+                            TreeBase.prototype.each = function (cb) {
+                                var it = this.iterator(),
+                                    data;
+                                while ((data = it.next()) !== null) {
+                                    cb(data);
+                                }
+                            };
+                            TreeBase.prototype.reach = function (cb) {
+                                var it = this.iterator(),
+                                    data;
+                                while ((data = it.prev()) !== null) {
+                                    cb(data);
+                                }
+                            };
+                            TreeBase.prototype._bound = function (data, cmp) {
+                                var cur = this._root;
+                                var iter = this.iterator();
+                                while (cur !== null) {
+                                    var c = this._comparator(data, cur.data);
+                                    if (c === 0) {
+                                        iter._cursor = cur;
+                                        return iter;
+                                    }
+                                    iter._ancestors.push(cur);
+                                    cur = cur.get_child(c > 0);
+                                }
+                                for (
+                                    var i = iter._ancestors.length - 1;
+                                    i >= 0;
+                                    --i
+                                ) {
+                                    cur = iter._ancestors[i];
+                                    if (cmp(data, cur.data) > 0) {
+                                        iter._cursor = cur;
+                                        iter._ancestors.length = i;
+                                        return iter;
+                                    }
+                                }
+                                iter._ancestors.length = 0;
+                                return iter;
+                            };
+                            return TreeBase;
+                        })();
+                        exports.TreeBase = TreeBase;
+                        var Iterator = (function () {
+                            function Iterator(tree) {
+                                this._tree = tree;
+                                this._ancestors = [];
+                                this._cursor = null;
+                            }
+                            Iterator.prototype.data = function () {
+                                return this._cursor !== null
+                                    ? this._cursor.data
+                                    : null;
+                            };
+                            Iterator.prototype.next = function () {
+                                if (this._cursor === null) {
+                                    var root = this._tree._root;
+                                    if (root !== null) {
+                                        this._minNode(root);
+                                    }
+                                } else {
+                                    if (this._cursor.right === null) {
+                                        var save;
+                                        do {
+                                            save = this._cursor;
+                                            if (this._ancestors.length) {
+                                                this._cursor =
+                                                    this._ancestors.pop();
+                                            } else {
+                                                this._cursor = null;
+                                                break;
+                                            }
+                                        } while (this._cursor.right === save);
+                                    } else {
+                                        this._ancestors.push(this._cursor);
+                                        this._minNode(this._cursor.right);
+                                    }
+                                }
+                                return this._cursor !== null
+                                    ? this._cursor.data
+                                    : null;
+                            };
+                            Iterator.prototype.prev = function () {
+                                if (this._cursor === null) {
+                                    var root = this._tree._root;
+                                    if (root !== null) {
+                                        this._maxNode(root);
+                                    }
+                                } else {
+                                    if (this._cursor.left === null) {
+                                        var save;
+                                        do {
+                                            save = this._cursor;
+                                            if (this._ancestors.length) {
+                                                this._cursor =
+                                                    this._ancestors.pop();
+                                            } else {
+                                                this._cursor = null;
+                                                break;
+                                            }
+                                        } while (this._cursor.left === save);
+                                    } else {
+                                        this._ancestors.push(this._cursor);
+                                        this._maxNode(this._cursor.left);
+                                    }
+                                }
+                                return this._cursor !== null
+                                    ? this._cursor.data
+                                    : null;
+                            };
+                            Iterator.prototype._minNode = function (start) {
+                                while (start.left !== null) {
+                                    this._ancestors.push(start);
+                                    start = start.left;
+                                }
+                                this._cursor = start;
+                            };
+                            Iterator.prototype._maxNode = function (start) {
+                                while (start.right !== null) {
+                                    this._ancestors.push(start);
+                                    start = start.right;
+                                }
+                                this._cursor = start;
+                            };
+                            return Iterator;
+                        })();
+                        exports.Iterator = Iterator;
+                        var Node = (function () {
+                            function Node(data) {
+                                this.data = data;
+                                this.left = null;
+                                this.right = null;
+                                this.red = true;
+                            }
+                            Node.prototype.get_child = function (dir) {
+                                return dir ? this.right : this.left;
+                            };
+                            Node.prototype.set_child = function (dir, val) {
+                                if (dir) {
+                                    this.right = val;
+                                } else {
+                                    this.left = val;
+                                }
+                            };
+                            return Node;
+                        })();
+                        var RBTree = (function (_super) {
+                            __extends(RBTree, _super);
+                            function RBTree(comparator) {
+                                var _this = _super.call(this) || this;
+                                _this._root = null;
+                                _this._comparator = comparator;
+                                _this.size = 0;
+                                return _this;
+                            }
+                            RBTree.prototype.insert = function (data) {
+                                var ret = false;
+                                if (this._root === null) {
+                                    this._root = new Node(data);
+                                    ret = true;
+                                    this.size++;
+                                } else {
+                                    var head = new Node(undefined);
+                                    var dir = false;
+                                    var last = false;
+                                    var gp = null;
+                                    var ggp = head;
+                                    var p = null;
+                                    var node = this._root;
+                                    ggp.right = this._root;
+                                    while (true) {
+                                        if (node === null) {
+                                            node = new Node(data);
+                                            p.set_child(dir, node);
+                                            ret = true;
+                                            this.size++;
+                                        } else if (
+                                            RBTree.is_red(node.left) &&
+                                            RBTree.is_red(node.right)
+                                        ) {
+                                            node.red = true;
+                                            node.left.red = false;
+                                            node.right.red = false;
+                                        }
+                                        if (
+                                            RBTree.is_red(node) &&
+                                            RBTree.is_red(p)
+                                        ) {
+                                            var dir2 = ggp.right === gp;
+                                            if (node === p.get_child(last)) {
+                                                ggp.set_child(
+                                                    dir2,
+                                                    RBTree.single_rotate(
+                                                        gp,
+                                                        !last,
+                                                    ),
+                                                );
+                                            } else {
+                                                ggp.set_child(
+                                                    dir2,
+                                                    RBTree.double_rotate(
+                                                        gp,
+                                                        !last,
+                                                    ),
+                                                );
+                                            }
+                                        }
+                                        var cmp = this._comparator(
+                                            node.data,
+                                            data,
+                                        );
+                                        if (cmp === 0) {
+                                            break;
+                                        }
+                                        last = dir;
+                                        dir = cmp < 0;
+                                        if (gp !== null) {
+                                            ggp = gp;
+                                        }
+                                        gp = p;
+                                        p = node;
+                                        node = node.get_child(dir);
+                                    }
+                                    this._root = head.right;
+                                }
+                                this._root.red = false;
+                                return ret;
+                            };
+                            RBTree.prototype.remove = function (data) {
+                                if (this._root === null) {
+                                    return false;
+                                }
+                                var head = new Node(undefined);
+                                var node = head;
+                                node.right = this._root;
+                                var p = null;
+                                var gp = null;
+                                var found = null;
+                                var dir = true;
+                                while (node.get_child(dir) !== null) {
+                                    var last = dir;
+                                    gp = p;
+                                    p = node;
+                                    node = node.get_child(dir);
+                                    var cmp = this._comparator(data, node.data);
+                                    dir = cmp > 0;
+                                    if (cmp === 0) {
+                                        found = node;
+                                    }
+                                    if (
+                                        !RBTree.is_red(node) &&
+                                        !RBTree.is_red(node.get_child(dir))
+                                    ) {
+                                        if (
+                                            RBTree.is_red(node.get_child(!dir))
+                                        ) {
+                                            var sr = RBTree.single_rotate(
+                                                node,
+                                                dir,
+                                            );
+                                            p.set_child(last, sr);
+                                            p = sr;
+                                        } else if (
+                                            !RBTree.is_red(node.get_child(!dir))
+                                        ) {
+                                            var sibling = p.get_child(!last);
+                                            if (sibling !== null) {
+                                                if (
+                                                    !RBTree.is_red(
+                                                        sibling.get_child(
+                                                            !last,
+                                                        ),
+                                                    ) &&
+                                                    !RBTree.is_red(
+                                                        sibling.get_child(last),
+                                                    )
+                                                ) {
+                                                    p.red = false;
+                                                    sibling.red = true;
+                                                    node.red = true;
+                                                } else {
+                                                    var dir2 = gp.right === p;
+                                                    if (
+                                                        RBTree.is_red(
+                                                            sibling.get_child(
+                                                                last,
+                                                            ),
+                                                        )
+                                                    ) {
+                                                        gp.set_child(
+                                                            dir2,
+                                                            RBTree.double_rotate(
+                                                                p,
+                                                                last,
+                                                            ),
+                                                        );
+                                                    } else if (
+                                                        RBTree.is_red(
+                                                            sibling.get_child(
+                                                                !last,
+                                                            ),
+                                                        )
+                                                    ) {
+                                                        gp.set_child(
+                                                            dir2,
+                                                            RBTree.single_rotate(
+                                                                p,
+                                                                last,
+                                                            ),
+                                                        );
+                                                    }
+                                                    var gpc =
+                                                        gp.get_child(dir2);
+                                                    gpc.red = true;
+                                                    node.red = true;
+                                                    gpc.left.red = false;
+                                                    gpc.right.red = false;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (found !== null) {
+                                    found.data = node.data;
+                                    p.set_child(
+                                        p.right === node,
+                                        node.get_child(node.left === null),
+                                    );
+                                    this.size--;
+                                }
+                                this._root = head.right;
+                                if (this._root !== null) {
+                                    this._root.red = false;
+                                }
+                                return found !== null;
+                            };
+                            RBTree.is_red = function (node) {
+                                return node !== null && node.red;
+                            };
+                            RBTree.single_rotate = function (root, dir) {
+                                var save = root.get_child(!dir);
+                                root.set_child(!dir, save.get_child(dir));
+                                save.set_child(dir, root);
+                                root.red = true;
+                                save.red = false;
+                                return save;
+                            };
+                            RBTree.double_rotate = function (root, dir) {
+                                root.set_child(
+                                    !dir,
+                                    RBTree.single_rotate(
+                                        root.get_child(!dir),
+                                        !dir,
+                                    ),
+                                );
+                                return RBTree.single_rotate(root, dir);
+                            };
+                            return RBTree;
+                        })(TreeBase);
+                        exports.RBTree = RBTree;
+                    },
+                    {},
+                ],
+                17: [
+                    function (require, module, exports) {
+                        "use strict";
+                        var __extends =
+                            (this && this.__extends) ||
+                            (function () {
+                                var extendStatics = function (d, b) {
+                                    extendStatics =
+                                        Object.setPrototypeOf ||
+                                        ({ __proto__: [] } instanceof Array &&
+                                            function (d, b) {
+                                                d.__proto__ = b;
+                                            }) ||
+                                        function (d, b) {
+                                            for (var p in b)
+                                                if (b.hasOwnProperty(p))
+                                                    d[p] = b[p];
+                                        };
+                                    return extendStatics(d, b);
+                                };
+                                return function (d, b) {
+                                    extendStatics(d, b);
+                                    function __() {
+                                        this.constructor = d;
+                                    }
+                                    d.prototype =
+                                        b === null
+                                            ? Object.create(b)
+                                            : ((__.prototype = b.prototype),
+                                              new __());
+                                };
+                            })();
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var vpsc_1 = require("./vpsc");
+                        var rbtree_1 = require("./rbtree");
+                        function computeGroupBounds(g) {
+                            g.bounds =
+                                typeof g.leaves !== "undefined"
+                                    ? g.leaves.reduce(function (r, c) {
+                                          return c.bounds.union(r);
+                                      }, Rectangle.empty())
+                                    : Rectangle.empty();
+                            if (typeof g.groups !== "undefined")
+                                g.bounds = g.groups.reduce(function (r, c) {
+                                    return computeGroupBounds(c).union(r);
+                                }, g.bounds);
+                            g.bounds = g.bounds.inflate(g.padding);
+                            return g.bounds;
+                        }
+                        exports.computeGroupBounds = computeGroupBounds;
+                        var Rectangle = (function () {
+                            function Rectangle(x, X, y, Y) {
+                                this.x = x;
+                                this.X = X;
+                                this.y = y;
+                                this.Y = Y;
+                            }
+                            Rectangle.empty = function () {
+                                return new Rectangle(
+                                    Number.POSITIVE_INFINITY,
+                                    Number.NEGATIVE_INFINITY,
+                                    Number.POSITIVE_INFINITY,
+                                    Number.NEGATIVE_INFINITY,
+                                );
+                            };
+                            Rectangle.prototype.cx = function () {
+                                return (this.x + this.X) / 2;
+                            };
+                            Rectangle.prototype.cy = function () {
+                                return (this.y + this.Y) / 2;
+                            };
+                            Rectangle.prototype.overlapX = function (r) {
+                                var ux = this.cx(),
+                                    vx = r.cx();
+                                if (ux <= vx && r.x < this.X)
+                                    return this.X - r.x;
+                                if (vx <= ux && this.x < r.X)
+                                    return r.X - this.x;
+                                return 0;
+                            };
+                            Rectangle.prototype.overlapY = function (r) {
+                                var uy = this.cy(),
+                                    vy = r.cy();
+                                if (uy <= vy && r.y < this.Y)
+                                    return this.Y - r.y;
+                                if (vy <= uy && this.y < r.Y)
+                                    return r.Y - this.y;
+                                return 0;
+                            };
+                            Rectangle.prototype.setXCentre = function (cx) {
+                                var dx = cx - this.cx();
+                                this.x += dx;
+                                this.X += dx;
+                            };
+                            Rectangle.prototype.setYCentre = function (cy) {
+                                var dy = cy - this.cy();
+                                this.y += dy;
+                                this.Y += dy;
+                            };
+                            Rectangle.prototype.width = function () {
+                                return this.X - this.x;
+                            };
+                            Rectangle.prototype.height = function () {
+                                return this.Y - this.y;
+                            };
+                            Rectangle.prototype.union = function (r) {
+                                return new Rectangle(
+                                    Math.min(this.x, r.x),
+                                    Math.max(this.X, r.X),
+                                    Math.min(this.y, r.y),
+                                    Math.max(this.Y, r.Y),
+                                );
+                            };
+                            Rectangle.prototype.lineIntersections = function (
+                                x1,
+                                y1,
+                                x2,
+                                y2,
+                            ) {
+                                var sides = [
+                                    [this.x, this.y, this.X, this.y],
+                                    [this.X, this.y, this.X, this.Y],
+                                    [this.X, this.Y, this.x, this.Y],
+                                    [this.x, this.Y, this.x, this.y],
+                                ];
+                                var intersections = [];
+                                for (var i = 0; i < 4; ++i) {
+                                    var r = Rectangle.lineIntersection(
+                                        x1,
+                                        y1,
+                                        x2,
+                                        y2,
+                                        sides[i][0],
+                                        sides[i][1],
+                                        sides[i][2],
+                                        sides[i][3],
+                                    );
+                                    if (r !== null)
+                                        intersections.push({ x: r.x, y: r.y });
+                                }
+                                return intersections;
+                            };
+                            Rectangle.prototype.rayIntersection = function (
+                                x2,
+                                y2,
+                            ) {
+                                var ints = this.lineIntersections(
+                                    this.cx(),
+                                    this.cy(),
+                                    x2,
+                                    y2,
+                                );
+                                return ints.length > 0 ? ints[0] : null;
+                            };
+                            Rectangle.prototype.vertices = function () {
+                                return [
+                                    { x: this.x, y: this.y },
+                                    { x: this.X, y: this.y },
+                                    { x: this.X, y: this.Y },
+                                    { x: this.x, y: this.Y },
+                                ];
+                            };
+                            Rectangle.lineIntersection = function (
+                                x1,
+                                y1,
+                                x2,
+                                y2,
+                                x3,
+                                y3,
+                                x4,
+                                y4,
+                            ) {
+                                var dx12 = x2 - x1,
+                                    dx34 = x4 - x3,
+                                    dy12 = y2 - y1,
+                                    dy34 = y4 - y3,
+                                    denominator = dy34 * dx12 - dx34 * dy12;
+                                if (denominator == 0) return null;
+                                var dx31 = x1 - x3,
+                                    dy31 = y1 - y3,
+                                    numa = dx34 * dy31 - dy34 * dx31,
+                                    a = numa / denominator,
+                                    numb = dx12 * dy31 - dy12 * dx31,
+                                    b = numb / denominator;
+                                if (a >= 0 && a <= 1 && b >= 0 && b <= 1) {
+                                    return {
+                                        x: x1 + a * dx12,
+                                        y: y1 + a * dy12,
+                                    };
+                                }
+                                return null;
+                            };
+                            Rectangle.prototype.inflate = function (pad) {
+                                return new Rectangle(
+                                    this.x - pad,
+                                    this.X + pad,
+                                    this.y - pad,
+                                    this.Y + pad,
+                                );
+                            };
+                            return Rectangle;
+                        })();
+                        exports.Rectangle = Rectangle;
+                        function makeEdgeBetween(source, target, ah) {
+                            var si = source.rayIntersection(
+                                    target.cx(),
+                                    target.cy(),
+                                ) || { x: source.cx(), y: source.cy() },
+                                ti = target.rayIntersection(
+                                    source.cx(),
+                                    source.cy(),
+                                ) || { x: target.cx(), y: target.cy() },
+                                dx = ti.x - si.x,
+                                dy = ti.y - si.y,
+                                l = Math.sqrt(dx * dx + dy * dy),
+                                al = l - ah;
+                            return {
+                                sourceIntersection: si,
+                                targetIntersection: ti,
+                                arrowStart: {
+                                    x: si.x + (al * dx) / l,
+                                    y: si.y + (al * dy) / l,
+                                },
+                            };
+                        }
+                        exports.makeEdgeBetween = makeEdgeBetween;
+                        function makeEdgeTo(s, target, ah) {
+                            var ti = target.rayIntersection(s.x, s.y);
+                            if (!ti) ti = { x: target.cx(), y: target.cy() };
+                            var dx = ti.x - s.x,
+                                dy = ti.y - s.y,
+                                l = Math.sqrt(dx * dx + dy * dy);
+                            return {
+                                x: ti.x - (ah * dx) / l,
+                                y: ti.y - (ah * dy) / l,
+                            };
+                        }
+                        exports.makeEdgeTo = makeEdgeTo;
+                        var Node = (function () {
+                            function Node(v, r, pos) {
+                                this.v = v;
+                                this.r = r;
+                                this.pos = pos;
+                                this.prev = makeRBTree();
+                                this.next = makeRBTree();
+                            }
+                            return Node;
+                        })();
+                        var Event = (function () {
+                            function Event(isOpen, v, pos) {
+                                this.isOpen = isOpen;
+                                this.v = v;
+                                this.pos = pos;
+                            }
+                            return Event;
+                        })();
+                        function compareEvents(a, b) {
+                            if (a.pos > b.pos) {
+                                return 1;
+                            }
+                            if (a.pos < b.pos) {
+                                return -1;
+                            }
+                            if (a.isOpen) {
+                                return -1;
+                            }
+                            if (b.isOpen) {
+                                return 1;
+                            }
+                            return 0;
+                        }
+                        function makeRBTree() {
+                            return new rbtree_1.RBTree(function (a, b) {
+                                return a.pos - b.pos;
+                            });
+                        }
+                        var xRect = {
+                            getCentre: function (r) {
+                                return r.cx();
+                            },
+                            getOpen: function (r) {
+                                return r.y;
+                            },
+                            getClose: function (r) {
+                                return r.Y;
+                            },
+                            getSize: function (r) {
+                                return r.width();
+                            },
+                            makeRect: function (open, close, center, size) {
+                                return new Rectangle(
+                                    center - size / 2,
+                                    center + size / 2,
+                                    open,
+                                    close,
+                                );
+                            },
+                            findNeighbours: findXNeighbours,
+                        };
+                        var yRect = {
+                            getCentre: function (r) {
+                                return r.cy();
+                            },
+                            getOpen: function (r) {
+                                return r.x;
+                            },
+                            getClose: function (r) {
+                                return r.X;
+                            },
+                            getSize: function (r) {
+                                return r.height();
+                            },
+                            makeRect: function (open, close, center, size) {
+                                return new Rectangle(
+                                    open,
+                                    close,
+                                    center - size / 2,
+                                    center + size / 2,
+                                );
+                            },
+                            findNeighbours: findYNeighbours,
+                        };
+                        function generateGroupConstraints(
+                            root,
+                            f,
+                            minSep,
+                            isContained,
+                        ) {
+                            if (isContained === void 0) {
+                                isContained = false;
+                            }
+                            var padding = root.padding,
+                                gn =
+                                    typeof root.groups !== "undefined"
+                                        ? root.groups.length
+                                        : 0,
+                                ln =
+                                    typeof root.leaves !== "undefined"
+                                        ? root.leaves.length
+                                        : 0,
+                                childConstraints = !gn
+                                    ? []
+                                    : root.groups.reduce(function (ccs, g) {
+                                          return ccs.concat(
+                                              generateGroupConstraints(
+                                                  g,
+                                                  f,
+                                                  minSep,
+                                                  true,
+                                              ),
+                                          );
+                                      }, []),
+                                n = (isContained ? 2 : 0) + ln + gn,
+                                vs = new Array(n),
+                                rs = new Array(n),
+                                i = 0,
+                                add = function (r, v) {
+                                    rs[i] = r;
+                                    vs[i++] = v;
+                                };
+                            if (isContained) {
+                                var b = root.bounds,
+                                    c = f.getCentre(b),
+                                    s = f.getSize(b) / 2,
+                                    open = f.getOpen(b),
+                                    close = f.getClose(b),
+                                    min = c - s + padding / 2,
+                                    max = c + s - padding / 2;
+                                root.minVar.desiredPosition = min;
+                                add(
+                                    f.makeRect(open, close, min, padding),
+                                    root.minVar,
+                                );
+                                root.maxVar.desiredPosition = max;
+                                add(
+                                    f.makeRect(open, close, max, padding),
+                                    root.maxVar,
+                                );
+                            }
+                            if (ln)
+                                root.leaves.forEach(function (l) {
+                                    return add(l.bounds, l.variable);
+                                });
+                            if (gn)
+                                root.groups.forEach(function (g) {
+                                    var b = g.bounds;
+                                    add(
+                                        f.makeRect(
+                                            f.getOpen(b),
+                                            f.getClose(b),
+                                            f.getCentre(b),
+                                            f.getSize(b),
+                                        ),
+                                        g.minVar,
+                                    );
+                                });
+                            var cs = generateConstraints(rs, vs, f, minSep);
+                            if (gn) {
+                                vs.forEach(function (v) {
+                                    ((v.cOut = []), (v.cIn = []));
+                                });
+                                cs.forEach(function (c) {
+                                    (c.left.cOut.push(c), c.right.cIn.push(c));
+                                });
+                                root.groups.forEach(function (g) {
+                                    var gapAdjustment =
+                                        (g.padding - f.getSize(g.bounds)) / 2;
+                                    g.minVar.cIn.forEach(function (c) {
+                                        return (c.gap += gapAdjustment);
+                                    });
+                                    g.minVar.cOut.forEach(function (c) {
+                                        c.left = g.maxVar;
+                                        c.gap += gapAdjustment;
+                                    });
+                                });
+                            }
+                            return childConstraints.concat(cs);
+                        }
+                        function generateConstraints(rs, vars, rect, minSep) {
+                            var i,
+                                n = rs.length;
+                            var N = 2 * n;
+                            console.assert(vars.length >= n);
+                            var events = new Array(N);
+                            for (i = 0; i < n; ++i) {
+                                var r = rs[i];
+                                var v = new Node(vars[i], r, rect.getCentre(r));
+                                events[i] = new Event(true, v, rect.getOpen(r));
+                                events[i + n] = new Event(
+                                    false,
+                                    v,
+                                    rect.getClose(r),
+                                );
+                            }
+                            events.sort(compareEvents);
+                            var cs = new Array();
+                            var scanline = makeRBTree();
+                            for (i = 0; i < N; ++i) {
+                                var e = events[i];
+                                var v = e.v;
+                                if (e.isOpen) {
+                                    scanline.insert(v);
+                                    rect.findNeighbours(v, scanline);
+                                } else {
+                                    scanline.remove(v);
+                                    var makeConstraint = function (l, r) {
+                                        var sep =
+                                            (rect.getSize(l.r) +
+                                                rect.getSize(r.r)) /
+                                                2 +
+                                            minSep;
+                                        cs.push(
+                                            new vpsc_1.Constraint(
+                                                l.v,
+                                                r.v,
+                                                sep,
+                                            ),
+                                        );
+                                    };
+                                    var visitNeighbours = function (
+                                        forward,
+                                        reverse,
+                                        mkcon,
+                                    ) {
+                                        var u,
+                                            it = v[forward].iterator();
+                                        while ((u = it[forward]()) !== null) {
+                                            mkcon(u, v);
+                                            u[reverse].remove(v);
+                                        }
+                                    };
+                                    visitNeighbours(
+                                        "prev",
+                                        "next",
+                                        function (u, v) {
+                                            return makeConstraint(u, v);
+                                        },
+                                    );
+                                    visitNeighbours(
+                                        "next",
+                                        "prev",
+                                        function (u, v) {
+                                            return makeConstraint(v, u);
+                                        },
+                                    );
+                                }
+                            }
+                            console.assert(scanline.size === 0);
+                            return cs;
+                        }
+                        function findXNeighbours(v, scanline) {
+                            var f = function (forward, reverse) {
+                                var it = scanline.findIter(v);
+                                var u;
+                                while ((u = it[forward]()) !== null) {
+                                    var uovervX = u.r.overlapX(v.r);
+                                    if (
+                                        uovervX <= 0 ||
+                                        uovervX <= u.r.overlapY(v.r)
+                                    ) {
+                                        v[forward].insert(u);
+                                        u[reverse].insert(v);
+                                    }
+                                    if (uovervX <= 0) {
+                                        break;
+                                    }
+                                }
+                            };
+                            f("next", "prev");
+                            f("prev", "next");
+                        }
+                        function findYNeighbours(v, scanline) {
+                            var f = function (forward, reverse) {
+                                var u = scanline.findIter(v)[forward]();
+                                if (u !== null && u.r.overlapX(v.r) > 0) {
+                                    v[forward].insert(u);
+                                    u[reverse].insert(v);
+                                }
+                            };
+                            f("next", "prev");
+                            f("prev", "next");
+                        }
+                        function generateXConstraints(rs, vars) {
+                            return generateConstraints(rs, vars, xRect, 1e-6);
+                        }
+                        exports.generateXConstraints = generateXConstraints;
+                        function generateYConstraints(rs, vars) {
+                            return generateConstraints(rs, vars, yRect, 1e-6);
+                        }
+                        exports.generateYConstraints = generateYConstraints;
+                        function generateXGroupConstraints(root) {
+                            return generateGroupConstraints(root, xRect, 1e-6);
+                        }
+                        exports.generateXGroupConstraints =
+                            generateXGroupConstraints;
+                        function generateYGroupConstraints(root) {
+                            return generateGroupConstraints(root, yRect, 1e-6);
+                        }
+                        exports.generateYGroupConstraints =
+                            generateYGroupConstraints;
+                        function removeOverlaps(rs) {
+                            var vs = rs.map(function (r) {
+                                return new vpsc_1.Variable(r.cx());
+                            });
+                            var cs = generateXConstraints(rs, vs);
+                            var solver = new vpsc_1.Solver(vs, cs);
+                            solver.solve();
+                            vs.forEach(function (v, i) {
+                                return rs[i].setXCentre(v.position());
+                            });
+                            vs = rs.map(function (r) {
+                                return new vpsc_1.Variable(r.cy());
+                            });
+                            cs = generateYConstraints(rs, vs);
+                            solver = new vpsc_1.Solver(vs, cs);
+                            solver.solve();
+                            vs.forEach(function (v, i) {
+                                return rs[i].setYCentre(v.position());
+                            });
+                        }
+                        exports.removeOverlaps = removeOverlaps;
+                        var IndexedVariable = (function (_super) {
+                            __extends(IndexedVariable, _super);
+                            function IndexedVariable(index, w) {
+                                var _this = _super.call(this, 0, w) || this;
+                                _this.index = index;
+                                return _this;
+                            }
+                            return IndexedVariable;
+                        })(vpsc_1.Variable);
+                        exports.IndexedVariable = IndexedVariable;
+                        var Projection = (function () {
+                            function Projection(
+                                nodes,
+                                groups,
+                                rootGroup,
+                                constraints,
+                                avoidOverlaps,
+                            ) {
+                                var _this = this;
+                                if (rootGroup === void 0) {
+                                    rootGroup = null;
+                                }
+                                if (constraints === void 0) {
+                                    constraints = null;
+                                }
+                                if (avoidOverlaps === void 0) {
+                                    avoidOverlaps = false;
+                                }
+                                this.nodes = nodes;
+                                this.groups = groups;
+                                this.rootGroup = rootGroup;
+                                this.avoidOverlaps = avoidOverlaps;
+                                this.variables = nodes.map(function (v, i) {
+                                    return (v.variable = new IndexedVariable(
+                                        i,
+                                        1,
+                                    ));
+                                });
+                                if (constraints)
+                                    this.createConstraints(constraints);
+                                if (
+                                    avoidOverlaps &&
+                                    rootGroup &&
+                                    typeof rootGroup.groups !== "undefined"
+                                ) {
+                                    nodes.forEach(function (v) {
+                                        if (!v.width || !v.height) {
+                                            v.bounds = new Rectangle(
+                                                v.x,
+                                                v.x,
+                                                v.y,
+                                                v.y,
+                                            );
+                                            return;
+                                        }
+                                        var w2 = v.width / 2,
+                                            h2 = v.height / 2;
+                                        v.bounds = new Rectangle(
+                                            v.x - w2,
+                                            v.x + w2,
+                                            v.y - h2,
+                                            v.y + h2,
+                                        );
+                                    });
+                                    computeGroupBounds(rootGroup);
+                                    var i = nodes.length;
+                                    groups.forEach(function (g) {
+                                        _this.variables[i] = g.minVar =
+                                            new IndexedVariable(
+                                                i++,
+                                                typeof g.stiffness !==
+                                                "undefined"
+                                                    ? g.stiffness
+                                                    : 0.01,
+                                            );
+                                        _this.variables[i] = g.maxVar =
+                                            new IndexedVariable(
+                                                i++,
+                                                typeof g.stiffness !==
+                                                "undefined"
+                                                    ? g.stiffness
+                                                    : 0.01,
+                                            );
+                                    });
+                                }
+                            }
+                            Projection.prototype.createSeparation = function (
+                                c,
+                            ) {
+                                return new vpsc_1.Constraint(
+                                    this.nodes[c.left].variable,
+                                    this.nodes[c.right].variable,
+                                    c.gap,
+                                    typeof c.equality !== "undefined"
+                                        ? c.equality
+                                        : false,
+                                );
+                            };
+                            Projection.prototype.makeFeasible = function (c) {
+                                var _this = this;
+                                if (!this.avoidOverlaps) return;
+                                var axis = "x",
+                                    dim = "width";
+                                if (c.axis === "x")
+                                    ((axis = "y"), (dim = "height"));
+                                var vs = c.offsets
+                                    .map(function (o) {
+                                        return _this.nodes[o.node];
+                                    })
+                                    .sort(function (a, b) {
+                                        return a[axis] - b[axis];
+                                    });
+                                var p = null;
+                                vs.forEach(function (v) {
+                                    if (p) {
+                                        var nextPos = p[axis] + p[dim];
+                                        if (nextPos > v[axis]) {
+                                            v[axis] = nextPos;
+                                        }
+                                    }
+                                    p = v;
+                                });
+                            };
+                            Projection.prototype.createAlignment = function (
+                                c,
+                            ) {
+                                var _this = this;
+                                var u = this.nodes[c.offsets[0].node].variable;
+                                this.makeFeasible(c);
+                                var cs =
+                                    c.axis === "x"
+                                        ? this.xConstraints
+                                        : this.yConstraints;
+                                c.offsets.slice(1).forEach(function (o) {
+                                    var v = _this.nodes[o.node].variable;
+                                    cs.push(
+                                        new vpsc_1.Constraint(
+                                            u,
+                                            v,
+                                            o.offset,
+                                            true,
+                                        ),
+                                    );
+                                });
+                            };
+                            Projection.prototype.createConstraints = function (
+                                constraints,
+                            ) {
+                                var _this = this;
+                                var isSep = function (c) {
+                                    return (
+                                        typeof c.type === "undefined" ||
+                                        c.type === "separation"
+                                    );
+                                };
+                                this.xConstraints = constraints
+                                    .filter(function (c) {
+                                        return c.axis === "x" && isSep(c);
+                                    })
+                                    .map(function (c) {
+                                        return _this.createSeparation(c);
+                                    });
+                                this.yConstraints = constraints
+                                    .filter(function (c) {
+                                        return c.axis === "y" && isSep(c);
+                                    })
+                                    .map(function (c) {
+                                        return _this.createSeparation(c);
+                                    });
+                                constraints
+                                    .filter(function (c) {
+                                        return c.type === "alignment";
+                                    })
+                                    .forEach(function (c) {
+                                        return _this.createAlignment(c);
+                                    });
+                            };
+                            Projection.prototype.setupVariablesAndBounds =
+                                function (x0, y0, desired, getDesired) {
+                                    this.nodes.forEach(function (v, i) {
+                                        if (v.fixed) {
+                                            v.variable.weight = v.fixedWeight
+                                                ? v.fixedWeight
+                                                : 1000;
+                                            desired[i] = getDesired(v);
+                                        } else {
+                                            v.variable.weight = 1;
+                                        }
+                                        var w = (v.width || 0) / 2,
+                                            h = (v.height || 0) / 2;
+                                        var ix = x0[i],
+                                            iy = y0[i];
+                                        v.bounds = new Rectangle(
+                                            ix - w,
+                                            ix + w,
+                                            iy - h,
+                                            iy + h,
+                                        );
+                                    });
+                                };
+                            Projection.prototype.xProject = function (
+                                x0,
+                                y0,
+                                x,
+                            ) {
+                                if (
+                                    !this.rootGroup &&
+                                    !(this.avoidOverlaps || this.xConstraints)
+                                )
+                                    return;
+                                this.project(
+                                    x0,
+                                    y0,
+                                    x0,
+                                    x,
+                                    function (v) {
+                                        return v.px;
+                                    },
+                                    this.xConstraints,
+                                    generateXGroupConstraints,
+                                    function (v) {
+                                        return v.bounds.setXCentre(
+                                            (x[v.variable.index] =
+                                                v.variable.position()),
+                                        );
+                                    },
+                                    function (g) {
+                                        var xmin = (x[g.minVar.index] =
+                                            g.minVar.position());
+                                        var xmax = (x[g.maxVar.index] =
+                                            g.maxVar.position());
+                                        var p2 = g.padding / 2;
+                                        g.bounds.x = xmin - p2;
+                                        g.bounds.X = xmax + p2;
+                                    },
+                                );
+                            };
+                            Projection.prototype.yProject = function (
+                                x0,
+                                y0,
+                                y,
+                            ) {
+                                if (!this.rootGroup && !this.yConstraints)
+                                    return;
+                                this.project(
+                                    x0,
+                                    y0,
+                                    y0,
+                                    y,
+                                    function (v) {
+                                        return v.py;
+                                    },
+                                    this.yConstraints,
+                                    generateYGroupConstraints,
+                                    function (v) {
+                                        return v.bounds.setYCentre(
+                                            (y[v.variable.index] =
+                                                v.variable.position()),
+                                        );
+                                    },
+                                    function (g) {
+                                        var ymin = (y[g.minVar.index] =
+                                            g.minVar.position());
+                                        var ymax = (y[g.maxVar.index] =
+                                            g.maxVar.position());
+                                        var p2 = g.padding / 2;
+                                        g.bounds.y = ymin - p2;
+                                        g.bounds.Y = ymax + p2;
+                                    },
+                                );
+                            };
+                            Projection.prototype.projectFunctions =
+                                function () {
+                                    var _this = this;
+                                    return [
+                                        function (x0, y0, x) {
+                                            return _this.xProject(x0, y0, x);
+                                        },
+                                        function (x0, y0, y) {
+                                            return _this.yProject(x0, y0, y);
+                                        },
+                                    ];
+                                };
+                            Projection.prototype.project = function (
+                                x0,
+                                y0,
+                                start,
+                                desired,
+                                getDesired,
+                                cs,
+                                generateConstraints,
+                                updateNodeBounds,
+                                updateGroupBounds,
+                            ) {
+                                this.setupVariablesAndBounds(
+                                    x0,
+                                    y0,
+                                    desired,
+                                    getDesired,
+                                );
+                                if (this.rootGroup && this.avoidOverlaps) {
+                                    computeGroupBounds(this.rootGroup);
+                                    cs = cs.concat(
+                                        generateConstraints(this.rootGroup),
+                                    );
+                                }
+                                this.solve(this.variables, cs, start, desired);
+                                this.nodes.forEach(updateNodeBounds);
+                                if (this.rootGroup && this.avoidOverlaps) {
+                                    this.groups.forEach(updateGroupBounds);
+                                    computeGroupBounds(this.rootGroup);
+                                }
+                            };
+                            Projection.prototype.solve = function (
+                                vs,
+                                cs,
+                                starting,
+                                desired,
+                            ) {
+                                var solver = new vpsc_1.Solver(vs, cs);
+                                solver.setStartingPositions(starting);
+                                solver.setDesiredPositions(desired);
+                                solver.solve();
+                            };
+                            return Projection;
+                        })();
+                        exports.Projection = Projection;
+                    },
+                    { "./rbtree": 16, "./vpsc": 19 },
+                ],
+                18: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var pqueue_1 = require("./pqueue");
+                        var Neighbour = (function () {
+                            function Neighbour(id, distance) {
+                                this.id = id;
+                                this.distance = distance;
+                            }
+                            return Neighbour;
+                        })();
+                        var Node = (function () {
+                            function Node(id) {
+                                this.id = id;
+                                this.neighbours = [];
+                            }
+                            return Node;
+                        })();
+                        var QueueEntry = (function () {
+                            function QueueEntry(node, prev, d) {
+                                this.node = node;
+                                this.prev = prev;
+                                this.d = d;
+                            }
+                            return QueueEntry;
+                        })();
+                        var Calculator = (function () {
+                            function Calculator(
+                                n,
+                                es,
+                                getSourceIndex,
+                                getTargetIndex,
+                                getLength,
+                            ) {
+                                this.n = n;
+                                this.es = es;
+                                this.neighbours = new Array(this.n);
+                                var i = this.n;
+                                while (i--) this.neighbours[i] = new Node(i);
+                                i = this.es.length;
+                                while (i--) {
+                                    var e = this.es[i];
+                                    var u = getSourceIndex(e),
+                                        v = getTargetIndex(e);
+                                    var d = getLength(e);
+                                    this.neighbours[u].neighbours.push(
+                                        new Neighbour(v, d),
+                                    );
+                                    this.neighbours[v].neighbours.push(
+                                        new Neighbour(u, d),
+                                    );
+                                }
+                            }
+                            Calculator.prototype.DistanceMatrix = function () {
+                                var D = new Array(this.n);
+                                for (var i = 0; i < this.n; ++i) {
+                                    D[i] = this.dijkstraNeighbours(i);
+                                }
+                                return D;
+                            };
+                            Calculator.prototype.DistancesFromNode = function (
+                                start,
+                            ) {
+                                return this.dijkstraNeighbours(start);
+                            };
+                            Calculator.prototype.PathFromNodeToNode = function (
+                                start,
+                                end,
+                            ) {
+                                return this.dijkstraNeighbours(start, end);
+                            };
+                            Calculator.prototype.PathFromNodeToNodeWithPrevCost =
+                                function (start, end, prevCost) {
+                                    var q = new pqueue_1.PriorityQueue(
+                                            function (a, b) {
+                                                return a.d <= b.d;
+                                            },
+                                        ),
+                                        u = this.neighbours[start],
+                                        qu = new QueueEntry(u, null, 0),
+                                        visitedFrom = {};
+                                    q.push(qu);
+                                    while (!q.empty()) {
+                                        qu = q.pop();
+                                        u = qu.node;
+                                        if (u.id === end) {
+                                            break;
+                                        }
+                                        var i = u.neighbours.length;
+                                        while (i--) {
+                                            var neighbour = u.neighbours[i],
+                                                v =
+                                                    this.neighbours[
+                                                        neighbour.id
+                                                    ];
+                                            if (
+                                                qu.prev &&
+                                                v.id === qu.prev.node.id
+                                            )
+                                                continue;
+                                            var viduid = v.id + "," + u.id;
+                                            if (
+                                                viduid in visitedFrom &&
+                                                visitedFrom[viduid] <= qu.d
+                                            )
+                                                continue;
+                                            var cc = qu.prev
+                                                    ? prevCost(
+                                                          qu.prev.node.id,
+                                                          u.id,
+                                                          v.id,
+                                                      )
+                                                    : 0,
+                                                t =
+                                                    qu.d +
+                                                    neighbour.distance +
+                                                    cc;
+                                            visitedFrom[viduid] = t;
+                                            q.push(new QueueEntry(v, qu, t));
+                                        }
+                                    }
+                                    var path = [];
+                                    while (qu.prev) {
+                                        qu = qu.prev;
+                                        path.push(qu.node.id);
+                                    }
+                                    return path;
+                                };
+                            Calculator.prototype.dijkstraNeighbours = function (
+                                start,
+                                dest,
+                            ) {
+                                if (dest === void 0) {
+                                    dest = -1;
+                                }
+                                var q = new pqueue_1.PriorityQueue(function (
+                                        a,
+                                        b,
+                                    ) {
+                                        return a.d <= b.d;
+                                    }),
+                                    i = this.neighbours.length,
+                                    d = new Array(i);
+                                while (i--) {
+                                    var node = this.neighbours[i];
+                                    node.d =
+                                        i === start
+                                            ? 0
+                                            : Number.POSITIVE_INFINITY;
+                                    node.q = q.push(node);
+                                }
+                                while (!q.empty()) {
+                                    var u = q.pop();
+                                    d[u.id] = u.d;
+                                    if (u.id === dest) {
+                                        var path = [];
+                                        var v = u;
+                                        while (typeof v.prev !== "undefined") {
+                                            path.push(v.prev.id);
+                                            v = v.prev;
+                                        }
+                                        return path;
+                                    }
+                                    i = u.neighbours.length;
+                                    while (i--) {
+                                        var neighbour = u.neighbours[i];
+                                        var v = this.neighbours[neighbour.id];
+                                        var t = u.d + neighbour.distance;
+                                        if (
+                                            u.d !== Number.MAX_VALUE &&
+                                            v.d > t
+                                        ) {
+                                            v.d = t;
+                                            v.prev = u;
+                                            q.reduceKey(
+                                                v.q,
+                                                v,
+                                                function (e, q) {
+                                                    return (e.q = q);
+                                                },
+                                            );
+                                        }
+                                    }
+                                }
+                                return d;
+                            };
+                            return Calculator;
+                        })();
+                        exports.Calculator = Calculator;
+                    },
+                    { "./pqueue": 15 },
+                ],
+                19: [
+                    function (require, module, exports) {
+                        "use strict";
+                        Object.defineProperty(exports, "__esModule", {
+                            value: true,
+                        });
+                        var PositionStats = (function () {
+                            function PositionStats(scale) {
+                                this.scale = scale;
+                                this.AB = 0;
+                                this.AD = 0;
+                                this.A2 = 0;
+                            }
+                            PositionStats.prototype.addVariable = function (v) {
+                                var ai = this.scale / v.scale;
+                                var bi = v.offset / v.scale;
+                                var wi = v.weight;
+                                this.AB += wi * ai * bi;
+                                this.AD += wi * ai * v.desiredPosition;
+                                this.A2 += wi * ai * ai;
+                            };
+                            PositionStats.prototype.getPosn = function () {
+                                return (this.AD - this.AB) / this.A2;
+                            };
+                            return PositionStats;
+                        })();
+                        exports.PositionStats = PositionStats;
+                        var Constraint = (function () {
+                            function Constraint(left, right, gap, equality) {
+                                if (equality === void 0) {
+                                    equality = false;
+                                }
+                                this.left = left;
+                                this.right = right;
+                                this.gap = gap;
+                                this.equality = equality;
+                                this.active = false;
+                                this.unsatisfiable = false;
+                                this.left = left;
+                                this.right = right;
+                                this.gap = gap;
+                                this.equality = equality;
+                            }
+                            Constraint.prototype.slack = function () {
+                                return this.unsatisfiable
+                                    ? Number.MAX_VALUE
+                                    : this.right.scale * this.right.position() -
+                                          this.gap -
+                                          this.left.scale *
+                                              this.left.position();
+                            };
+                            return Constraint;
+                        })();
+                        exports.Constraint = Constraint;
+                        var Variable = (function () {
+                            function Variable(desiredPosition, weight, scale) {
+                                if (weight === void 0) {
+                                    weight = 1;
+                                }
+                                if (scale === void 0) {
+                                    scale = 1;
+                                }
+                                this.desiredPosition = desiredPosition;
+                                this.weight = weight;
+                                this.scale = scale;
+                                this.offset = 0;
+                            }
+                            Variable.prototype.dfdv = function () {
+                                return (
+                                    2.0 *
+                                    this.weight *
+                                    (this.position() - this.desiredPosition)
+                                );
+                            };
+                            Variable.prototype.position = function () {
+                                return (
+                                    (this.block.ps.scale * this.block.posn +
+                                        this.offset) /
+                                    this.scale
+                                );
+                            };
+                            Variable.prototype.visitNeighbours = function (
+                                prev,
+                                f,
+                            ) {
+                                var ff = function (c, next) {
+                                    return (
+                                        c.active && prev !== next && f(c, next)
+                                    );
+                                };
+                                this.cOut.forEach(function (c) {
+                                    return ff(c, c.right);
+                                });
+                                this.cIn.forEach(function (c) {
+                                    return ff(c, c.left);
+                                });
+                            };
+                            return Variable;
+                        })();
+                        exports.Variable = Variable;
+                        var Block = (function () {
+                            function Block(v) {
+                                this.vars = [];
+                                v.offset = 0;
+                                this.ps = new PositionStats(v.scale);
+                                this.addVariable(v);
+                            }
+                            Block.prototype.addVariable = function (v) {
+                                v.block = this;
+                                this.vars.push(v);
+                                this.ps.addVariable(v);
+                                this.posn = this.ps.getPosn();
+                            };
+                            Block.prototype.updateWeightedPosition =
+                                function () {
+                                    this.ps.AB = this.ps.AD = this.ps.A2 = 0;
+                                    for (
+                                        var i = 0, n = this.vars.length;
+                                        i < n;
+                                        ++i
+                                    )
+                                        this.ps.addVariable(this.vars[i]);
+                                    this.posn = this.ps.getPosn();
+                                };
+                            Block.prototype.compute_lm = function (
+                                v,
+                                u,
+                                postAction,
+                            ) {
+                                var _this = this;
+                                var dfdv = v.dfdv();
+                                v.visitNeighbours(u, function (c, next) {
+                                    var _dfdv = _this.compute_lm(
+                                        next,
+                                        v,
+                                        postAction,
+                                    );
+                                    if (next === c.right) {
+                                        dfdv += _dfdv * c.left.scale;
+                                        c.lm = _dfdv;
+                                    } else {
+                                        dfdv += _dfdv * c.right.scale;
+                                        c.lm = -_dfdv;
+                                    }
+                                    postAction(c);
+                                });
+                                return dfdv / v.scale;
+                            };
+                            Block.prototype.populateSplitBlock = function (
+                                v,
+                                prev,
+                            ) {
+                                var _this = this;
+                                v.visitNeighbours(prev, function (c, next) {
+                                    next.offset =
+                                        v.offset +
+                                        (next === c.right ? c.gap : -c.gap);
+                                    _this.addVariable(next);
+                                    _this.populateSplitBlock(next, v);
+                                });
+                            };
+                            Block.prototype.traverse = function (
+                                visit,
+                                acc,
+                                v,
+                                prev,
+                            ) {
+                                var _this = this;
+                                if (v === void 0) {
+                                    v = this.vars[0];
+                                }
+                                if (prev === void 0) {
+                                    prev = null;
+                                }
+                                v.visitNeighbours(prev, function (c, next) {
+                                    acc.push(visit(c));
+                                    _this.traverse(visit, acc, next, v);
+                                });
+                            };
+                            Block.prototype.findMinLM = function () {
+                                var m = null;
+                                this.compute_lm(
+                                    this.vars[0],
+                                    null,
+                                    function (c) {
+                                        if (
+                                            !c.equality &&
+                                            (m === null || c.lm < m.lm)
+                                        )
+                                            m = c;
+                                    },
+                                );
+                                return m;
+                            };
+                            Block.prototype.findMinLMBetween = function (
+                                lv,
+                                rv,
+                            ) {
+                                this.compute_lm(lv, null, function () {});
+                                var m = null;
+                                this.findPath(lv, null, rv, function (c, next) {
+                                    if (
+                                        !c.equality &&
+                                        c.right === next &&
+                                        (m === null || c.lm < m.lm)
+                                    )
+                                        m = c;
+                                });
+                                return m;
+                            };
+                            Block.prototype.findPath = function (
+                                v,
+                                prev,
+                                to,
+                                visit,
+                            ) {
+                                var _this = this;
+                                var endFound = false;
+                                v.visitNeighbours(prev, function (c, next) {
+                                    if (
+                                        !endFound &&
+                                        (next === to ||
+                                            _this.findPath(next, v, to, visit))
+                                    ) {
+                                        endFound = true;
+                                        visit(c, next);
+                                    }
+                                });
+                                return endFound;
+                            };
+                            Block.prototype.isActiveDirectedPathBetween =
+                                function (u, v) {
+                                    if (u === v) return true;
+                                    var i = u.cOut.length;
+                                    while (i--) {
+                                        var c = u.cOut[i];
+                                        if (
+                                            c.active &&
+                                            this.isActiveDirectedPathBetween(
+                                                c.right,
+                                                v,
+                                            )
+                                        )
+                                            return true;
+                                    }
+                                    return false;
+                                };
+                            Block.split = function (c) {
+                                c.active = false;
+                                return [
+                                    Block.createSplitBlock(c.left),
+                                    Block.createSplitBlock(c.right),
+                                ];
+                            };
+                            Block.createSplitBlock = function (startVar) {
+                                var b = new Block(startVar);
+                                b.populateSplitBlock(startVar, null);
+                                return b;
+                            };
+                            Block.prototype.splitBetween = function (vl, vr) {
+                                var c = this.findMinLMBetween(vl, vr);
+                                if (c !== null) {
+                                    var bs = Block.split(c);
+                                    return {
+                                        constraint: c,
+                                        lb: bs[0],
+                                        rb: bs[1],
+                                    };
+                                }
+                                return null;
+                            };
+                            Block.prototype.mergeAcross = function (
+                                b,
+                                c,
+                                dist,
+                            ) {
+                                c.active = true;
+                                for (var i = 0, n = b.vars.length; i < n; ++i) {
+                                    var v = b.vars[i];
+                                    v.offset += dist;
+                                    this.addVariable(v);
+                                }
+                                this.posn = this.ps.getPosn();
+                            };
+                            Block.prototype.cost = function () {
+                                var sum = 0,
+                                    i = this.vars.length;
+                                while (i--) {
+                                    var v = this.vars[i],
+                                        d = v.position() - v.desiredPosition;
+                                    sum += d * d * v.weight;
+                                }
+                                return sum;
+                            };
+                            return Block;
+                        })();
+                        exports.Block = Block;
+                        var Blocks = (function () {
+                            function Blocks(vs) {
+                                this.vs = vs;
+                                var n = vs.length;
+                                this.list = new Array(n);
+                                while (n--) {
+                                    var b = new Block(vs[n]);
+                                    this.list[n] = b;
+                                    b.blockInd = n;
+                                }
+                            }
+                            Blocks.prototype.cost = function () {
+                                var sum = 0,
+                                    i = this.list.length;
+                                while (i--) sum += this.list[i].cost();
+                                return sum;
+                            };
+                            Blocks.prototype.insert = function (b) {
+                                b.blockInd = this.list.length;
+                                this.list.push(b);
+                            };
+                            Blocks.prototype.remove = function (b) {
+                                var last = this.list.length - 1;
+                                var swapBlock = this.list[last];
+                                this.list.length = last;
+                                if (b !== swapBlock) {
+                                    this.list[b.blockInd] = swapBlock;
+                                    swapBlock.blockInd = b.blockInd;
+                                }
+                            };
+                            Blocks.prototype.merge = function (c) {
+                                var l = c.left.block,
+                                    r = c.right.block;
+                                var dist =
+                                    c.right.offset - c.left.offset - c.gap;
+                                if (l.vars.length < r.vars.length) {
+                                    r.mergeAcross(l, c, dist);
+                                    this.remove(l);
+                                } else {
+                                    l.mergeAcross(r, c, -dist);
+                                    this.remove(r);
+                                }
+                            };
+                            Blocks.prototype.forEach = function (f) {
+                                this.list.forEach(f);
+                            };
+                            Blocks.prototype.updateBlockPositions =
+                                function () {
+                                    this.list.forEach(function (b) {
+                                        return b.updateWeightedPosition();
+                                    });
+                                };
+                            Blocks.prototype.split = function (inactive) {
+                                var _this = this;
+                                this.updateBlockPositions();
+                                this.list.forEach(function (b) {
+                                    var v = b.findMinLM();
+                                    if (
+                                        v !== null &&
+                                        v.lm < Solver.LAGRANGIAN_TOLERANCE
+                                    ) {
+                                        b = v.left.block;
+                                        Block.split(v).forEach(function (nb) {
+                                            return _this.insert(nb);
+                                        });
+                                        _this.remove(b);
+                                        inactive.push(v);
+                                    }
+                                });
+                            };
+                            return Blocks;
+                        })();
+                        exports.Blocks = Blocks;
+                        var Solver = (function () {
+                            function Solver(vs, cs) {
+                                this.vs = vs;
+                                this.cs = cs;
+                                this.vs = vs;
+                                vs.forEach(function (v) {
+                                    ((v.cIn = []), (v.cOut = []));
+                                });
+                                this.cs = cs;
+                                cs.forEach(function (c) {
+                                    c.left.cOut.push(c);
+                                    c.right.cIn.push(c);
+                                });
+                                this.inactive = cs.map(function (c) {
+                                    c.active = false;
+                                    return c;
+                                });
+                                this.bs = null;
+                            }
+                            Solver.prototype.cost = function () {
+                                return this.bs.cost();
+                            };
+                            Solver.prototype.setStartingPositions = function (
+                                ps,
+                            ) {
+                                this.inactive = this.cs.map(function (c) {
+                                    c.active = false;
+                                    return c;
+                                });
+                                this.bs = new Blocks(this.vs);
+                                this.bs.forEach(function (b, i) {
+                                    return (b.posn = ps[i]);
+                                });
+                            };
+                            Solver.prototype.setDesiredPositions = function (
+                                ps,
+                            ) {
+                                this.vs.forEach(function (v, i) {
+                                    return (v.desiredPosition = ps[i]);
+                                });
+                            };
+                            Solver.prototype.mostViolated = function () {
+                                var minSlack = Number.MAX_VALUE,
+                                    v = null,
+                                    l = this.inactive,
+                                    n = l.length,
+                                    deletePoint = n;
+                                for (var i = 0; i < n; ++i) {
+                                    var c = l[i];
+                                    if (c.unsatisfiable) continue;
+                                    var slack = c.slack();
+                                    if (c.equality || slack < minSlack) {
+                                        minSlack = slack;
+                                        v = c;
+                                        deletePoint = i;
+                                        if (c.equality) break;
+                                    }
+                                }
+                                if (
+                                    deletePoint !== n &&
+                                    ((minSlack < Solver.ZERO_UPPERBOUND &&
+                                        !v.active) ||
+                                        v.equality)
+                                ) {
+                                    l[deletePoint] = l[n - 1];
+                                    l.length = n - 1;
+                                }
+                                return v;
+                            };
+                            Solver.prototype.satisfy = function () {
+                                if (this.bs == null) {
+                                    this.bs = new Blocks(this.vs);
+                                }
+                                this.bs.split(this.inactive);
+                                var v = null;
+                                while (
+                                    (v = this.mostViolated()) &&
+                                    (v.equality ||
+                                        (v.slack() < Solver.ZERO_UPPERBOUND &&
+                                            !v.active))
+                                ) {
+                                    var lb = v.left.block,
+                                        rb = v.right.block;
+                                    if (lb !== rb) {
+                                        this.bs.merge(v);
+                                    } else {
+                                        if (
+                                            lb.isActiveDirectedPathBetween(
+                                                v.right,
+                                                v.left,
+                                            )
+                                        ) {
+                                            v.unsatisfiable = true;
+                                            continue;
+                                        }
+                                        var split = lb.splitBetween(
+                                            v.left,
+                                            v.right,
+                                        );
+                                        if (split !== null) {
+                                            this.bs.insert(split.lb);
+                                            this.bs.insert(split.rb);
+                                            this.bs.remove(lb);
+                                            this.inactive.push(
+                                                split.constraint,
+                                            );
+                                        } else {
+                                            v.unsatisfiable = true;
+                                            continue;
+                                        }
+                                        if (v.slack() >= 0) {
+                                            this.inactive.push(v);
+                                        } else {
+                                            this.bs.merge(v);
+                                        }
+                                    }
+                                }
+                            };
+                            Solver.prototype.solve = function () {
+                                this.satisfy();
+                                var lastcost = Number.MAX_VALUE,
+                                    cost = this.bs.cost();
+                                while (Math.abs(lastcost - cost) > 0.0001) {
+                                    this.satisfy();
+                                    lastcost = cost;
+                                    cost = this.bs.cost();
+                                }
+                                return cost;
+                            };
+                            Solver.LAGRANGIAN_TOLERANCE = -1e-4;
+                            Solver.ZERO_UPPERBOUND = -1e-10;
+                            return Solver;
+                        })();
+                        exports.Solver = Solver;
+                        function removeOverlapInOneDimension(
+                            spans,
+                            lowerBound,
+                            upperBound,
+                        ) {
+                            var vs = spans.map(function (s) {
+                                return new Variable(s.desiredCenter);
+                            });
+                            var cs = [];
+                            var n = spans.length;
+                            for (var i = 0; i < n - 1; i++) {
+                                var left = spans[i],
+                                    right = spans[i + 1];
+                                cs.push(
+                                    new Constraint(
+                                        vs[i],
+                                        vs[i + 1],
+                                        (left.size + right.size) / 2,
+                                    ),
+                                );
+                            }
+                            var leftMost = vs[0],
+                                rightMost = vs[n - 1],
+                                leftMostSize = spans[0].size / 2,
+                                rightMostSize = spans[n - 1].size / 2;
+                            var vLower = null,
+                                vUpper = null;
+                            if (lowerBound) {
+                                vLower = new Variable(
+                                    lowerBound,
+                                    leftMost.weight * 1000,
+                                );
+                                vs.push(vLower);
+                                cs.push(
+                                    new Constraint(
+                                        vLower,
+                                        leftMost,
+                                        leftMostSize,
+                                    ),
+                                );
+                            }
+                            if (upperBound) {
+                                vUpper = new Variable(
+                                    upperBound,
+                                    rightMost.weight * 1000,
+                                );
+                                vs.push(vUpper);
+                                cs.push(
+                                    new Constraint(
+                                        rightMost,
+                                        vUpper,
+                                        rightMostSize,
+                                    ),
+                                );
+                            }
+                            var solver = new Solver(vs, cs);
+                            solver.solve();
+                            return {
+                                newCenters: vs
+                                    .slice(0, spans.length)
+                                    .map(function (v) {
+                                        return v.position();
+                                    }),
+                                lowerBound: vLower
+                                    ? vLower.position()
+                                    : leftMost.position() - leftMostSize,
+                                upperBound: vUpper
+                                    ? vUpper.position()
+                                    : rightMost.position() + rightMostSize,
+                            };
+                        }
+                        exports.removeOverlapInOneDimension =
+                            removeOverlapInOneDimension;
+                    },
+                    {},
+                ],
+            },
+            {},
+            [1],
+        )(1);
+    });
 
     return module.exports;
 })();
 
-export {WebCola};
+export { WebCola };
