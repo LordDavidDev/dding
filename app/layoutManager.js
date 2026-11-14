@@ -130,8 +130,7 @@ export class LayoutManager {
         const profileKey =
             this._createProfileKey(this._namespace, logicalMonitors);
 
-        const profileChanged = this._currentMonitorConfiguration !== null &&
-            this._currentMonitorConfiguration.key !== profileKey;
+        const previousProfileKey = this._currentMonitorConfiguration?.key;
 
         // Stored profile shape: {namespace, key, monitors: [
         //     {monitorIndex, width, height, members: [
@@ -146,11 +145,24 @@ export class LayoutManager {
         });
 
         this._registerCurrentProfile();
-        return profileChanged;
+        return previousProfileKey !== undefined &&
+            previousProfileKey !== this._currentMonitorConfiguration.key;
     }
 
     _registerCurrentProfile() {
-        const profileKey = this._currentMonitorConfiguration.key;
+        const configuration = this._currentMonitorConfiguration;
+        const profileKey = this._findMatchingProfileKey(configuration);
+
+        if (profileKey !== configuration.key) {
+            // Discard only a provisional registration made before disk loaded.
+            if (this._profiles.get(configuration.key) === configuration &&
+                !this._rememberedLayouts.has(configuration.key))
+                this._profiles.delete(configuration.key);
+
+            this._currentMonitorConfiguration = Object.freeze({
+                ...configuration, key: profileKey,
+            });
+        }
 
         if (this._profileTransition?.destination.profileKey !== profileKey) {
             const previousProfileKey =
@@ -187,6 +199,44 @@ export class LayoutManager {
         }
     }
 
+    // Prefer exact memory. Otherwise reuse one uniquely matching physical
+    // configuration at the same resolutions, regardless of connector names.
+    _findMatchingProfileKey(configuration) {
+        if (this._rememberedLayouts.has(configuration.key))
+            return configuration.key;
+
+        const matchingKeys = [];
+
+        for (const [key, layout] of this._rememberedLayouts) {
+            if (layout.namespace !== configuration.namespace ||
+                Object.keys(layout.monitors).length !==
+                    configuration.monitors.length)
+                continue;
+
+            const destinations = this._resolveSourceMonitorIndices(
+                layout, configuration.monitors
+            );
+            const matches = Object.entries(layout.monitors).every(
+                ([reference, savedMonitor]) => {
+                    const currentMonitor = configuration.monitors.find(
+                        monitor => monitor.monitorIndex ===
+                            destinations.get(reference)
+                    );
+
+                    return currentMonitor &&
+                        currentMonitor.width === savedMonitor.width &&
+                        currentMonitor.height === savedMonitor.height;
+                }
+            );
+
+            if (matches)
+                matchingKeys.push(key);
+        }
+
+        return matchingKeys.length === 1
+            ? matchingKeys[0] : configuration.key;
+    }
+
     _createProfileKey(desktopNamespace, logicalMonitors) {
         // Canonical JSON encoding preserves field boundaries. Sort encoded
         // physical tuples within each group, then encoded logical groups.
@@ -195,7 +245,7 @@ export class LayoutManager {
         // Sorting costs O(m log m + sum(k log k)), excluding string lengths,
         // for m logical monitors with k physical members in each group.
         // Missing specifications can collide; connector changes change keys.
-        // No speculative identity recovery or persistent slot is introduced.
+        // Restoration can reuse a uniquely matched saved key across connectors.
         const canonicalLogicalMonitors = logicalMonitors.map(
             logicalMonitor => {
                 const canonicalPhysicalSpecifications =
@@ -308,8 +358,13 @@ export class LayoutManager {
 
             const monitorReference = `m${monitorReferences.size}`;
             monitorReferences.set(desktop.monitorIndex, monitorReference);
+            // Keep the saved identity consistent with its existing profile key;
+            // the live configuration still reports the current connector.
+            const savedMonitor = this.rememberedLayout
+                ? this._getSavedMonitorForDesktop(this.rememberedLayout, desktop)
+                : null;
             monitors[monitorReference] = {
-                ...this._copyLayoutMonitor(monitor),
+                ...this._copyLayoutMonitor(savedMonitor ?? monitor),
                 usableWidth: desktop.normalizedWidth,
                 usableHeight: desktop.normalizedHeight,
             };
@@ -569,6 +624,11 @@ export class LayoutManager {
 
     async waitForProfiles() {
         await this._loadProfilesPromise;
+
+        // Geometry may precede disk loading. Retry physical profile matching
+        // now that all remembered configurations are available.
+        if (this._currentMonitorConfiguration)
+            this._registerCurrentProfile();
 
         // Resolve the already selected destination against loaded memory.
         // Geometry arriving later selects directly from that same memory.
@@ -883,22 +943,15 @@ export class LayoutManager {
         if (!rememberedLayout)
             return null;
 
+        const monitorIndices =
+            this._resolveSourceMonitorIndices(rememberedLayout);
         const monitorDestinations = new Map();
         const unresolvedMonitors = [];
 
         for (const [reference, savedMonitor] of
             Object.entries(rememberedLayout.monitors)) {
-            const savedMonitorKey = this._createProfileKey('', [savedMonitor]);
-
-            const matches = this._currentMonitorConfiguration.monitors.filter(
-                monitor => this._createProfileKey('', [monitor]) ===
-                    savedMonitorKey
-            );
-
-            const desktop = matches.length === 1
-                ? desktops.find(surface =>
-                    surface.monitorIndex === matches[0].monitorIndex)
-                : null;
+            const desktop = desktops.find(surface =>
+                surface.monitorIndex === monitorIndices.get(reference));
 
             // Changed margins need a separate adaptation policy. Do not claim
             // exact restoration when the original usable area is unavailable.
@@ -1873,20 +1926,14 @@ export class LayoutManager {
     }
 
     _getSavedMonitorForDesktop(rememberedLayout, desktop) {
-        const currentMonitor =
-            this._currentMonitorConfiguration.monitors.find(monitor =>
-                monitor.monitorIndex === desktop.monitorIndex
-            );
-
-        const monitorKey = this._createProfileKey('', [currentMonitor]);
-
-        const savedMonitors = Object.values(
-            rememberedLayout.monitors
-        ).filter(monitor =>
-            this._createProfileKey('', [monitor]) === monitorKey
+        const monitorIndices =
+            this._resolveSourceMonitorIndices(rememberedLayout);
+        const savedMonitor = Object.entries(rememberedLayout.monitors).find(
+            ([reference]) =>
+                monitorIndices.get(reference) === desktop.monitorIndex
         );
 
-        return savedMonitors.length === 1 ? savedMonitors[0] : null;
+        return savedMonitor?.[1] ?? null;
     }
 
     // Geometry transformation
@@ -2006,8 +2053,8 @@ export class LayoutManager {
     }
 
     // Resolve saved monitor references to current indices before normalization.
-    _resolveSourceMonitorIndices(sourceLayout) {
-        const currentMonitors = this._currentMonitorConfiguration.monitors;
+    _resolveSourceMonitorIndices(sourceLayout,
+        currentMonitors = this._currentMonitorConfiguration.monitors) {
         const sourceMonitors = Object.entries(sourceLayout.monitors);
         const matchScores = sourceMonitors.map(([, sourceMonitor]) =>
             currentMonitors.map(currentMonitor =>

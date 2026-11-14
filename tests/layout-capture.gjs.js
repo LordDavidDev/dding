@@ -71,6 +71,7 @@ for (const keepArranged of [false, true]) {
 }
 
 layoutManager._namespace = 'file:///desktop';
+layoutManager._rememberedLayouts = new Map();
 const firstMonitor = {
     monitorIndex: 7, width: 1000, height: 800,
     members: [{connector: 'DP-1', vendor: '', product: '', serial: ''}],

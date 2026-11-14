@@ -24,7 +24,33 @@ The original design also needed a different way to remember layouts. **GVfs per-
 
 Mutter provides the physical members of each logical monitor, including mirrored groups. I use the desktop folder namespace, each logical monitor's sorted physical identifiers (connector, vendor, product and serial), and logical width and height to construct a deterministic profile key. Sorting avoids depending on GNOME's transient monitor ordering.
 
-The key deliberately excludes monitor X/Y positions, the primary monitor designation, and margins. Those affect placement but should not create a new monitor identity. Different resolutions or mirrored/extended membership do create different keys. Incomplete hardware identifiers and changed connectors remain limitations; runtime indices are never treated as permanent identities.
+The key deliberately excludes monitor X/Y positions, the primary monitor designation, and margins. Different logical resolutions or mirrored/extended membership identify different configurations; runtime indices are never permanent identities.
+
+Profile selection first tries the exact saved key, then uses the existing matcher to find one unambiguous saved configuration. Restoration requires the same namespace, logical dimensions, monitor count and mirrored/extended grouping. Dimensions alone are not enough.
+
+- **Matching meaningful serials:** They identify the same monitor if vendor/product do not conflict. The connector may differ.
+- **Serial missing or a placeholder on either side:** The connector must match, with no conflicting vendor/product.
+- **Different meaningful serials:** The match is rejected, even on the same connector.
+
+The matched profile becomes active. Settled positions and usable geometry are written back under **its existing key and saved identifiers**. A profile first saved over DP therefore keeps its DP identifier when used over HDMI. Live geometry still reports HDMI. If no unique profile matches, the normal new-profile pipeline runs and saves separately. The JSON format is unchanged.
+
+```mermaid
+flowchart TD
+    C["Current monitor configuration"] --> E{"Exact saved key?"}
+    E -->|Yes| A["Matched profile becomes active<br/>Reuse saved key and identifiers"]
+    E -->|No| F["Find saved configurations<br/>Same namespace, monitor count,<br/>grouping and logical dimensions"]
+    F --> S{"Serial information?"}
+    S -->|"Both meaningful"| M["Serials must match<br/>Connector may differ"]
+    S -->|"Missing or placeholder"| K["Connector must match"]
+    M --> V["Reject conflicting vendor/product<br/>Require unique monitor correspondence"]
+    K --> V
+    V --> U{"Exactly one matching profile?"}
+    U -->|Yes| A
+    U -->|"No or ambiguous"| N["New profile becomes active<br/>Adapt last active layout if available"]
+    A --> P["Restore and adapt as needed<br/>Then sequential placement"]
+    N --> P
+    P --> W["Accept settled positions and geometry<br/>Write to the active profile"]
+```
 
 A profile stores **individual icon and widget positions**, monitor-local coordinates, usable geometry and grid facts. It **does not save groups, neighbors, alignments, anchors or empty space** as separate relationships. Those are qualities of the arrangement that the algorithms try to preserve. Full logical dimensions identify the monitor configuration; usable dimensions describe the area inside the margins. Normalized coordinates can be calculated when needed rather than stored alongside local pixels.
 
@@ -160,6 +186,6 @@ I have not implemented persistent inferred groups, anchors or cached adaptation 
 
 The pipeline has been exercised with known and unseen profiles, margins, grid toggles, stacking and unstacking, Keep Arranged, and widgets. Automated tests cover stage selection, coordinate results, drop intent, stacked capture, widget reconciliation and restoration. More live testing is needed for monitor removal/reconnection, runtime index changes and repeated transitions between configurations.
 
-One intermittent problem remains: after many margin and snap-to-grid changes, restoring a remembered profile can occasionally move icons unexpectedly. I'm considering simplifying the pipeline by running WebCoLa and Hungarian on every relevant transition rather than maintaining an expanding set of bypass conditions. **That is a proposed change, not current behavior.** Any such change must keep an already-valid remembered layout stable and produce deterministic results.
+ I'm considering simplifying the pipeline by running WebCoLa and Hungarian on every relevant transition rather than maintaining an expanding set of bypass conditions. **That is a proposed change, not current behavior.** Any such change must keep an already-valid remembered layout stable and produce deterministic results.
 
 My goal remains the same: remember the desktop I arranged, preserve its familiar structure when the available space changes, and avoid making me put everything back by hand.
