@@ -2,9 +2,11 @@ Adw. Desktop Icons
 
 Libadwaita/Gtk4 port of Desktop Icons NG with multiple fixes and new features.
 
-Latest update (100.30): Drop or paste browser links, text, and images onto the desktop. **Paste as Link** creates symbolic links to copied local files. Added drag item counts and **Open in New Window** with Shift+Return when Nautilus is the default folder handler. Improved drag and drop, calendar dates, desktop stability, and translations.
+Latest update (100.31): The new Layout Manager remembers icon and widget positions for each monitor configuration and restores them when that configuration returns. It adapts arrangements when monitors, resolutions, grid sizes, or margins change, preserving spatial relationships where possible. Individual icon positions are retained in stacks, and pinned widget positions are preserved. Weather preferences and translations have also been updated.
 
-Previous update: Pinned widgets can now be positioned below all applications. Enable **Keep pinned widgets below application windows** in **Settings → Tweaks** to keep them above desktop icons but below normal applications, with their controls accessible without entering widget edit mode. Configurable keyboard shortcut available for toggling this mode.
+Previous update (100.30): Drop or paste browser links, text, and images onto the desktop. **Paste as Link** creates symbolic links to copied local files. Added drag item counts and **Open in New Window** with Shift+Return when Nautilus is the default folder handler. Improved drag and drop, calendar dates, desktop stability, and translations.
+
+Earlier update: Pinned widgets can now be positioned below all applications. Enable **Keep pinned widgets below application windows** in **Settings → Tweaks** to keep them above desktop icons but below normal applications, with their controls accessible without entering widget edit mode. Configurable keyboard shortcut available for toggling this mode.
 
 Now has a widget layer that can run widgets- like KDE desklets, they are little HTML display apps that run in Webkit. Icons cover this layer, layers can be moved up or down for editing. Widgets can be snapped to a grid to maintain row/column alignment or free positioned.
 
@@ -12,7 +14,7 @@ Widgets are discovered automatically at startup from specific directories. You c
 
 Icons can be positioned anywhere on desktop or are snapped to a grid. Can make links on the Desktop. GSconnect Integration, can send files to connected devices. Drag and Drop support on to Dock, Dash, or from Dock, Dash to the Desktop.
 
-Updated and modified code base, uses Gio menus. All functions are asynchronous where possible. It is ported to ESM modules, supports Gnome 45 and higher.
+Updated and modified code base, uses Gio menus. All functions are asynchronous where possible. It is ported to ESM modules, the latest release supports GNOME 50 and 51 on Wayland.
 
 Translations available in-
 [ar, az, be, bg, bn, ca, cs, da, de, el, eo, es, et  eu, fa, fi, fr, fur, ga, gl, he, hi, hr, hu, id, it, ja, ka, kab, kk, ko, ky, lv, lt, mi, ms, nb, nb_NO, nl, oc, pl, pt_BR, pt, ro, ru, sk, sl, sq, sv, ta, tl, tr, th, uk, ur, zh-Hans, zh-Hant, zh_CN, zh_TW]
@@ -93,6 +95,6 @@ Multiple fixes and new features-
 * Display GIMP thumbnails, even for snap and flatpack installs.
 * Lazy Gtk.Widget tree creation and further refactoring and cleanup of all icon code.
 
-Please see Readme for full details of new features. Works best on Wayland. However your mileage may vary on X11. Multiple bugs fixed on X11.
+Please see the README for full details of new features. The current release requires Wayland.
 
 Please report all issues on the Gitlab link below, this page is not monitored. All known issues as well as all the features are detailed there.

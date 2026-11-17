@@ -1,5 +1,9 @@
 
 **NEW FEATURES**
+
+- [x] Remember desktop icon and widget layouts for each monitor configuration, restoring familiar positions when monitors or resolutions return. Adapt layouts to new monitor arrangements, grid sizes, and margins while preserving spatial relationships and resolving collisions.
+
+- [x] Preserve individual icon positions while stacks are displayed and retain pinned widget positions outside grid bounds. Layout profiles are stored together in an application-owned file.
 - [x] Based on libadwaita, Gtk4 toolkit's.
 
 - [x] Can Make Links on the Desktop on Drag and Drop from Nautilus. Pressing the Alt button on drag modifies the drop to ask the user to Copy, Move or Make Links at the destination. This unfortunately does not work in X11 as pressing the button does not modify the drop Gdk.DragAction. Shift forces a move, Control forces Copy in both Wayland and X11.

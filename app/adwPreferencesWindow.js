@@ -378,7 +378,10 @@ const aboutApp = class AboutDialog {
         );
 
         aboutDialog.set_release_notes(
-            `<p>* Adw version 100.30 for Gnome 50, 51</p>
+            `<p>* Adw version 100.31 for Gnome 50, 51</p>
+<ul><li>Remember and restore icon and widget layouts for monitor configurations, and adapt positions to monitor, resolution, grid, and margin changes while preserving spatial relationships and resolving collisions.</li>
+<li>Preserve individual positions in stacks and pinned widget positions outside grid bounds. Fix Weather preferences in dark mode and update translations.</li></ul>
+            <p>* Adw version 100.30 for Gnome 50, 51</p>
 <ul><li>Drop or paste links, text, and images; Paste as Link; drag count badges; Open in New Window for Nautilus. Calendar, desktop stability, and translation updates.</li></ul>
             <p>* Adw version 100.29 for Gnome 50</p>
 <ul><li>Add support and switching shortcut for pinned widgets below all applications vs above them. Gnome Sushi navigation with arrow keys. Update support for Gtk >= 4.12</li></ul>

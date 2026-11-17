@@ -1,4 +1,12 @@
 # History of versions #
+* Adw Version 100.31 for Gnome 50, 51
+  * Add a layout manager that remembers icon and widget positions for each monitor configuration and restores the matching layout when a configuration returns. (Sundeep Mediratta)
+  * Adapt layouts to monitor, resolution, grid, and margin changes, preserving spatial relationships while resolving collisions and assigning icons to grid cells. (Sundeep Mediratta)
+  * Store layout profiles in an application-owned file, preserve individual positions when icons are stacked, and retain pinned widget positions outside grid bounds. (Sundeep Mediratta)
+  * Improve physical monitor matching across connector changes, settle icon and widget geometry before saving, and coalesce layout writes. (Sundeep Mediratta)
+  * Fix dark theme appearance in Weather preferences. (Sundeep Mediratta)
+  * Weblate translation updates for Arabic, Belarusian, Chinese (Simplified Han script), and Turkish. (Weblate Authors)
+
 * Adw Version 100.30 for Gnome 50, 51
   * Expand desktop drag and drop to support browser links with titles and supplied custom icons, text, images, and named file contents. Share MIME-specific content reading with clipboard paste, with transfer limits, timeouts, and cancellation. (Sundeep Mediratta)
   * Expand clipboard paste to support links, text, and images, publish file selections in GNOME, typed file-list, URI-list, and plain-text formats, and add Paste as Link for copied local files. (Sundeep Mediratta)
