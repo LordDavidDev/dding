@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 /* DING: Desktop Icons New Generation for GNOME Shell
  *
  * Copyright (C) 2024, 2025 Sundeep Mediratta (smedius@gmail.com)
@@ -35,12 +34,6 @@ export const FileType = {
     USER_DIRECTORY_TRASH: 'show-trash',
     EXTERNAL_DRIVE: 'external-drive',
     STACK_TOP: 'stack-top',
-};
-
-export const StoredCoordinates = {
-    PRESERVE: 0,
-    OVERWRITE: 1,
-    ASSIGN: 2,
 };
 
 export const Selection = {

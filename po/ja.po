@@ -18,7 +18,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-15 09:43-0400\n"
+"POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -81,269 +81,270 @@ msgid "Help translate in your web browser"
 msgstr "Webブラウザで翻訳する"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:630 app/adwPreferencesWindow.js:631
+#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
 msgid "Desktop"
 msgstr "デスクトップ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:636 app/adwPreferencesWindow.js:637
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Files"
 msgstr "ファイル"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:642 app/adwPreferencesWindow.js:643
-#: app/adwPreferencesWindow.js:685
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
+#: app/adwPreferencesWindow.js:687
 msgid "Tweaks"
 msgstr "詳細"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:648 app/adwPreferencesWindow.js:649
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
 msgid "More"
 msgstr "さらに表示"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:660
+#: app/adwPreferencesWindow.js:662
 msgid "Desktop Settings"
 msgstr "デスクトップ設定"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:661
+#: app/adwPreferencesWindow.js:663
 msgid "Settings for the Desktop Program"
 msgstr "デスクトッププログラムの設定"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:667
+#: app/adwPreferencesWindow.js:669
 msgid "Desktop Folder"
 msgstr "デスクトップフォルダ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:668
+#: app/adwPreferencesWindow.js:670
 msgid "Current Desktop: "
 msgstr "現在のデスクトップ: "
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:678
+#: app/adwPreferencesWindow.js:680
 msgid "Files Settings"
 msgstr "ファイル設定"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:679
+#: app/adwPreferencesWindow.js:681
 msgid "Settings shared with Gnome Files"
 msgstr "Gnomeファイルと共有設定"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:688
 msgid "Miscellaneous Tweaks"
 msgstr "アクセサリー ツイート"
 
-#: app/adwPreferencesWindow.js:710
+#: app/adwPreferencesWindow.js:712
 msgid "Size for the desktop icons"
 msgstr "デスクトップアイコンのサイズ"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:714
 msgid "Tiny"
 msgstr "とても小さい"
 
-#: app/adwPreferencesWindow.js:713
+#: app/adwPreferencesWindow.js:715
 msgid "Small"
 msgstr "小さい"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:716
 msgid "Standard"
 msgstr "標準"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:717
 msgid "Large"
 msgstr "大きい"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:723
 msgid "New icons alignment"
 msgstr "新しいアイコンの配置位置"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:725
 msgid "Top left corner"
 msgstr "トップ左角"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:724
+#: app/adwPreferencesWindow.js:726
 msgid "Top right corner"
 msgstr "右上の角"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:727
 msgid "Bottom left corner"
 msgstr "最下左角"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:728
 msgid "Bottom right corner"
 msgstr "ボトム右角"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:734
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "利用可能な場合は、最初のSecond Monitorsに新しいアイコンを追加します"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:736
+#: app/adwPreferencesWindow.js:738
 msgid "Snap icons to grid"
 msgstr "グリッドにスナップアイコン"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:742
+#: app/adwPreferencesWindow.js:744
 msgid "Show desktop widgets"
 msgstr "デスクトップウィジェット"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:747
+#: app/adwPreferencesWindow.js:749
 msgid "New Desktop Folder"
 msgstr "新しいデスクトップフォルダ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:748
+#: app/adwPreferencesWindow.js:750
 msgid "Set a new folder for the desktop"
 msgstr "デスクトップ用の新しいフォルダを設定する"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:749 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "選択"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:754
+#: app/adwPreferencesWindow.js:756
 msgid "Set Desktop back to ~/"
 msgstr "デスクトップを ~/ に設定する"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:758
 msgid "Restore Default Desktop Folder"
 msgstr "デフォルトのデスクトップフォルダを復元する"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:760
 msgid "Restore"
 msgstr "リストア"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:767
+#: app/adwPreferencesWindow.js:769
 msgid "Highlight the drop grid"
 msgstr "ドロップグリッドをハイライト"
 
-#: app/adwPreferencesWindow.js:777
+#: app/adwPreferencesWindow.js:779
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:781
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:795
+#: app/adwPreferencesWindow.js:797
 msgid "Add information emblems for links, encryption"
 msgstr "リンク、暗号化のための情報エンブレムを追加"
 
-#: app/adwPreferencesWindow.js:799
+#: app/adwPreferencesWindow.js:801
 msgid "Use dark text in icon labels"
 msgstr "アイコンのラベルの文字を暗くする"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:804
+#: app/adwPreferencesWindow.js:806
 msgid "Show the personal folder on the desktop"
 msgstr "デスクトップ上の個人フォルダを表示する"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:809
+#: app/adwPreferencesWindow.js:811
 msgid "Show the trash icon on the desktop"
 msgstr "デスクトップにゴミ箱アイコンを表示"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:814
+#: app/adwPreferencesWindow.js:816
 msgid "Show external drives on the desktop"
 msgstr "デスクトップ上の外部ドライブを表示"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:819
+#: app/adwPreferencesWindow.js:821
 msgid "Show network drives on the desktop"
 msgstr "デスクトップにネットワークドライブを表示する"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:824
+#: app/adwPreferencesWindow.js:826
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "デスクトップの反対側に新しいドライブを追加"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:829
+#: app/adwPreferencesWindow.js:831
 msgid "Action to Open Items"
 msgstr "アイテムを開くアクション"
 
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:833
 msgid "Single click"
 msgstr "シングルクリック"
 
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:834
 msgid "Double click"
 msgstr "ダブルクリック"
 
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:839
 msgid "Show image thumbnails"
 msgstr "画像のサムネイルの表示"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:841
 msgid "Always"
 msgstr "常に"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:842
 msgid "On this computer only"
 msgstr "このコンピューターのみ"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:843
 msgid "Never"
 msgstr "しない"
 
-#: app/adwPreferencesWindow.js:846
+#: app/adwPreferencesWindow.js:848
 msgid "Show a context menu item to delete permanently"
 msgstr "コンテキストメニューに“完全に削除”を表示する"
 
-#: app/adwPreferencesWindow.js:851
+#: app/adwPreferencesWindow.js:853
 msgid "Show hidden files"
 msgstr "隠しファイルを表示する"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:856
+#: app/adwPreferencesWindow.js:858
 msgid "Open folders on drag hover"
 msgstr "ドラッグホバーのフォルダを開く"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:860
+#: app/adwPreferencesWindow.js:862
 msgid "About..."
 msgstr "この拡張機能について..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:873
+#: app/adwPreferencesWindow.js:875
 msgid "Translation"
 msgstr "コンテンツ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:874
+#: app/adwPreferencesWindow.js:876
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
-msgstr "LibreTranslate を使用して翻訳されたマシン。 Weblate でユーザー検証と編集."
+msgstr ""
+"LibreTranslate を使用して翻訳されたマシン。 Weblate でユーザー検証と編集."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:879
+#: app/adwPreferencesWindow.js:881
 msgid "Edit Translations"
 msgstr "翻訳の編集"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:880
+#: app/adwPreferencesWindow.js:882
 msgid "Verify, add or correct translation in your web browser"
 msgstr "Webブラウザで確認、追加、修正"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:883
 msgid "Translate"
 msgstr "ログイン"
 
@@ -466,9 +467,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:291 app/desktopManager.js:230
-#: app/desktopManager.js:1365 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3321
+#: app/desktopDropOperations.js:247 app/desktopManager.js:267
+#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "キャンセル"
@@ -491,7 +492,7 @@ msgstr "フォルダー名"
 msgid "File name"
 msgstr "ファイル名"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1363
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "OK"
@@ -649,41 +650,41 @@ msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr "より小さなアーカイブは、WindowsとMacにインストールする必要があります."
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:250
+#: app/desktopDropOperations.js:206
 msgid "Copy/Move Failed"
 msgstr "コピー/移動に失敗しました"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:251
+#: app/desktopDropOperations.js:207
 msgid "{0} Does not exist"
 msgstr "{0}] 存在しない"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:290
+#: app/desktopDropOperations.js:246
 msgid "Choose Action for Files"
 msgstr "ファイルのためのアクションを選択"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Move"
 msgstr "ミッション"
 
-#: app/desktopDropOperations.js:291 app/fileItemMenu.js:250
+#: app/desktopDropOperations.js:247 app/fileItemMenu.js:250
 msgid "Copy"
 msgstr "コピー"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Link"
 msgstr "サイトマップ"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:391
+#: app/desktopDropOperations.js:346
 msgid "Making SymLink Failed"
 msgstr "SymLink を失敗させる"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:392
+#: app/desktopDropOperations.js:347
 msgid "Could not create symbolic link"
 msgstr "シンボリックリンクを作成できません"
 
@@ -754,57 +755,57 @@ msgid "{appName} can not open files of this Type!"
 msgstr "[{appName}]はこのタイプのファイルを開くことができません!"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:101 app/desktopFolderMonitor.js:107
+#: app/desktopFolderMonitor.js:102 app/desktopFolderMonitor.js:108
 msgid "Desktop Folder Change Failed"
 msgstr "デスクトップフォルダ 失敗した変更"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:102
+#: app/desktopFolderMonitor.js:103
 msgid "The new Desktop Folder is a Symbolic Link"
 msgstr "新しいデスクトップフォルダは、象徴的なリンクです"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:109
+#: app/desktopFolderMonitor.js:110
 msgid "The new Desktop Folder does not exist or is not a Folder!"
 msgstr "新しいデスクトップフォルダは存在しませんか、フォルダではありません!"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:120
+#: app/desktopFolderMonitor.js:121
 msgid "Desktop Folder Changed"
 msgstr "デスクトップフォルダ変更"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:121
+#: app/desktopFolderMonitor.js:122
 msgid "Switching to new Desktop..."
 msgstr "新しいデスクトップへの切り替え..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:67 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "デスクトップアイコン"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2311
+#: app/desktopGrid.js:2097
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "デスクトップ更新"
 
-#: app/desktopGrid.js:2312 app/widgetManager.js:1762
+#: app/desktopGrid.js:2098 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr "ウィジェットグリッドを切り替え"
 
-#: app/desktopGrid.js:2313
+#: app/desktopGrid.js:2099
 msgid "Add Widget..."
 msgstr "ウィジェットを追加"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:216
+#: app/desktopManager.js:253
 msgid "Monitor Frame Buffer Scaling is not enabled"
 msgstr "モニターフレームバッファ スケーリングは有効ではありません"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:217
+#: app/desktopManager.js:254
 msgid ""
 "Multiple monitors with different zoom settings, recommend per monitor "
 "framebuffer scaling.\n"
@@ -817,7 +818,7 @@ msgstr ""
 "Mutter Dconf設定を有効にしてください"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:228
+#: app/desktopManager.js:265
 msgid ""
 "Multiple monitors with different zoom settings.\n"
 "\n"
@@ -828,18 +829,18 @@ msgstr ""
 "Mutter Dconf設定でモニターフレームバッファのスケーリングを有効にしますか?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:231 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
 msgid "Enable"
 msgstr "アクセス"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:255 app/desktopManager.js:265
+#: app/desktopManager.js:292 app/desktopManager.js:302
 msgid "Can Not Show the Desktop"
 msgstr "デスクトップを表示できません"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:257
+#: app/desktopManager.js:294
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -851,7 +852,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:267
+#: app/desktopManager.js:304
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -863,32 +864,32 @@ msgstr ""
 "xdg-utilsのインストールを確認し、正しいデスクトップフォルダを設定する"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:278
+#: app/desktopManager.js:315
 msgid "GNOME Files not found"
 msgstr "グノーム 見つからないファイル"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:279
+#: app/desktopManager.js:316
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "GNOME Gtk4 Desktop Icons NGでファイルアプリケーションが必要です."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:286
+#: app/desktopManager.js:323
 msgid "There is no default File Manager"
 msgstr "デフォルトファイルマネージャはありません"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:287
+#: app/desktopManager.js:324
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "Mimetype \"inode/directory\" を扱うアプリケーションはありません"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:294
+#: app/desktopManager.js:331
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Gnome ファイルがファイルマネージャとして登録されていない"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:295
+#: app/desktopManager.js:332
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -900,189 +901,200 @@ msgstr ""
 "Gnomeファイルをチェック .desktop ファイルインストール"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:417
+#: app/desktopManager.js:458
 msgid "Clear current selection before new search"
 msgstr "新しい検索の前に現在の選択をクリア"
 
-#: app/desktopManager.js:1367
+#: app/desktopManager.js:981
 msgid "Find Files on Desktop"
 msgstr "デスクトップ上のファイルを検索"
 
-#: app/desktopManager.js:1730 app/desktopMenu.js:982 app/shortcuts.js:10
+#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "新しいフォルダー"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1764
+#: app/desktopManager.js:1323
 msgid "Folder Creation Failed"
 msgstr "フォルダ作成失敗"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1765
+#: app/desktopManager.js:1324
 msgid "Could not create folder"
 msgstr "フォルダを作成できません"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:502
+#: app/desktopMenu.js:542
 msgid "Unable to open Desktop in Gnome Files"
 msgstr "Gnomeファイルでデスクトップを開くことができない"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:521
+#: app/desktopMenu.js:561
 msgid "Preferences Window is Open"
 msgstr "設定ウィンドウが開きます"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:522
+#: app/desktopMenu.js:562
 msgid "This Window is open. Please switch to the active window."
 msgstr "このウィンドウが開きます。 アクティブなウィンドウに切り替えてください."
 
-#: app/desktopMenu.js:534 app/desktopMenu.js:1037
+#: app/desktopMenu.js:574 app/desktopMenu.js:1071
 msgid "Settings"
 msgstr "設定"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:824
+#: app/desktopMenu.js:860
 msgid "Template Creation Error"
 msgstr "テンプレート作成エラー"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:825
+#: app/desktopMenu.js:861
 msgid "Could not create document"
 msgstr "文書を作成できない"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:943
+#: app/desktopMenu.js:977
 msgid "Name"
 msgstr "お名前 (必須)"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:945
+#: app/desktopMenu.js:979
 msgid "Name Z-A"
 msgstr "名称 Z-A"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:947
+#: app/desktopMenu.js:981
 msgid "Modified Time"
 msgstr "変更された時間"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:949
+#: app/desktopMenu.js:983
 msgid "Type"
 msgstr "タイプ:"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:951
+#: app/desktopMenu.js:985
 msgid "Size"
 msgstr "サイズ:"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:956
+#: app/desktopMenu.js:990
 msgid "Keep Arranged…"
 msgstr "アレンジを続け.."
 
 # デスクトップにあるファイルを疑似フォルダーにまとめる (グループ化する)
 # MT: LibreTranslate
-#: app/desktopMenu.js:961
+#: app/desktopMenu.js:995
 msgid "Keep Stacked by Type…"
 msgstr "タイプでスタックし続ける.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:963
+#: app/desktopMenu.js:997
 msgid "Sort Home/Drives/Trash…"
 msgstr "Home/Drives/Trashをソートする.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:968
+#: app/desktopMenu.js:1002
 msgid "Change Desktop"
 msgstr "デスクトップの変更"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:973
+#: app/desktopMenu.js:1007
 msgid "Restore Default Desktop"
 msgstr "デフォルトデスクトップを復元する"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:977
+#: app/desktopMenu.js:1011
 msgid "Desktop Icon Settings"
 msgstr "デスクトップアイコンの設定"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:979
+#: app/desktopMenu.js:1013
 msgid "Show Shortcuts"
 msgstr "ショートカットを表示する"
 
-#: app/desktopMenu.js:987 app/shortcuts.js:72
+#: app/desktopMenu.js:1021 app/shortcuts.js:72
 msgid "New Document"
 msgstr "新しいドキュメント"
 
-#: app/desktopMenu.js:992 app/shortcuts.js:11
+#: app/desktopMenu.js:1026 app/shortcuts.js:11
 msgid "Paste"
 msgstr "ペースト"
 
-#: app/desktopMenu.js:994
+#: app/desktopMenu.js:1028
 msgid "Paste as Link"
 msgstr ""
 
-#: app/desktopMenu.js:996 app/shortcuts.js:12
+#: app/desktopMenu.js:1030 app/shortcuts.js:12
 msgid "Undo"
 msgstr "元に戻す"
 
-#: app/desktopMenu.js:998 app/shortcuts.js:13
+#: app/desktopMenu.js:1032 app/shortcuts.js:13
 msgid "Redo"
 msgstr "やり直す"
 
-#: app/desktopMenu.js:1004 app/shortcuts.js:14
+#: app/desktopMenu.js:1038 app/shortcuts.js:14
 msgid "Select All"
 msgstr "すべて選択"
 
-#: app/desktopMenu.js:1011
+#: app/desktopMenu.js:1045
 msgid "Arrange Icons"
 msgstr "アイコンを整列"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1015
+#: app/desktopMenu.js:1049
 msgid "Arrange By…"
 msgstr "並び替え.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1023
+#: app/desktopMenu.js:1057
 msgid "Show Desktop In {0}"
 msgstr "{0}でデスクトップを表示する]"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1028
+#: app/desktopMenu.js:1062
 msgid "Open In {0}"
 msgstr "{0} で開く]"
 
-#: app/desktopMenu.js:1045
+#: app/desktopMenu.js:1079
+msgid "Remember Layout (Test)"
+msgstr ""
+
+# MT: LibreTranslate
+#: app/desktopMenu.js:1081
+#, fuzzy
+msgid "Restore Layout (Test)"
+msgstr "デフォルトデスクトップを復元する"
+
+#: app/desktopMenu.js:1088
 msgid "Edit Widgets…"
 msgstr "ウィジェットを編集"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1052
+#: app/desktopMenu.js:1095
 msgid "Shell Menu…"
 msgstr "シェルメニュー.."
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:126
+#: app/fileItemIcon.js:113
 msgid "Folder"
 msgstr "フォルダ"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:127
+#: app/fileItemIcon.js:114
 msgid "File"
 msgstr "ファイル"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:373
+#: app/fileItemIcon.js:337
 msgid "Opening File Failed"
 msgstr "ファイルを開く 失敗"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:379
+#: app/fileItemIcon.js:343
 msgid "There is no application installed to open \"{fo}\" files."
-msgstr "[\"{fo}\"]ファイルを開くためのアプリケーションはインストールされていません."
+msgstr ""
+"[\"{fo}\"]ファイルを開くためのアプリケーションはインストールされていません."
 
 #: app/fileItemMenu.js:106
 msgid "New Folder with {0} item"
@@ -1321,7 +1333,8 @@ msgstr "Gnome Consoleで開くことができません"
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1281
 msgid "Please Install Gnome Console or other Terminal Program"
-msgstr "Gnome Consoleまたはその他のターミナルプログラムをインストールしてください"
+msgstr ""
+"Gnome Consoleまたはその他のターミナルプログラムをインストールしてください"
 
 # MT: LibreTranslate
 #: app/fileItemMenu.js:1289
@@ -1544,7 +1557,7 @@ msgstr "ウィジェットレイヤーを切り替え"
 msgid "Toggle Pinned Widgets Below Applications"
 msgstr ""
 
-#: app/shortcuts.js:45 app/widgetManager.js:1698
+#: app/shortcuts.js:45 app/widgetManager.js:1847
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
 msgstr "ウィジェットを追加"
@@ -1648,72 +1661,72 @@ msgid "Drive"
 msgstr "ドライブ"
 
 # MT: LibreTranslate
-#: app/widgetManager.js:2428
+#: app/widgetManager.js:2576
 #, fuzzy
 msgid "Widget preferences"
 msgstr "リファレンス"
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Unpin widget"
 msgstr "ウィジェットの固定を解除"
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Pin widget"
 msgstr "ウィジェットの固定を解除"
 
-#: app/widgetManager.js:2458
+#: app/widgetManager.js:2606
 msgid "Reposition widget"
 msgstr "ウィジェットを再配置"
 
-#: app/widgetManager.js:3074
+#: app/widgetManager.js:3222
 msgid "HTML widget"
 msgstr "HTMLウィジェット"
 
-#: app/widgetManager.js:3076
+#: app/widgetManager.js:3224
 msgid "GTK widget"
 msgstr "GTKウィジェット"
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 #, fuzzy
 msgid "User Installed"
 msgstr "インストールしてください {0}"
 
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "System Installed"
 msgstr "システムのインストールが完了しました"
 
-#: app/widgetManager.js:3104
+#: app/widgetManager.js:3252
 msgid "Download Latest Widgets from Repository?"
 msgstr "リポジトリから最新のウィジェットをダウンロードしますか？"
 
-#: app/widgetManager.js:3106
+#: app/widgetManager.js:3254
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr ""
 "これにより、ローカルのウィジェットフォルダー内のすべてのウィジェットが上書き"
 "されます。"
 
-#: app/widgetManager.js:3205
+#: app/widgetManager.js:3353
 msgid "Widgets updated"
 msgstr "ブリッジを更新しました"
 
-#: app/widgetManager.js:3206
+#: app/widgetManager.js:3354
 msgid "The latest widgets were downloaded and installed."
 msgstr "最新のウィジェットがダウンロードされ、インストールされました。"
 
-#: app/widgetManager.js:3214
+#: app/widgetManager.js:3362
 msgid "Widgets download failed"
 msgstr "ウィジェットのダウンロードに失敗しました"
 
-#: app/widgetManager.js:3320
+#: app/widgetManager.js:3468
 msgid "Allow"
 msgstr "許可"
 
-#: app/widgetManager.js:3385
+#: app/widgetManager.js:3533
 msgid "Strict"
 msgstr "厳しい"
 
-#: app/widgetManager.js:3387
+#: app/widgetManager.js:3535
 msgid ""
 "The widget runs in a tightly sandboxed web environment.\n"
 "\n"
@@ -1731,11 +1744,11 @@ msgstr ""
 "\n"
 "これは最も安全なオプションであり、ほとんどのウィジェットに推奨されます。"
 
-#: app/widgetManager.js:3398
+#: app/widgetManager.js:3546
 msgid "Relaxed"
 msgstr "リラックス"
 
-#: app/widgetManager.js:3400
+#: app/widgetManager.js:3548
 msgid ""
 "The widget is allowed broader web capabilities.\n"
 "\n"
@@ -1754,11 +1767,11 @@ msgstr ""
 "\n"
 "これは、信頼できるウィジェットにのみ使用してください。"
 
-#: app/widgetManager.js:3410
+#: app/widgetManager.js:3558
 msgid "Development"
 msgstr "開発"
 
-#: app/widgetManager.js:3412
+#: app/widgetManager.js:3560
 msgid ""
 "The widget runs with development-friendly web access.\n"
 "\n"
@@ -1775,27 +1788,27 @@ msgstr ""
 "このモードは開発およびデバッグ専用です。"
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3421
+#: app/widgetManager.js:3569
 msgid "Default"
 msgstr "デフォルト"
 
-#: app/widgetManager.js:3423
+#: app/widgetManager.js:3571
 msgid ""
 "The widget runs with a predefined web security policy.\n"
 "\n"
 "Web access and capabilities are restricted according to the active policy."
 msgstr ""
-"ウィジェットは、あらかじめ定義されたウェブセキュリティポリシーで動作します"
-"。\n"
+"ウィジェットは、あらかじめ定義されたウェブセキュリティポリシーで動作しま"
+"す。\n"
 "\n"
 "ウェブアクセスと機能は、適用されているポリシーに従って制限されます。"
 
-#: app/widgetManager.js:3431
+#: app/widgetManager.js:3579
 msgid "Allow web content for {widgetId}?"
 msgstr "{widgetId}のウェブコンテンツを許可しますか？"
 
 #. eslint-disable-next-line prefer-template
-#: app/widgetManager.js:3444
+#: app/widgetManager.js:3592
 msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
@@ -1804,7 +1817,7 @@ msgstr ""
 "あります。\n"
 "\n"
 
-#: app/widgetManager.js:3445
+#: app/widgetManager.js:3593
 msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
@@ -1812,16 +1825,16 @@ msgstr ""
 "このコンテンツはウィジェットのセキュリティポリシーの対象です：\n"
 "\n"
 
-#: app/widgetManager.js:3481
+#: app/widgetManager.js:3629
 msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
-"このウィジェット、{widgetId} は、あなたのコンピュータで"
-"バックグラウンドプロセスを実行します。\n"
+"このウィジェット、{widgetId} は、あなたのコンピュータでバックグラウンドプロセ"
+"スを実行します。\n"
 "\n"
 
-#: app/widgetManager.js:3483
+#: app/widgetManager.js:3631
 msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
@@ -1829,25 +1842,25 @@ msgstr ""
 "バックエンドは、他のアプリケーションを起動するのと同じように、通常のユーザー"
 "権限で動作します。\n"
 
-#: app/widgetManager.js:3484
+#: app/widgetManager.js:3632
 msgid ""
 "It can access your files, system resources, and the network according to "
 "your user account permissions.\n"
 "\n"
 msgstr ""
-"それは、ユーザーアカウントの権限に従って、ファイル、システムリソース、"
-"ネットワークにアクセスすることができます。\n"
+"それは、ユーザーアカウントの権限に従って、ファイル、システムリソース、ネット"
+"ワークにアクセスすることができます。\n"
 "\n"
 
-#: app/widgetManager.js:3487
+#: app/widgetManager.js:3635
 msgid "Command:"
 msgstr "コマンド:"
 
-#: app/widgetManager.js:3495
+#: app/widgetManager.js:3643
 msgid "Only allow this for widgets you implicitly trust."
 msgstr "これは、暗黙的に信頼しているウィジェットにのみ許可してください。"
 
-#: app/widgetManager.js:3499
+#: app/widgetManager.js:3647
 msgid "Allow widget backend?"
 msgstr "ウィジェットのバックエンドを許可しますか？"
 
@@ -1879,15 +1892,15 @@ msgstr "[\"${programName}\"]は利用できません"
 msgid ""
 "Install \"${programName}\" to enable Desktop Icons to perform these actions."
 msgstr ""
-"デスクトップアイコンを有効にするには、[\"${programName}\"]をインストールして"
-"、これらのアクションを実行します."
+"デスクトップアイコンを有効にするには、[\"${programName}\"]をインストールし"
+"て、これらのアクションを実行します."
 
 # MT: LibreTranslate
 #: app/utils/desktopFolderUtils.js:84
 msgid "Choose Desktop Folder"
 msgstr "デスクトップフォルダの選択"
 
-#: app/utils/desktopIconsUtil.js:240
+#: app/utils/desktopIconsUtil.js:251
 msgid "Command not found"
 msgstr "コマンドが見つかりません"
 
@@ -1928,8 +1941,8 @@ msgstr "GNOMEデスクトップにアイコンを表示"
 #: data/com.desktop.ding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
 msgstr ""
-"デスクトップ;アイコン;ファイル;フォルダ;マネージャー;範囲;非表"
-"示;ショー;ランチャー;ショートカット;"
+"デスクトップ;アイコン;ファイル;フォルダ;マネージャー;範囲;非表示;ショー;ラン"
+"チャー;ショートカット;"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:21
@@ -2144,7 +2157,8 @@ msgstr "ユーザーアプリケーションショートカット"
 # MT: LibreTranslate
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
-msgstr "ユーザが設定したデフォルトのアプリケーションショートカットのオーバーライド"
+msgstr ""
+"ユーザが設定したデフォルトのアプリケーションショートカットのオーバーライド"
 
 #~ msgid "User"
 #~ msgstr "利用者"

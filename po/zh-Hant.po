@@ -12,7 +12,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-15 09:43-0400\n"
+"POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -75,283 +75,283 @@ msgid "Help translate in your web browser"
 msgstr "在您的網頁瀏覽器中幫助翻譯"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:630 app/adwPreferencesWindow.js:631
+#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
 msgid "Desktop"
 msgstr "桌面"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:636 app/adwPreferencesWindow.js:637
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Files"
 msgstr "文件"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:642 app/adwPreferencesWindow.js:643
-#: app/adwPreferencesWindow.js:685
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
+#: app/adwPreferencesWindow.js:687
 msgid "Tweaks"
 msgstr "有接觸"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:648 app/adwPreferencesWindow.js:649
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
 msgid "More"
 msgstr "更多"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:660
+#: app/adwPreferencesWindow.js:662
 msgid "Desktop Settings"
 msgstr "桌面設定"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:661
+#: app/adwPreferencesWindow.js:663
 msgid "Settings for the Desktop Program"
 msgstr "桌面程序的設定"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:667
+#: app/adwPreferencesWindow.js:669
 msgid "Desktop Folder"
 msgstr "桌面資料夾"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:668
+#: app/adwPreferencesWindow.js:670
 msgid "Current Desktop: "
 msgstr "當前桌面：· "
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:678
+#: app/adwPreferencesWindow.js:680
 msgid "Files Settings"
 msgstr "文件設定"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:679
+#: app/adwPreferencesWindow.js:681
 msgid "Settings shared with Gnome Files"
 msgstr "和 Gnome 文件共享的設定"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:688
 msgid "Miscellaneous Tweaks"
 msgstr "其他 有接觸"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:710
+#: app/adwPreferencesWindow.js:712
 msgid "Size for the desktop icons"
 msgstr "桌面圖示大小"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:714
 msgid "Tiny"
 msgstr "有小"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:713
+#: app/adwPreferencesWindow.js:715
 msgid "Small"
 msgstr "小"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:716
 msgid "Standard"
 msgstr "標準"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:717
 msgid "Large"
 msgstr "大"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:723
 msgid "New icons alignment"
 msgstr "新圖示相對"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:725
 msgid "Top left corner"
 msgstr "在左上角"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:724
+#: app/adwPreferencesWindow.js:726
 msgid "Top right corner"
 msgstr "右上角"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:727
 msgid "Bottom left corner"
 msgstr "左下角"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:728
 msgid "Bottom right corner"
 msgstr "右下角"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:734
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "如果有, 在二级監控器中先新增圖示"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:736
+#: app/adwPreferencesWindow.js:738
 msgid "Snap icons to grid"
 msgstr "將圖示取回網格"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:742
+#: app/adwPreferencesWindow.js:744
 msgid "Show desktop widgets"
 msgstr "桌面小部件"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:747
+#: app/adwPreferencesWindow.js:749
 msgid "New Desktop Folder"
 msgstr "新增桌面資料夾"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:748
+#: app/adwPreferencesWindow.js:750
 msgid "Set a new folder for the desktop"
 msgstr "为桌面設定新目錄"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:749 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "選擇"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:754
+#: app/adwPreferencesWindow.js:756
 msgid "Set Desktop back to ~/"
 msgstr "將桌面放回~/"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:758
 msgid "Restore Default Desktop Folder"
 msgstr "回復預設桌面資料夾"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:760
 msgid "Restore"
 msgstr "恢复"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:767
+#: app/adwPreferencesWindow.js:769
 msgid "Highlight the drop grid"
 msgstr "高亮地顯示放電格"
 
-#: app/adwPreferencesWindow.js:777
+#: app/adwPreferencesWindow.js:779
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:781
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:795
+#: app/adwPreferencesWindow.js:797
 msgid "Add information emblems for links, encryption"
 msgstr "为連接、加密而新增信息符號"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:799
+#: app/adwPreferencesWindow.js:801
 msgid "Use dark text in icon labels"
 msgstr "在圖示標籤中使用暗文字"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:804
+#: app/adwPreferencesWindow.js:806
 msgid "Show the personal folder on the desktop"
 msgstr "在桌面上顯示個人資料夾"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:809
+#: app/adwPreferencesWindow.js:811
 msgid "Show the trash icon on the desktop"
 msgstr "在桌面上顯示垃圾圖示"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:814
+#: app/adwPreferencesWindow.js:816
 msgid "Show external drives on the desktop"
 msgstr "在桌面上顯示外接磁碟"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:819
+#: app/adwPreferencesWindow.js:821
 msgid "Show network drives on the desktop"
 msgstr "在桌面上顯示網路磁碟"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:824
+#: app/adwPreferencesWindow.js:826
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "在桌面相對一處新增磁碟"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:829
+#: app/adwPreferencesWindow.js:831
 msgid "Action to Open Items"
 msgstr "開啟項目的動作"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:833
 msgid "Single click"
 msgstr "單一點擊"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:834
 msgid "Double click"
 msgstr "雙擊"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:839
 msgid "Show image thumbnails"
 msgstr "顯示影像縮圖"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:841
 msgid "Always"
 msgstr "總是"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:842
 msgid "On this computer only"
 msgstr "就在這台電腦上"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:843
 msgid "Never"
 msgstr "从不"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:846
+#: app/adwPreferencesWindow.js:848
 msgid "Show a context menu item to delete permanently"
 msgstr "顯示要永久刪除的上下文選項"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:851
+#: app/adwPreferencesWindow.js:853
 msgid "Show hidden files"
 msgstr "顯示隱藏的檔案"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:856
+#: app/adwPreferencesWindow.js:858
 msgid "Open folders on drag hover"
 msgstr "在拖放时開啟資料夾"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:860
+#: app/adwPreferencesWindow.js:862
 msgid "About..."
 msgstr "关于..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:873
+#: app/adwPreferencesWindow.js:875
 msgid "Translation"
 msgstr "翻譯"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:874
+#: app/adwPreferencesWindow.js:876
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr "使用 LibreTranslate 翻譯出相機 。 在 Weblate 上被驗證并編輯 ."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:879
+#: app/adwPreferencesWindow.js:881
 msgid "Edit Translations"
 msgstr "編輯翻譯"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:880
+#: app/adwPreferencesWindow.js:882
 msgid "Verify, add or correct translation in your web browser"
 msgstr "在您的網頁瀏覽器中檢查、 新增或校正翻譯"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:883
 msgid "Translate"
 msgstr "翻譯"
 
@@ -477,9 +477,9 @@ msgstr ""
 
 # MT: LibreTranslate
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:291 app/desktopManager.js:230
-#: app/desktopManager.js:1365 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3321
+#: app/desktopDropOperations.js:247 app/desktopManager.js:267
+#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "取消"
@@ -505,7 +505,7 @@ msgid "File name"
 msgstr "文件名"
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1363
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "好"
@@ -670,42 +670,42 @@ msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr "有更小的檔案 但是必須被安裝到Windows和Mac上."
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:250
+#: app/desktopDropOperations.js:206
 msgid "Copy/Move Failed"
 msgstr "复制/ 移動失敗"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:251
+#: app/desktopDropOperations.js:207
 msgid "{0} Does not exist"
 msgstr "{0} 不存在"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:290
+#: app/desktopDropOperations.js:246
 msgid "Choose Action for Files"
 msgstr "为檔案選擇動作"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Move"
 msgstr "出走"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:291 app/fileItemMenu.js:250
+#: app/desktopDropOperations.js:247 app/fileItemMenu.js:250
 msgid "Copy"
 msgstr "复制"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Link"
 msgstr "連接"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:391
+#: app/desktopDropOperations.js:346
 msgid "Making SymLink Failed"
 msgstr "使 SymLink 失敗"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:392
+#: app/desktopDropOperations.js:347
 msgid "Could not create symbolic link"
 msgstr "無法建立符號連接"
 
@@ -775,57 +775,57 @@ msgid "{appName} can not open files of this Type!"
 msgstr "{appName} 無法開啟此類型的檔案 !"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:101 app/desktopFolderMonitor.js:107
+#: app/desktopFolderMonitor.js:102 app/desktopFolderMonitor.js:108
 msgid "Desktop Folder Change Failed"
 msgstr "桌面資料夾 變更失敗"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:102
+#: app/desktopFolderMonitor.js:103
 msgid "The new Desktop Folder is a Symbolic Link"
 msgstr "新的桌面資料夾是相關符號"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:109
+#: app/desktopFolderMonitor.js:110
 msgid "The new Desktop Folder does not exist or is not a Folder!"
 msgstr "新的桌面資料夾不存在或不是資料夾 !"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:120
+#: app/desktopFolderMonitor.js:121
 msgid "Desktop Folder Changed"
 msgstr "桌面資料夾已變更"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:121
+#: app/desktopFolderMonitor.js:122
 msgid "Switching to new Desktop..."
 msgstr "正在切換到新桌面..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:67 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "桌面圖示"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2311
+#: app/desktopGrid.js:2097
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "更新桌面"
 
-#: app/desktopGrid.js:2312 app/widgetManager.js:1762
+#: app/desktopGrid.js:2098 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr "切換小工具網格"
 
-#: app/desktopGrid.js:2313
+#: app/desktopGrid.js:2099
 msgid "Add Widget..."
 msgstr "新增小工具..."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:216
+#: app/desktopManager.js:253
 msgid "Monitor Frame Buffer Scaling is not enabled"
 msgstr "監控框架缓冲 縮放未被開啟"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:217
+#: app/desktopManager.js:254
 msgid ""
 "Multiple monitors with different zoom settings, recommend per monitor "
 "framebuffer scaling.\n"
@@ -837,7 +837,7 @@ msgstr ""
 "請在 Mutter Dconf 設置中啟用"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:228
+#: app/desktopManager.js:265
 msgid ""
 "Multiple monitors with different zoom settings.\n"
 "\n"
@@ -848,18 +848,18 @@ msgstr ""
 "在 Mutter Dconf 設置中啟用每個顯示器的幀緩衝區縮放？"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:231 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
 msgid "Enable"
 msgstr "開啟"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:255 app/desktopManager.js:265
+#: app/desktopManager.js:292 app/desktopManager.js:302
 msgid "Can Not Show the Desktop"
 msgstr "不能顯示桌面"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:257
+#: app/desktopManager.js:294
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -871,7 +871,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:267
+#: app/desktopManager.js:304
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -882,32 +882,32 @@ msgstr ""
 "檢查您的 xdg- utils 安裝并設定正確的桌面資料夾"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:278
+#: app/desktopManager.js:315
 msgid "GNOME Files not found"
 msgstr "格诺梅 找不到檔案"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:279
+#: app/desktopManager.js:316
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "(歌聲) Gtk4 桌面圖示 NG需要檔案應用程式 ."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:286
+#: app/desktopManager.js:323
 msgid "There is no default File Manager"
 msgstr "沒有預設的檔案管理員"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:287
+#: app/desktopManager.js:324
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "沒有應用程式能處理 mime 型態 \"inode/ Directory\""
 
 # MT: LibreTranslate
-#: app/desktopManager.js:294
+#: app/desktopManager.js:331
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Gnome 檔案未被註冊为檔案管理員"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:295
+#: app/desktopManager.js:332
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -918,195 +918,205 @@ msgstr ""
 "檢查 Gnome 檔案. desktop 文件安裝"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:417
+#: app/desktopManager.js:458
 msgid "Clear current selection before new search"
 msgstr "在新搜尋前清除目前的選擇區"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1367
+#: app/desktopManager.js:981
 msgid "Find Files on Desktop"
 msgstr "在桌面上尋找檔案"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1730 app/desktopMenu.js:982 app/shortcuts.js:10
+#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "新增資料夾"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1764
+#: app/desktopManager.js:1323
 msgid "Folder Creation Failed"
 msgstr "建立資料夾失敗"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1765
+#: app/desktopManager.js:1324
 msgid "Could not create folder"
 msgstr "無法建立目錄"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:502
+#: app/desktopMenu.js:542
 msgid "Unable to open Desktop in Gnome Files"
 msgstr "在 Gnome 檔案中無法開啟桌面"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:521
+#: app/desktopMenu.js:561
 msgid "Preferences Window is Open"
 msgstr "首选项窗口已開啟"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:522
+#: app/desktopMenu.js:562
 msgid "This Window is open. Please switch to the active window."
 msgstr "此視窗已開啟 。 請切換到正在使用的視窗 ."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:534 app/desktopMenu.js:1037
+#: app/desktopMenu.js:574 app/desktopMenu.js:1071
 msgid "Settings"
 msgstr "設定值"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:824
+#: app/desktopMenu.js:860
 msgid "Template Creation Error"
 msgstr "樣本建立錯誤"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:825
+#: app/desktopMenu.js:861
 msgid "Could not create document"
 msgstr "無法建立文件"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:943
+#: app/desktopMenu.js:977
 msgid "Name"
 msgstr "姓名"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:945
+#: app/desktopMenu.js:979
 msgid "Name Z-A"
 msgstr "名稱 Z- A"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:947
+#: app/desktopMenu.js:981
 msgid "Modified Time"
 msgstr "有變更的時間"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:949
+#: app/desktopMenu.js:983
 msgid "Type"
 msgstr "類型"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:951
+#: app/desktopMenu.js:985
 msgid "Size"
 msgstr "大小"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:956
+#: app/desktopMenu.js:990
 msgid "Keep Arranged…"
 msgstr "保持安排.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:961
+#: app/desktopMenu.js:995
 msgid "Keep Stacked by Type…"
 msgstr "按型態繼續堆放.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:963
+#: app/desktopMenu.js:997
 msgid "Sort Home/Drives/Trash…"
 msgstr "排序 Home/ Drives/ 垃圾堆.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:968
+#: app/desktopMenu.js:1002
 msgid "Change Desktop"
 msgstr "更改桌面"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:973
+#: app/desktopMenu.js:1007
 msgid "Restore Default Desktop"
 msgstr "回復預設桌面"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:977
+#: app/desktopMenu.js:1011
 msgid "Desktop Icon Settings"
 msgstr "桌面圖示設定"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:979
+#: app/desktopMenu.js:1013
 msgid "Show Shortcuts"
 msgstr "顯示捷徑"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:987 app/shortcuts.js:72
+#: app/desktopMenu.js:1021 app/shortcuts.js:72
 msgid "New Document"
 msgstr "新文件"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:992 app/shortcuts.js:11
+#: app/desktopMenu.js:1026 app/shortcuts.js:11
 msgid "Paste"
 msgstr "貼上"
 
-#: app/desktopMenu.js:994
+#: app/desktopMenu.js:1028
 msgid "Paste as Link"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:996 app/shortcuts.js:12
+#: app/desktopMenu.js:1030 app/shortcuts.js:12
 msgid "Undo"
 msgstr "復原"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:998 app/shortcuts.js:13
+#: app/desktopMenu.js:1032 app/shortcuts.js:13
 msgid "Redo"
 msgstr "重做"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1004 app/shortcuts.js:14
+#: app/desktopMenu.js:1038 app/shortcuts.js:14
 msgid "Select All"
 msgstr "全部選擇"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1011
+#: app/desktopMenu.js:1045
 msgid "Arrange Icons"
 msgstr "排列圖示"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1015
+#: app/desktopMenu.js:1049
 msgid "Arrange By…"
 msgstr "有安排由"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1023
+#: app/desktopMenu.js:1057
 msgid "Show Desktop In {0}"
 msgstr "在 {0} 中顯示桌面"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1028
+#: app/desktopMenu.js:1062
 msgid "Open In {0}"
 msgstr "在 {0} 中開啟"
 
-#: app/desktopMenu.js:1045
+#: app/desktopMenu.js:1079
+msgid "Remember Layout (Test)"
+msgstr ""
+
+# MT: LibreTranslate
+#: app/desktopMenu.js:1081
+#, fuzzy
+msgid "Restore Layout (Test)"
+msgstr "回復預設桌面"
+
+#: app/desktopMenu.js:1088
 msgid "Edit Widgets…"
 msgstr "編輯小工具"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1052
+#: app/desktopMenu.js:1095
 msgid "Shell Menu…"
 msgstr "貝殼選單.."
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:126
+#: app/fileItemIcon.js:113
 msgid "Folder"
 msgstr "資料夾"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:127
+#: app/fileItemIcon.js:114
 msgid "File"
 msgstr "文件"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:373
+#: app/fileItemIcon.js:337
 msgid "Opening File Failed"
 msgstr "開啟檔案失敗"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:379
+#: app/fileItemIcon.js:343
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "沒有安裝可以開啟 \"{fo}\" 檔案的應用程式 ."
 
@@ -1592,7 +1602,7 @@ msgstr "切換小工具圖層"
 msgid "Toggle Pinned Widgets Below Applications"
 msgstr ""
 
-#: app/shortcuts.js:45 app/widgetManager.js:1698
+#: app/shortcuts.js:45 app/widgetManager.js:1847
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
 msgstr "新增小工具"
@@ -1699,69 +1709,69 @@ msgid "Drive"
 msgstr "驱动"
 
 # MT: LibreTranslate
-#: app/widgetManager.js:2428
+#: app/widgetManager.js:2576
 #, fuzzy
 msgid "Widget preferences"
 msgstr "首选项"
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Unpin widget"
 msgstr "取消固定小工具"
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Pin widget"
 msgstr "取消固定小工具"
 
-#: app/widgetManager.js:2458
+#: app/widgetManager.js:2606
 msgid "Reposition widget"
 msgstr ""
 
-#: app/widgetManager.js:3074
+#: app/widgetManager.js:3222
 msgid "HTML widget"
 msgstr ""
 
-#: app/widgetManager.js:3076
+#: app/widgetManager.js:3224
 msgid "GTK widget"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "User Installed"
 msgstr "✓已安裝"
 
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "System Installed"
 msgstr "系統預設安裝器"
 
-#: app/widgetManager.js:3104
+#: app/widgetManager.js:3252
 msgid "Download Latest Widgets from Repository?"
 msgstr ""
 
-#: app/widgetManager.js:3106
+#: app/widgetManager.js:3254
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr ""
 
-#: app/widgetManager.js:3205
+#: app/widgetManager.js:3353
 msgid "Widgets updated"
 msgstr "網橋已更新"
 
-#: app/widgetManager.js:3206
+#: app/widgetManager.js:3354
 msgid "The latest widgets were downloaded and installed."
 msgstr ""
 
-#: app/widgetManager.js:3214
+#: app/widgetManager.js:3362
 msgid "Widgets download failed"
 msgstr ""
 
-#: app/widgetManager.js:3320
+#: app/widgetManager.js:3468
 msgid "Allow"
 msgstr "允許"
 
-#: app/widgetManager.js:3385
+#: app/widgetManager.js:3533
 msgid "Strict"
 msgstr "嚴格"
 
-#: app/widgetManager.js:3387
+#: app/widgetManager.js:3535
 msgid ""
 "The widget runs in a tightly sandboxed web environment.\n"
 "\n"
@@ -1779,11 +1789,11 @@ msgstr ""
 "\n"
 "這是最安全的選項，建議大多數小工具使用。"
 
-#: app/widgetManager.js:3398
+#: app/widgetManager.js:3546
 msgid "Relaxed"
 msgstr "放鬆"
 
-#: app/widgetManager.js:3400
+#: app/widgetManager.js:3548
 msgid ""
 "The widget is allowed broader web capabilities.\n"
 "\n"
@@ -1800,11 +1810,11 @@ msgstr ""
 "\n"
 "僅對您信任的小工具使用此功能。"
 
-#: app/widgetManager.js:3410
+#: app/widgetManager.js:3558
 msgid "Development"
 msgstr "開發"
 
-#: app/widgetManager.js:3412
+#: app/widgetManager.js:3560
 msgid ""
 "The widget runs with development-friendly web access.\n"
 "\n"
@@ -1821,11 +1831,11 @@ msgstr ""
 "這個模式僅供開發和除錯使用。"
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3421
+#: app/widgetManager.js:3569
 msgid "Default"
 msgstr "預設"
 
-#: app/widgetManager.js:3423
+#: app/widgetManager.js:3571
 msgid ""
 "The widget runs with a predefined web security policy.\n"
 "\n"
@@ -1835,51 +1845,51 @@ msgstr ""
 "\n"
 "網路存取和功能會依照啟用的政策受到限制。"
 
-#: app/widgetManager.js:3431
+#: app/widgetManager.js:3579
 msgid "Allow web content for {widgetId}?"
 msgstr ""
 
 #. eslint-disable-next-line prefer-template
-#: app/widgetManager.js:3444
+#: app/widgetManager.js:3592
 msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3445
+#: app/widgetManager.js:3593
 msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3481
+#: app/widgetManager.js:3629
 msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3483
+#: app/widgetManager.js:3631
 msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
 msgstr ""
 
-#: app/widgetManager.js:3484
+#: app/widgetManager.js:3632
 msgid ""
 "It can access your files, system resources, and the network according to "
 "your user account permissions.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3487
+#: app/widgetManager.js:3635
 msgid "Command:"
 msgstr "命令:"
 
-#: app/widgetManager.js:3495
+#: app/widgetManager.js:3643
 msgid "Only allow this for widgets you implicitly trust."
 msgstr ""
 
-#: app/widgetManager.js:3499
+#: app/widgetManager.js:3647
 msgid "Allow widget backend?"
 msgstr ""
 
@@ -1918,7 +1928,7 @@ msgid "Choose Desktop Folder"
 msgstr "選擇桌面資料夾"
 
 # MT: LibreTranslate
-#: app/utils/desktopIconsUtil.js:240
+#: app/utils/desktopIconsUtil.js:251
 msgid "Command not found"
 msgstr "找不到命令"
 

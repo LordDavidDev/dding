@@ -46,3 +46,5 @@ export {WidgetWindow} from '../app/widgetWindow.js';
 export {PinnedWindowManager} from '../app/pinnedWindowManager.js';
 export {ClipboardManager} from '../app/clipboardManager.js';
 export {ContentReader} from '../app/contentReader.js';
+// MIT-licensed WebCoLa; upstream notice is retained in the module wrapper.
+export {WebCola} from './webcola.js';

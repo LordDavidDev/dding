@@ -464,13 +464,28 @@ const DingManager = class {
         let desktopList = [];
         let ws = global.workspace_manager.get_workspace_by_index(0);
         const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
+        // Keep Mutter's logical grouping and physical specifications intact.
+        // Monitor numbers only join this snapshot to the geometry below;
+        // they are not persistent monitor identities.
+        const monitorMembers = {};
+        const monitorManager = global.backend.get_monitor_manager();
+        for (const logical of monitorManager.get_logical_monitors() ?? []) {
+            monitorMembers[logical.get_number()] = logical.get_monitors().map(
+                monitor => ({
+                    connector: new GLib.Variant('s', monitor.get_connector() ?? ''),
+                    vendor: new GLib.Variant('s', monitor.get_vendor() ?? ''),
+                    product: new GLib.Variant('s', monitor.get_product() ?? ''),
+                    serial: new GLib.Variant('s', monitor.get_serial() ?? ''),
+                })
+            );
+        }
 
         for (let monitorIndex = 0;
             monitorIndex < Main.layoutManager.monitors.length;
             monitorIndex++
         ) {
             let area = this.visibleArea.getMonitorGeometry(ws, monitorIndex);
-            let desktopListElement = new GLib.Variant('a{sd}', {
+            const geometry = {
                 'x': area.x,
                 'y': area.y,
                 'width': area.width,
@@ -483,12 +498,16 @@ const DingManager = class {
                 'marginRight': area.marginRight,
                 monitorIndex,
                 'primaryMonitor': Main.layoutManager.primaryIndex,
-            });
-
-            desktopList.push(desktopListElement);
+            };
+            desktopList.push(new GLib.Variant('a{sd}', geometry));
         }
 
-        return new GLib.Variant('av', desktopList);
+        // One atomic snapshot, two consumers: window geometry and future layout
+        // correspondence. Current monitor indices join them, never array order.
+        return new GLib.Variant('av', [
+            new GLib.Variant('av', desktopList),
+            new GLib.Variant('a{iaa{sv}}', monitorMembers),
+        ]);
     }
 
     /**

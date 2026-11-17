@@ -20,7 +20,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-15 09:43-0400\n"
+"POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -79,239 +79,239 @@ msgstr "Les raccourcis ne sont modifiables que si l'extension est activée..."
 msgid "Help translate in your web browser"
 msgstr "Aidez à traduire dans votre navigateur web"
 
-#: app/adwPreferencesWindow.js:630 app/adwPreferencesWindow.js:631
+#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
 msgid "Desktop"
 msgstr "Ordinateur de bureau"
 
-#: app/adwPreferencesWindow.js:636 app/adwPreferencesWindow.js:637
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Files"
 msgstr "Fichiers"
 
-#: app/adwPreferencesWindow.js:642 app/adwPreferencesWindow.js:643
-#: app/adwPreferencesWindow.js:685
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
+#: app/adwPreferencesWindow.js:687
 msgid "Tweaks"
 msgstr "Ajustements"
 
-#: app/adwPreferencesWindow.js:648 app/adwPreferencesWindow.js:649
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
 msgid "More"
 msgstr "Plus"
 
-#: app/adwPreferencesWindow.js:660
+#: app/adwPreferencesWindow.js:662
 msgid "Desktop Settings"
 msgstr "Paramètres du bureau"
 
-#: app/adwPreferencesWindow.js:661
+#: app/adwPreferencesWindow.js:663
 msgid "Settings for the Desktop Program"
 msgstr "Paramètres du programme Bureau"
 
-#: app/adwPreferencesWindow.js:667
+#: app/adwPreferencesWindow.js:669
 msgid "Desktop Folder"
 msgstr "Dossier du bureau"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:668
+#: app/adwPreferencesWindow.js:670
 msgid "Current Desktop: "
 msgstr "Bureau actuel :"
 
-#: app/adwPreferencesWindow.js:678
+#: app/adwPreferencesWindow.js:680
 msgid "Files Settings"
 msgstr "Paramètres des fichiers"
 
-#: app/adwPreferencesWindow.js:679
+#: app/adwPreferencesWindow.js:681
 msgid "Settings shared with Gnome Files"
 msgstr "Paramètres partagés avec Gnome Files"
 
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:688
 msgid "Miscellaneous Tweaks"
 msgstr "Réglages divers"
 
-#: app/adwPreferencesWindow.js:710
+#: app/adwPreferencesWindow.js:712
 msgid "Size for the desktop icons"
 msgstr "Taille des icônes du bureau"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:714
 msgid "Tiny"
 msgstr "Minuscule"
 
-#: app/adwPreferencesWindow.js:713
+#: app/adwPreferencesWindow.js:715
 msgid "Small"
 msgstr "Petite"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:716
 msgid "Standard"
 msgstr "Normale"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:717
 msgid "Large"
 msgstr "Grande"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:723
 msgid "New icons alignment"
 msgstr "Nouvel alignement des icônes"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:725
 msgid "Top left corner"
 msgstr "Coin supérieur gauche"
 
-#: app/adwPreferencesWindow.js:724
+#: app/adwPreferencesWindow.js:726
 msgid "Top right corner"
 msgstr "Coin supérieur droit"
 
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:727
 msgid "Bottom left corner"
 msgstr "Coin inférieur gauche"
 
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:728
 msgid "Bottom right corner"
 msgstr "Coin inférieur droit"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:734
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
 "Ajouter d'abord de nouvelles icônes aux moniteurs secondaires, si disponibles"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:736
+#: app/adwPreferencesWindow.js:738
 msgid "Snap icons to grid"
 msgstr "Activer les icônes sur la grille"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:742
+#: app/adwPreferencesWindow.js:744
 msgid "Show desktop widgets"
 msgstr "Widgets de bureau"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:747
+#: app/adwPreferencesWindow.js:749
 msgid "New Desktop Folder"
 msgstr "Nouveau dossier de bureau"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:748
+#: app/adwPreferencesWindow.js:750
 msgid "Set a new folder for the desktop"
 msgstr "Définir un nouveau dossier pour le bureau"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:749 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Choisir"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:754
+#: app/adwPreferencesWindow.js:756
 msgid "Set Desktop back to ~/"
 msgstr "Remettre le bureau à ~/"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:758
 msgid "Restore Default Desktop Folder"
 msgstr "Restaurer le dossier de bureau par défaut"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:760
 msgid "Restore"
 msgstr "Restauration"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:767
+#: app/adwPreferencesWindow.js:769
 msgid "Highlight the drop grid"
 msgstr "Mettre en évidence la grille de chute"
 
-#: app/adwPreferencesWindow.js:777
+#: app/adwPreferencesWindow.js:779
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:781
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:795
+#: app/adwPreferencesWindow.js:797
 msgid "Add information emblems for links, encryption"
 msgstr "Ajouter des emblèmes d'information pour les liens, chiffrement"
 
-#: app/adwPreferencesWindow.js:799
+#: app/adwPreferencesWindow.js:801
 msgid "Use dark text in icon labels"
 msgstr "Utiliser un texte sombre pour les libellés des icônes"
 
-#: app/adwPreferencesWindow.js:804
+#: app/adwPreferencesWindow.js:806
 msgid "Show the personal folder on the desktop"
 msgstr "Afficher le dossier personnel sur le bureau"
 
-#: app/adwPreferencesWindow.js:809
+#: app/adwPreferencesWindow.js:811
 msgid "Show the trash icon on the desktop"
 msgstr "Afficher l'icône de la corbeille sur le bureau"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:814
+#: app/adwPreferencesWindow.js:816
 msgid "Show external drives on the desktop"
 msgstr "Afficher les disques externes sur le bureau"
 
-#: app/adwPreferencesWindow.js:819
+#: app/adwPreferencesWindow.js:821
 msgid "Show network drives on the desktop"
 msgstr "Afficher les lecteurs réseau sur le bureau"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:824
+#: app/adwPreferencesWindow.js:826
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Ajouter de nouveaux disques du côté opposé du bureau"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:829
+#: app/adwPreferencesWindow.js:831
 msgid "Action to Open Items"
 msgstr "Action pour ouvrir des éléments"
 
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:833
 msgid "Single click"
 msgstr "Simple clic"
 
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:834
 msgid "Double click"
 msgstr "Double clic"
 
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:839
 msgid "Show image thumbnails"
 msgstr "Afficher les imagettes"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:841
 msgid "Always"
 msgstr "Toujours"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:842
 msgid "On this computer only"
 msgstr "Sur cet ordinateur seulement"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:843
 msgid "Never"
 msgstr "Jamais"
 
-#: app/adwPreferencesWindow.js:846
+#: app/adwPreferencesWindow.js:848
 msgid "Show a context menu item to delete permanently"
 msgstr ""
 "Afficher un élément « Supprimer définitivement » dans le menu contextuel"
 
-#: app/adwPreferencesWindow.js:851
+#: app/adwPreferencesWindow.js:853
 msgid "Show hidden files"
 msgstr "Afficher les fichiers cachés"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:856
+#: app/adwPreferencesWindow.js:858
 msgid "Open folders on drag hover"
 msgstr "Ouvrir les dossiers sur le hover drag"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:860
+#: app/adwPreferencesWindow.js:862
 msgid "About..."
 msgstr "À propos..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:873
+#: app/adwPreferencesWindow.js:875
 msgid "Translation"
 msgstr "Traduction"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:874
+#: app/adwPreferencesWindow.js:876
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -319,17 +319,17 @@ msgstr ""
 "les utilisateurs sur Weblate."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:879
+#: app/adwPreferencesWindow.js:881
 msgid "Edit Translations"
 msgstr "Modifier les traductions"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:880
+#: app/adwPreferencesWindow.js:882
 msgid "Verify, add or correct translation in your web browser"
 msgstr "Vérifier, ajouter ou corriger la traduction dans votre navigateur Web"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:883
 msgid "Translate"
 msgstr "Traduire"
 
@@ -454,9 +454,9 @@ msgid ""
 msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:291 app/desktopManager.js:230
-#: app/desktopManager.js:1365 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3321
+#: app/desktopDropOperations.js:247 app/desktopManager.js:267
+#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "Annuler"
@@ -481,7 +481,7 @@ msgstr "Nom du dossier"
 msgid "File name"
 msgstr "Nom du fichier"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:1363
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "Valider"
@@ -637,38 +637,38 @@ msgstr ""
 "Des archives plus petites mais doivent être installées sur Windows et Mac."
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:250
+#: app/desktopDropOperations.js:206
 msgid "Copy/Move Failed"
 msgstr "Copier/déplacer a échoué"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:251
+#: app/desktopDropOperations.js:207
 msgid "{0} Does not exist"
 msgstr "{0} N'existe pas"
 
-#: app/desktopDropOperations.js:290
+#: app/desktopDropOperations.js:246
 msgid "Choose Action for Files"
 msgstr "Choisir l'action pour les fichiers"
 
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Move"
 msgstr "Déplacer"
 
-#: app/desktopDropOperations.js:291 app/fileItemMenu.js:250
+#: app/desktopDropOperations.js:247 app/fileItemMenu.js:250
 msgid "Copy"
 msgstr "Copier"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:291
+#: app/desktopDropOperations.js:247
 msgid "Link"
 msgstr "Lien"
 
-#: app/desktopDropOperations.js:391
+#: app/desktopDropOperations.js:346
 msgid "Making SymLink Failed"
 msgstr "Échec de la création de SymLink"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:392
+#: app/desktopDropOperations.js:347
 msgid "Could not create symbolic link"
 msgstr "Impossible de créer un lien symbolique"
 
@@ -739,57 +739,57 @@ msgid "{appName} can not open files of this Type!"
 msgstr "{appName} ne peut pas ouvrir des fichiers de ce type!"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:101 app/desktopFolderMonitor.js:107
+#: app/desktopFolderMonitor.js:102 app/desktopFolderMonitor.js:108
 msgid "Desktop Folder Change Failed"
 msgstr "Dossier de bureau Le changement a échoué"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:102
+#: app/desktopFolderMonitor.js:103
 msgid "The new Desktop Folder is a Symbolic Link"
 msgstr "Le nouveau dossier de bureau est un lien symbolique"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:109
+#: app/desktopFolderMonitor.js:110
 msgid "The new Desktop Folder does not exist or is not a Folder!"
 msgstr "Le nouveau dossier de bureau n'existe pas ou n'est pas un dossier!"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:120
+#: app/desktopFolderMonitor.js:121
 msgid "Desktop Folder Changed"
 msgstr "Dossier de bureau modifié"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:121
+#: app/desktopFolderMonitor.js:122
 msgid "Switching to new Desktop..."
 msgstr "Passage au nouveau bureau..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:67 data/com.desktop.ding.desktop.in:3
+#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
 #: data/com.desktop.ding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Icônes de bureau"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2311
+#: app/desktopGrid.js:2097
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "Mettre à jour le bureau"
 
-#: app/desktopGrid.js:2312 app/widgetManager.js:1762
+#: app/desktopGrid.js:2098 app/widgetManager.js:1911
 msgid "Toggle Widget Grid"
 msgstr "Basculer la grille des widgets"
 
-#: app/desktopGrid.js:2313
+#: app/desktopGrid.js:2099
 msgid "Add Widget..."
 msgstr "Ajouter un widget"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:216
+#: app/desktopManager.js:253
 msgid "Monitor Frame Buffer Scaling is not enabled"
 msgstr "Buffer de monitoring Le calibrage n'est pas activé"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:217
+#: app/desktopManager.js:254
 msgid ""
 "Multiple monitors with different zoom settings, recommend per monitor "
 "framebuffer scaling.\n"
@@ -802,7 +802,7 @@ msgstr ""
 "Veuillez activer dans les paramètres de Mutter Dconf"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:228
+#: app/desktopManager.js:265
 msgid ""
 "Multiple monitors with different zoom settings.\n"
 "\n"
@@ -813,18 +813,18 @@ msgstr ""
 "Activer la mise à l'échelle par moniteur dans les paramètres Mutter Dconf ?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:231 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
 msgid "Enable"
 msgstr "Activer"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:255 app/desktopManager.js:265
+#: app/desktopManager.js:292 app/desktopManager.js:302
 msgid "Can Not Show the Desktop"
 msgstr "Impossible d'afficher le bureau"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:257
+#: app/desktopManager.js:294
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -836,7 +836,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:267
+#: app/desktopManager.js:304
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -846,31 +846,31 @@ msgstr ""
 "\n"
 "Vérifiez votre installation xdg-utils et définissez le bon dossier de bureau"
 
-#: app/desktopManager.js:278
+#: app/desktopManager.js:315
 msgid "GNOME Files not found"
 msgstr "Fichiers GNOME non trouvés"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:279
+#: app/desktopManager.js:316
 msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
 msgstr "Le GNOME L'application Fichiers est requise par Gtk4 Desktop Icons NG."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:286
+#: app/desktopManager.js:323
 msgid "There is no default File Manager"
 msgstr "Il n'y a pas de gestionnaire de fichiers par défaut"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:287
+#: app/desktopManager.js:324
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "Il n'y a aucune application qui gère mimetype \"inode/répertoire\""
 
 # MT: LibreTranslate
-#: app/desktopManager.js:294
+#: app/desktopManager.js:331
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Gnome Files n'est pas enregistré comme gestionnaire de fichiers"
 
-#: app/desktopManager.js:295
+#: app/desktopManager.js:332
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -881,180 +881,191 @@ msgstr ""
 "Vérifiez le fichier d'installation Gnome Files .desktop"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:417
+#: app/desktopManager.js:458
 msgid "Clear current selection before new search"
 msgstr "Effacer la sélection actuelle avant la nouvelle recherche"
 
-#: app/desktopManager.js:1367
+#: app/desktopManager.js:981
 msgid "Find Files on Desktop"
 msgstr "Rechercher des fichiers sur le bureau"
 
-#: app/desktopManager.js:1730 app/desktopMenu.js:982 app/shortcuts.js:10
+#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Nouveau dossier"
 
-#: app/desktopManager.js:1764
+#: app/desktopManager.js:1323
 msgid "Folder Creation Failed"
 msgstr "Échec de la création du dossier"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1765
+#: app/desktopManager.js:1324
 msgid "Could not create folder"
 msgstr "Impossible de créer le dossier"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:502
+#: app/desktopMenu.js:542
 msgid "Unable to open Desktop in Gnome Files"
 msgstr "Impossible d'ouvrir le bureau dans les fichiers Gnome"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:521
+#: app/desktopMenu.js:561
 msgid "Preferences Window is Open"
 msgstr "La fenêtre des préférences est ouverte"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:522
+#: app/desktopMenu.js:562
 msgid "This Window is open. Please switch to the active window."
 msgstr "Cette fenêtre est ouverte. Veuillez passer à la fenêtre active."
 
-#: app/desktopMenu.js:534 app/desktopMenu.js:1037
+#: app/desktopMenu.js:574 app/desktopMenu.js:1071
 msgid "Settings"
 msgstr "Paramètres"
 
-#: app/desktopMenu.js:824
+#: app/desktopMenu.js:860
 msgid "Template Creation Error"
 msgstr "Erreur de création d'un modèle"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:825
+#: app/desktopMenu.js:861
 msgid "Could not create document"
 msgstr "Impossible de créer le document"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:943
+#: app/desktopMenu.js:977
 msgid "Name"
 msgstr "Nom"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:945
+#: app/desktopMenu.js:979
 msgid "Name Z-A"
 msgstr "Nom Z-A"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:947
+#: app/desktopMenu.js:981
 msgid "Modified Time"
 msgstr "Heure modifiée"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:949
+#: app/desktopMenu.js:983
 msgid "Type"
 msgstr "Type"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:951
+#: app/desktopMenu.js:985
 msgid "Size"
 msgstr "Taille"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:956
+#: app/desktopMenu.js:990
 msgid "Keep Arranged…"
 msgstr "Maintenir ordonné…"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:961
+#: app/desktopMenu.js:995
 msgid "Keep Stacked by Type…"
 msgstr "Garder empilé par type.."
 
-#: app/desktopMenu.js:963
+#: app/desktopMenu.js:997
 msgid "Sort Home/Drives/Trash…"
 msgstr "Trier Dossier personnel/Volumes/Corbeille"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:968
+#: app/desktopMenu.js:1002
 msgid "Change Desktop"
 msgstr "Changer de bureau"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:973
+#: app/desktopMenu.js:1007
 msgid "Restore Default Desktop"
 msgstr "Restaurer le bureau par défaut"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:977
+#: app/desktopMenu.js:1011
 msgid "Desktop Icon Settings"
 msgstr "Paramètres de l'icône de bureau"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:979
+#: app/desktopMenu.js:1013
 msgid "Show Shortcuts"
 msgstr "Afficher les raccourcis"
 
-#: app/desktopMenu.js:987 app/shortcuts.js:72
+#: app/desktopMenu.js:1021 app/shortcuts.js:72
 msgid "New Document"
 msgstr "Nouveau document"
 
-#: app/desktopMenu.js:992 app/shortcuts.js:11
+#: app/desktopMenu.js:1026 app/shortcuts.js:11
 msgid "Paste"
 msgstr "Coller"
 
-#: app/desktopMenu.js:994
+#: app/desktopMenu.js:1028
 msgid "Paste as Link"
 msgstr ""
 
-#: app/desktopMenu.js:996 app/shortcuts.js:12
+#: app/desktopMenu.js:1030 app/shortcuts.js:12
 msgid "Undo"
 msgstr "Annuler"
 
-#: app/desktopMenu.js:998 app/shortcuts.js:13
+#: app/desktopMenu.js:1032 app/shortcuts.js:13
 msgid "Redo"
 msgstr "Refaire"
 
-#: app/desktopMenu.js:1004 app/shortcuts.js:14
+#: app/desktopMenu.js:1038 app/shortcuts.js:14
 msgid "Select All"
 msgstr "Tout sélectionner"
 
-#: app/desktopMenu.js:1011
+#: app/desktopMenu.js:1045
 msgid "Arrange Icons"
 msgstr "Ordonner les icônes"
 
-#: app/desktopMenu.js:1015
+#: app/desktopMenu.js:1049
 msgid "Arrange By…"
 msgstr "Trier par :"
 
-#: app/desktopMenu.js:1023
+#: app/desktopMenu.js:1057
 msgid "Show Desktop In {0}"
 msgstr "Afficher le bureau dans {0}"
 
-#: app/desktopMenu.js:1028
+#: app/desktopMenu.js:1062
 msgid "Open In {0}"
 msgstr "Ouvrir dans {0}"
 
-#: app/desktopMenu.js:1045
+#: app/desktopMenu.js:1079
+msgid "Remember Layout (Test)"
+msgstr ""
+
+# MT: LibreTranslate
+#: app/desktopMenu.js:1081
+#, fuzzy
+msgid "Restore Layout (Test)"
+msgstr "Restaurer le bureau par défaut"
+
+#: app/desktopMenu.js:1088
 msgid "Edit Widgets…"
 msgstr "Modifier le widget"
 
-#: app/desktopMenu.js:1052
+#: app/desktopMenu.js:1095
 msgid "Shell Menu…"
 msgstr "Menu Shell…"
 
-#: app/fileItemIcon.js:126
+#: app/fileItemIcon.js:113
 msgid "Folder"
 msgstr "Dossier"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:127
+#: app/fileItemIcon.js:114
 msgid "File"
 msgstr "Fichier"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:373
+#: app/fileItemIcon.js:337
 msgid "Opening File Failed"
 msgstr "Ouverture du fichier échoué"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:379
+#: app/fileItemIcon.js:343
 msgid "There is no application installed to open \"{fo}\" files."
-msgstr "Il n'y a pas d'application installée pour ouvrir les fichiers \"{fo}\"."
+msgstr ""
+"Il n'y a pas d'application installée pour ouvrir les fichiers \"{fo}\"."
 
 #: app/fileItemMenu.js:106
 msgid "New Folder with {0} item"
@@ -1513,7 +1524,7 @@ msgstr "Basculer la couche du widget"
 msgid "Toggle Pinned Widgets Below Applications"
 msgstr ""
 
-#: app/shortcuts.js:45 app/widgetManager.js:1698
+#: app/shortcuts.js:45 app/widgetManager.js:1847
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
 msgstr "Ajouter un widget"
@@ -1617,70 +1628,70 @@ msgid "Drive"
 msgstr "Volume"
 
 # MT: LibreTranslate
-#: app/widgetManager.js:2428
+#: app/widgetManager.js:2576
 #, fuzzy
 msgid "Widget preferences"
 msgstr "Préférences"
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 msgid "Unpin widget"
 msgstr ""
 
-#: app/widgetManager.js:2440 app/widgetManager.js:2449
+#: app/widgetManager.js:2588 app/widgetManager.js:2597
 #, fuzzy
 msgid "Pin widget"
 msgstr "Ajouter un widget"
 
-#: app/widgetManager.js:2458
+#: app/widgetManager.js:2606
 msgid "Reposition widget"
 msgstr ""
 
-#: app/widgetManager.js:3074
+#: app/widgetManager.js:3222
 msgid "HTML widget"
 msgstr ""
 
-#: app/widgetManager.js:3076
+#: app/widgetManager.js:3224
 msgid "GTK widget"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "User Installed"
 msgstr "Utiliser les installateurs"
 
-#: app/widgetManager.js:3082
+#: app/widgetManager.js:3230
 msgid "System Installed"
 msgstr "Installateur système"
 
-#: app/widgetManager.js:3104
+#: app/widgetManager.js:3252
 msgid "Download Latest Widgets from Repository?"
 msgstr ""
 
-#: app/widgetManager.js:3106
+#: app/widgetManager.js:3254
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr ""
 
-#: app/widgetManager.js:3205
+#: app/widgetManager.js:3353
 msgid "Widgets updated"
 msgstr "Les ponts ont été mis à jour"
 
-#: app/widgetManager.js:3206
+#: app/widgetManager.js:3354
 msgid "The latest widgets were downloaded and installed."
 msgstr ""
 
-#: app/widgetManager.js:3214
+#: app/widgetManager.js:3362
 msgid "Widgets download failed"
 msgstr ""
 
-#: app/widgetManager.js:3320
+#: app/widgetManager.js:3468
 msgid "Allow"
 msgstr "Autoriser"
 
-#: app/widgetManager.js:3385
+#: app/widgetManager.js:3533
 msgid "Strict"
 msgstr "Strict"
 
-#: app/widgetManager.js:3387
+#: app/widgetManager.js:3535
 msgid ""
 "The widget runs in a tightly sandboxed web environment.\n"
 "\n"
@@ -1699,11 +1710,11 @@ msgstr ""
 "C'est l'option la plus sûre et elle est recommandée pour la plupart des "
 "widgets."
 
-#: app/widgetManager.js:3398
+#: app/widgetManager.js:3546
 msgid "Relaxed"
 msgstr "Relâché"
 
-#: app/widgetManager.js:3400
+#: app/widgetManager.js:3548
 msgid ""
 "The widget is allowed broader web capabilities.\n"
 "\n"
@@ -1714,11 +1725,11 @@ msgid ""
 "Use this only for widgets you trust."
 msgstr ""
 
-#: app/widgetManager.js:3410
+#: app/widgetManager.js:3558
 msgid "Development"
 msgstr "Développement"
 
-#: app/widgetManager.js:3412
+#: app/widgetManager.js:3560
 msgid ""
 "The widget runs with development-friendly web access.\n"
 "\n"
@@ -1729,62 +1740,62 @@ msgid ""
 msgstr ""
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3421
+#: app/widgetManager.js:3569
 msgid "Default"
 msgstr "Défaut"
 
-#: app/widgetManager.js:3423
+#: app/widgetManager.js:3571
 msgid ""
 "The widget runs with a predefined web security policy.\n"
 "\n"
 "Web access and capabilities are restricted according to the active policy."
 msgstr ""
 
-#: app/widgetManager.js:3431
+#: app/widgetManager.js:3579
 msgid "Allow web content for {widgetId}?"
 msgstr ""
 
 #. eslint-disable-next-line prefer-template
-#: app/widgetManager.js:3444
+#: app/widgetManager.js:3592
 msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3445
+#: app/widgetManager.js:3593
 msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3481
+#: app/widgetManager.js:3629
 msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3483
+#: app/widgetManager.js:3631
 msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
 msgstr ""
 
-#: app/widgetManager.js:3484
+#: app/widgetManager.js:3632
 msgid ""
 "It can access your files, system resources, and the network according to "
 "your user account permissions.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3487
+#: app/widgetManager.js:3635
 msgid "Command:"
 msgstr "Commande :"
 
-#: app/widgetManager.js:3495
+#: app/widgetManager.js:3643
 msgid "Only allow this for widgets you implicitly trust."
 msgstr ""
 
-#: app/widgetManager.js:3499
+#: app/widgetManager.js:3647
 msgid "Allow widget backend?"
 msgstr ""
 
@@ -1822,7 +1833,7 @@ msgstr ""
 msgid "Choose Desktop Folder"
 msgstr "Choisir le dossier de bureau"
 
-#: app/utils/desktopIconsUtil.js:240
+#: app/utils/desktopIconsUtil.js:251
 msgid "Command not found"
 msgstr "Commande introuvable"
 
@@ -1862,8 +1873,7 @@ msgstr "Affiche les icônes sur le bureau GNOME"
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
-msgstr ""
-"bureau;icônes;fichiers;dossiers;manager;dispositif;show;lanceur;shortcuts;"
+msgstr "bureau;icônes;fichiers;dossiers;manager;dispositif;show;lanceur;shortcuts;"
 
 # MT: LibreTranslate
 #: data/com.desktop.ding.desktop.in:21
@@ -1910,7 +1920,8 @@ msgstr "Coin de référence des nouvelles icônes"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:41
 msgid "Set the corner from where the icons will start to be placed."
-msgstr "Définit le coin à partir duquel les icônes commenceront à être placées."
+msgstr ""
+"Définit le coin à partir duquel les icônes commenceront à être placées."
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:45
 msgid "Show external drives in the desktop"
@@ -1943,8 +1954,8 @@ msgstr ""
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
 msgid "Shows a rectangle in the destination place during DnD"
 msgstr ""
-"Affiche un rectangle sur l’emplacement de destination lors d’un glisser‑"
-"déposer"
+"Affiche un rectangle sur l’emplacement de destination lors d’un "
+"glisser‑déposer"
 
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:61
 msgid ""

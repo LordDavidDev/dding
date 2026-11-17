@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-await-in-loop -- Exercise each clipboard variant. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -142,7 +141,7 @@ test('clipboard copy retains pending placement and file operations', async () =>
     assert.equal(manager.canPaste, true);
     await manager.paste();
     assert.deepEqual(serialize(operations), [
-        ['placement', ['file:///one'], [100, 200], {filesWillBeCopied: true}],
+        ['placement', ['file:///one'], [100, 200]],
         ['copy', ['file:///one'], 'file:///desktop'],
     ]);
 });

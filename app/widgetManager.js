@@ -32,12 +32,12 @@ import {WebUtils} from '../dependencies/localFiles.js';
  * - Positions widgets inside each grid's `widgetContainer` (Gtk.Fixed).
  *
  * Coordinate model:
- *   - We store per-instance:
+ *   - Runtime placement holds per-instance:
  *       * monitorIndex
  *       * normX, normY  (0..1, normalized to grid.normalizedWidth/Height)
- *       * pinnedGlobalX, pinnedGlobalY (absolute shell coords for floating
+ *       * pinnedGlobalX, pinnedGlobalY (runtime shell coords for floating
  *         pinned windows; used to survive margin/order changes)
- *       * width, height (absolute pixels, widget-owned)
+ *       * width, height (absolute pixels, restored from layout profiles)
  *   - On layout changes, we rebuild a map of:
  *       monitorIndex -> { grid, widgetContainer }
  *   - To place an instance:
@@ -67,7 +67,7 @@ function configJson(config) {
     }
 }
 
-const WIDGETS_STATE_SCHEMA_VERSION = 4;
+const WIDGETS_STATE_SCHEMA_VERSION = 5;
 const ENTIRE_STRING_LENGTH = -1;
 const appID = 'com.desktop.ding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
@@ -131,10 +131,11 @@ const WidgetManager = class {
         this._pinnedWindowManager.refreshAll();
     }
 
-    clearFromGrids(layoutChange = {}) {
+    clearFromGrids(layoutRequest = {}) {
+        const {operationFlags = {}} = layoutRequest;
         const preservePinnedWindows =
-            !!layoutChange?.gridschanged &&
-            !layoutChange?.monitorschanged;
+            !!operationFlags.gridschanged &&
+            !operationFlags.monitorschanged;
 
         for (const inst of this._instances.values()) {
             if (preservePinnedWindows &&
@@ -178,12 +179,11 @@ const WidgetManager = class {
         this._stateChanged();
     }
 
-    async startWidgetDisplay(desktops, params) {
+    async startWidgetDisplay(desktops, layoutRequest) {
         await this.loadState(
-            this._preferences.widgetState
+            this._preferences.widgetState, layoutRequest.widgetPlacements
         );
-
-        await this.applyLayoutChange(desktops, params);
+        await this.applyLayoutChange(desktops, layoutRequest);
     }
 
     /**
@@ -192,20 +192,46 @@ const WidgetManager = class {
      * @param {Array<object>} desktops - the same array WindowManager uses,
      *   containing DesktopGrid/WidgetGrid instances for each monitor.
      *
-     * @param {object} changeInfo - layout change info:
+     * @param {object} layoutRequest - requested work and its geometry:
      *   {
-     *     redisplay: boolean,
-     *     monitorschanged: boolean,
-     *     gridschanged: boolean,
+     *     operationFlags: {redisplay, monitorschanged, gridschanged},
+     *     geometryTransition: object | null,
+     *     widgetPlacements: object, // prepared affine positions by instance ID
      *   }
      */
-    async applyLayoutChange(desktops, changeInfo) {
-        if (!changeInfo?.redisplay)
+    async applyLayoutChange(desktops, layoutRequest) {
+        if (!layoutRequest?.operationFlags?.redisplay)
+            return;
+
+        // Startup calls startWidgetDisplay again after window geometry settles.
+        // Do not attach controls or pinned windows to provisional surfaces.
+        if (this._desktopManager.windowsPromiseResolve)
             return;
 
         this._rebuildSurfacesFrom(desktops);
+
+        // Apply saved affine positions before attaching actors/windows.
+        // Unresolved or unknown widgets retain the existing fallback path.
+        const placements = layoutRequest.widgetPlacements ??
+            this._desktopManager.layoutManager.createWidgetAffinePlacements(
+                desktops
+            );
+
+        for (const [instanceId, placement] of Object.entries(placements)) {
+            const instance = this._instances.get(instanceId);
+
+            if (!instance || instance._isAddButton ||
+                instance._isGridToggleButton)
+                continue;
+
+            Object.assign(instance, this._getInitialWidgetPlacement(
+                placement, null, instance
+            ));
+            instance.actor?.set_size_request(instance.width, instance.height);
+        }
+
         this._detachInstancesWithoutSurface();
-        await this._reattachAllInstances(changeInfo);
+        await this._reattachAllInstances(layoutRequest);
         this._stopWebkitIfUnneeded();
     }
 
@@ -417,6 +443,12 @@ const WidgetManager = class {
         // Persist creation
         this._stateChanged();
 
+        const explicitlyPositioned = Number.isFinite(opts.x) &&
+            Number.isFinite(opts.y);
+
+        this._desktopManager.reconcileLayout([], explicitlyPositioned
+            ? [instance.instanceId] : []);
+
         return instance;
     }
 
@@ -424,6 +456,8 @@ const WidgetManager = class {
         this._removeActor(instanceId);
         this._stateChanged();
         this._stopWebkitIfUnneeded();
+        // Reconciliation preserves absent records without recreating widgets.
+        this._desktopManager.reconcileLayout();
     }
 
     deleteSelectedInstance() {
@@ -467,9 +501,7 @@ const WidgetManager = class {
             sizeChanged = true;
         }
 
-        // Don't reposition if nothing changed, to avoid unnecessary state
-        // updates that write the json file with new postion triggering UI
-        // to refresh.
+        // Avoid repositioning when the effective frame has not changed.
         if (!normXChanged && !normYChanged && !sizeChanged)
             return;
 
@@ -522,37 +554,35 @@ const WidgetManager = class {
             }
         }
 
-        if (!targetSurface?.grid) {
-            this._stateChanged();
+        if (!targetSurface?.grid)
             return;
-        }
 
         const [localX, localY] =
-            targetSurface.grid._coordinatesGlobalToLocal(
+            targetSurface.grid.coordinatesGlobalToLocal(
                 roundedGlobalX,
                 roundedGlobalY
             );
         const roundedLocalX = Math.round(localX);
         const roundedLocalY = Math.round(localY);
-        const currentFrame = this.getInstanceFrame(instanceId);
         const targetMonitorIndex = targetSurface.monitorIndex;
 
-        if (currentFrame &&
-            inst.monitorIndex === targetMonitorIndex &&
-            currentFrame.x === roundedLocalX &&
-            currentFrame.y === roundedLocalY) {
-            this._stateChanged();
-            return;
-        }
-
-
         inst.monitorIndex = targetMonitorIndex;
+        // setInstanceFrame skips unchanged local frames. The accepted global
+        // position must still reach layout memory, even after local clamping.
         this.setInstanceFrame(instanceId, roundedLocalX, roundedLocalY);
 
         if (inst.pinned)
             this._pinnedWindowManager.refreshInstance(inst);
 
-        this._stateChanged();
+        // Save accepted positions through layout reconciliation only.
+        // DING-requested moves are suppressed by the existing window tracker;
+        // accepted feedback establishes a position without claiming its cause.
+        // Loading/restoration must not promote temporary positions to memory.
+        if (!this._suppressStateEvents) {
+            this._desktopManager.reconcileLayout(
+                [], [instanceId], 'established'
+            );
+        }
     }
 
     /*
@@ -626,11 +656,9 @@ const WidgetManager = class {
 
         const surface = this._surfaces.get(inst.monitorIndex);
 
+        // Pinned windows may lie outside the grid. Edit-layer gathering uses
+        // the clamped local frame separately, without losing this position.
         if (inst.pinned &&
-            surface?.grid?.coordinatesBelongToThisGridWindow?.(
-                inst.pinnedGlobalX,
-                inst.pinnedGlobalY
-            ) &&
             Number.isFinite(inst.pinnedGlobalX) &&
             Number.isFinite(inst.pinnedGlobalY)
         ) {
@@ -915,13 +943,13 @@ const WidgetManager = class {
      * It also has to deal with null, undefined, or missing fields gracefully.
      */
     // eslint-disable-next-line consistent-return
-    async loadState(state) {
+    async loadState(state, widgetPlacements) {
         if (this._loadStatePromise) {
-            this._pendingLoadState = state;
+            this._pendingLoadState = {state, widgetPlacements};
             return this._loadStatePromise;
         }
 
-        this._loadStatePromise = this._loadStateInner(state);
+        this._loadStatePromise = this._loadStateInner(state, widgetPlacements);
 
         try {
             await this._loadStatePromise;
@@ -930,13 +958,20 @@ const WidgetManager = class {
             if (this._pendingLoadState) {
                 const pending = this._pendingLoadState;
                 this._pendingLoadState = null;
-                await this.loadState(pending);
+                await this.loadState(pending.state, pending.widgetPlacements);
             }
         }
     }
 
-    async _loadStateInner(state) {
+    async _loadStateInner(state, widgetPlacements) {
         if (!state || typeof state !== 'object')
+            return;
+
+        await this._desktopManager.layoutManager.waitForProfiles();
+
+        // Preferences retains these settings. The startup display pass reloads
+        // them after windows are ready, using the final monitor geometry.
+        if (this._desktopManager.windowsPromiseResolve)
             return;
 
         const schemaVersion =
@@ -954,6 +989,12 @@ const WidgetManager = class {
         if (!Array.isArray(state.instances))
             return;
 
+        // Startup already prepared these positions with icon adaptation.
+        // Independent settings reloads still resolve their own placements.
+        const restoredPlacements = widgetPlacements ??
+            this._desktopManager.layoutManager.createWidgetAffinePlacements(
+                this._desktopManager._desktops
+            );
         const prevSelection = this._selectedInstanceId;
 
         // Avoid emitting stateChanged while rebuilding from persisted state.
@@ -997,23 +1038,15 @@ const WidgetManager = class {
                     });
 
                     let instance = this._instances.get(instData.instanceId);
+                    const placement = this._getInitialWidgetPlacement(
+                        restoredPlacements[instData.instanceId], descriptor,
+                        instance
+                    );
 
                     if (instance) {
+                        Object.assign(instance, placement);
                         instance.widgetId = instData.widgetId;
-                        instance.monitorIndex = instData.monitorIndex ?? 0;
                         instance.kind = instData.kind ?? 'html';
-                        instance.normX = instData.normX ?? 0;
-                        instance.normY = instData.normY ?? 0;
-                        instance.width = instData.width ?? 200;
-                        instance.height = instData.height ?? 150;
-                        instance.pinnedGlobalX =
-                            Number.isFinite(instData.pinnedGlobalX)
-                                ? instData.pinnedGlobalX
-                                : null;
-                        instance.pinnedGlobalY =
-                            Number.isFinite(instData.pinnedGlobalY)
-                                ? instData.pinnedGlobalY
-                                : null;
                         instance.config = resolvedConfig;
                         instance.prefsUri = resolvedPrefsUri;
                         instance.hasPreferences = resolvedHasPreferences;
@@ -1028,20 +1061,8 @@ const WidgetManager = class {
                         instance = {
                             instanceId: instData.instanceId,
                             widgetId: instData.widgetId,
-                            monitorIndex: instData.monitorIndex ?? 0,
+                            ...placement,
                             kind: instData.kind ?? 'html',
-                            normX: instData.normX ?? 0,
-                            normY: instData.normY ?? 0,
-                            width: instData.width ?? 200,
-                            height: instData.height ?? 150,
-                            pinnedGlobalX:
-                                Number.isFinite(instData.pinnedGlobalX)
-                                    ? instData.pinnedGlobalX
-                                    : null,
-                            pinnedGlobalY:
-                                Number.isFinite(instData.pinnedGlobalY)
-                                    ? instData.pinnedGlobalY
-                                    : null,
                             actor: null,
                             config: resolvedConfig,
                             prefsUri: resolvedPrefsUri,
@@ -1080,7 +1101,6 @@ const WidgetManager = class {
                         {
                             instanceId: instData.instanceId,
                             widgetId: instData.widgetId,
-                            monitorIndex: instData.monitorIndex,
                             kind: instData.kind,
                         },
                         e
@@ -1196,6 +1216,8 @@ const WidgetManager = class {
 
 
         this._stateChanged();
+        // Pinning changes presentation, not the authority of the position.
+        this._desktopManager.reconcileLayout();
     }
 
     beginPinnedEdit(instanceId, editing = true) {
@@ -1296,7 +1318,7 @@ const WidgetManager = class {
     }
 
     /**
-     * Notify Preferences that widget state has changed.
+     * Notify Preferences that widget settings or instance membership changed.
      * Triggers async write to $XDG_DATA_HOME/<app-id>/widgets.json
      */
     _stateChanged() {
@@ -1391,19 +1413,120 @@ const WidgetManager = class {
         return instances;
     }
 
+    // Layout placement export
+    // Observe desktop widget frames without changing layout or saved state.
+
+    exportPlacements() {
+        const placements = {};
+
+        for (const instance of this._instances.values()) {
+            if (instance._isAddButton || instance._isGridToggleButton ||
+                !this._surfaces.has(instance.monitorIndex))
+                continue;
+
+            let {x, y, width, height} =
+                this.getInstanceFrame(instance.instanceId);
+
+            if (instance.pinned) {
+                const globalFrame =
+                    this.getInstanceGlobalFrame(instance.instanceId);
+
+                const {grid, widgetContainer} =
+                    this._surfaces.get(instance.monitorIndex);
+
+                // Convert the effective window position without clamping.
+                [x, y] = grid.coordinatesGlobalToLocal(
+                    globalFrame.x, globalFrame.y, widgetContainer
+                );
+            }
+
+            // Separate icon/widget containers have matching origins and
+            // dimensions, so their local positions correspond numerically.
+            // These are effective frames, not authoritative manual positions.
+            placements[instance.instanceId] = {
+                monitorIndex: instance.monitorIndex,
+                x, y, width, height,
+            };
+        }
+
+        // Shape: {instanceId: {monitorIndex, x, y, width, height}}.
+        // Indices describe live surfaces; LayoutManager must resolve them
+        // before retaining placements in a profile. Pinned windows use local
+        // coordinates too, including negative positions beyond the container.
+        return placements;
+    }
+
+    // Layout restoration
+    // Apply effective frames without changing pinning mode or saving state.
+
+    restorePlacements(placements) {
+        const previousSuppression = this._suppressStateEvents;
+        this._suppressStateEvents = true;
+
+        try {
+            for (const [instanceId, placement] of Object.entries(placements)) {
+                const instance = this._instances.get(instanceId);
+                const surface = this._surfaces.get(placement.monitorIndex);
+
+                if (!instance?.actor || !surface || instance._isAddButton ||
+                    instance._isGridToggleButton)
+                    continue;
+
+                const {grid, widgetContainer} = surface;
+                const {x, y, width, height} = placement;
+                const [normX, normY] = grid.getNormalizedCoordinates(x, y);
+                instance.monitorIndex = placement.monitorIndex;
+                instance.normX = normX;
+                instance.normY = normY;
+                instance.width = width;
+                instance.height = height;
+                instance.actor.set_size_request(width, height);
+
+                if (instance.pinned) {
+                    const [globalX, globalY] =
+                        grid.coordinatesLocalToGlobal(x, y);
+
+                    instance.pinnedGlobalX = globalX;
+                    instance.pinnedGlobalY = globalY;
+                }
+
+                // Pinned windows retain their window host when appropriate.
+                if (this._shouldAttachToDockLayer(instance)) {
+                    this._pinnedWindowManager.pinInstance(instance);
+                    continue;
+                }
+
+                this._pinnedWindowManager.destroyInstanceWindow(instanceId);
+                const parent = instance.actor.get_parent();
+
+                if (parent === widgetContainer) {
+                    widgetContainer.move(instance.actor, x, y);
+                } else {
+                    if (parent)
+                        parent.remove(instance.actor);
+
+                    widgetContainer.put(instance.actor, x, y);
+                }
+
+                // Avoid getInstanceFrame's clamp when applying exact frames.
+                if (this._selectedInstanceId === instanceId)
+                    this._attachChromeToInstance(instance);
+            }
+        } finally {
+            this._suppressStateEvents = previousSuppression;
+        }
+    }
+
+    // Widget settings export
+    // Layout profiles own frames; widget state owns instances and settings.
+
     /**
-     * Export the full current widget state as a JSON-compatible object.
-     *
-     * The saved schema is identical to loadState():
-     * {
-     *   version: 4,
-     *   instances: [
-     *     { instanceId, widgetId, kind, monitorIndex,
-     *       normX, normY, width, height,
-     *       pinnedGlobalX, pinnedGlobalY, config }
-     *   ]
-     * }
-     * */
+     * Shape: {version: 5, instances: [{
+     *     instanceId, widgetId, kind, config, prefsUri, hasPreferences,
+     *     pinnable, chrome, hasBackend, webConsent, backendConsent, pinned,
+     * }]}.
+     * Position, monitor and dimensions are saved only in layout profiles.
+     */
     exportState() {
         const zIndexByInstanceId = this._computeZIndexByInstanceId();
         const sortedInstances =
@@ -1418,18 +1541,7 @@ const WidgetManager = class {
             out.instances.push({
                 instanceId: inst.instanceId,
                 widgetId: inst.widgetId,
-                monitorIndex: inst.monitorIndex,
                 kind: inst.kind,
-                normX: inst.normX,
-                normY: inst.normY,
-                width: inst.width,
-                height: inst.height,
-                pinnedGlobalX: Number.isFinite(inst.pinnedGlobalX)
-                    ? inst.pinnedGlobalX
-                    : null,
-                pinnedGlobalY: Number.isFinite(inst.pinnedGlobalY)
-                    ? inst.pinnedGlobalY
-                    : null,
                 config: inst.config ?? {},
                 prefsUri: inst.prefsUri ?? null,
                 hasPreferences: !!inst.hasPreferences,
@@ -1501,22 +1613,17 @@ const WidgetManager = class {
             migrated = true;
         }
 
-        if (schemaVersion < 4) {
+        if (schemaVersion < 5) {
             for (const instData of state.instances) {
                 if (!instData || typeof instData !== 'object')
                     continue;
 
-                instData.pinnedGlobalX =
-                    Number.isFinite(instData.pinnedGlobalX)
-                        ? instData.pinnedGlobalX
-                        : null;
-                instData.pinnedGlobalY =
-                    Number.isFinite(instData.pinnedGlobalY)
-                        ? instData.pinnedGlobalY
-                        : null;
+                for (const field of ['monitorIndex', 'normX', 'normY',
+                    'width', 'height', 'pinnedGlobalX', 'pinnedGlobalY'])
+                    delete instData[field];
             }
 
-            state.version = 4;
+            state.version = 5;
             migrated = true;
         }
 
@@ -1532,6 +1639,48 @@ const WidgetManager = class {
     // =====================================================================
     // Internal helpers
     // =====================================================================
+    // Private widget placement initialization
+    // Resolve profile frames independently of the widget settings file.
+
+    _getInitialWidgetPlacement(placement, descriptor, existingInstance) {
+        const desktop = placement && this._desktopManager._desktops.find(
+            surface => surface.monitorIndex === placement.monitorIndex
+        );
+
+        if (desktop) {
+            const {x, y, width, height, monitorIndex} = placement;
+            const [normX, normY] = desktop.getNormalizedCoordinates(x, y);
+            const [pinnedGlobalX, pinnedGlobalY] =
+                desktop.coordinatesLocalToGlobal(x, y);
+
+            return {
+                monitorIndex, normX, normY, width, height,
+                pinnedGlobalX, pinnedGlobalY,
+            };
+        }
+
+        // Settings reloads must not reset effective runtime placement.
+        if (existingInstance?.actor)
+            return {};
+
+        const fallbackDesktop = this._desktopManager.preferredDisplayDesktop ??
+            this._desktopManager._desktops[0];
+        const width = descriptor?.defaultWidth ?? 200;
+        const height = descriptor?.defaultHeight ?? 150;
+        const x = fallbackDesktop
+            ? Math.max(0, (fallbackDesktop.normalizedWidth - width) / 2) : 0;
+        const y = fallbackDesktop
+            ? Math.max(0, (fallbackDesktop.normalizedHeight - height) / 3) : 0;
+        const [normX, normY] = fallbackDesktop
+            ? fallbackDesktop.getNormalizedCoordinates(x, y) : [0, 0];
+
+        return {
+            monitorIndex: fallbackDesktop?.monitorIndex ?? 0,
+            normX, normY, width, height,
+            pinnedGlobalX: null, pinnedGlobalY: null,
+        };
+    }
+
     _createInstance(widgetId, monitorIndex, x, y, width, height,
         config = {}, kind, descriptor = null) {
         const surface = this._surfaces.get(monitorIndex);
@@ -1945,13 +2094,14 @@ const WidgetManager = class {
         }
     }
 
-    async _reattachAllInstances(layoutChange = {}) {
+    async _reattachAllInstances(layoutRequest = {}) {
         if (!this._preferences.showDesktopWidgets)
             return;
 
+        const {operationFlags = {}} = layoutRequest;
         const preservePinnedWindows =
-            !!layoutChange?.gridschanged &&
-            !layoutChange?.monitorschanged;
+            !!operationFlags.gridschanged &&
+            !operationFlags.monitorschanged;
 
         for (const inst of this._instances.values()) {
             const surface = this._surfaces.get(inst.monitorIndex);
@@ -2212,8 +2362,6 @@ const WidgetManager = class {
                 inst.normX = normX;
                 inst.normY = normY;
             }
-
-            this._stateChanged();
         }
 
         if (isMove)

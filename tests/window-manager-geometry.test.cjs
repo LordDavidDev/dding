@@ -6,18 +6,24 @@ const vm = require('node:vm');
 const {test} = require('node:test');
 
 class Variant {
-    constructor(value) {
-        this.value = value;
+    constructor(typeOrValue, value) {
+        this.value = arguments.length === 2 ? value : typeOrValue;
         this.unpackCount = 0;
     }
 
     equal(other) {
-        return this.value === other.value;
+        const contents = value => JSON.stringify(value, (key, entry) =>
+            key === 'unpackCount' ? undefined : entry);
+        return contents(this.value) === contents(other.value);
+    }
+
+    get_child_value(index) {
+        return {get_variant: () => this.value[index]};
     }
 
     recursiveUnpack() {
         this.unpackCount++;
-        return [this.value];
+        return Array.isArray(this.value) ? this.value : [this.value];
     }
 }
 
@@ -27,10 +33,18 @@ function fixture() {
         GLib: {Variant},
     });
     const manager = Object.create(Manager.prototype);
+    // Existing queue tests use symbolic geometry A/B. Structured transport
+    // tests below exercise the production decoder instead.
+    manager._decodeDesktopUpdate = update => update.value?.[0] instanceof Variant
+        ? Manager.prototype._decodeDesktopUpdate.call(manager, update)
+        : {geometry: update, monitorMembers: {}};
     manager._pendingGridWindowsUpdate = null;
     manager._gridWindowsUpdatePromise = null;
     manager._lastAppliedGeometry = null;
-    manager._desktopManager = {runSerializedDesktopMutation: callback => Promise.resolve().then(callback)};
+    manager._desktopManager = {
+        runSerializedDesktopMutation: callback => Promise.resolve().then(callback),
+        layoutManager: {updateMonitorConfiguration() {}},
+    };
     const applied = [];
     manager._applyGridWindowsUpdate = data => Promise.resolve(applied.push(...data));
     return {manager, applied};
@@ -129,16 +143,63 @@ test('identical geometry rebuilds after a partial apply failure and retries fail
     assert.equal(manager._lastAppliedGeometry, null);
 
     calls.length = 0;
-    manager._desktopManager.applyDesktopLayoutChange = options => {
-        assert.equal(options.redisplay, true);
-        assert.equal(options.monitorschanged, true);
-        assert.equal(options.gridschanged, true);
+    manager._desktopManager.applyDesktopLayoutChange = layoutRequest => {
+        assert.equal(layoutRequest.operationFlags.redisplay, true);
+        assert.equal(layoutRequest.operationFlags.monitorschanged, true);
+        assert.equal(layoutRequest.operationFlags.gridschanged, true);
         calls.push('layout');
     };
     await manager.updateGridWindows(geometry);
     assert.deepEqual(calls, ['clear', 'rebuild', 'layout', 'draw']);
     assert.equal(manager._geometryNeedsRecovery, false);
-    assert.equal(manager._lastAppliedGeometry, geometry);
+    assert.equal(manager._lastReceivedDesktopUpdate, geometry);
+});
+
+function snapshot(geometry, members = {}) {
+    return new Variant([new Variant(geometry), {
+        recursiveUnpack: () => members,
+        value: members,
+    }]);
+}
+
+test('identity-only updates refresh membership without relayout', async () => {
+    const {manager, applied} = fixture();
+    const geometry = [{monitorIndex: 0, width: 1920, height: 1080}];
+    await manager.updateGridWindows(snapshot(geometry));
+    const members = {0: [{connector: 'DP-1', vendor: 'vendor', product: 'product', serial: 'serial'}]};
+    const update = snapshot(geometry, members);
+    await manager.updateGridWindows(update);
+    assert.equal(applied.length, 1);
+    assert.equal(manager.monitorMembers, members);
+    assert.equal(update.value[0].unpackCount, 1);
+    assert.equal('monitorMembers' in applied[0], false);
+    const duplicate = snapshot(geometry, members);
+    await manager.updateGridWindows(duplicate);
+    assert.equal(duplicate.value[0].unpackCount, 0);
+});
+
+test('geometry changes apply independently of monitor membership', async () => {
+    const {manager, applied} = fixture();
+    await manager.updateGridWindows(snapshot([{width: 1920, monitorIndex: 0}]));
+    await manager.updateGridWindows(snapshot([{width: 1280, monitorIndex: 0}]));
+    assert.equal(applied.length, 2);
+    assert.deepEqual(manager.monitorMembers, {});
+});
+
+test('membership-only changes cannot suppress recovery after a geometry failure', async () => {
+    const {manager} = fixture();
+    const geometry = [{monitorIndex: 0, width: 1920}];
+    await manager.updateGridWindows(snapshot(geometry));
+    manager._applyGridWindowsUpdate = () => {
+        throw new Error('partial apply');
+    };
+    await assert.rejects(manager.updateGridWindows(snapshot([{monitorIndex: 0, width: 1280}])));
+    let recovered = false;
+    manager._applyGridWindowsUpdate = () => {
+        recovered = manager._geometryNeedsRecovery;
+    };
+    await manager.updateGridWindows(snapshot(geometry, {0: [{connector: 'DP-1'}]}));
+    assert.equal(recovered, true);
 });
 
 test('successful pending recovery resolves the shared drain after an earlier failure', async () => {

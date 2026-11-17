@@ -5,96 +5,36 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
 
-const source = fs.readFileSync(path.join(__dirname, '../app/fileItemIcon.js'), 'utf8');
-const methods = source.slice(source.indexOf('    async _storeCoordinates('), source.indexOf('    async isFileEncrypted('));
-class Cancellable {
-    cancel() {
-        this.cancelled = true;
-    }
+const source = fs.readFileSync(
+    path.join(__dirname, '../app/desktopIconItem.js'), 'utf8');
+const extract = declaration => {
+    const start = source.indexOf(`    ${declaration}`);
+    const end = source.indexOf('\n    }', start) + 6;
+    return source.slice(start, end);
+};
+const declarations = [
+    '_parseSavedCoordinates(',
+    '_parseDropCoordinates(', 'set savedCoordinates(', 'set dropCoordinates(',
+];
+const Icon = vm.runInNewContext(`(class {
+    ${declarations.map(extract).join('\n')}
+})`);
 
-    is_cancelled() {
-        return !!this.cancelled;
-    }
-}
-class GioError extends Error {
-    constructor(_domain, code, message) {
-        super(message);
-        this.code = code;
-    }
-}
-const Icon = vm.runInNewContext(`(class {${methods}})`, {
-    Gio: {
-        Cancellable,
-        IOErrorEnum: {CANCELLED: 'cancelled'},
-        FileQueryInfoFlags: {NOFOLLOW_SYMLINKS: 1},
-    },
-    GLib: {PRIORITY_LOW: 300, Error: GioError},
-    console: {error() {}},
-});
-const settle = () => new Promise(resolve => setImmediate(resolve));
-
-function fixture() {
+test('icon coordinates update runtime state without metadata services', () => {
     const icon = new Icon();
-    const calls = [];
-    icon._file = {};
-    icon.FileUtils = {
-        setStringAttribute: (...args) => {
-            calls.push(args);
-            return Promise.resolve();
-        },
-    };
-    icon._savedCoordinates = [1, 2];
-    icon._dropCoordinates = [3, 4];
-    icon._parseSavedCoordinates = value => {
-        icon._savedCoordinates = value;
-    };
-    icon._parseDropCoordinates = value => {
-        icon._dropCoordinates = value;
-    };
-    icon._isCancellationError = error => error.code === 'cancelled';
-    return {icon, calls};
-}
-
-test('icon coordinates reuse the string writer, preserving clearing and low priority', async () => {
-    const {icon, calls} = fixture();
-    const cancel = new Cancellable();
-    await icon._storeCoordinates('desktop-icon-position', [0, 25], cancel);
-    await icon._storeCoordinates('nautilus-drop-position', null, cancel);
-    assert.deepEqual(calls, [
-        [icon._file, 'metadata::desktop-icon-position', '0,25', cancel, 300, 1],
-        [icon._file, 'metadata::nautilus-drop-position', '', cancel, 300, 1],
-    ]);
-});
-
-test('coordinate writes retain the post-write cancellation check', async () => {
-    const {icon} = fixture();
-    const cancel = new Cancellable();
-    icon.FileUtils.setStringAttribute = () => {
-        cancel.cancel();
-        return Promise.resolve();
-    };
-    await assert.rejects(icon._storeCoordinates('desktop-icon-position', [1, 2], cancel),
-        error => error.code === 'cancelled');
-});
-
-test('failed metadata writes restore cached saved and dropped coordinates', async () => {
-    const {icon} = fixture();
-    icon.FileUtils.setStringAttribute = () => Promise.reject(new Error('Metadata unavailable'));
-    icon.writeSavedCoordinates([10, 20]);
-    icon.writeDroppedCoordinates([30, 40]);
-    await settle();
-    assert.deepEqual(icon._savedCoordinates, [1, 2]);
-    assert.deepEqual(icon._dropCoordinates, [3, 4]);
-    assert.equal(icon._savedCoordinatesCancellable, null);
-    assert.equal(icon._dropCoordinatesCancellable, null);
-});
-
-test('a superseded coordinate write does not roll back the newer position', async () => {
-    const {icon, calls} = fixture();
-    icon.writeSavedCoordinates([10, 20]);
-    icon.writeSavedCoordinates([30, 40]);
-    assert.equal(calls[0][3].is_cancelled(), true);
-    await settle();
-    assert.deepEqual(icon._savedCoordinates, [30, 40]);
-    assert.equal(icon._savedCoordinatesCancellable, null);
+    icon.savedCoordinates = [10, 20, 0.1, 0.2, 3];
+    icon.dropCoordinates = [30, 40];
+    assert.deepEqual(Array.from(icon._savedCoordinates), [10, 20]);
+    assert.deepEqual(Array.from(icon._normalCoordinates), [0.1, 0.2]);
+    assert.equal(icon._monitorIndex, 3);
+    assert.deepEqual(Array.from(icon._dropCoordinates), [30, 40]);
+    icon.savedCoordinates = [10, 20, 0.3, 0.4, 9];
+    assert.deepEqual(Array.from(icon._normalCoordinates), [0.3, 0.4]);
+    assert.equal(icon._monitorIndex, 9);
+    icon.savedCoordinates = null;
+    icon.dropCoordinates = null;
+    assert.equal(icon._savedCoordinates, null);
+    assert.equal(icon._normalCoordinates, null);
+    assert.equal(icon._monitorIndex, null);
+    assert.equal(icon._dropCoordinates, null);
 });

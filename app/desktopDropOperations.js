@@ -121,61 +121,18 @@ const DesktopDropOperations = class {
         return fileList.length ? fileList : null;
     }
 
-    async prepareIncomingFilePlacement(
-        fileList,
-        dropCoordinates,
-        {filesWillBeCopied = false} = {}
-    ) {
+    prepareIncomingFilePlacement(fileList, dropCoordinates) {
         if (this._Prefs.keepArranged || this._Prefs.keepStacked)
             return;
 
         this._resetPendingFilePositions();
         this._preserveExistingFilePositions();
-        await Promise.all(fileList.map(async reference => {
-            const file = Gio.File.new_for_uri(reference);
 
-            if (!file.is_native()) {
-                this._registerIncomingFilePosition(file, dropCoordinates);
-                return;
-            }
-
-            const info = new Gio.FileInfo();
-            info.set_attribute_string('metadata::desktop-icon-position', '');
-
-            if (dropCoordinates !== null) {
-                if (filesWillBeCopied) {
-                    this._registerIncomingFilePosition(
-                        file,
-                        dropCoordinates
-                    );
-                    return;
-                }
-
-                info.set_attribute_string(
-                    'metadata::nautilus-drop-position',
-                    `${dropCoordinates[0]},${dropCoordinates[1]}`
-                );
-            }
-
-            try {
-                await file.set_attributes_async(
-                    info,
-                    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-                    GLib.PRIORITY_LOW,
-                    null
-                );
-            } catch (error) {
-                if (error.matches(
-                    Gio.IOErrorEnum,
-                    Gio.IOErrorEnum.NOT_FOUND
-                )) {
-                    this._registerIncomingFilePosition(
-                        file,
-                        dropCoordinates
-                    );
-                }
-            }
-        }));
+        for (const reference of fileList) {
+            this._registerIncomingFilePosition(
+                Gio.File.new_for_uri(reference), dropCoordinates
+            );
+        }
     }
 
     setPendingFilePosition(file, dropCoordinates) {
@@ -206,8 +163,7 @@ const DesktopDropOperations = class {
             if (!isInAppDrag || forceCopy) {
                 await this.prepareIncomingFilePlacement(
                     fileList,
-                    [X, Y],
-                    {filesWillBeCopied: forceCopy}
+                    [X, Y]
                 );
             }
 
@@ -329,8 +285,7 @@ const DesktopDropOperations = class {
                         if (desktopActions) {
                             await this.prepareIncomingFilePlacement(
                                 fileList,
-                                [X, Y],
-                                {filesWillBeCopied: true}
+                                [X, Y]
                             );
                         }
                         if (cancellable.is_cancelled()) {
@@ -455,9 +410,8 @@ const DesktopDropOperations = class {
     }
 
     _registerNewFilePosition(dropPosition, file) {
-        if (this._Prefs.keepArranged || this._Prefs.keepStacked)
-            return false;
-
+        // Record creation intent regardless of presentation mode. Layout
+        // memory consumes it when the item appears; placement follows later.
         const basename = file.get_basename();
         if (Object.hasOwn(this._positionsForNewFiles, basename))
             return false;

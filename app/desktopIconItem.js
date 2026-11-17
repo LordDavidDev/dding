@@ -67,6 +67,8 @@ const DesktopIconItem = class {
         this._keyboardSelected = false;
         this._savedCoordinates = null;
         this._dropCoordinates = null;
+        // Set by pending placement; cleared after settled reconciliation.
+        this.pendingPlacementReason = null;
         this._normalCoordinates = null;
         this._monitorIndex = null;
         this._destroying = false;
@@ -377,26 +379,10 @@ const DesktopIconItem = class {
         return [this._x1, this._y1, this._x2, this._y2, this._grid];
     }
 
-    writeSavedCoordinates(pos) {
-        this._parseSavedCoordinates(pos);
-    }
-
-    writeDropCoordinates(pos) {
-        this._parseDropCoordinates(pos);
-    }
-
-    readSavedCoordinates() {
-        this._parseSavedCoordinates([]);
-    }
-
     forgetSavedCoordinates() {
         // Update only the in-memory state. Drop placement will immediately
-        // replace it and persist the resulting desktop position.
+        // replace it; reconciliation persists the settled layout.
         this._parseSavedCoordinates(null);
-    }
-
-    readDropCoordinates() {
-        this._parseDropCoordinates([]);
     }
 
     _parseDropCoordinates(pos) {
@@ -1171,13 +1157,15 @@ const DesktopIconItem = class {
     }
 
     set dropCoordinates(pos) {
-        this.writeDropCoordinates(pos);
+        this._parseDropCoordinates(pos);
     }
 
     set savedCoordinates(pos) {
-        this.writeSavedCoordinates(pos);
+        this._parseSavedCoordinates(pos);
     }
 
+    // Geometry transforms replace X/Y while retaining normalized coordinates
+    // and the monitor association until placement finishes.
     set temporarySavedPosition(pos) {
         this._savedCoordinates = pos;
     }

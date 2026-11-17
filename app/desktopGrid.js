@@ -21,7 +21,6 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopGrid};
 
-// eslint-disable-next-line no-unused-vars
 const DisplayGrid = class {
     constructor(params) {
         const {
@@ -339,27 +338,29 @@ const DisplayGrid = class {
     }
 
     _createGrids() {
-        this._width = Math.floor(this._width / this._sizer);
-        this._height = Math.floor(this._height / this._sizer);
-        this._marginTop = Math.floor(this._marginTop / this._sizer);
-        this._marginBottom = Math.floor(this._marginBottom / this._sizer);
-        this._marginLeft = Math.floor(this._marginLeft / this._sizer);
-        this._marginRight = Math.floor(this._marginRight / this._sizer);
+        this._desktopManager.layoutManager.updateGridGeometry(
+            this._desktopIndex, {
+                width: this._width,
+                height: this._height,
+                scaleDivisor: this._sizer,
+                marginTop: this._marginTop,
+                marginBottom: this._marginBottom,
+                marginLeft: this._marginLeft,
+                marginRight: this._marginRight,
+                desiredCellWidth: this.Prefs.DesiredWidth,
+                desiredCellHeight: this.Prefs.DesiredHeight,
+                spacing: this.elementSpacing,
+            }
+        );
 
-        this._maxColumns =
-            Math.floor(
-                this._width /
-                (this.Prefs.DesiredWidth + 4 * this.elementSpacing)
-            );
+        const gridDimensions = this._gridGeometry;
 
-        this._maxRows =
-            Math.floor(
-                this._height /
-                (this.Prefs.DesiredHeight + 4 * this.elementSpacing)
-            );
-
-        this._elementWidth = Math.floor(this._width / this._maxColumns);
-        this._elementHeight = Math.floor(this._height / this._maxRows);
+        this._width = gridDimensions.width;
+        this._height = gridDimensions.height;
+        this._marginTop = gridDimensions.marginTop;
+        this._marginBottom = gridDimensions.marginBottom;
+        this._marginLeft = gridDimensions.marginLeft;
+        this._marginRight = gridDimensions.marginRight;
     }
 
     _updateGridRectangle() {
@@ -384,11 +385,9 @@ const DisplayGrid = class {
 
     _setGridStatus() {
         this._fileItems = new Map();
-        this._gridStatus = new Map();
-        for (let y = 0; y < this._maxRows; y++) {
-            for (let x = 0; x < this._maxColumns; x++)
-                this._gridStatus.set(y * this._maxColumns + x, new Set());
-        }
+        this._desktopManager.layoutManager.resetGridOccupancy(
+            this._desktopIndex
+        );
     }
 
     resizeGrid() {
@@ -406,22 +405,8 @@ const DisplayGrid = class {
     destroy() {
         this._destroying = true;
         this._window.destroy();
-    }
-
-    recomputeGridPosition(column, row) {
-        if (column > this._maxColumns)
-            return [this._x, this._y];
-
-        if (row > this._maxRows)
-            return [this._x, this._y];
-
-        const [localX, localY] =
-            this._getLocalCoordinatesForGrid(column, row);
-
-        const [newGlobalX, newGlobalY] =
-            this.coordinatesLocalToGlobal(localX, localY);
-
-        return [newGlobalX, newGlobalY];
+        this._desktopManager.layoutManager
+            .removeGridGeometry(this._desktopIndex);
     }
 
     // Compute correct position for pop up menus relative to
@@ -604,13 +589,9 @@ const DisplayGrid = class {
     // Functions for computing postion/Geometry
 
     _getColumnRowFromLocal(x, y) {
-        // Returns the column, row of the grid that holds the local x, y
-        let placeX = Math.floor(x / this._elementWidth);
-        let placeY = Math.floor(y / this._elementHeight);
-        placeX = this.DesktopIconsUtil.clamp(placeX, 0, this._maxColumns - 1);
-        placeY = this.DesktopIconsUtil.clamp(placeY, 0, this._maxRows - 1);
-
-        return [placeX, placeY];
+        return this._desktopManager.layoutManager.getCellAtPosition(
+            this._desktopIndex, x, y
+        );
     }
 
     _getGridLocalCoordinates(x, y) {
@@ -622,19 +603,12 @@ const DisplayGrid = class {
     }
 
     _getLocalCoordinatesForGrid(column, row) {
-        const localX = Math.floor(this._width * column / this._maxColumns);
-        const localY = Math.floor(this._height * row / this._maxRows);
-
-        return [localX, localY];
+        return this._desktopManager.layoutManager.getCellLocalPosition(
+            this._desktopIndex, column, row
+        );
     }
 
-    getDistance(x) {
-        // Returns the distance to the middle point of this grid from X //
-        return Math.pow(x - (this._x + this._windowWidth * this._sizer / 2), 2) +
-            Math.pow(x - (this._y + this._windowHeight * this._sizer / 2), 2);
-    }
-
-    _coordinatesGlobalToLocal(X, Y, widget = null) {
+    coordinatesGlobalToLocal(X, Y, widget = null) {
         const [windowX, windowY] = this._coordinatesGlobalToWindow(X, Y);
         const sourcePoint = new Graphene.Point({x: windowX, y: windowY});
 
@@ -717,7 +691,7 @@ const DisplayGrid = class {
 
     getGlobaltoLocalRectangle(gdkRectangle) {
         const [X, Y] =
-            this._coordinatesGlobalToLocal(gdkRectangle.x, gdkRectangle.y);
+            this.coordinatesGlobalToLocal(gdkRectangle.x, gdkRectangle.y);
 
         return new Gdk.Rectangle(
             {
@@ -734,7 +708,7 @@ const DisplayGrid = class {
         // of the local grid rectangle top left vertex that contains x, y
 
         if (this.coordinatesBelongToThisGrid(X, Y)) {
-            const [x, y] = this._coordinatesGlobalToLocal(X, Y);
+            const [x, y] = this.coordinatesGlobalToLocal(X, Y);
             const [localX, localY] = this._getGridLocalCoordinates(x, y);
 
             return globalCoordinates
@@ -748,18 +722,12 @@ const DisplayGrid = class {
     // Functions to query and set grid use by Icons and files
 
     _fileAtColumnRow(column, row) {
-        // only works for grid placement of icons,
-        // with free placements there maybe multiple fileItems per grid
+        if (this.Prefs.freePositionIcons)
+            return null;
 
-        const setOfFileItemsOnGridNumber =
-            this._gridStatus.get(row * this._maxColumns + column);
-
-        if (!this.Prefs.freePositionIcons && setOfFileItemsOnGridNumber.size) {
-            for (const fileItem of setOfFileItemsOnGridNumber.keys())
-                return fileItem;
-        }
-
-        return null;
+        return this._desktopManager.layoutManager.getItemAtCell(
+            this._desktopIndex, column, row
+        );
     }
 
     _fileAt(x, y) {
@@ -804,54 +772,10 @@ const DisplayGrid = class {
         return fileItemFound;
     }
 
-    isAvailable() {
-        // Returns true if there is an available slot in the grid
-        let isFree = false;
-        for (const [, setOfFileItemsOnGridNumber] of this._gridStatus.entries()
-        ) {
-            if (!setOfFileItemsOnGridNumber.size) {
-                isFree = true;
-
-                break;
-            }
-        }
-
-        return isFree;
-    }
-
-    _setUseColumnRowOverlappingThis(fileItem, column, row, X, Y) {
-        this._setGridUse(column, row, fileItem);
-        const Xr = X + this._elementWidth - 2;
-        const Yr = Y + this._elementHeight - 2;
-        const [xr, yr] = this._coordinatesGlobalToLocal(Xr, Yr);
-        const [bottomRightColumn, bottomRightRow] =
-            this._getColumnRowFromLocal(xr, yr);
-
-        if (bottomRightColumn !== column &&
-            bottomRightRow !== row) {
-            this._setGridUse(bottomRightColumn, bottomRightRow, fileItem);
-            this._setGridUse(column, bottomRightRow, fileItem);
-            this._setGridUse(bottomRightColumn, row, fileItem);
-
-            return;
-        }
-
-        if (bottomRightColumn === column && bottomRightRow !== row) {
-            this._setGridUse(column, bottomRightRow, fileItem);
-
-            return;
-        }
-
-        if (bottomRightColumn !== column && bottomRightRow === row)
-            this._setGridUse(bottomRightColumn, row, fileItem);
-    }
-
     _isEmptyAt(column, row) {
-        // returns if grid at column row has a file or not
-        const setOfFileItemsOnGridNumber =
-            this._gridStatus.get(row * this._maxColumns + column);
-
-        return setOfFileItemsOnGridNumber.size === 0;
+        return this._desktopManager.layoutManager.isCellEmpty(
+            this._desktopIndex, column, row
+        );
     }
 
     _gridInUse(x, y) {
@@ -862,250 +786,82 @@ const DisplayGrid = class {
         return !this._isEmptyAt(placeX, placeY);
     }
 
-    _setGridUse(column, row, fileItem) {
-        const setOfFileItemsOnGridNumber =
-            this._gridStatus.get(row * this._maxColumns + column);
-        setOfFileItemsOnGridNumber.add(fileItem);
-    }
-
-    _getEmptyPlaceClosestTo(x, y, coordinatesAction, reverseHorizontal) {
-        // returns the column row of empty grid available at global X, Y
-        let cornerInversion = this.Prefs.StartCorner;
-
-        if (reverseHorizontal)
-            cornerInversion[0] = !cornerInversion[0];
-
-        const [placeX, placeY] = this._getColumnRowFromLocal(x, y);
-
-        if (this._isEmptyAt(placeX, placeY) &&
-            coordinatesAction !== this.Enums.StoredCoordinates.ASSIGN)
-            return [placeX, placeY];
-
-        let found = false;
-        let resColumn = null;
-        let resRow = null;
-        let minDistance = Infinity;
-        let column, row;
-
-        for (let tmpColumn = 0; tmpColumn < this._maxColumns; tmpColumn++) {
-            if (cornerInversion[0])
-                column = this._maxColumns - tmpColumn - 1;
-            else
-                column = tmpColumn;
-
-            for (let tmpRow = 0; tmpRow < this._maxRows; tmpRow++) {
-                if (cornerInversion[1])
-                    row = this._maxRows - tmpRow - 1;
-                else
-                    row = tmpRow;
-
-                if (!this._isEmptyAt(column, row))
-                    continue;
-
-                let proposedX = column * this._elementWidth;
-                let proposedY = row * this._elementHeight;
-                if (coordinatesAction === this.Enums.StoredCoordinates.ASSIGN)
-                    return [column, row];
-                let distance =
-                    this.DesktopIconsUtil.distanceBetweenPoints(
-                        proposedX,
-                        proposedY,
-                        x, y
-                    );
-
-                if (distance < minDistance) {
-                    found = true;
-                    minDistance = distance;
-                    resColumn = column;
-                    resRow = row;
-                }
-            }
-        }
-
-        if (!found)
-            throw new Error('No available space on the monitor');
-
-
-        return [resColumn, resRow];
-    }
-
-    // Finally the actual code that places and removes icons on the desktop
-
-    _addFileItemToGrid(fileItem, column, row, coordinatesAction) {
+    // Apply calculated frames and track rendered actors. LayoutManager owns
+    // placement decisions and cell reservations.
+    // placement contains local/global coordinates, dimensions, spacing and
+    // an optional cell annotation; no actors or placement preferences.
+    // Return whether the frame was applied, so only accepted frames reserve
+    // cells. Destruction remains this grid's responsibility.
+    applyIconPlacement(fileItem, placement) {
         if (this._destroying)
-            return;
+            return false;
 
-        let [localX, localY] = this._getLocalCoordinatesForGrid(column, row);
-
-        localX += this.elementSpacing;
-        localY += this.elementSpacing;
-
-        const [X, Y] = this.coordinatesLocalToGlobal(localX, localY);
+        const {
+            localX, localY, globalX, globalY, width, height, spacing,
+            cell,
+        } = placement;
 
         fileItem.setCoordinates(
-            X,
-            Y,
-            this._elementWidth - 2 * this.elementSpacing,
-            this._elementHeight - 2 * this.elementSpacing,
-            this.elementSpacing,
-            this
+            globalX, globalY, width, height, spacing, this
         );
-
         this._container.put(fileItem.container, localX, localY);
-        this._setGridUse(column, row, fileItem);
-
-        fileItem.column = column;
-        fileItem.row = row;
-
         this._fileItems.set(fileItem, [localX, localY]);
 
-        /* If this file is new in the Desktop and hasn't yet
-         * fixed coordinates, store the new position to ensure
-         * that the next time it will be shown in the same position.
-         * Also store the new position if it has been moved by the user,
-         * and not triggered by a screen change.
-         */
-        if ((fileItem.savedCoordinates === null) ||
-            (coordinatesAction === this.Enums.StoredCoordinates.OVERWRITE)) {
-            const [normalizedX, normalizedY] =
-                this.getNormalizedCoordinates(localX, localY);
+        fileItem.column = cell?.column ?? null;
+        fileItem.row = cell?.row ?? null;
+        const [normalizedX, normalizedY] =
+            this.getNormalizedCoordinates(localX, localY);
 
-            const array = [X, Y, normalizedX, normalizedY, this._monitor];
+        fileItem.savedCoordinates = [
+            globalX, globalY, normalizedX, normalizedY, this._monitor,
+        ];
 
-            fileItem.writeSavedCoordinates(array);
-        }
+        return true;
     }
 
     removeItem(fileItem) {
         if (this._fileItems.has(fileItem))
             this._fileItems.delete(fileItem);
 
-        this._gridStatus.forEach(
-            setOfFileItemsOnGridNumber =>
-                setOfFileItemsOnGridNumber.delete(fileItem)
+        this._desktopManager.layoutManager.removeItemFromGrid(
+            this._desktopIndex, fileItem
         );
 
         this._container.remove(fileItem.container);
     }
 
-    _placeIntoPosition(
-        fileItem,
-        X, Y,
-        x, y,
-        emptycolumn,
-        emptyrow,
-        coordinatesAction
-    ) {
-        // For sanpping to grid
-        if (fileItem.savedCoordinates == null ||
-            (fileItem.savedCoordinates[0] === 0 &&
-            fileItem.savedCoordinates[1] === 0) ||
-            !this.Prefs.freePositionIcons ||
-            this.Prefs.keepArranged ||
-            this.Prefs.keepStacked
-        ) {
-            this._addFileItemToGrid(
-                fileItem,
-                emptycolumn,
-                emptyrow,
-                coordinatesAction
-            );
+    exportIconPlacements(originalPositions = null) {
+        const placements = {};
 
-            return;
+        if (originalPositions) {
+            for (const position of originalPositions) {
+                const coordinates = position.savedCoordinates;
+
+                if (!coordinates)
+                    continue;
+
+                const belongs = position.monitorIndex != null
+                    ? position.monitorIndex === this.monitorIndex
+                    : this.coordinatesBelongToThisGridWindow(...coordinates);
+
+                if (!belongs)
+                    continue;
+
+                const [x, y] = this.coordinatesGlobalToLocal(...coordinates);
+                placements[position.uri] = {x, y};
+            }
+
+            return placements;
         }
 
-        if (this._destroying)
-            return;
+        for (const [fileItem, [x, y]] of this._fileItems) {
+            if (fileItem.isStackMarker)
+                continue;
 
-        // For free placement
-
-        // Make sure the icon lands inside the grid and does not protrude out
-        const [currentColumn, currentRow] = this._getColumnRowFromLocal(x, y);
-        let translocated = false;
-
-        if (currentColumn === this._maxColumns - 1 &&
-            x + this._elementWidth > this._width
-        ) {
-            x = this._width - this._elementWidth;
-            translocated = true;
+            placements[fileItem.uri] = {x, y};
         }
 
-        if (currentRow === this._maxRows - 1 &&
-            y + this._elementHeight > this._height
-        ) {
-            y = this._height - this._elementHeight;
-            translocated = true;
-        }
-
-        if (x < 0) {
-            x = 0;
-            translocated = true;
-        }
-
-        if (y < 0) {
-            y = 0;
-            translocated = true;
-        }
-
-        // recompute global coordinates from the translocatedd local coordinates
-        if (translocated)
-            [X, Y] = this.coordinatesLocalToGlobal(x, y);
-
-        fileItem.setCoordinates(X,
-            Y,
-            this._elementWidth - 2 * this.elementSpacing,
-            this._elementHeight - 2 * this.elementSpacing,
-            this.elementSpacing,
-            this);
-
-        this._container.put(fileItem.container, x, y);
-        this._fileItems.set(fileItem, [x, y]);
-
-        // set column row being used for all four vertices
-        this._setUseColumnRowOverlappingThis(
-            fileItem,
-            currentColumn,
-            currentRow,
-            X, Y
-        );
-
-        /* If this file is new in the Desktop and hasn't yet
-         * fixed coordinates, store the new position to ensure
-         * that the next time it will be shown in the same position.
-         * Also store the new position if it has been moved by the user,
-         * and not triggered by a screen change.
-         */
-        if ((fileItem.savedCoordinates === null) ||
-            (coordinatesAction === this.Enums.StoredCoordinates.OVERWRITE)
-        ) {
-            const [normalizedX, normalizedY] =
-                this.getNormalizedCoordinates(x, y);
-
-            const array = [X, Y, normalizedX, normalizedY, this._monitor];
-
-            fileItem.writeSavedCoordinates(array);
-            fileItem.column = null;
-            fileItem.row = null;
-        }
-    }
-
-    addFileItemCloseTo(fileItem, X, Y, coordinatesAction) {
-        const addVolumesOpposite = this.Prefs.AddVolumesOpposite;
-        const [x, y] = this._coordinatesGlobalToLocal(X, Y);
-        const [column, row] = this._getEmptyPlaceClosestTo(
-            x,
-            y,
-            coordinatesAction,
-            fileItem.isDrive && addVolumesOpposite
-        );
-        this._placeIntoPosition(
-            fileItem,
-            X, Y,
-            x, y,
-            column,
-            row,
-            coordinatesAction
-        );
+        return placements;
     }
 
     makeTopLayerOnGrid(fileItem) {
@@ -1127,6 +883,33 @@ const DisplayGrid = class {
         const newGlobalY = y * this.normalizedHeight;
 
         return [newGlobalX, newGlobalY];
+    }
+
+    // Temporary compatibility getters while occupancy/placement migrates.
+    get _gridGeometry() {
+        return this._desktopManager.layoutManager
+            .getGridGeometry(this._desktopIndex);
+    }
+
+    get _maxColumns() {
+        return this._gridGeometry.columnCount;
+    }
+
+    get _maxRows() {
+        return this._gridGeometry.rowCount;
+    }
+
+    get _elementWidth() {
+        return this._gridGeometry.cellWidth;
+    }
+
+    get _elementHeight() {
+        return this._gridGeometry.cellHeight;
+    }
+
+    // Scale used to convert window dimensions to desktop geometry units.
+    get geometryScale() {
+        return this._sizer;
     }
 
     get normalizedWidth() {
@@ -1239,13 +1022,13 @@ const DrawGrid =  class extends DisplayGrid {
             return;
 
         const [xInit, yInit] =
-            this._coordinatesGlobalToLocal(
+            this.coordinatesGlobalToLocal(
                 this._dragManager.x1,
                 this._dragManager.y1
             );
 
         const [xFin, yFin] =
-            this._coordinatesGlobalToLocal(
+            this.coordinatesGlobalToLocal(
                 this._dragManager.x2,
                 this._dragManager.y2
             );
@@ -1421,11 +1204,15 @@ const ControlGrid = class extends DrawGrid {
     receiveMotion(x, y, global) {
         let X;
         let Y;
+
         if (!global) {
-            x = this._elementWidth * Math.floor(x / this._elementWidth);
-            y = this._elementHeight * Math.floor(y / this._elementHeight);
+            [x, y] = this._desktopManager.layoutManager.snapDragPosition(
+                this._desktopIndex, x, y
+            );
+
             [X, Y] = this.coordinatesLocalToGlobal(x, y);
         }
+
         this._dragManager.onDragMotion(X, Y);
     }
 
@@ -2116,7 +1903,6 @@ const OffsetPicture = GObject.registerClass({
         }
     }
 
-    // eslint-disable-next-line no-unused-vars
     vfunc_snapshot(snapshot) {
         const a = this.get_allocation();
         if (a.width <= 0 || a.height <= 0)
@@ -2520,6 +2306,8 @@ const WidgetGrid = class extends ControlGrid {
 
         this._desktopManager.widgetManager.setInstanceFrame(instanceId, newLocalX, newLocalY);
 
+        this._desktopManager.reconcileLayout([], [instanceId]);
+
         if (this._selectedWidget === instanceId) {
             this._desktopManager.widgetManager
                 .updateSelectionChromePositionFor(instanceId);
@@ -2907,7 +2695,7 @@ const DesktopGrid = class extends WidgetGrid {
 
         this._relayoutCoalesceSource = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT, relayoutBurstMs, () => {
-                this._playRelayoutTransition(this._pendingMargins);
+                this._playReprofileTransition(this._pendingMargins);
                 this._relayoutCoalesceSource = 0;
                 this._pendingMargins = null;
                 return GLib.SOURCE_REMOVE;
@@ -2976,7 +2764,7 @@ const DesktopGrid = class extends WidgetGrid {
         });
     }
 
-    _playRelayoutTransition(pendingMargins = null) {
+    _playReprofileTransition(pendingMargins = null) {
         if (!this.animationsEnabled || !this._freezeDesktop) {
             this._displayLive();
             return;

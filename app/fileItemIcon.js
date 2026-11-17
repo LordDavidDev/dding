@@ -38,13 +38,8 @@ const FileItemIcon = class extends DesktopIconItem {
         this._reloadIconCancellable = null;
         this._encryptionCancellable = null;
         this._allowLaunchingCancellable = null;
-        this._savedCoordinatesCancellable = null;
-        this._dropCoordinatesCancellable = null;
         this._setMetadataTrustedCancellable = null;
         this._queryFileInfoCancellable = null;
-
-        this.readSavedCoordinates();
-        this.readDropCoordinates();
 
         /* Set the metadata */
         this._updateMetadataFromFileInfo(fileInfo);
@@ -81,14 +76,6 @@ const FileItemIcon = class extends DesktopIconItem {
         if (this._allowLaunchingCancellable)
             this._allowLaunchingCancellable.cancel();
         this._allowLaunchingCancellable = null;
-
-        if (this._savedCoordinatesCancellable)
-            this._savedCoordinatesCancellable.cancel();
-        this._savedCoordinatesCancellable = null;
-
-        if (this._dropCoordinatesCancellable)
-            this._dropCoordinatesCancellable.cancel();
-        this._dropCoordinatesCancellable = null;
 
         /* Metadata */
         if (this._setMetadataTrustedCancellable)
@@ -144,29 +131,6 @@ const FileItemIcon = class extends DesktopIconItem {
                 [`${visibleName} ${fileName}`]
             );
         }
-    }
-
-    readSavedCoordinates() {
-        const array = this._readCoordinatesFromAttribute(this._fileInfo,
-            'metadata::desktop-icon-position'
-        );
-        this._parseSavedCoordinates(array);
-    }
-
-    readDropCoordinates() {
-        const array = this._readCoordinatesFromAttribute(this._fileInfo,
-            'metadata::nautilus-drop-position'
-        );
-        this._parseDropCoordinates(array);
-    }
-
-    _readCoordinatesFromAttribute(fileInfo, attribute) {
-        const readCoordinates = fileInfo.get_attribute_as_string(attribute);
-
-        if (readCoordinates !== null && readCoordinates !== '')
-            return readCoordinates.split(',');
-
-        return null;
     }
 
     _queryFileInfoForRefresh(cancellable) {
@@ -755,80 +719,6 @@ const FileItemIcon = class extends DesktopIconItem {
             await this._reloadIcon(cancellable);
     }
 
-    async _storeCoordinates(name, coords, cancellable = null) {
-        await this.FileUtils.setStringAttribute(
-            this._file,
-            `metadata::${name}`,
-            coords ? coords.join(',') : '',
-            cancellable,
-            GLib.PRIORITY_LOW,
-            Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
-        );
-
-        if (cancellable && cancellable.is_cancelled()) {
-            throw new GLib.Error(Gio.IOErrorEnum,
-                Gio.IOErrorEnum.CANCELLED,
-                'Operation was cancelled');
-        }
-    }
-
-    writeSavedCoordinates(pos) {
-        const oldPos = this._savedCoordinates;
-        this._parseSavedCoordinates(pos);
-
-        if (this._savedCoordinatesCancellable)
-            this._savedCoordinatesCancellable.cancel();
-
-        const cancellable = new Gio.Cancellable();
-        this._savedCoordinatesCancellable = cancellable;
-
-        this._storeCoordinates(
-            'desktop-icon-position',
-            pos,
-            cancellable
-        ).catch(e => {
-            if (!this._isCancellationError(e)) {
-                console.error(
-                    e,
-                    'Failed to store the desktop coordinates for ' +
-                    `${this.uri}: ${e.message}`
-                );
-                this._savedCoordinates = oldPos;
-            }
-        }).finally(() => {
-            if (this._savedCoordinatesCancellable === cancellable)
-                this._savedCoordinatesCancellable = null;
-        });
-    }
-
-    writeDroppedCoordinates(pos) {
-        const oldPos = this._dropCoordinates;
-        this._parseDropCoordinates(pos);
-
-        if (this._dropCoordinatesCancellable)
-            this._dropCoordinatesCancellable.cancel();
-
-        const cancellable = new Gio.Cancellable();
-        this._dropCoordinatesCancellable = cancellable;
-
-        this._storeCoordinates(
-            'nautilus-drop-position',
-            pos,
-            cancellable
-        ).catch(e => {
-            if (!this._isCancellationError(e)) {
-                console.error(e,
-                    'Failed to store the desktop coordinates for ' +
-                    `${this.uri}: ${e.message}`
-                );
-                this._dropCoordinates = oldPos;
-            }
-        }).finally(() => {
-            if (this._dropCoordinatesCancellable === cancellable)
-                this._dropCoordinatesCancellable = null;
-        });
-    }
-
     async isFileEncrypted() {
         await this._setEncryptionStatus().catch(e => {
             if (!this._isCancellationError(e)) {
@@ -848,7 +738,6 @@ const FileItemIcon = class extends DesktopIconItem {
     async setMetadataTrusted(value, updateIcon = true) {
         if (this._setMetadataTrustedCancellable)
             this._setMetadataTrustedCancellable.cancel();
-
 
         const cancellable = new Gio.Cancellable();
         this._setMetadataTrustedCancellable = cancellable;
@@ -891,16 +780,6 @@ const FileItemIcon = class extends DesktopIconItem {
 
     get displayName() {
         return this._displayName || null;
-    }
-
-    get dropCoordinates() {
-        return this._dropCoordinates;
-    }
-
-    set dropCoordinates(pos) {
-        if (this.DesktopIconsUtil.coordinatesEqual(this._dropCoordinates, pos))
-            return;
-        this.writeDroppedCoordinates(pos);
     }
 
     get execLine() {
@@ -953,17 +832,6 @@ const FileItemIcon = class extends DesktopIconItem {
 
     get path() {
         return this._file.get_path();
-    }
-
-    get savedCoordinates() {
-        return this._savedCoordinates;
-    }
-
-    set savedCoordinates(pos) {
-        if (this.DesktopIconsUtil.coordinatesEqual(this._savedCoordinates, pos))
-            return;
-
-        this.writeSavedCoordinates(pos);
     }
 
     get x() {

@@ -471,10 +471,11 @@ const DragManager = class {
             }
         });
 
-        // Force write the new coordinates
-        this._desktopManager._addFilesToDesktop(
-            fileItems,
-            this._Enums.StoredCoordinates.OVERWRITE
+        // Place first, then accept the settled coordinates into layout memory.
+        this._desktopManager._addFilesToDesktop(fileItems);
+
+        this._desktopManager.reconcileLayout(
+            fileItems.map(item => item.uri)
         );
     }
 

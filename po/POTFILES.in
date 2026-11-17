@@ -22,6 +22,7 @@ app/fileItemMenu.js
 app/gnomeShellDragDrop.js
 app/pinnedWindowManager.js
 app/preferences.js
+app/layoutManager.js
 app/shortcutManager.js
 app/shortcuts.js
 app/showErrorPopup.js

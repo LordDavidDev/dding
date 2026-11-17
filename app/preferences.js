@@ -351,17 +351,11 @@ const Preferences = class {
                 this.showOnSecondaryMonitor =
                     this.desktopSettings.get_boolean('show-second-monitor');
 
-                // The initialRead parameter insures tha grid positions are
-                // recalculated and remapped to new monitors. Recaculated
-                //  postions of all fileItems will be re-written to disk with
-                // write mode 'OVERWRITE'
-                if (this.showOnSecondaryMonitor) {
-                    this._desktopManager.refreshDesktop();
-                } else {
-                    const mainApp = this._desktopManager.mainApp;
-                    mainApp.lookup_action('cleanUpIcons').activate(null);
-                }
-
+                // Prefer this monitor for new icons without a position and
+                // as the starting monitor for explicit Arrange/Clean Up.
+                // Toggling does not transfer existing icons or create a
+                // profile. Known icons recover their remembered positions;
+                // explicit drop destinations continue to take precedence.
                 return;
             }
 
@@ -450,6 +444,11 @@ const Preferences = class {
             if (key === 'free-position-icons') {
                 this.freePositionIcons =
                     this.desktopSettings.get_boolean('free-position-icons');
+                this._desktopManager.onFreePositionChanged().catch(error => {
+                    console.error(error, 'Failed to change icon placement mode');
+                });
+
+                return;
             }
 
             if (key === 'show-desktop-widgets') {
@@ -960,7 +959,7 @@ const Preferences = class {
         this._applyWidgetStateToManager();
     }
 
-    _applyWidgetStateToManager() {
+    async _applyWidgetStateToManager() {
         if (!this._desktopManager?.widgetManager)
             return;
 
@@ -971,7 +970,8 @@ const Preferences = class {
                 instances: [],
             };
 
-        this._desktopManager.widgetManager.loadState(state);
+        await this._desktopManager.widgetManager.loadState(state);
+        this._desktopManager.reconcileLayout();
     }
 
     /*

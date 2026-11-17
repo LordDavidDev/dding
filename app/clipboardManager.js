@@ -368,8 +368,7 @@ const ClipboardManager = class {
         } else {
             this._dropOperations.prepareIncomingFilePlacement(
                 files,
-                position,
-                {filesWillBeCopied: true}
+                position
             );
 
             remoteOperations.CopyURIsRemote(files, desktopDir);

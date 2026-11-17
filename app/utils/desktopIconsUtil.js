@@ -159,6 +159,17 @@ const DesktopIconsUtil = class {
     }
 
     /**
+     * Layout state file under the app data dir:
+     *   $XDG_DATA_HOME/<app-id>/layouts.json
+     *
+     * @returns {Gio.File}
+     */
+    getLayoutsStateFile() {
+        const appDir = this.getAppUserDataDir();
+        return appDir.get_child('layouts.json');
+    }
+
+    /**
      *
      * @param {float} value number
      * @param {integer}  min number
@@ -752,11 +763,10 @@ const DesktopIconsUtil = class {
      * @param {string} text text to write in the file
      * @param {string} destinationDir path
      * @param {string} filename name of file
-     * @param {Array(integer)} dropCoordinates coordiantes for the dropped file
      * @param {Gio.Cancellable} cancellable a Gio.Cancellable
      */
     async writeTextFileToPath(text, destinationDir, filename,
-        dropCoordinates, cancellable = null) {
+        cancellable = null) {
         const file = destinationDir.get_child(filename);
 
         try {
@@ -778,8 +788,6 @@ const DesktopIconsUtil = class {
         }
 
         await this.replaceFileContentsAsync(file, text, cancellable);
-
-        await this.FileUtils.setDropPosition(file, dropCoordinates, cancellable, GLib.PRIORITY_LOW);
     }
 
     /**
@@ -787,11 +795,9 @@ const DesktopIconsUtil = class {
      * @param {string} fileUri The system file URI of the .desktop
      * file of the installed application
      *
-     * @param {Array} dropCoordinates the drop cooordinates of the .desktop file
-     *
      * Makes an executable .desktop file on the desktop with metadata set trusted.
      */
-    copyDesktopFileToDesktop(fileUri, dropCoordinates) {
+    copyDesktopFileToDesktop(fileUri) {
         return new Promise((resolve, reject) => {
             let gioFile = Gio.File.new_for_uri(fileUri);
 
@@ -818,13 +824,6 @@ const DesktopIconsUtil = class {
 
                         if (res) {
                             let info = new Gio.FileInfo();
-
-                            if (dropCoordinates !== null) {
-                                info.set_attribute_string(
-                                    'metadata::nautilus-drop-position',
-                                    `${dropCoordinates[0]},${dropCoordinates[1]}`
-                                );
-                            }
 
                             let newUnixMode =
                                 this.Enums.UnixPermissions.S_IRUSR |
@@ -968,22 +967,26 @@ const DesktopIconsUtil = class {
     }
 
     /**
-     * Read JSON from a file. Returns parsed object or null on error.
+     * Read JSON asynchronously. Strict mode propagates read/parse errors.
      *
      * @param {Gio.File} file File to read JSON from.
      * @param {Gio.Cancellable?} cancellable Optional cancellable for the read.
+     * @param {boolean} strict Propagate errors instead of returning null.
      * @returns {Promise<object|null>}
      */
-    async readJsonFile(file, cancellable = null) {
+    async readJsonFile(file, cancellable = null, strict = false) {
         try {
-            const text = await this.readFileContentsAsync(file, cancellable);
-            if (!text)
-                return null;
+            const [contents] = await file.load_contents_async(cancellable);
 
-            return JSON.parse(text);
-        } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                console.error(`readJsonFile(${file.get_path?.() ?? '??'}):`, e);
+            return JSON.parse(new TextDecoder().decode(contents));
+        } catch (error) {
+            if (strict)
+                throw error;
+
+            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+                console.error(`readJsonFile(${file.get_path?.() ?? '??'}):`,
+                    error);
+            }
 
             return null;
         }

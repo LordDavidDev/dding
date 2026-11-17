@@ -49,6 +49,9 @@ const WindowManager = class {
         this._pendingGridWindowsUpdate = null;
         this._gridWindowsUpdatePromise = null;
         this._lastAppliedGeometry = null;
+        this._lastReceivedDesktopUpdate = null;
+        this._monitorMembers = {};
+        this._geometryTransition = null;
         this._geometryNeedsRecovery = false;
 
         this._registerWidgetLayerAction();
@@ -133,19 +136,62 @@ const WindowManager = class {
                     await this._desktopManager.runSerializedDesktopMutation(
                         async () => {
                             if (!this._geometryNeedsRecovery &&
-                                this._lastAppliedGeometry?.equal(nextUpdate))
+                                this._lastReceivedDesktopUpdate?.equal(nextUpdate))
                                 return;
 
-                            const desktopList = nextUpdate.recursiveUnpack();
+                            const {geometry, monitorMembers} =
+                                this._decodeDesktopUpdate(nextUpdate);
+                            // Keep member data even when geometry is unchanged.
+                            this._monitorMembers = monitorMembers;
+                            const geometryChanged = this._geometryNeedsRecovery ||
+                                !this._lastAppliedGeometry?.equal(geometry);
+                            const desktopList = geometry.recursiveUnpack();
+
+                            let profileChanged = false;
+
                             try {
-                                await this._applyGridWindowsUpdate(desktopList);
+                                profileChanged =
+                                    this._desktopManager.layoutManager
+                                    .updateMonitorConfiguration(
+                                        desktopList, monitorMembers);
+
+                                if (profileChanged) {
+                                    this._desktopManager
+                                        .discardPendingDropDestinations();
+                                }
+                            } catch (error) {
+                                console.error(error,
+                                    'Failed to update layout profile');
+                            }
+
+                            if (!geometryChanged) {
+                                this._recordGeometryTransition(desktopList, {
+                                    profileChanged,
+                                });
+                                if (profileChanged) {
+                                    await this._desktopManager
+                                        .applyDesktopLayoutChange({
+                                            operationFlags: {redisplay: true},
+                                            geometryTransition:
+                                                this.geometryTransition,
+                                        });
+                                }
+
+                                this._lastReceivedDesktopUpdate = nextUpdate;
+                                return;
+                            }
+                            try {
+                                await this._applyGridWindowsUpdate(
+                                    desktopList, profileChanged
+                                );
                             } catch (e) {
                                 this._lastAppliedGeometry = null;
                                 this._geometryNeedsRecovery = true;
                                 throw e;
                             }
                             this._geometryNeedsRecovery = false;
-                            this._lastAppliedGeometry = nextUpdate;
+                            this._lastAppliedGeometry = geometry;
+                            this._lastReceivedDesktopUpdate = nextUpdate;
                         }
                     );
                     lastError = null;
@@ -169,127 +215,114 @@ const WindowManager = class {
             await this.updateGridWindows(this._pendingGridWindowsUpdate);
     }
 
-    async _applyGridWindowsUpdate(newdesktoplist) {
-        const changeInfo =
-            this._computeDesktopChangeInfo(newdesktoplist);
-
-        // A failed apply may have changed both bookkeeping and live windows.
-        // Rebuild instead of diffing against that partially applied state.
-        if (this._geometryNeedsRecovery) {
-            await this._handleMonitorCountChange();
-            return;
-        }
-
-        const {
-            firstDesktop,
-            monitorCountChanged,
-            monitorschangedList,
-            gridschangedList,
-            monitorschanged,
-            gridschanged,
-            redisplay,
-        } = changeInfo;
-
-        // Allow initial startup if no desktops defined on initiation
-        if (firstDesktop) {
-            await this._handleFirstDesktop();
-            return;
-        }
-
-        // If any new monitors plugged in or removed
-        // by creating new desktops
-        if (monitorCountChanged) {
-            await this._handleMonitorCountChange();
-            return;
-        }
-
-        if (!redisplay)
-            return;
-
-        await this._handleRedisplay({
-            monitorschangedList,
-            gridschangedList,
-            monitorschanged,
-            gridschanged,
-            redisplay,
-        });
+    _decodeDesktopUpdate(updateData) {
+        // av [geometry: av of a{sd}, members: a{iaa{sv}}]. Extract the
+        // existing geometry Variant directly; unpack only after it differs.
+        const geometry = updateData.get_child_value(0).get_variant();
+        const monitorMembers = updateData.get_child_value(1).get_variant().recursiveUnpack();
+        return {geometry, monitorMembers};
     }
 
-    async _handleMonitorCountChange() {
+    get monitorMembers() {
+        return this._monitorMembers;
+    }
+
+    // One payload crosses into DesktopManager and WidgetManager:
+    // {
+    //     operationFlags: {redisplay, monitorschanged, gridschanged},
+    //     geometryTransition: {previous, current, changes},
+    // }
+    // Startup/read/redraw requests can additionally set initialRead and omit
+    // geometryTransition. Geometry facts do not repeat execution flags.
+    async _applyGridWindowsUpdate(desktopList, profileChanged = false) {
+        const changes = this._computeDesktopChangeInfo(desktopList);
+
+        // Rebuilding existing windows requires all placement work, even when
+        // recovery found no new geometry difference.
+        if (this._geometryNeedsRecovery ||
+            (!changes.firstDesktop && changes.monitorCountChanged)) {
+            changes.redisplay = true;
+            changes.monitorschanged = true;
+            changes.gridschanged = true;
+        }
+
+        changes.profileChanged = profileChanged;
+        changes.windowsRebuilt = this._geometryNeedsRecovery ||
+            changes.firstDesktop || changes.monitorCountChanged;
+        this._recordGeometryTransition(desktopList, changes);
+
+        // Build once. Clearing, icon placement and widget placement all
+        // receive this same request and the geometry it belongs to.
+        const layoutRequest = {
+            operationFlags: {
+                redisplay: changes.redisplay,
+                monitorschanged: changes.monitorschanged,
+                gridschanged: changes.gridschanged,
+                marginsChanged: changes.marginsChanged ?? false,
+            },
+            geometryTransition: this.geometryTransition,
+        };
+
+        if (this._geometryNeedsRecovery) {
+            await this._handleMonitorCountChange(layoutRequest);
+            return;
+        }
+
+        if (changes.firstDesktop) {
+            await this._handleFirstDesktop(layoutRequest);
+            return;
+        }
+
+        if (changes.monitorCountChanged) {
+            await this._handleMonitorCountChange(layoutRequest);
+            return;
+        }
+
+        if (changes.redisplay)
+            await this._handleRedisplay(layoutRequest);
+    }
+
+    async _handleMonitorCountChange(layoutRequest) {
         // monitor has been plugged in or removed.
-        this._desktopManager.clearAllLayersFromGrids();
+        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
         await this.createGridWindows();
 
         // WindowManager owns the serialized geometry update flow; desktopManager
         // only applies the resulting desktop mutations.
-        await this._desktopManager.applyDesktopLayoutChange({
-            redisplay: true,
-            monitorschanged: true,
-            gridschanged: true,
-        });
+        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
 
         this.queue_draw();
     }
 
-    async _handleFirstDesktop() {
-        this._desktopManager.clearAllLayersFromGrids();
+    async _handleFirstDesktop(layoutRequest) {
+        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
         await this.createGridWindows();
 
         // sanity checks and icons placement on grid will be done by
         // desktopManager in sync startup
     }
 
-    async _handleRedisplay({
-        monitorschangedList,
-        gridschangedList,
-        monitorschanged,
-        gridschanged,
-        redisplay,
-    }) {
-        if (!redisplay)
-            return;
+    async _handleRedisplay(layoutRequest) {
+        const changes = layoutRequest.geometryTransition.changes;
 
         await this._displayDesktopSnapShots();
-        this._desktopManager.clearAllLayersFromGrids({
-            redisplay,
-            monitorschanged,
-            gridschanged,
-        });
+        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
 
         this._desktops.forEach((desktop, index) => {
-            desktop.updateGridDescription(this._desktopList[index]);
+            const monitor = this._desktopList[index];
+            desktop.updateGridDescription(monitor);
 
-            if (monitorschangedList.includes(index)) {
+            if (changes.windowResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
                 desktop.resizeWindow();
                 desktop.resizeGrid();
-            } else if (gridschangedList.includes(index)) {
+            } else if (changes.gridResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
                 desktop.resizeGrid();
             }
         });
 
-        // There is a subtle difference here, all information is needed
-        //
-        // gridschanged implies prior grid information is available.
-        // Therefore write mode is 'PRESERVE' initially
-        //
-        // monitors changed implies that all coordintes are rewritten to the
-        // new monitor relative coordinates with a write mode of 'OVERWRITE'
-        //
-        // redisplay re-arranges all the icons on the new desktop monitor,
-        // essential for proper sorting/stacking of icons and arranging of
-        // icons
-        //
-        // For keep arranged new coordinates are automatically written to
-        // grid. However for stacked co-ordinates- we will neeed to redo the
-        // old coordinates seperately in do stacks with nonitorschanged info
-        //
-        // WindowManager owns the serialized geometry update flow; desktopManager
-        // only applies the resulting desktop mutations
-        await this._desktopManager.applyDesktopLayoutChange({
-            redisplay,
-            monitorschanged,
-            gridschanged,
-        });
+        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
 
         // animate to the new margins and positions
         // force a queue draw of all windows now that we have drawn the desktop,
@@ -334,6 +367,68 @@ const WindowManager = class {
             });
     }
 
+    // Snapshot the completed comparison before placement starts. Nested data
+    // is copied and frozen so a retained transition survives later updates.
+    // Margins are reported values, including hidden-edge encoding; usable
+    // bounds additionally depend on DesktopGrid padding and grid arithmetic.
+    _recordGeometryTransition(desktopList, changes) {
+        const monitorsByIndex = {};
+
+        for (const geometry of desktopList) {
+            const divisor = geometry.scaleFactor === 1 ? 1 : geometry.zoom;
+            const physicalMembers =
+                this._monitorMembers[geometry.monitorIndex] ?? [];
+
+            monitorsByIndex[geometry.monitorIndex] = Object.freeze({
+                monitorIndex: geometry.monitorIndex,
+                globalOrigin: Object.freeze({x: geometry.x, y: geometry.y}),
+                reportedSize: Object.freeze({
+                    width: geometry.width, height: geometry.height,
+                }),
+                logicalSize: Object.freeze({
+                    width: Math.floor(geometry.width / divisor),
+                    height: Math.floor(geometry.height / divisor),
+                }),
+                reportedMargins: Object.freeze({
+                    top: geometry.marginTop, bottom: geometry.marginBottom,
+                    left: geometry.marginLeft, right: geometry.marginRight,
+                }),
+                scaling: Object.freeze({
+                    zoom: geometry.zoom, scaleFactor: geometry.scaleFactor,
+                }),
+                physicalMembers: Object.freeze(physicalMembers.map(member =>
+                    Object.freeze({...member}))),
+            });
+        }
+
+        const previous = this._geometryTransition?.current ?? null;
+        const primaryArrayIndex = desktopList[0]?.primaryMonitor ??
+            this._primaryIndex;
+        const primaryMonitorIndex =
+            desktopList[primaryArrayIndex]?.monitorIndex ?? null;
+        const monitorIndices = indices => Object.freeze(
+            indices.map(index => desktopList[index].monitorIndex)
+        );
+
+        this._geometryTransition = Object.freeze({
+            previous,
+            current: Object.freeze({
+                primaryMonitorIndex,
+                monitorsByIndex: Object.freeze(monitorsByIndex),
+            }),
+            changes: Object.freeze({
+                // Boolean: the profile key changed from the previous key.
+                // False for initial selection; does not mean target is new.
+                profileChanged: changes.profileChanged ?? false,
+                windowResizeMonitorIndices:
+                    monitorIndices(changes.monitorschangedList ?? []),
+                gridResizeMonitorIndices:
+                    monitorIndices(changes.gridschangedList ?? []),
+                windowsRebuilt: changes.windowsRebuilt ?? false,
+            }),
+        });
+    }
+
     _computeDesktopChangeInfo(newDesktopList) {
         const priorDesktopList = this._desktopList;
         this._priorDesktopList = priorDesktopList;
@@ -352,6 +447,7 @@ const WindowManager = class {
 
         const monitorschangedList = [];
         const gridschangedList = [];
+        let marginsChanged = false;
 
         // If this is the first desktop, we don't need finer diffing;
         if (firstDesktop) {
@@ -360,6 +456,7 @@ const WindowManager = class {
                 monitorCountChanged,
                 monitorschangedList,
                 gridschangedList,
+                marginsChanged,
                 monitorschanged: false,
                 gridschanged: false,
                 redisplay: false,
@@ -377,6 +474,7 @@ const WindowManager = class {
                 monitorCountChanged,
                 monitorschangedList,
                 gridschangedList,
+                marginsChanged,
                 monitorschanged: true,
                 gridschanged: true,
                 redisplay: true,
@@ -395,6 +493,17 @@ const WindowManager = class {
                 return;
             }
 
+            if ((area.marginTop !== area2.marginTop) ||
+                (area.marginBottom !== area2.marginBottom) ||
+                (area.marginLeft !== area2.marginLeft) ||
+                (area.marginRight !== area2.marginRight)
+            ) {
+                marginsChanged = true;
+
+                if (!gridschangedList.includes(index))
+                    gridschangedList.push(index);
+            }
+
             if ((area.x !== area2.x) ||
                 (area.y !== area2.y) ||
                 (area.width !== area2.width) ||
@@ -403,15 +512,6 @@ const WindowManager = class {
                 (area.monitorIndex !== area2.monitorIndex)
             ) {
                 monitorschangedList.push(index);
-                gridschangedList.push(index);
-                return;
-            }
-
-            if ((area.marginTop !== area2.marginTop) ||
-                (area.marginBottom !== area2.marginBottom) ||
-                (area.marginLeft !== area2.marginLeft) ||
-                (area.marginRight !== area2.marginRight)
-            ) {
                 if (!gridschangedList.includes(index))
                     gridschangedList.push(index);
             }
@@ -440,6 +540,7 @@ const WindowManager = class {
             monitorCountChanged,
             monitorschangedList,
             gridschangedList,
+            marginsChanged,
             monitorschanged,
             gridschanged,
             redisplay,
@@ -640,39 +741,10 @@ const WindowManager = class {
     }
 
     _getPreferredDisplayDesktop() {
-        if (!this._desktops.length)
-            return null;
-
-        if (this._desktops.length === 1)
-            return this._desktops[0];
-
-        if (!this._Prefs.showOnSecondaryMonitor &&
-            this._primaryMonitorIndex !== null) {
-            return this._desktops.filter(d => {
-                return d.monitorIndex === this._primaryMonitorIndex;
-            })[0];
-        }
-
-        const tempDesktops = this._desktops.filter((desktop, index) =>
-            index !== this._primaryMonitorIndex
+        return this._desktopManager.layoutManager.getPreferredDesktop(
+            this._desktops, this._primaryMonitorIndex,
+            this._Prefs.showOnSecondaryMonitor
         );
-
-        if (this._desktops.length > 1) {
-            if (tempDesktops.length === 1)
-                return tempDesktops[0];
-
-            // Positional algorithms here depending on new geomertry
-            // of the placed monitors, -FIX ME- currently rudimentary
-            // only going by position in the index, not by placement geometry.
-
-            if (tempDesktops.length <= this._primaryMonitorIndex)
-                return tempDesktops[0];
-            else
-                return tempDesktops[tempDesktops.length - 1];
-        }
-
-        // Catch All if everything fails
-        return this._desktops[0];
     }
 
     stopDragHandling() {
@@ -691,23 +763,40 @@ const WindowManager = class {
         this.requestGeometryUpdate();
     }
 
-    getClosestDesktop(itempositionX) {
-        let closestDesktop = null;
-        let closestDistance = 100000000000;
-
-        for (let desktop of this._desktops) {
-            if (!desktop.isAvailable())
-                continue;
-
-            const distance = desktop.getDistance(itempositionX);
-
-            if (distance < closestDistance) {
-                closestDesktop = desktop;
-                closestDistance = distance;
-            }
-        }
-
-        return closestDesktop;
+    // Read-only snapshot, null until the first update:
+    // {
+    //     previous: null | {primaryMonitorIndex, monitorsByIndex},
+    //     current: {
+    //         primaryMonitorIndex,
+    //         monitorsByIndex: {
+    //             [monitorIndex]: {
+    //                 monitorIndex,
+    //                 globalOrigin: {x, y},
+    //                 reportedSize: {width, height},
+    //                 logicalSize: {width, height},
+    //                 reportedMargins: {top, bottom, left, right},
+    //                 scaling: {zoom, scaleFactor},
+    //                 physicalMembers: [
+    //                     {connector, vendor, product, serial}, ...
+    //                 ],
+    //             },
+    //         },
+    //     },
+    //     changes: {
+    //         profileChanged: boolean, // Key differs from the previous key.
+    //         windowResizeMonitorIndices: [monitorIndex, ...],
+    //         gridResizeMonitorIndices: [monitorIndex, ...],
+    //         windowsRebuilt,
+    //     },
+    // }
+    // Previous has the same shape as current; null on the first update.
+    // profileChanged is false on initial selection. It does not indicate
+    // whether the destination already has a remembered layout.
+    // Resize lists contain runtime monitor indices, not array positions.
+    // Reported margins retain hidden-edge encoding and exclude grid padding.
+    // Profile selection and transformation policy remain in LayoutManager.
+    get geometryTransition() {
+        return this._geometryTransition;
     }
 
     get desktops() {
