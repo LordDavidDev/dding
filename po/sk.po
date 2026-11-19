@@ -14,7 +14,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding v100.7\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-14 06:42-0500\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
+"PO-Revision-Date: 2026-11-19 14:59+0000\n"
 "Last-Translator: Jozef Gaal <preklady@mayday.sk>\n"
 "Language-Team: Slovak <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/sk/>\n"
@@ -23,7 +23,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=((n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 "X-Poedit-Basepath: .\n"
 "X-Poedit-SearchPath-0: .\n"
 
@@ -904,12 +904,11 @@ msgstr "Otvoriť v aplikácii {0}"
 
 #: app/desktopMenu.js:1079
 msgid "Remember Layout (Test)"
-msgstr ""
+msgstr "Zapamätať rozloženie (test)"
 
 #: app/desktopMenu.js:1081
-#, fuzzy
 msgid "Restore Layout (Test)"
-msgstr "Obnoviť predvolenú pracovnú plochu"
+msgstr "Obnoviť rozloženie (test)"
 
 #: app/desktopMenu.js:1088
 msgid "Edit Widgets…"

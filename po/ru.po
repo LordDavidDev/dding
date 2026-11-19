@@ -21,7 +21,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-14 06:42-0500\n"
-"PO-Revision-Date: 2026-10-16 23:08+0000\n"
+"PO-Revision-Date: 2026-11-19 14:59+0000\n"
 "Last-Translator: Сергей <ser82@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/ru/>\n"
@@ -31,7 +31,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
@@ -934,12 +934,11 @@ msgstr "Открыть в приложении «{0}»"
 
 #: app/desktopMenu.js:1079
 msgid "Remember Layout (Test)"
-msgstr ""
+msgstr "Запомнить макет (тест)"
 
 #: app/desktopMenu.js:1081
-#, fuzzy
 msgid "Restore Layout (Test)"
-msgstr "Восстановить рабочий стол по умолчанию"
+msgstr "Восстановить макет (тест)"
 
 #: app/desktopMenu.js:1088
 msgid "Edit Widgets…"
