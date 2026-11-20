@@ -21,7 +21,7 @@ msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-14 06:42-0500\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
+"PO-Revision-Date: 2026-11-19 23:06+0000\n"
 "Last-Translator: Adam Lewicki <xtremo3@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/gtk4-ding-pot/pl/>\n"
@@ -31,7 +31,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
 "|| n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
@@ -935,12 +935,11 @@ msgstr "Otwórz w {0}"
 
 #: app/desktopMenu.js:1079
 msgid "Remember Layout (Test)"
-msgstr ""
+msgstr "Zapamiętaj układ (test)"
 
 #: app/desktopMenu.js:1081
-#, fuzzy
 msgid "Restore Layout (Test)"
-msgstr "Przywróć domyślny pulpit"
+msgstr "Przywróć układ (test)"
 
 #: app/desktopMenu.js:1088
 msgid "Edit Widgets…"
