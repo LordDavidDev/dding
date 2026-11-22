@@ -1433,17 +1433,18 @@ const sizeManager = {
     },
     async _runSerializedDrawDesktop(items, request) {
         assert(items === rebuiltItems && request.operationFlags.initialRead &&
-            request.operationFlags.iconSizeChanged,
+            request.operationFlags.iconSizeChanged &&
+            request.iconSizeDirection === 'increased',
         'Icon-size draw lost rebuilt items or its triggering reason');
         sizeEvents.push('draw');
     },
 };
-await onIconSizeChanged.call(sizeManager);
+await onIconSizeChanged.call(sizeManager, 'increased');
 assert(sizeEvents.join() === 'resize,read,draw',
     'Icon-size flow did not await resize, rebuild and draw in order');
 sizeEvents.length = 0;
 sizeManager.desktopMonitor.getFileList = async () => null;
-await onIconSizeChanged.call(sizeManager);
+await onIconSizeChanged.call(sizeManager, 'increased');
 assert(sizeEvents.join() === 'resize', 'Cancelled read reached desktop drawing');
 const getFileList = loadMethod('app/desktopFolderMonitor.js', 'getFileList');
 const cancelledRead = {

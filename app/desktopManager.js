@@ -1437,7 +1437,7 @@ const DesktopManager = class {
         );
     }
 
-    async onIconSizeChanged() {
+    async onIconSizeChanged(direction) {
         await this.runSerializedDesktopMutation(
             this._applyIconSizeChange.bind(this)
         );
@@ -1451,6 +1451,7 @@ const DesktopManager = class {
 
         await this._runSerializedDrawDesktop(fileList, {
             operationFlags: {initialRead: true, iconSizeChanged: true},
+            iconSizeDirection: direction,
         });
     }
 

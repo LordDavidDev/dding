@@ -1817,18 +1817,20 @@ export class LayoutManager {
     // {
     //     geometryTransition, sourceLayout,
     //     sourceMonitorIndices: Map<savedMonitorReference, currentIndex>,
+    //     layoutChangeFacts: named reasons and reference comparisons,
     //     operationFlags: {
     //         ...triggeringReason,
     //         restorePositions: boolean,
     //         applyAffine: boolean,
     //         applyWebCola: boolean,
     //         applyHungarian: boolean,
+    //         skipAutomaticReferenceRewrite: boolean,
     //     },
     // }
     // Called before display mutation, once profile and current grids are known.
     // Each optional stage reads its preset flag; sequential placement is last.
     selectLayoutAdaptations(layoutRequest, desktops, preferences) {
-        const {operationFlags = {}, geometryTransition} = layoutRequest;
+        const {operationFlags = {}, geometryTransition, iconSizeDirection} = layoutRequest;
         const currentProfileLayout = this.rememberedLayout;
 
         const layoutRequested = Boolean(operationFlags.initialRead ||
@@ -1836,12 +1838,6 @@ export class LayoutManager {
             operationFlags.gridschanged || operationFlags.marginsChanged ||
             operationFlags.snapToGrid ||
             operationFlags.iconSizeChanged || operationFlags.unstack);
-
-        const adaptRememberedLayoutForMargins = Boolean(
-            operationFlags.marginsChanged &&
-            currentProfileLayout &&
-            !geometryTransition.changes.profileChanged
-        );
 
         const unseenDestination =
             layoutRequested &&
@@ -1871,59 +1867,157 @@ export class LayoutManager {
             ? this._savedLayoutMatchesTargetGrid(currentProfileLayout, desktops)
             : false;
 
-        // An old destination profile may have different saved margins even
-        // though this update did not report a live margin change. Its saved
-        // coordinates must be mapped before refinement, not exactly restored.
-        const adaptSavedLayoutToTargetArea = Boolean(
-            layoutNeeded &&
-            currentProfileLayout &&
-            !operationFlags.snapToGrid &&
-            !savedLayoutMatchesTargetGrid &&
-            !this._savedLayoutMatchesTargetUsableArea(
+        // Describe the request independently of the stages selected below.
+        // A null comparison means no reliable reference or grid is available;
+        // it must not be mistaken for a match or a detected change.
+        if (operationFlags.iconSizeChanged &&
+            !['increased', 'decreased'].includes(iconSizeDirection))
+            throw new Error('Icon-size change requires an increase or decrease');
+        const layoutChangeFacts = {
+            initialRead: Boolean(operationFlags.initialRead),
+            desktopRedisplay: Boolean(operationFlags.redisplay),
+            monitorGeometryChanged: Boolean(operationFlags.monitorschanged),
+            gridGeometryChanged: Boolean(operationFlags.gridschanged),
+            marginsChanged: Boolean(operationFlags.marginsChanged),
+            iconSizeChanged: Boolean(operationFlags.iconSizeChanged),
+            iconSizeDirection: operationFlags.iconSizeChanged ? iconSizeDirection : null,
+            snapToGridRequested: Boolean(operationFlags.snapToGrid),
+            unstackRequested: Boolean(operationFlags.unstack),
+            monitorProfileChanged: Boolean(geometryTransition?.changes?.profileChanged),
+            destinationProfileIsRemembered: Boolean(currentProfileLayout),
+            destinationNeedsSourceAdaptation: Boolean(unseenDestination),
+            keepIconsArranged: Boolean(preferences.keepArranged),
+            keepIconsStacked: Boolean(preferences.keepStacked),
+            iconsUseFreePositions: Boolean(preferences.freePositionIcons),
+            referenceUsableAreaMatches: currentProfileLayout && desktops.length
+                ? this._savedLayoutMatchesTargetUsableArea(currentProfileLayout, desktops)
+                : null,
+            referenceGridCountsMatch: this._savedLayoutGridCountsMatch(
                 currentProfileLayout, desktops
-            )
-        );
+            ),
+        };
 
-        const applyAffine = Boolean(
-            layoutNeeded &&
-            sourceLayout &&
-            (unseenDestination || adaptRememberedLayoutForMargins ||
-                adaptSavedLayoutToTargetArea)
-        );
-
-        const applyWebCola = Boolean(
-            layoutNeeded &&
-            sourceLayout &&
-            (
-                unseenDestination ||
-                operationFlags.iconSizeChanged ||
-                !savedLayoutMatchesTargetGrid
-            )
-        );
-
-        const applyHungarian = Boolean(
-            layoutNeeded &&
-            !preferences.freePositionIcons &&
-            (
-                operationFlags.snapToGrid ||
-                operationFlags.iconSizeChanged ||
-                !currentProfileLayout?.snappedToGrid ||
-                !savedLayoutMatchesTargetGrid
-            )
-        );
+        const stages = this._selectLayoutPipelineStages({
+            operationFlags, preferences, layoutChangeFacts, layoutRequested,
+            layoutNeeded, sourceLayout, currentProfileLayout,
+            savedLayoutMatchesTargetGrid,
+        });
 
         return {
             ...layoutRequest,
             sourceLayout,
+            layoutChangeFacts,
             sourceMonitorIndices: sourceLayout
                 ? this.sourceMonitorIndices : new Map(),
             operationFlags: {
                 ...operationFlags,
-                restorePositions: layoutRequested && !applyAffine &&
-                    !operationFlags.snapToGrid,
-                applyAffine, applyWebCola, applyHungarian,
+                ...stages,
             },
         };
+    }
+
+    // Select the existing pipeline in transition order. A case includes the
+    // effects of simultaneous requests before returning the complete plan.
+    _selectLayoutPipelineStages({
+        operationFlags, preferences, layoutChangeFacts, layoutRequested,
+        layoutNeeded, sourceLayout, currentProfileLayout,
+        savedLayoutMatchesTargetGrid,
+    }) {
+        const hasSource = Boolean(sourceLayout);
+        const hasReference = Boolean(currentProfileLayout);
+        const gridMode = !preferences.freePositionIcons;
+        const marginNeedsMapping = layoutChangeFacts.marginsChanged &&
+            hasReference && !layoutChangeFacts.monitorProfileChanged;
+        // A saved destination may have different margins without a live
+        // margin event, so it still needs mapping to the current usable area.
+        const savedAreaNeedsMapping = hasReference &&
+            !operationFlags.snapToGrid && !savedLayoutMatchesTargetGrid &&
+            layoutChangeFacts.referenceUsableAreaMatches === false;
+        let applyAffine = false;
+        let applyWebCola = false;
+        let applyHungarian = false;
+
+        switch (true) {
+        case !layoutNeeded:
+            // No coordinate adaptation; arranged mode follows its sort path.
+            break;
+        case layoutChangeFacts.destinationNeedsSourceAdaptation:
+            // An unseen destination maps and refines the previous profile.
+            applyAffine = hasSource;
+            applyWebCola = hasSource;
+            applyHungarian = gridMode;
+            break;
+        case layoutChangeFacts.iconSizeChanged:
+            // Icon-size changes refine even if the saved grid still matches.
+            applyAffine = hasSource && (marginNeedsMapping || savedAreaNeedsMapping);
+            applyWebCola = hasSource;
+            applyHungarian = gridMode;
+            break;
+        case marginNeedsMapping:
+            // Map margins; the existing policy refines when the grid differs.
+            applyAffine = hasSource;
+            applyWebCola = hasSource && !savedLayoutMatchesTargetGrid;
+            applyHungarian = gridMode && (operationFlags.snapToGrid ||
+                !currentProfileLayout?.snappedToGrid || !savedLayoutMatchesTargetGrid);
+            break;
+        case savedAreaNeedsMapping:
+            // A known destination was saved with another usable area.
+            applyAffine = hasSource;
+            applyWebCola = hasSource;
+            applyHungarian = gridMode;
+            break;
+        case !savedLayoutMatchesTargetGrid:
+            // A changed or unavailable grid needs refinement and assignment.
+            applyWebCola = hasSource;
+            applyHungarian = gridMode;
+            break;
+        case Boolean(operationFlags.snapToGrid):
+            // Explicit snapping assigns the current positions to grid cells.
+            applyHungarian = gridMode;
+            break;
+        default:
+            // Restore a compatible profile; assign if it was saved freeform.
+            applyHungarian = gridMode && !currentProfileLayout?.snappedToGrid;
+            break;
+        }
+
+        return {
+            restorePositions: layoutRequested && !applyAffine &&
+                !operationFlags.snapToGrid,
+            applyAffine, applyWebCola, applyHungarian,
+            // Reconciliation does not consume this flag yet. New profiles
+            // and explicit arrangement requests may establish a reference.
+            skipAutomaticReferenceRewrite: hasReference &&
+                !operationFlags.snapToGrid &&
+                (!preferences.keepArranged || preferences.keepStacked) &&
+                (applyAffine || applyWebCola || applyHungarian),
+        };
+    }
+
+    // Compare only row and column counts, independently of usable area.
+    // Missing references or grid facts are unknown, not a changed grid.
+    _savedLayoutGridCountsMatch(rememberedLayout, desktops) {
+        if (!rememberedLayout || !desktops.length)
+            return null;
+
+        for (const desktop of desktops) {
+            const savedMonitor = this._getSavedMonitorForDesktop(
+                rememberedLayout, desktop
+            );
+            const grid = this._gridGeometries?.get(desktop.index);
+            if (!savedMonitor?.grid || !grid ||
+                !Number.isInteger(savedMonitor.grid.columnCount) ||
+                !Number.isInteger(savedMonitor.grid.rowCount) ||
+                !Number.isInteger(grid.columnCount) ||
+                !Number.isInteger(grid.rowCount))
+                return null;
+
+            if (savedMonitor.grid.columnCount !== grid.columnCount ||
+                savedMonitor.grid.rowCount !== grid.rowCount)
+                return false;
+        }
+
+        return true;
     }
 
     // Does this saved layout already fit the target usable area and grid?
