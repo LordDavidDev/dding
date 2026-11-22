@@ -119,7 +119,7 @@ for (const unseen of [false, true]) {
         'Retained Keep Arranged preference disabled stacked adaptation');
         assert(selected.operationFlags.applyAffine &&
             selected.operationFlags.applyWebCola &&
-            selected.operationFlags.applyHungarian === !freePositionIcons,
+            selected.operationFlags.applyHungarian,
         'Changed/unseen surface skipped a required coordinate stage');
         const context = {
             ...selected, desktops: [desktop], preferences,

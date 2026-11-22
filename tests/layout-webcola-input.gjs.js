@@ -1,7 +1,6 @@
 // Run: gjs -m tests/layout-webcola-input.gjs.js
 import {LayoutManager} from './load-layout-manager.gjs.js';
 import {WebCola} from '../dependencies/webcola.js';
-import Gio from 'gi://Gio';
 
 function assert(condition, message) {
     if (!condition)
@@ -365,7 +364,7 @@ for (const request of [
         },
     }));
     const beforeAssignments = gridAssignments;
-    const shouldPrepare = !request.freePositionIcons && !request.keepArranged &&
+    const shouldPrepare = !request.keepArranged &&
         Object.keys(request.operationFlags).length > 0;
     const preferences = {
         freePositionIcons: Boolean(request.freePositionIcons),
@@ -438,6 +437,12 @@ assert(stageFlags(exactProfile, {freePositionIcons: false},
 assert(stageFlags(changedGrid, {freePositionIcons: false},
     {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'increased'}).join() === 'true,false,true,true',
 'An icon-size change away from the reference grid should refine and assign');
+assert(stageFlags(changedGrid, {freePositionIcons: true},
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'increased'}).join() === 'true,false,true,true',
+'A free-position size increase should refine and assign distinct cells');
+assert(stageFlags(changedGrid, {freePositionIcons: true},
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased'}).join() === 'true,false,true,true',
+'A free-position size decrease should refine and assign distinct cells');
 
 const marginRequest = {
     operationFlags: {
@@ -461,6 +466,10 @@ const changedAreaAndGrid = JSON.parse(JSON.stringify(changedArea));
 changedAreaAndGrid.monitors.m0.grid.columnCount++;
 assert(stageFlags(changedAreaAndGrid, {freePositionIcons: false}, marginRequest).join() ===
     'false,true,true,true', 'Changed grid counts should request refinement and assignment');
+assert(stageFlags(changedAreaAndGrid, {freePositionIcons: true}, marginRequest).join() ===
+    'false,true,true,true', 'Free-position margin refinement should assign distinct cells');
+assert(stageFlags(changedArea, {freePositionIcons: true}, marginRequest).join() ===
+    'false,true,false,false', 'Free-position matching-grid margins should remain affine only');
 const changedAreaWithoutGrid = JSON.parse(JSON.stringify(changedArea));
 delete changedAreaWithoutGrid.monitors.m0.grid;
 assert(stageFlags(changedAreaWithoutGrid, {freePositionIcons: false}, marginRequest).join() ===
@@ -490,18 +499,16 @@ for (let mask = 0; mask < 2048; mask++) {
     const layoutNeeded = bit(10);
     const unseen = !hasReference && hasSource;
     const reference = hasReference ? {snappedToGrid} : null;
-    const operationFlags = {marginsChanged, snapToGrid, iconSizeChanged};
     const actual = selector._selectLayoutPipelineStages({
-        operationFlags, preferences: {freePositionIcons},
-        layoutChangeFacts: {
-            marginsChanged, monitorProfileChanged: profileChanged,
-            iconSizeChanged, destinationNeedsSourceAdaptation: unseen,
-            referenceUsableAreaMatches: usableAreaMatches,
-            referenceGridCountsMatch: savedGridMatches,
-        },
-        layoutRequested: true, layoutNeeded, sourceLayout: hasSource ? {} : null,
-        currentProfileLayout: reference,
-        savedLayoutMatchesTargetGrid: savedGridMatches,
+        layoutRequested: true, layoutNeeded, snapToGrid,
+        hasSource, hasReference, destinationNeedsSourceAdaptation: unseen,
+        referenceSnappedToGrid: Boolean(reference?.snappedToGrid),
+        marginsChanged, iconSizeChanged, monitorGeometryChanged: false,
+        monitorProfileChanged: profileChanged,
+        referenceUsableAreaMatches: usableAreaMatches,
+        referenceGridCountsMatch: savedGridMatches,
+        savedGeometryAndGridMatch: savedGridMatches,
+        gridMode: !freePositionIcons, keepArranged: false, keepStacked: false,
     });
     const expectedAffine = layoutNeeded && hasSource && (unseen ||
         marginsChanged && hasReference && !profileChanged ||
@@ -510,9 +517,9 @@ for (let mask = 0; mask < 2048; mask++) {
         savedGridMatches && usableAreaMatches && !profileChanged;
     const expectedCola = layoutNeeded && hasSource &&
         (unseen || iconSizeChanged && !restoresReferenceGrid || !savedGridMatches);
-    const expectedHungarian = layoutNeeded && !freePositionIcons &&
+    const expectedHungarian = expectedCola || (layoutNeeded && !freePositionIcons &&
         (snapToGrid || iconSizeChanged && !restoresReferenceGrid ||
-            !reference?.snappedToGrid || !savedGridMatches);
+            !reference?.snappedToGrid || !savedGridMatches));
     assert(actual.applyAffine === Boolean(expectedAffine) &&
         actual.applyWebCola === Boolean(expectedCola) &&
         actual.applyHungarian === Boolean(expectedHungarian) &&
@@ -541,99 +548,6 @@ assert(!rewriteFlag({operationFlags: {initialRead: true}}),
     'An unseen destination must be allowed to establish its reference');
 selector._profileTransition = {requiresTransformation: false};
 print('Pipeline identifies automatic reference rewrites without changing reconciliation');
-
-// Named facts describe changes without changing the existing stage selection.
-selector._rememberedLayouts = new Map([['target', changedArea]]);
-let described = selector.selectLayoutAdaptations(marginRequest, [desktop],
-    {freePositionIcons: true}).layoutChangeFacts;
-assert(described.marginsChanged && described.gridGeometryChanged &&
-    !described.monitorGeometryChanged && described.destinationProfileIsRemembered &&
-    !described.monitorProfileChanged && described.iconsUseFreePositions &&
-    described.referenceUsableAreaMatches === false &&
-    described.referenceGridCountsMatch === true,
-'A margin resize must distinguish usable-area changes from matching grid counts');
-
-selector._rememberedLayouts = new Map([['target', changedGrid]]);
-described = selector.selectLayoutAdaptations({
-    operationFlags: {iconSizeChanged: true, monitorschanged: true},
-    iconSizeDirection: 'increased',
-    geometryTransition: {changes: {profileChanged: true}},
-}, [desktop], {keepStacked: true}).layoutChangeFacts;
-assert(described.iconSizeChanged && described.monitorGeometryChanged &&
-    described.monitorProfileChanged && described.keepIconsStacked &&
-    described.iconSizeDirection === 'increased' &&
-    described.referenceGridCountsMatch === false &&
-    described.referenceUsableAreaMatches === true,
-'Combined reasons and changed grid counts must remain independently visible');
-
-const preferencesFile = Gio.File.new_for_uri(import.meta.url)
-    .get_parent().get_parent().get_child('app/preferences.js');
-const [, preferencesBytes] = preferencesFile.load_contents(null);
-const preferencesSource = new TextDecoder().decode(preferencesBytes);
-const classifyMethod = preferencesSource.match(
-    / {4}_classifyIconSizeChange\([\s\S]*?(?=\n {4}\/\/ Monitoring)/
-)[0].trim().replace('_classifyIconSizeChange', 'function');
-const classifyIconSizeChange = new Function(`return (${classifyMethod});`)()
-    .bind({_Enums: {ICON_SIZE: {tiny: 36, small: 48, standard: 64, large: 96}}});
-
-for (const previous of [36, 48, 64, 96]) {
-    for (const current of [36, 48, 64, 96]) {
-        const direction = classifyIconSizeChange(previous, current);
-        if (previous === current) {
-            assert(direction === null, 'Repeated icon size should not request a layout');
-            continue;
-        }
-        const request = {
-            operationFlags: {iconSizeChanged: true}, iconSizeDirection: direction,
-        };
-        const selected = selector.selectLayoutAdaptations(request, [desktop], {});
-        assert(direction === (current > previous ? 'increased' : 'decreased') &&
-            selected.layoutChangeFacts.iconSizeDirection === direction &&
-            selected.operationFlags.applyWebCola,
-        'Each icon-size transition must preserve its direction and stage selection');
-    }
-}
-described = selector.selectLayoutAdaptations({
-    operationFlags: {}, iconSizeDirection: 'increased',
-}, [desktop], {}).layoutChangeFacts;
-assert(described.iconSizeDirection === null,
-    'An icon-size direction must not be reported without a size-change request');
-for (const invalid of [undefined, null, 0, 37, NaN]) {
-    let threw = false;
-    try {
-        classifyIconSizeChange(64, invalid);
-    } catch (_) {
-        threw = true;
-    }
-    assert(threw, 'Invalid icon sizes must be rejected at the settings boundary');
-}
-for (const direction of [undefined, 'unknown', 'unchanged']) {
-    let threw = false;
-    try {
-        selector.selectLayoutAdaptations({
-            operationFlags: {iconSizeChanged: true}, iconSizeDirection: direction,
-        }, [desktop], {});
-    } catch (_) {
-        threw = true;
-    }
-    assert(threw, 'A size change must have a valid direction');
-}
-
-const unknownGrid = JSON.parse(JSON.stringify(exactProfile));
-delete unknownGrid.monitors.m0.grid;
-selector._rememberedLayouts = new Map([['target', unknownGrid]]);
-described = selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
-    [desktop], {}).layoutChangeFacts;
-assert(described.initialRead && described.referenceGridCountsMatch === null,
-    'A missing saved grid must be reported as unknown');
-selector._rememberedLayouts = new Map();
-described = selector.selectLayoutAdaptations({operationFlags: {initialRead: true}},
-    [desktop], {}).layoutChangeFacts;
-assert(!described.destinationProfileIsRemembered &&
-    described.referenceGridCountsMatch === null &&
-    described.referenceUsableAreaMatches === null,
-'A missing reference must not claim a geometry match or change');
-print('Named change facts distinguish request reasons and reference geometry');
 
 assert(stageFlags(exactProfile, {freePositionIcons: false},
     {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
@@ -760,9 +674,8 @@ for (const freePositionIcons of [false, true]) {
             desktops: [target], primaryMonitorIndex: target.monitorIndex,
             preferences: {freePositionIcons},
         });
-        assert(events.join() === (freePositionIcons
-            ? 'webcola,place' : 'webcola,hungarian,place'),
-        'Known-profile adaptation stages ran in the wrong order');
+        assert(events.join() === 'webcola,hungarian,place',
+            'Known-profile adaptation stages ran in the wrong order');
         assert(savedProfile.placements.icons.remembered.x === 270,
             'Profile restoration mutated its saved source');
     }
