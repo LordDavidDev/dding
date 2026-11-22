@@ -248,8 +248,12 @@ assert(assignedPositions[0].x === 2 && assignedPositions[1].x === 122 &&
 assert(competingPositions[0].x === 100,
     'Grid assignment mutated WebCoLa output');
 const overcrowdedPositions = [...competingPositions, {id: 'c', x: 0, y: 0}];
-assert(manager._assignPositionsToGrid(overcrowdedPositions, desktop) ===
-    overcrowdedPositions, 'Overcrowded surface lost sequential fallback');
+const overcrowdedAssignment = manager._assignPositionsToGrid(overcrowdedPositions, desktop);
+assert(overcrowdedAssignment.length === 2 &&
+    new Set(overcrowdedAssignment.map(position => position.id)).size === 2 &&
+    overcrowdedAssignment.find(position => position.id === 'c')?.x === 2 &&
+    overcrowdedAssignment.find(position => position.id === 'b')?.x === 122,
+'Overcrowded assignment should fill all cells with the optimal subset');
 
 // WebCoLa returns continuous positions; shared preparation handles snapping.
 const originalSolver = manager._runWebColaLayout;

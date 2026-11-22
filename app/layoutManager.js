@@ -2739,8 +2739,7 @@ export class LayoutManager {
     _assignPositionsToGrid(positions, desktop) {
         const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
 
-        // An overcrowded surface still uses the existing sequential fallback.
-        if (!positions.length || positions.length > columnCount * rowCount)
+        if (!positions.length || !columnCount || !rowCount)
             return positions;
 
         const cells = [];
@@ -2759,6 +2758,16 @@ export class LayoutManager {
 
         const costs = positions.map(position => cells.map(cell =>
             (position.x - cell.x) ** 2 + (position.y - cell.y) ** 2));
+        if (positions.length > cells.length) {
+            // Assign every cell to a distinct icon at minimum total cost.
+            // Unassigned icons keep their coordinates for normal fallback.
+            const transposedCosts = cells.map((_cell, column) =>
+                costs.map(row => row[column]));
+            const assignedIcons = this._findMinimumCostAssignment(transposedCosts);
+            return assignedIcons.map((iconIndex, cellIndex) => ({
+                id: positions[iconIndex].id, ...cells[cellIndex],
+            }));
+        }
         const assignedCells = this._findMinimumCostAssignment(costs);
 
         return positions.map((position, index) => ({
