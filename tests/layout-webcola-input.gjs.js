@@ -430,11 +430,14 @@ assert(stageFlags(changedGrid, {freePositionIcons: false},
     {operationFlags: {initialRead: true}}).join() === 'true,false,true,true',
 'Different cell counts should request WebCoLa then Hungarian');
 assert(stageFlags(exactProfile, {freePositionIcons: true},
-    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'increased'}).join() === 'true,false,true,false',
-'Freeform footprint change should request WebCoLa without affine mapping');
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'increased'}).join() === 'true,false,false,false',
+'A return to reference geometry and grid should restore freeform positions');
 assert(stageFlags(exactProfile, {freePositionIcons: false},
-    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased'}).join() === 'true,false,true,true',
-'Grid icon-size change should request WebCoLa then Hungarian without affine');
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased'}).join() === 'true,false,false,false',
+'A return to a snapped reference grid should restore positions');
+assert(stageFlags(changedGrid, {freePositionIcons: false},
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'increased'}).join() === 'true,false,true,true',
+'An icon-size change away from the reference grid should refine and assign');
 
 const marginRequest = {
     operationFlags: {
@@ -453,11 +456,25 @@ assert(stageFlags(exactProfile, {freePositionIcons: false}, marginRequest).join(
 const changedArea = JSON.parse(JSON.stringify(exactProfile));
 changedArea.monitors.m0.usableWidth += 60;
 assert(stageFlags(changedArea, {freePositionIcons: false}, marginRequest).join() ===
-    'false,true,true,true', 'Changed usable size should request all stages');
+    'false,true,false,false', 'Matching grid counts should map margins without refinement');
+const changedAreaAndGrid = JSON.parse(JSON.stringify(changedArea));
+changedAreaAndGrid.monitors.m0.grid.columnCount++;
+assert(stageFlags(changedAreaAndGrid, {freePositionIcons: false}, marginRequest).join() ===
+    'false,true,true,true', 'Changed grid counts should request refinement and assignment');
+const changedAreaWithoutGrid = JSON.parse(JSON.stringify(changedArea));
+delete changedAreaWithoutGrid.monitors.m0.grid;
+assert(stageFlags(changedAreaWithoutGrid, {freePositionIcons: false}, marginRequest).join() ===
+    'false,true,true,true', 'Missing grid facts should retain the refinement fallback');
+const combinedGeometryRequest = {
+    ...marginRequest,
+    operationFlags: {...marginRequest.operationFlags, monitorschanged: true},
+};
+assert(stageFlags(changedArea, {freePositionIcons: false}, combinedGeometryRequest).join() ===
+    'false,true,true,true', 'A simultaneous monitor change must retain large-change refinement');
 print('Saved mode, grid counts, footprint and margin changes select stage flags');
 
-// Preserve the existing stage choices across simultaneous reasons while the
-// decision is reorganized into transition cases. Policy changes come later.
+// Check stage choices across simultaneous reasons, including restoration when
+// an icon-size change returns to the reference grid.
 for (let mask = 0; mask < 2048; mask++) {
     const bit = index => Boolean(mask & (1 << index));
     const hasReference = bit(0);
@@ -480,6 +497,7 @@ for (let mask = 0; mask < 2048; mask++) {
             marginsChanged, monitorProfileChanged: profileChanged,
             iconSizeChanged, destinationNeedsSourceAdaptation: unseen,
             referenceUsableAreaMatches: usableAreaMatches,
+            referenceGridCountsMatch: savedGridMatches,
         },
         layoutRequested: true, layoutNeeded, sourceLayout: hasSource ? {} : null,
         currentProfileLayout: reference,
@@ -488,17 +506,20 @@ for (let mask = 0; mask < 2048; mask++) {
     const expectedAffine = layoutNeeded && hasSource && (unseen ||
         marginsChanged && hasReference && !profileChanged ||
         hasReference && !snapToGrid && !savedGridMatches && !usableAreaMatches);
+    const restoresReferenceGrid = iconSizeChanged && hasReference &&
+        savedGridMatches && usableAreaMatches && !profileChanged;
     const expectedCola = layoutNeeded && hasSource &&
-        (unseen || iconSizeChanged || !savedGridMatches);
+        (unseen || iconSizeChanged && !restoresReferenceGrid || !savedGridMatches);
     const expectedHungarian = layoutNeeded && !freePositionIcons &&
-        (snapToGrid || iconSizeChanged || !reference?.snappedToGrid || !savedGridMatches);
+        (snapToGrid || iconSizeChanged && !restoresReferenceGrid ||
+            !reference?.snappedToGrid || !savedGridMatches);
     assert(actual.applyAffine === Boolean(expectedAffine) &&
         actual.applyWebCola === Boolean(expectedCola) &&
         actual.applyHungarian === Boolean(expectedHungarian) &&
         actual.restorePositions === (!expectedAffine && !snapToGrid),
-    `Pipeline refactor changed stage selection for combination ${mask}`);
+    `Unexpected stage selection for combination ${mask}`);
 }
-print('Transition cases preserve stage selection for combined changes');
+print('Transition cases select stages for combined changes');
 
 // The flag is only a pipeline decision; reconciliation does not use it yet.
 selector._rememberedLayouts = new Map([['target', exactProfile]]);
