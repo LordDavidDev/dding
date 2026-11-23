@@ -378,7 +378,10 @@ const aboutApp = class AboutDialog {
         );
 
         aboutDialog.set_release_notes(
-            `<p>* Adw version 100.31 for Gnome 50, 51</p>
+            `<p>* Adw version 100.32 for Gnome 50, 51</p>
+<ul><li>Fix progressive icon layout distortion during repeated dock, margin, and icon-size changes while preserving deliberate moves and arrangements.</li>
+<li>Improve icon placement across monitor and resolution changes and on crowded desktops.</li></ul>
+            <p>* Adw version 100.31 for Gnome 50, 51</p>
 <ul><li>Remember and restore icon and widget layouts for monitor configurations, and adapt positions to monitor, resolution, grid, and margin changes while preserving spatial relationships and resolving collisions.</li>
 <li>Preserve individual positions in stacks and pinned widget positions outside grid bounds. Fix Weather preferences in dark mode and update translations.</li></ul>
             <p>* Adw version 100.30 for Gnome 50, 51</p>

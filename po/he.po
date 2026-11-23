@@ -11,7 +11,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 06:42-0500\n"
+"POT-Creation-Date: 2026-11-23 07:57-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -75,272 +75,272 @@ msgid "Help translate in your web browser"
 msgstr "עזרו לנו לשפר את התרגום מדפדפן האינטרנט שלכם"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Desktop"
 msgstr "שולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
 msgid "Files"
 msgstr "קבצים"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:693
 msgid "Tweaks"
 msgstr "התאמות"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:656 app/adwPreferencesWindow.js:657
 msgid "More"
 msgstr "עוד"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:662
+#: app/adwPreferencesWindow.js:668
 msgid "Desktop Settings"
 msgstr "הגדרות שולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:663
+#: app/adwPreferencesWindow.js:669
 msgid "Settings for the Desktop Program"
 msgstr "הגדרות לתוכנית שולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:669
+#: app/adwPreferencesWindow.js:675
 msgid "Desktop Folder"
 msgstr "תיקיית שולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:670
+#: app/adwPreferencesWindow.js:676
 msgid "Current Desktop: "
 msgstr "שולחן העבודה הנוכחי: "
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:680
+#: app/adwPreferencesWindow.js:686
 msgid "Files Settings"
 msgstr "הגדרות קבצים"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:681
+#: app/adwPreferencesWindow.js:687
 msgid "Settings shared with Gnome Files"
 msgstr "הגדרות משותפות עם „קבצים” מבית GNOME"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:688
+#: app/adwPreferencesWindow.js:694
 msgid "Miscellaneous Tweaks"
 msgstr "התאמות שונות"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:718
 msgid "Size for the desktop icons"
 msgstr "גודל הסמלים בשולחן העבודה"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:720
 msgid "Tiny"
 msgstr "פצפון"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:721
 msgid "Small"
 msgstr "קטן"
 
-#: app/adwPreferencesWindow.js:716
+#: app/adwPreferencesWindow.js:722
 msgid "Standard"
 msgstr "רגיל"
 
-#: app/adwPreferencesWindow.js:717
+#: app/adwPreferencesWindow.js:723
 msgid "Large"
 msgstr "גדול"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:729
 msgid "New icons alignment"
 msgstr "יישור סמלים חדשים"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:731
 msgid "Top left corner"
 msgstr "פינה שמאלית עליונה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:732
 msgid "Top right corner"
 msgstr "פינה ימנית עליונה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:727
+#: app/adwPreferencesWindow.js:733
 msgid "Bottom left corner"
 msgstr "פינה שמאלית תחתונה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:728
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom right corner"
 msgstr "פינה ימנית תחתונה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:740
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "הוספת סמלים חדשים לצגים המשניים תחילה, אם הם זמינים"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:738
+#: app/adwPreferencesWindow.js:744
 msgid "Snap icons to grid"
 msgstr "הצמדת הסמלים לרשת"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:750
 msgid "Show desktop widgets"
 msgstr "וידג׳טים לסביבת שולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:749
+#: app/adwPreferencesWindow.js:755
 msgid "New Desktop Folder"
 msgstr "שולחן עבודה חדש"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:756
 msgid "Set a new folder for the desktop"
 msgstr "הגדרת תיקייה חדשה להצגה במקום תיקיית שולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "בחירה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:762
 msgid "Set Desktop back to ~/"
 msgstr "הגדר את שולחן העבודה בחזרה ל-"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:764
 msgid "Restore Default Desktop Folder"
 msgstr "שחזור לתיקיית ברירת המחדל של שולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:760
+#: app/adwPreferencesWindow.js:766
 msgid "Restore"
 msgstr "שחזור"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:769
+#: app/adwPreferencesWindow.js:775
 msgid "Highlight the drop grid"
 msgstr "הדגשת הרשת לשחרור קבצים"
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:785
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:781
+#: app/adwPreferencesWindow.js:787
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:797
+#: app/adwPreferencesWindow.js:803
 msgid "Add information emblems for links, encryption"
 msgstr "הוספת סימני מידע עבור קישורים, הצפנה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:801
+#: app/adwPreferencesWindow.js:807
 msgid "Use dark text in icon labels"
 msgstr "שימוש בטקסט כהה לתוויות הסמלים"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:806
+#: app/adwPreferencesWindow.js:812
 msgid "Show the personal folder on the desktop"
 msgstr "הצגת התיקייה האישית בשולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:811
+#: app/adwPreferencesWindow.js:817
 msgid "Show the trash icon on the desktop"
 msgstr "הצגת סמל האשפה בשולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:816
+#: app/adwPreferencesWindow.js:822
 msgid "Show external drives on the desktop"
 msgstr "הצגת כוננים חיצוניים בשולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:821
+#: app/adwPreferencesWindow.js:827
 msgid "Show network drives on the desktop"
 msgstr "הצגת כונני רשת בשולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:826
+#: app/adwPreferencesWindow.js:832
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "הוספת כוננים חדשים לצד הנגדי של שולחן העבודה"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:837
 msgid "Action to Open Items"
 msgstr "פעולה לפתיחת פריטים"
 
-#: app/adwPreferencesWindow.js:833
+#: app/adwPreferencesWindow.js:839
 msgid "Single click"
 msgstr "לחיצה יחידה"
 
-#: app/adwPreferencesWindow.js:834
+#: app/adwPreferencesWindow.js:840
 msgid "Double click"
 msgstr "לחיצה כפולה"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:845
 msgid "Show image thumbnails"
 msgstr "הצגת תמונות מממוזערות"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:847
 msgid "Always"
 msgstr "תמיד"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:842
+#: app/adwPreferencesWindow.js:848
 msgid "On this computer only"
 msgstr "במחשב זה בלבד"
 
-#: app/adwPreferencesWindow.js:843
+#: app/adwPreferencesWindow.js:849
 msgid "Never"
 msgstr "אף פעם"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:854
 msgid "Show a context menu item to delete permanently"
 msgstr "הצגת אפשרות בתפריט ההקשר למחיקה לצמיתות"
 
-#: app/adwPreferencesWindow.js:853
+#: app/adwPreferencesWindow.js:859
 msgid "Show hidden files"
 msgstr "הצגת קבצים מוסתרים"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:858
+#: app/adwPreferencesWindow.js:864
 msgid "Open folders on drag hover"
 msgstr "פתיחת תיקיות בעת גרירה וריחוף מעליהן"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:862
+#: app/adwPreferencesWindow.js:868
 msgid "About..."
 msgstr "על אודות..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:875
+#: app/adwPreferencesWindow.js:881
 msgid "Translation"
 msgstr "תרגום"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:876
+#: app/adwPreferencesWindow.js:882
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr "מכונה מתורגם באמצעות Libreתרגםe. המשתמש מאומת וערוך ב-Weblate."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:887
 msgid "Edit Translations"
 msgstr "תרגום"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:888
 msgid "Verify, add or correct translation in your web browser"
 msgstr "אימות, הוספה או תיקון של תרגומים דרך דפדפן האינטרנט"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:883
+#: app/adwPreferencesWindow.js:889
 msgid "Translate"
 msgstr "תרגום"
 
@@ -462,7 +462,7 @@ msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
 #: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
 #: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
@@ -486,7 +486,7 @@ msgstr "שם התיקייה"
 msgid "File name"
 msgstr "שם הקובץ"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "אישור"
@@ -898,21 +898,21 @@ msgid "Clear current selection before new search"
 msgstr "ניקוי הבחירה הנוכחית לפני חיפוש חדש"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:981
+#: app/desktopManager.js:983
 msgid "Find Files on Desktop"
 msgstr "איתור קבצים בשולחן העבודה"
 
-#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "תיקייה חדשה"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1323
+#: app/desktopManager.js:1325
 msgid "Folder Creation Failed"
 msgstr "יצירת התיקייה נכשלה"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1324
+#: app/desktopManager.js:1326
 msgid "Could not create folder"
 msgstr "לא היה ניתן ליצור את התיקייה"
 
@@ -1378,7 +1378,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ לא יכול לפתוח קבצים מסוג זה!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1090
+#: app/preferences.js:1106
 msgid "Console"
 msgstr "שורת פקודה"
 

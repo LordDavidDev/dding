@@ -17,7 +17,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 06:42-0500\n"
+"POT-Creation-Date: 2026-11-23 07:57-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -77,219 +77,219 @@ msgstr ""
 msgid "Help translate in your web browser"
 msgstr "Segíts a fordításban a böngésződben"
 
-#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Desktop"
 msgstr "Asztal"
 
-#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
 msgid "Files"
 msgstr "Fájlok"
 
-#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:693
 msgid "Tweaks"
 msgstr "Hangolás"
 
-#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:656 app/adwPreferencesWindow.js:657
 msgid "More"
 msgstr "Több"
 
-#: app/adwPreferencesWindow.js:662
+#: app/adwPreferencesWindow.js:668
 msgid "Desktop Settings"
 msgstr "Asztali beállítások"
 
-#: app/adwPreferencesWindow.js:663
+#: app/adwPreferencesWindow.js:669
 msgid "Settings for the Desktop Program"
 msgstr "Beállítások az asztali programhoz"
 
-#: app/adwPreferencesWindow.js:669
+#: app/adwPreferencesWindow.js:675
 msgid "Desktop Folder"
 msgstr "Az asztal mappája"
 
-#: app/adwPreferencesWindow.js:670
+#: app/adwPreferencesWindow.js:676
 msgid "Current Desktop: "
 msgstr "Jelenlegi asztal: "
 
-#: app/adwPreferencesWindow.js:680
+#: app/adwPreferencesWindow.js:686
 msgid "Files Settings"
 msgstr "Fájlkezelői beállítások"
 
-#: app/adwPreferencesWindow.js:681
+#: app/adwPreferencesWindow.js:687
 msgid "Settings shared with Gnome Files"
 msgstr "A fájlkezelőre vonatkozó beállítások"
 
-#: app/adwPreferencesWindow.js:688
+#: app/adwPreferencesWindow.js:694
 msgid "Miscellaneous Tweaks"
 msgstr "Egyéb finomhangolások"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:718
 msgid "Size for the desktop icons"
 msgstr "Az asztali ikonok mérete"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:720
 msgid "Tiny"
 msgstr "Apró"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:721
 msgid "Small"
 msgstr "Kicsi"
 
-#: app/adwPreferencesWindow.js:716
+#: app/adwPreferencesWindow.js:722
 msgid "Standard"
 msgstr "Szokásos"
 
-#: app/adwPreferencesWindow.js:717
+#: app/adwPreferencesWindow.js:723
 msgid "Large"
 msgstr "Nagy"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:729
 msgid "New icons alignment"
 msgstr "Új ikonok elrendezése"
 
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:731
 msgid "Top left corner"
 msgstr "Bal felső sarok"
 
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:732
 msgid "Top right corner"
 msgstr "Jobb felső sarok"
 
-#: app/adwPreferencesWindow.js:727
+#: app/adwPreferencesWindow.js:733
 msgid "Bottom left corner"
 msgstr "Bal alsó sarok"
 
-#: app/adwPreferencesWindow.js:728
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom right corner"
 msgstr "Jobb alsó sarok"
 
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:740
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "Először az új ikonokat a másodlagos monitorhoz adja hozzá, ha elérhető"
 
-#: app/adwPreferencesWindow.js:738
+#: app/adwPreferencesWindow.js:744
 msgid "Snap icons to grid"
 msgstr "Ikonok rácshoz illesztése"
 
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:750
 msgid "Show desktop widgets"
 msgstr "Asztali widgetek megjelenítése"
 
-#: app/adwPreferencesWindow.js:749
+#: app/adwPreferencesWindow.js:755
 msgid "New Desktop Folder"
 msgstr "Új asztali mappa"
 
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:756
 msgid "Set a new folder for the desktop"
 msgstr "Új mappa beállítása az asztalnak"
 
-#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Választás"
 
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:762
 msgid "Set Desktop back to ~/"
 msgstr "Asztal visszaállítása ide: ~/"
 
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:764
 msgid "Restore Default Desktop Folder"
 msgstr "Alapértelmezett asztali mappa visszaállítása"
 
-#: app/adwPreferencesWindow.js:760
+#: app/adwPreferencesWindow.js:766
 msgid "Restore"
 msgstr "Visszaállítás"
 
-#: app/adwPreferencesWindow.js:769
+#: app/adwPreferencesWindow.js:775
 msgid "Highlight the drop grid"
 msgstr "Lerakási pozíció kiemelése"
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:785
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:781
+#: app/adwPreferencesWindow.js:787
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:797
+#: app/adwPreferencesWindow.js:803
 msgid "Add information emblems for links, encryption"
 msgstr "Információs emblémák hozzáadása hivatkozásokhoz, titkosításhoz"
 
-#: app/adwPreferencesWindow.js:801
+#: app/adwPreferencesWindow.js:807
 msgid "Use dark text in icon labels"
 msgstr "Sötét szöveg használata az ikoncímkékben"
 
-#: app/adwPreferencesWindow.js:806
+#: app/adwPreferencesWindow.js:812
 msgid "Show the personal folder on the desktop"
 msgstr "A személyes mappa megjelenítése az asztalon"
 
-#: app/adwPreferencesWindow.js:811
+#: app/adwPreferencesWindow.js:817
 msgid "Show the trash icon on the desktop"
 msgstr "A kuka ikon megjelenítése az asztalon"
 
-#: app/adwPreferencesWindow.js:816
+#: app/adwPreferencesWindow.js:822
 msgid "Show external drives on the desktop"
 msgstr "A külső meghajtók megjelenítése az asztalon"
 
-#: app/adwPreferencesWindow.js:821
+#: app/adwPreferencesWindow.js:827
 msgid "Show network drives on the desktop"
 msgstr "A hálózati meghajtók megjelenítése az asztalon"
 
-#: app/adwPreferencesWindow.js:826
+#: app/adwPreferencesWindow.js:832
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Új meghajtók hozzáadása az asztal ellentétes oldalán"
 
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:837
 msgid "Action to Open Items"
 msgstr "Művelet az elemek megnyitásához"
 
-#: app/adwPreferencesWindow.js:833
+#: app/adwPreferencesWindow.js:839
 msgid "Single click"
 msgstr "Egyszeri kattintás"
 
-#: app/adwPreferencesWindow.js:834
+#: app/adwPreferencesWindow.js:840
 msgid "Double click"
 msgstr "Dupla kattintás"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:845
 msgid "Show image thumbnails"
 msgstr "Bélyegképek megjelenítése"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:847
 msgid "Always"
 msgstr "Mindig"
 
-#: app/adwPreferencesWindow.js:842
+#: app/adwPreferencesWindow.js:848
 msgid "On this computer only"
 msgstr "Csak ezen a számítógépen"
 
-#: app/adwPreferencesWindow.js:843
+#: app/adwPreferencesWindow.js:849
 msgid "Never"
 msgstr "Soha"
 
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:854
 msgid "Show a context menu item to delete permanently"
 msgstr "Menüelem megjelenítése a végleges törléshez"
 
-#: app/adwPreferencesWindow.js:853
+#: app/adwPreferencesWindow.js:859
 msgid "Show hidden files"
 msgstr "Rejtett fájlok megjelenítése"
 
-#: app/adwPreferencesWindow.js:858
+#: app/adwPreferencesWindow.js:864
 msgid "Open folders on drag hover"
 msgstr "Mappák megnyitása az egérmutató húzásával"
 
-#: app/adwPreferencesWindow.js:862
+#: app/adwPreferencesWindow.js:868
 msgid "About..."
 msgstr "Névjegy..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:875
+#: app/adwPreferencesWindow.js:881
 msgid "Translation"
 msgstr "Fordítás"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:876
+#: app/adwPreferencesWindow.js:882
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -297,16 +297,16 @@ msgstr ""
 "Weblate."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:887
 msgid "Edit Translations"
 msgstr "Fordítások szerkesztése"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:888
 msgid "Verify, add or correct translation in your web browser"
 msgstr "A fordítás ellenőrzése, hozzáadása vagy javítása a böngészőben"
 
-#: app/adwPreferencesWindow.js:883
+#: app/adwPreferencesWindow.js:889
 msgid "Translate"
 msgstr "Fordítás"
 
@@ -426,7 +426,7 @@ msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
 #: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
 #: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
@@ -449,7 +449,7 @@ msgstr "Mappanév"
 msgid "File name"
 msgstr "Fájlnév"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "Rendben"
@@ -802,19 +802,19 @@ msgstr ""
 msgid "Clear current selection before new search"
 msgstr "Az új keresés előtt törölje az aktuális kijelölést"
 
-#: app/desktopManager.js:981
+#: app/desktopManager.js:983
 msgid "Find Files on Desktop"
 msgstr "Fájlok keresése az asztalon"
 
-#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Új mappa"
 
-#: app/desktopManager.js:1323
+#: app/desktopManager.js:1325
 msgid "Folder Creation Failed"
 msgstr "A mappa létrehozása nem sikerült"
 
-#: app/desktopManager.js:1324
+#: app/desktopManager.js:1326
 msgid "Could not create folder"
 msgstr "Nem sikerült a mappát létrehozni"
 
@@ -1203,7 +1203,7 @@ msgstr "Hiba a fájlok áthelyezésekor, nincs célmappa"
 msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ nem tudja megnyitni az ilyen típusú fájlokat!"
 
-#: app/preferences.js:1090
+#: app/preferences.js:1106
 msgid "Console"
 msgstr "Konzol"
 

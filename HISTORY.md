@@ -1,4 +1,11 @@
 # History of versions #
+* Adw Version 100.32 for Gnome 50, 51
+  * Fix progressive distortion of desktop icon arrangements during repeated dock, margin, and icon-size changes by preserving a stable reference layout for each monitor configuration. (Sundeep Mediratta)
+  * Preserve deliberate icon moves and arrangements across automatic adaptations, and restore the saved arrangement when returning to a known configuration. (Sundeep Mediratta)
+  * Refine the layout pipeline to use affine mapping for matching-grid margin changes and WebCoLa followed by grid assignment when refinement is needed, including in free-position mode. (Sundeep Mediratta)
+  * Improve placement on overcrowded desktops by assigning the available cells to a minimum-cost subset of icons before handling excess icons. (Sundeep Mediratta)
+  * Document the layout workflow, reconciliation rules, live validation, and 55-icon simulations. (Sundeep Mediratta)
+
 * Adw Version 100.31 for Gnome 50, 51
   * Add a layout manager that remembers icon and widget positions for each monitor configuration and restores the matching layout when a configuration returns. (Sundeep Mediratta)
   * Adapt layouts to monitor, resolution, grid, and margin changes, preserving spatial relationships while resolving collisions and assigning icons to grid cells. (Sundeep Mediratta)

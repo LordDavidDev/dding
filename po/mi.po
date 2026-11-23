@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gtk4-ding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 06:42-0500\n"
+"POT-Creation-Date: 2026-11-23 07:57-0500\n"
 "PO-Revision-Date: 2026-10-16 01:25+0000\n"
 "Last-Translator: Weblate <noreply-mt-weblate@weblate.org>\n"
 "Language-Team: Maori <https://hosted.weblate.org/projects/gtk4-desktop-icons-"
@@ -65,236 +65,236 @@ msgstr ""
 msgid "Help translate in your web browser"
 msgstr "Āwhina ki te whakamāori reo i roto i tō pūtirotiro tukutuku"
 
-#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Desktop"
 msgstr "Papamahi"
 
-#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
 msgid "Files"
 msgstr "Ngā Kōnae"
 
-#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:693
 msgid "Tweaks"
 msgstr "Ngā Whakarerekē"
 
-#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:656 app/adwPreferencesWindow.js:657
 msgid "More"
 msgstr "Ētahi atu"
 
-#: app/adwPreferencesWindow.js:662
+#: app/adwPreferencesWindow.js:668
 msgid "Desktop Settings"
 msgstr "Tautuhinga Papamahi"
 
-#: app/adwPreferencesWindow.js:663
+#: app/adwPreferencesWindow.js:669
 msgid "Settings for the Desktop Program"
 msgstr "Tautuhinga mō te Pūmanawa Papamahi"
 
-#: app/adwPreferencesWindow.js:669
+#: app/adwPreferencesWindow.js:675
 msgid "Desktop Folder"
 msgstr "Kōpaki Papamahi"
 
-#: app/adwPreferencesWindow.js:670
+#: app/adwPreferencesWindow.js:676
 msgid "Current Desktop: "
 msgstr "Papamahi o nāianei: "
 
-#: app/adwPreferencesWindow.js:680
+#: app/adwPreferencesWindow.js:686
 msgid "Files Settings"
 msgstr "Tautuhinga Kōnae"
 
-#: app/adwPreferencesWindow.js:681
+#: app/adwPreferencesWindow.js:687
 msgid "Settings shared with Gnome Files"
 msgstr "Tautuhinga e tiritahingia ana ki te Gnome Files"
 
-#: app/adwPreferencesWindow.js:688
+#: app/adwPreferencesWindow.js:694
 msgid "Miscellaneous Tweaks"
 msgstr "Ngā Whakarerekē Huhua"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:718
 msgid "Size for the desktop icons"
 msgstr "Te rahi o ngā ata papamahi"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:720
 msgid "Tiny"
 msgstr "Iti rawa"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:721
 msgid "Small"
 msgstr "Iti"
 
-#: app/adwPreferencesWindow.js:716
+#: app/adwPreferencesWindow.js:722
 msgid "Standard"
 msgstr "Paerewa"
 
-#: app/adwPreferencesWindow.js:717
+#: app/adwPreferencesWindow.js:723
 msgid "Large"
 msgstr "Rarahi"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:729
 msgid "New icons alignment"
 msgstr "Te hāngai o ngā ata hōu"
 
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:731
 msgid "Top left corner"
 msgstr "Kokonga runga maui"
 
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:732
 msgid "Top right corner"
 msgstr "Kokonga runga matau"
 
-#: app/adwPreferencesWindow.js:727
+#: app/adwPreferencesWindow.js:733
 msgid "Bottom left corner"
 msgstr "Kokonga raro maui"
 
-#: app/adwPreferencesWindow.js:728
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom right corner"
 msgstr "Kokonga raro matau"
 
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:740
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
 "Tāpirihia ngā ata hōu ki ngā Aroturuki Tuārua i te tuatahi, mehemea e wātea "
 "ana"
 
-#: app/adwPreferencesWindow.js:738
+#: app/adwPreferencesWindow.js:744
 msgid "Snap icons to grid"
 msgstr "Piri ngā ata ki te mātakerewhā"
 
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:750
 msgid "Show desktop widgets"
 msgstr "Whakaatu i ngā taputapuiti papamahi"
 
-#: app/adwPreferencesWindow.js:749
+#: app/adwPreferencesWindow.js:755
 msgid "New Desktop Folder"
 msgstr "Kōpaki Papamahi Hōu"
 
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:756
 msgid "Set a new folder for the desktop"
 msgstr "Tautuhia he kōpaki hōu mō te papamahi"
 
-#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Kōwhiri"
 
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:762
 msgid "Set Desktop back to ~/"
 msgstr "Tautuhia te Papamahi ki ~/ anō"
 
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:764
 msgid "Restore Default Desktop Folder"
 msgstr "Whakahokia te Kōpaki Papamahi Taunoa"
 
-#: app/adwPreferencesWindow.js:760
+#: app/adwPreferencesWindow.js:766
 msgid "Restore"
 msgstr "Whakahoki"
 
-#: app/adwPreferencesWindow.js:769
+#: app/adwPreferencesWindow.js:775
 msgid "Highlight the drop grid"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:785
 #: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:781
+#: app/adwPreferencesWindow.js:787
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:797
+#: app/adwPreferencesWindow.js:803
 msgid "Add information emblems for links, encryption"
 msgstr "Tāpirihia ngā tohu mōhiohio mō ngā hononga, te whakamunatanga"
 
-#: app/adwPreferencesWindow.js:801
+#: app/adwPreferencesWindow.js:807
 msgid "Use dark text in icon labels"
 msgstr "Whakamahia te kuputuhi pouri ki ngā tapanga ata"
 
-#: app/adwPreferencesWindow.js:806
+#: app/adwPreferencesWindow.js:812
 msgid "Show the personal folder on the desktop"
 msgstr "Whakaatu i te kōpaki whaiaro ki te papamahi"
 
-#: app/adwPreferencesWindow.js:811
+#: app/adwPreferencesWindow.js:817
 msgid "Show the trash icon on the desktop"
 msgstr "Whakaatu i te ata para ki te papamahi"
 
-#: app/adwPreferencesWindow.js:816
+#: app/adwPreferencesWindow.js:822
 msgid "Show external drives on the desktop"
 msgstr "Whakaatu i ngā taraiwa ā-waho ki te papamahi"
 
-#: app/adwPreferencesWindow.js:821
+#: app/adwPreferencesWindow.js:827
 msgid "Show network drives on the desktop"
 msgstr "Whakaatu i ngā taraiwa whatunga ki te papamahi"
 
-#: app/adwPreferencesWindow.js:826
+#: app/adwPreferencesWindow.js:832
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Tāpirihia ngā taraiwa hōu ki te taha kē o te papamahi"
 
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:837
 msgid "Action to Open Items"
 msgstr "Mahi hei Whakatuwhera Tūemi"
 
-#: app/adwPreferencesWindow.js:833
+#: app/adwPreferencesWindow.js:839
 msgid "Single click"
 msgstr "Pāwhiri takitahi"
 
-#: app/adwPreferencesWindow.js:834
+#: app/adwPreferencesWindow.js:840
 msgid "Double click"
 msgstr "Pāwhiri takirua"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:845
 msgid "Show image thumbnails"
 msgstr "Whakaatu i ngā whakaahua iti"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:847
 msgid "Always"
 msgstr "I ngā wā katoa"
 
-#: app/adwPreferencesWindow.js:842
+#: app/adwPreferencesWindow.js:848
 msgid "On this computer only"
 msgstr "I tēnei rorohiko anake"
 
-#: app/adwPreferencesWindow.js:843
+#: app/adwPreferencesWindow.js:849
 msgid "Never"
 msgstr "Kāore rawa"
 
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:854
 msgid "Show a context menu item to delete permanently"
 msgstr "Whakaatu i tētahi tūemi tahua horopaki hei muku tūturu"
 
-#: app/adwPreferencesWindow.js:853
+#: app/adwPreferencesWindow.js:859
 msgid "Show hidden files"
 msgstr "Whakaatu i ngā kōnae huna"
 
-#: app/adwPreferencesWindow.js:858
+#: app/adwPreferencesWindow.js:864
 msgid "Open folders on drag hover"
 msgstr "Whakatuwheratia ngā kōpaki ina tau te tohu i te tōnga"
 
-#: app/adwPreferencesWindow.js:862
+#: app/adwPreferencesWindow.js:868
 msgid "About..."
 msgstr "Mō..."
 
-#: app/adwPreferencesWindow.js:875
+#: app/adwPreferencesWindow.js:881
 msgid "Translation"
 msgstr "Whakamāoritanga"
 
-#: app/adwPreferencesWindow.js:876
+#: app/adwPreferencesWindow.js:882
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
 "Whakamāoritia ā-mīhini mā LibreTranslate. I whakaūngia, i whakatikaina hoki "
 "e te kaiwhakamahi i runga i a Weblate."
 
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:887
 msgid "Edit Translations"
 msgstr "Whakatika Whakamāoritanga"
 
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:888
 msgid "Verify, add or correct translation in your web browser"
 msgstr ""
 "Manatoko, tāpiri, whakatika rānei i te whakamāoritanga i roto i tō "
 "pūtirotiro tukutuku"
 
-#: app/adwPreferencesWindow.js:883
+#: app/adwPreferencesWindow.js:889
 msgid "Translate"
 msgstr "Whakamāori"
 
@@ -398,7 +398,7 @@ msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
 #: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
 #: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
@@ -422,7 +422,7 @@ msgstr "Ingoa kōpaki"
 msgid "File name"
 msgstr "Ingoa kōnae"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "Āe"
@@ -742,19 +742,19 @@ msgstr ""
 msgid "Clear current selection before new search"
 msgstr "Whakawātea i te tīpakonga o nāianei i mua i te rapu hou"
 
-#: app/desktopManager.js:981
+#: app/desktopManager.js:983
 msgid "Find Files on Desktop"
 msgstr "Rapu Kōnae i te Papamahi"
 
-#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Kōpaki Hou"
 
-#: app/desktopManager.js:1323
+#: app/desktopManager.js:1325
 msgid "Folder Creation Failed"
 msgstr "I rahua te Hanga Kōpaki"
 
-#: app/desktopManager.js:1324
+#: app/desktopManager.js:1326
 msgid "Could not create folder"
 msgstr "Kāore i taea te hanga kōpaki"
 
@@ -1144,7 +1144,7 @@ msgstr "Kāore e taea te nuku Kōnae, kāore he kōpaki haerenga"
 msgid "$appName$ can not open files of this Type!"
 msgstr "Kāore e taea e $appName$ te whakatuwhera kōnae o tēnei Momo!"
 
-#: app/preferences.js:1090
+#: app/preferences.js:1106
 msgid "Console"
 msgstr "Papataratara"
 
