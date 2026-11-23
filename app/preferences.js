@@ -254,6 +254,15 @@ const Preferences = class {
         this.DesiredHeight = this._Enums.ICON_HEIGHT[iconSize];
     }
 
+    _classifyIconSizeChange(previous, current) {
+        const supportedSizes = Object.values(this._Enums.ICON_SIZE);
+        if (!supportedSizes.includes(previous) || !supportedSizes.includes(current))
+            throw new Error('Invalid icon size in settings change');
+        if (previous === current)
+            return null;
+        return current > previous ? 'increased' : 'decreased';
+    }
+
     // Monitoring
     _updateFileManager() {
         this._fileManagerAppInfo =
@@ -360,8 +369,15 @@ const Preferences = class {
             }
 
             if (key === 'icon-size') {
+                const previousIconSize = this.IconSize;
+                const iconSize = this._Enums.ICON_SIZE[
+                    this.desktopSettings.get_string('icon-size')
+                ];
+                const direction = this._classifyIconSizeChange(previousIconSize, iconSize);
+                if (!direction)
+                    return;
                 this._updateIconSize();
-                this._desktopManager.onIconSizeChanged()
+                this._desktopManager.onIconSizeChanged(direction)
                 .catch(e => {
                     console.log('Exception while updating desktop after ' +
                         `icon size changed: ${e.message}\n${e.stack}`);

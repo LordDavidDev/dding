@@ -506,13 +506,15 @@ export class LayoutManager {
 
             const [monitorReference, rememberedMonitor] = matches[0];
 
-            // Changing margins needs adaptation, not a new source area
-            // applied to every other remembered position on this monitor.
-            if (rememberedMonitor.usableWidth !==
-                sourceMonitor.usableWidth ||
-                rememberedMonitor.usableHeight !==
-                sourceMonitor.usableHeight)
-                throw new Error('Layout usable area has changed');
+            // Convert only new or deliberately edited positions back to the
+            // reference usable area; leave all other remembered items intact.
+            const sameUsableArea = rememberedMonitor.usableWidth === sourceMonitor.usableWidth &&
+                rememberedMonitor.usableHeight === sourceMonitor.usableHeight;
+            const referencePosition = sameUsableArea ? position : {
+                ...position,
+                x: position.x / sourceMonitor.usableWidth * rememberedMonitor.usableWidth,
+                y: position.y / sourceMonitor.usableHeight * rememberedMonitor.usableHeight,
+            };
 
             const rememberedPosition =
                 rememberedLayout.placements[kind][identity];
@@ -520,19 +522,20 @@ export class LayoutManager {
             // Compare after resolving snapshot-local monitor references.
             // Authority-only edits still count as changes.
             if (rememberedPosition?.monitor === monitorReference &&
-                rememberedPosition.x === position.x &&
-                rememberedPosition.y === position.y &&
-                rememberedPosition.width === position.width &&
-                rememberedPosition.height === position.height &&
+                rememberedPosition.x === referencePosition.x &&
+                rememberedPosition.y === referencePosition.y &&
+                rememberedPosition.width === referencePosition.width &&
+                rememberedPosition.height === referencePosition.height &&
                 rememberedPosition.authority === authority)
                 continue;
 
             if (!updatedLayout)
                 updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
 
-            updatedLayout.snappedToGrid = snapshot.snappedToGrid ?? false;
+            if (sameUsableArea)
+                updatedLayout.snappedToGrid = snapshot.snappedToGrid ?? false;
             updatedLayout.placements[kind][identity] = {
-                ...position,
+                ...referencePosition,
                 monitor: monitorReference,
                 authority,
             };
@@ -1076,7 +1079,23 @@ export class LayoutManager {
             return;
 
         for (const fileItem of fileList) {
-            const position = plan.icons[fileItem.uri];
+            let position = plan.icons[fileItem.uri];
+
+            // A pending drop is stored in reference coordinates, but must
+            // still be placed at its live destination while margins differ.
+            if (!position && fileItem.pendingPlacementReason === 'user-drop') {
+                const saved = this.rememberedLayout?.placements.icons[fileItem.uri];
+                const monitor = saved && this.rememberedLayout.monitors[saved.monitor];
+                const desktop = monitor && desktops.find(surface =>
+                    surface.monitorIndex === this.sourceMonitorIndices.get(saved.monitor));
+                if (desktop) {
+                    position = {
+                        monitorIndex: desktop.monitorIndex,
+                        x: saved.x / monitor.usableWidth * desktop.normalizedWidth,
+                        y: saved.y / monitor.usableHeight * desktop.normalizedHeight,
+                    };
+                }
+            }
 
             // An explicit incoming destination takes priority over memory.
             // Unknown items and unresolved surfaces keep the existing path.
@@ -1823,6 +1842,7 @@ export class LayoutManager {
     //         applyAffine: boolean,
     //         applyWebCola: boolean,
     //         applyHungarian: boolean,
+    //         skipAutomaticReferenceRewrite: boolean,
     //     },
     // }
     // Called before display mutation, once profile and current grids are known.
@@ -1836,12 +1856,6 @@ export class LayoutManager {
             operationFlags.gridschanged || operationFlags.marginsChanged ||
             operationFlags.snapToGrid ||
             operationFlags.iconSizeChanged || operationFlags.unstack);
-
-        const adaptRememberedLayoutForMargins = Boolean(
-            operationFlags.marginsChanged &&
-            currentProfileLayout &&
-            !geometryTransition.changes.profileChanged
-        );
 
         const unseenDestination =
             layoutRequested &&
@@ -1871,46 +1885,35 @@ export class LayoutManager {
             ? this._savedLayoutMatchesTargetGrid(currentProfileLayout, desktops)
             : false;
 
-        // An old destination profile may have different saved margins even
-        // though this update did not report a live margin change. Its saved
-        // coordinates must be mapped before refinement, not exactly restored.
-        const adaptSavedLayoutToTargetArea = Boolean(
-            layoutNeeded &&
-            currentProfileLayout &&
-            !operationFlags.snapToGrid &&
-            !savedLayoutMatchesTargetGrid &&
-            !this._savedLayoutMatchesTargetUsableArea(
-                currentProfileLayout, desktops
-            )
+        // Keep unknown comparisons distinct from a confirmed match.
+        const referenceUsableAreaMatches = currentProfileLayout && desktops.length
+            ? this._savedLayoutMatchesTargetUsableArea(currentProfileLayout, desktops)
+            : null;
+        const referenceGridCountsMatch = this._savedLayoutGridCountsMatch(
+            currentProfileLayout, desktops
         );
 
-        const applyAffine = Boolean(
-            layoutNeeded &&
-            sourceLayout &&
-            (unseenDestination || adaptRememberedLayoutForMargins ||
-                adaptSavedLayoutToTargetArea)
-        );
-
-        const applyWebCola = Boolean(
-            layoutNeeded &&
-            sourceLayout &&
-            (
-                unseenDestination ||
-                operationFlags.iconSizeChanged ||
-                !savedLayoutMatchesTargetGrid
-            )
-        );
-
-        const applyHungarian = Boolean(
-            layoutNeeded &&
-            !preferences.freePositionIcons &&
-            (
-                operationFlags.snapToGrid ||
-                operationFlags.iconSizeChanged ||
-                !currentProfileLayout?.snappedToGrid ||
-                !savedLayoutMatchesTargetGrid
-            )
-        );
+        const stages = this._selectLayoutPipelineStages({
+            // Request and source.
+            layoutRequested, layoutNeeded,
+            snapToGrid: Boolean(operationFlags.snapToGrid),
+            hasSource: Boolean(sourceLayout),
+            hasReference: Boolean(currentProfileLayout),
+            destinationNeedsSourceAdaptation: unseenDestination,
+            referenceSnappedToGrid: Boolean(currentProfileLayout?.snappedToGrid),
+            // Transition and reference geometry.
+            marginsChanged: Boolean(operationFlags.marginsChanged),
+            iconSizeChanged: Boolean(operationFlags.iconSizeChanged),
+            monitorGeometryChanged: Boolean(operationFlags.monitorschanged),
+            monitorProfileChanged: Boolean(geometryTransition?.changes?.profileChanged),
+            referenceUsableAreaMatches,
+            referenceGridCountsMatch,
+            savedGeometryAndGridMatch: savedLayoutMatchesTargetGrid,
+            // Presentation mode.
+            gridMode: !preferences.freePositionIcons,
+            keepArranged: Boolean(preferences.keepArranged),
+            keepStacked: Boolean(preferences.keepStacked),
+        });
 
         return {
             ...layoutRequest,
@@ -1919,11 +1922,137 @@ export class LayoutManager {
                 ? this.sourceMonitorIndices : new Map(),
             operationFlags: {
                 ...operationFlags,
-                restorePositions: layoutRequested && !applyAffine &&
-                    !operationFlags.snapToGrid,
-                applyAffine, applyWebCola, applyHungarian,
+                ...stages,
             },
         };
+    }
+
+    // Select stages once, before placement, from the request, source,
+    // transition, reference geometry and presentation mode. The first
+    // matching transition includes effects needed by combined requests.
+    // Return restore, affine, WebCoLa and Hungarian flags for placement,
+    // plus the reference-protection flag for reconciliation.
+    _selectLayoutPipelineStages({
+        layoutRequested, layoutNeeded, snapToGrid,
+        hasSource, hasReference, destinationNeedsSourceAdaptation,
+        referenceSnappedToGrid,
+        marginsChanged, iconSizeChanged, monitorGeometryChanged,
+        monitorProfileChanged, referenceUsableAreaMatches,
+        referenceGridCountsMatch, savedGeometryAndGridMatch,
+        gridMode, keepArranged, keepStacked,
+    }) {
+        const marginNeedsMapping = marginsChanged &&
+            hasReference && !monitorProfileChanged;
+        // A saved destination may have different margins without a live
+        // margin event, so it still needs mapping to the current usable area.
+        const savedAreaNeedsMapping = hasReference &&
+            !snapToGrid && !savedGeometryAndGridMatch &&
+            referenceUsableAreaMatches === false;
+        let applyAffine = false;
+        let applyWebCola = false;
+        let applyHungarian = false;
+
+        switch (true) {
+        case !layoutNeeded:
+            // No coordinate adaptation; arranged mode follows its sort path.
+            break;
+        case destinationNeedsSourceAdaptation:
+            // An unseen destination maps and refines the previous profile.
+            applyAffine = hasSource;
+            applyWebCola = hasSource;
+            applyHungarian = gridMode;
+            break;
+        case iconSizeChanged:
+            // Returning to the reference grid restores its original positions.
+            // Otherwise retain WebCoLa for both increases and decreases.
+            applyAffine = hasSource && (marginNeedsMapping || savedAreaNeedsMapping);
+            if (referenceUsableAreaMatches === true &&
+                referenceGridCountsMatch === true &&
+                !monitorGeometryChanged &&
+                !monitorProfileChanged) {
+                applyHungarian = gridMode && (snapToGrid ||
+                    !referenceSnappedToGrid);
+            } else {
+                applyWebCola = hasSource;
+                applyHungarian = gridMode;
+            }
+            break;
+        case marginNeedsMapping:
+            // Margin-only changes refine only when row or column counts differ.
+            applyAffine = hasSource;
+            applyWebCola = hasSource && (monitorGeometryChanged ||
+                snapToGrid
+                ? !savedGeometryAndGridMatch
+                : referenceGridCountsMatch !== true);
+            applyHungarian = gridMode && (snapToGrid ||
+                !referenceSnappedToGrid ||
+                (monitorGeometryChanged
+                    ? !savedGeometryAndGridMatch
+                    : referenceGridCountsMatch !== true));
+            break;
+        case savedAreaNeedsMapping:
+            // A known destination was saved with another usable area.
+            applyAffine = hasSource;
+            applyWebCola = hasSource;
+            applyHungarian = gridMode;
+            break;
+        case !savedGeometryAndGridMatch:
+            // A changed or unavailable grid needs refinement and assignment.
+            applyWebCola = hasSource;
+            applyHungarian = gridMode;
+            break;
+        case Boolean(snapToGrid):
+            // Explicit snapping assigns the current positions to grid cells.
+            applyHungarian = gridMode;
+            break;
+        default:
+            // Restore a compatible profile; assign if it was saved freeform.
+            applyHungarian = gridMode && !referenceSnappedToGrid;
+            break;
+        }
+
+        // WebCoLa can leave icons overlapping or outside the usable area.
+        // Assign distinct cells before placement in either positioning mode.
+        applyHungarian ||= applyWebCola;
+
+        return {
+            restorePositions: layoutRequested && !applyAffine &&
+                !snapToGrid,
+            applyAffine, applyWebCola, applyHungarian,
+            // New profiles and explicit arrangement requests may establish
+            // a reference; automatic adaptations preserve existing ones.
+            skipAutomaticReferenceRewrite: hasReference &&
+                !snapToGrid &&
+                (!keepArranged || keepStacked) &&
+                (applyAffine || applyWebCola || applyHungarian ||
+                    marginsChanged || iconSizeChanged),
+        };
+    }
+
+    // Compare only row and column counts, independently of usable area.
+    // Missing references or grid facts are unknown, not a changed grid.
+    _savedLayoutGridCountsMatch(rememberedLayout, desktops) {
+        if (!rememberedLayout || !desktops.length)
+            return null;
+
+        for (const desktop of desktops) {
+            const savedMonitor = this._getSavedMonitorForDesktop(
+                rememberedLayout, desktop
+            );
+            const grid = this._gridGeometries?.get(desktop.index);
+            if (!savedMonitor?.grid || !grid ||
+                !Number.isInteger(savedMonitor.grid.columnCount) ||
+                !Number.isInteger(savedMonitor.grid.rowCount) ||
+                !Number.isInteger(grid.columnCount) ||
+                !Number.isInteger(grid.rowCount))
+                return null;
+
+            if (savedMonitor.grid.columnCount !== grid.columnCount ||
+                savedMonitor.grid.rowCount !== grid.rowCount)
+                return false;
+        }
+
+        return true;
     }
 
     // Does this saved layout already fit the target usable area and grid?
@@ -2610,8 +2739,7 @@ export class LayoutManager {
     _assignPositionsToGrid(positions, desktop) {
         const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
 
-        // An overcrowded surface still uses the existing sequential fallback.
-        if (!positions.length || positions.length > columnCount * rowCount)
+        if (!positions.length || !columnCount || !rowCount)
             return positions;
 
         const cells = [];
@@ -2630,6 +2758,16 @@ export class LayoutManager {
 
         const costs = positions.map(position => cells.map(cell =>
             (position.x - cell.x) ** 2 + (position.y - cell.y) ** 2));
+        if (positions.length > cells.length) {
+            // Assign every cell to a distinct icon at minimum total cost.
+            // Unassigned icons keep their coordinates for normal fallback.
+            const transposedCosts = cells.map((_cell, column) =>
+                costs.map(row => row[column]));
+            const assignedIcons = this._findMinimumCostAssignment(transposedCosts);
+            return assignedIcons.map((iconIndex, cellIndex) => ({
+                id: positions[iconIndex].id, ...cells[cellIndex],
+            }));
+        }
         const assignedCells = this._findMinimumCostAssignment(costs);
 
         return positions.map((position, index) => ({

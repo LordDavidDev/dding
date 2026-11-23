@@ -561,7 +561,8 @@ const DesktopManager = class {
         else if (operationFlags.snapToGrid)
             capturedIconUris = this._displayList.map(fileItem => fileItem.uri);
 
-        if (layoutRequest?.individualIconPositions) {
+        if (!operationFlags.skipAutomaticReferenceRewrite &&
+            layoutRequest?.individualIconPositions) {
             this.layoutManager.rememberAdaptedLayout(
                 this.layoutManager.captureLayout(
                     this._desktops, this.widgetManager.exportPlacements(),
@@ -569,7 +570,8 @@ const DesktopManager = class {
                     !this.Prefs.freePositionIcons
                 )
             );
-        } else if (!this.Prefs.keepStacked && (!layoutRequest ||
+        } else if (!operationFlags.skipAutomaticReferenceRewrite &&
+            !this.Prefs.keepStacked && (!layoutRequest ||
             this.Prefs.keepArranged || operationFlags.applyAffine ||
             operationFlags.applyWebCola || operationFlags.applyHungarian)) {
             this.layoutManager.rememberAdaptedLayout(
@@ -1437,7 +1439,7 @@ const DesktopManager = class {
         );
     }
 
-    async onIconSizeChanged() {
+    async onIconSizeChanged(direction) {
         await this.runSerializedDesktopMutation(
             this._applyIconSizeChange.bind(this)
         );
@@ -1451,6 +1453,7 @@ const DesktopManager = class {
 
         await this._runSerializedDrawDesktop(fileList, {
             operationFlags: {initialRead: true, iconSizeChanged: true},
+            iconSizeDirection: direction,
         });
     }
 

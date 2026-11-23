@@ -591,6 +591,38 @@ adaptedSnapshot.placements.widgets.pinned = {
     ...adaptedSnapshot.placements.widgets.pinned,
     monitor: 'm9', x: -20, y: 60,
 };
+
+// Edits and new arrivals are mapped back without replacing reference geometry
+// or accepting automatic movements of other known items.
+const referenceManager = Object.create(LayoutManager.prototype);
+referenceManager._namespace = layoutSnapshot.namespace;
+referenceManager._currentMonitorConfiguration = {key: layoutSnapshot.key};
+referenceManager._rememberedLayouts = new Map([[layoutSnapshot.key, beforeMargin]]);
+referenceManager._lastActiveProfileKeysByNamespace = {};
+referenceManager._queueSave = () => {};
+const editedSnapshot = JSON.parse(JSON.stringify(adaptedSnapshot));
+editedSnapshot.placements.icons.added = {monitor: 'm9', x: 90, y: 120};
+referenceManager.reconcileLayout(editedSnapshot, ['known'], ['pinned']);
+const mappedReference = referenceManager.rememberedLayout;
+const referenceMonitor = beforeMargin.monitors.m0;
+assert(mappedReference.monitors.m0.usableWidth === referenceMonitor.usableWidth &&
+    mappedReference.monitors.m0.usableHeight === referenceMonitor.usableHeight &&
+    Math.abs(mappedReference.placements.icons.known.x -
+        50 * referenceMonitor.usableWidth / 1800) < 1e-9 &&
+    Math.abs(mappedReference.placements.icons.known.y -
+        70 * referenceMonitor.usableHeight / 1000) < 1e-9 &&
+    Math.abs(mappedReference.placements.icons.added.x -
+        90 * referenceMonitor.usableWidth / 1800) < 1e-9 &&
+    mappedReference.placements.icons.added.authority === 'baseline' &&
+    Math.abs(mappedReference.placements.widgets.pinned.x -
+        -20 * referenceMonitor.usableWidth / 1800) < 1e-9 &&
+    mappedReference.placements.widgets.pinned.width ===
+        beforeMargin.placements.widgets.pinned.width,
+'Edits in adapted geometry must map to the original reference area');
+assert(beforeMargin.placements.icons.known.x === 20 &&
+    !Object.hasOwn(beforeMargin.placements.icons, 'added'),
+'Reconciling an adapted edit mutated the original reference');
+
 marginManager.rememberAdaptedLayout(adaptedSnapshot);
 const afterMargin = marginManager.rememberedLayout;
 assert(afterMargin.monitors.m0.usableWidth === 1800 &&

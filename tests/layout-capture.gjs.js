@@ -1433,17 +1433,18 @@ const sizeManager = {
     },
     async _runSerializedDrawDesktop(items, request) {
         assert(items === rebuiltItems && request.operationFlags.initialRead &&
-            request.operationFlags.iconSizeChanged,
+            request.operationFlags.iconSizeChanged &&
+            request.iconSizeDirection === 'increased',
         'Icon-size draw lost rebuilt items or its triggering reason');
         sizeEvents.push('draw');
     },
 };
-await onIconSizeChanged.call(sizeManager);
+await onIconSizeChanged.call(sizeManager, 'increased');
 assert(sizeEvents.join() === 'resize,read,draw',
     'Icon-size flow did not await resize, rebuild and draw in order');
 sizeEvents.length = 0;
 sizeManager.desktopMonitor.getFileList = async () => null;
-await onIconSizeChanged.call(sizeManager);
+await onIconSizeChanged.call(sizeManager, 'increased');
 assert(sizeEvents.join() === 'resize', 'Cancelled read reached desktop drawing');
 const getFileList = loadMethod('app/desktopFolderMonitor.js', 'getFileList');
 const cancelledRead = {
@@ -1584,3 +1585,51 @@ loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
 assert(stackedAcceptance.join(',') === 'capture,remember,reconcile',
     'Combined stacked acceptance did not precede ordinary reconciliation');
 print('Sort/stack presentation defers saving to combined acceptance');
+
+// Automatic adaptations reconcile edits without replacing an existing reference.
+for (const keepStacked of [false, true]) {
+    const events = [];
+    const target = {
+        Prefs: {keepStacked, keepArranged: false, freePositionIcons: true},
+        _desktops: [], _displayList: [{uri: 'moved', pendingPlacementReason: 'user-drop'}],
+        widgetManager: {exportPlacements: () => ({})},
+        layoutManager: {
+            captureLayout: () => {
+                throw new Error('A protected reference must not be captured for replacement');
+            },
+            rememberAdaptedLayout: () => {
+                throw new Error('A protected reference must not be replaced');
+            },
+        },
+        reconcileLayout(uris) {
+            events.push(uris);
+            return true;
+        },
+    };
+    loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call(target, {
+        individualIconPositions: keepStacked ? individualPositions : null,
+        operationFlags: {applyAffine: true, skipAutomaticReferenceRewrite: true},
+    });
+    assert(events.length === 1 && (keepStacked || events[0][0] === 'moved'),
+        'Reference protection must still reconcile settled intentional edits');
+}
+print('Automatic adaptations preserve references in normal and stacked modes');
+
+const newProfileEvents = [];
+loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
+    Prefs: {keepStacked: false, keepArranged: false},
+    _displayList: [],
+    captureLayout: () => ({key: 'new-profile'}),
+    layoutManager: {
+        rememberAdaptedLayout(newSnapshot) {
+            newProfileEvents.push(newSnapshot.key);
+        },
+    },
+    reconcileLayout() {
+        newProfileEvents.push('reconcile');
+        return true;
+    },
+}, {operationFlags: {applyAffine: true, skipAutomaticReferenceRewrite: false}});
+assert(newProfileEvents.join(',') === 'new-profile,reconcile',
+    'A new profile must still establish and reconcile its initial reference');
+print('New profiles establish their initial reference');

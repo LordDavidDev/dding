@@ -151,6 +151,23 @@ assert(returned.placements.icons.first.x ===
 assert(originalA !== settledA, 'Edits did not update the active profile');
 print('Profile-backed stacks, drops, edits, unstack and A-B-A passed');
 
+// A pending destination remains in live coordinates when the reference uses
+// a different usable width, including for stacked-position preparation.
+desktop.normalizedWidth = 700;
+const changedMarginDrop = item('changed-margin-drop');
+changedMarginDrop.dropCoordinates = [450, 180];
+manager.recordDropPositions([changedMarginDrop], [desktop]);
+assert(manager.rememberedLayout.monitors.m0.usableWidth === 800 &&
+    Math.abs(manager.rememberedLayout.placements.icons[changedMarginDrop.uri].x -
+        350 / 700 * 800) < 1e-9,
+'A pending drop should be recorded in the unchanged reference geometry');
+manager.applyRememberedIconPositions([changedMarginDrop], [desktop]);
+assert(Math.abs(changedMarginDrop.savedCoordinates[0] - 450) < 1e-9 &&
+    Math.abs(changedMarginDrop.savedCoordinates[1] - 180) < 1e-9,
+'A pending drop should return to its live destination under changed margins');
+desktop.normalizedWidth = 800;
+print('Pending drops preserve their live destination with a stable reference');
+
 // Profile changes discard both queued arrivals and unconsumed item intent.
 const [, desktopBytes] = Gio.File.new_for_path('app/desktopManager.js')
     .load_contents(null);
