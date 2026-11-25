@@ -238,8 +238,7 @@ const DesktopFileIcon = class extends FileItemIcon {
     }
 
     _handleDroppedUris(
-        X, Y,
-        x, y,
+        _X, _Y,
         fileList,
         _gdkDropAction,
         _isInAppDrag,

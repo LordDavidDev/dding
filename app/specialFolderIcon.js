@@ -130,7 +130,6 @@ const SpecialFolderIcon = class extends FileItemIcon {
 
     async _handleDroppedUris(
         X, Y,
-        x, y,
         fileList,
         gdkDropAction,
         isInAppDrag,
@@ -155,7 +154,6 @@ const SpecialFolderIcon = class extends FileItemIcon {
 
         const returnaction = await super._handleDroppedUris(
             X, Y,
-            x, y,
             fileList,
             gdkDropAction,
             isInAppDrag,
