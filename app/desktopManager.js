@@ -493,11 +493,82 @@ const DesktopManager = class {
     }
 
     async redisplayDesktop(layoutRequest) {
+        const {marginsChanged, monitorschanged} = layoutRequest.operationFlags;
+        const {changes} = layoutRequest.geometryTransition;
+
+        const marginOnly = marginsChanged && !monitorschanged &&
+            !changes.profileChanged;
+
+        const preSnapshots = marginOnly && this.Prefs.globalAnimations
+            ? this._captureIconSnapshots(this._desktops, {
+                includeRenderNodes: true,
+            })
+            : new Map();
+
         await this._captureDesktopSnapshots();
         this.clearAllLayersFromGrids(layoutRequest);
-        this.windowManager.resizeExistingGrids(layoutRequest.geometryTransition.changes);
+        this.windowManager.resizeExistingGrids(changes);
         await this.applyDesktopLayoutChange(layoutRequest);
+
+        const postSnapshots = preSnapshots.size
+            ? await this._captureIconSnapshotsAfterPlacement()
+            : new Map();
+
+        const iconTransitions = this._matchIconTransitions(
+            preSnapshots, postSnapshots
+        );
+
         this._startDesktopRelayoutAnimation();
+
+        return iconTransitions;
+    }
+
+    // Icon URI -> {bounds: {x, y, width, height}, node, desktop}
+    // Bounds use global desktop coordinates. The pre-layout map stores a
+    // Gsk.RenderNode for each icon and label. The post-layout map uses null.
+    // The desktop field holds the DesktopGrid that owns the icon.
+    _captureIconSnapshots(desktops, options) {
+        const snapshots = new Map();
+
+        for (const desktop of desktops) {
+            const desktopSnapshots = desktop.captureIconSnapshots(options);
+
+            for (const [uri, snapshot] of desktopSnapshots)
+                snapshots.set(uri, {...snapshot, desktop});
+        }
+
+        return snapshots;
+    }
+
+    async _captureIconSnapshotsAfterPlacement() {
+        const desktops = this._desktops;
+        const snapshotsReady = await Promise.all(
+            desktops.map(desktop => desktop.waitForIconSnapshot())
+        );
+
+        const readyDesktops = desktops.filter(
+            (_desktop, index) => snapshotsReady[index]
+        );
+
+        return this._captureIconSnapshots(readyDesktops);
+    }
+
+    _matchIconTransitions(preSnapshots, postSnapshots) {
+        const transitions = [];
+
+        for (const [uri, {desktop, bounds: to}] of postSnapshots) {
+            const source = preSnapshots.get(uri);
+
+            if (!source)
+                continue;
+
+            const {bounds: from, node} = source;
+
+            if (from.x !== to.x || from.y !== to.y)
+                transitions.push({uri, desktop, node, from, to});
+        }
+
+        return transitions;
     }
 
     async _captureDesktopSnapshots() {

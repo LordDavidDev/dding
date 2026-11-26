@@ -1547,19 +1547,69 @@ const redisplayRequest = {
     operationFlags: {redisplay: true, marginsChanged: true},
     geometryTransition: {changes: {}},
 };
-await redisplayDesktop.call({
-    _captureDesktopSnapshots: loadMethod('app/desktopManager.js', '_captureDesktopSnapshots'),
-    _startDesktopRelayoutAnimation: loadMethod('app/desktopManager.js', '_startDesktopRelayoutAnimation'),
-    applyDesktopLayoutChange: loadMethod('app/desktopManager.js', 'applyDesktopLayoutChange'),
-    _desktops: [{
-        async displaySnapshot() {
-            await Promise.resolve();
-            combinedEvents.push('snapshot');
-        },
-        requestAnimatedRelayout() {
-            combinedEvents.push('animate');
-        },
-    }],
+const movedIcon = {uri: 'file:///moved', iconPlaced: Promise.resolve(true)};
+const startBounds = {x: 600, y: 50, width: 80, height: 100};
+const endBounds = {...startBounds, x: 400};
+const capturedNode = {};
+let destinationBoundsReady = false;
+const desktop = {
+    captureIconSnapshots({includeRenderNodes = false} = {}) {
+        if (includeRenderNodes) {
+            combinedEvents.push('capture-before');
+
+            return new Map([
+                [movedIcon.uri, {bounds: startBounds, node: capturedNode}],
+                ['file:///unchanged', {bounds: startBounds, node: {}}],
+                ['file:///unplaced', {bounds: startBounds, node: {}}],
+            ]);
+        }
+
+        assert(destinationBoundsReady,
+            'Destination capture did not wait for a fresh snapshot');
+        combinedEvents.push('capture-after');
+
+        return new Map([
+            [movedIcon.uri, {bounds: endBounds}],
+            ['file:///unchanged', {bounds: startBounds}],
+            ['file:///new', {bounds: endBounds}],
+        ]);
+    },
+    async displaySnapshot() {
+        await Promise.resolve();
+        combinedEvents.push('snapshot');
+    },
+    requestAnimatedRelayout() {
+        combinedEvents.push('animate');
+    },
+    async waitForIconSnapshot() {
+        await Promise.resolve();
+        combinedEvents.push('allocated-bounds');
+        destinationBoundsReady = true;
+        return true;
+    },
+};
+const transitions = await redisplayDesktop.call({
+    _captureIconSnapshots: loadMethod(
+        'app/desktopManager.js', '_captureIconSnapshots'
+    ),
+    _captureIconSnapshotsAfterPlacement: loadMethod(
+        'app/desktopManager.js', '_captureIconSnapshotsAfterPlacement'
+    ),
+    _matchIconTransitions: loadMethod(
+        'app/desktopManager.js', '_matchIconTransitions'
+    ),
+    _captureDesktopSnapshots: loadMethod(
+        'app/desktopManager.js', '_captureDesktopSnapshots'
+    ),
+    _startDesktopRelayoutAnimation: loadMethod(
+        'app/desktopManager.js', '_startDesktopRelayoutAnimation'
+    ),
+    applyDesktopLayoutChange: loadMethod(
+        'app/desktopManager.js', 'applyDesktopLayoutChange'
+    ),
+
+    Prefs: {globalAnimations: true},
+    _desktops: [desktop],
     clearAllLayersFromGrids(request) {
         assert(request === redisplayRequest, 'Clearing lost the redisplay request');
         combinedEvents.push('clear');
@@ -1582,6 +1632,7 @@ await redisplayDesktop.call({
     async _reFrameDesktop(request) {
         assert(request.widgetPlacements === widgetPlacements,
             'Icon draw lost prepared widget positions');
+        await movedIcon.iconPlaced;
         combinedEvents.push('icons');
         await widgetsAttached;
         combinedEvents.push('icons-complete');
@@ -1599,9 +1650,22 @@ await redisplayDesktop.call({
         combinedEvents.push('remember');
     },
 }, redisplayRequest);
-assert(combinedEvents.join(',') ===
-    'snapshot,clear,resize,affine,icons,widgets,icons-complete,remember,animate',
-'Margin redisplay did not capture, resize, settle and animate in order');
+
+const expectedEvents = [
+    'capture-before', 'snapshot', 'clear', 'resize', 'affine', 'icons',
+    'widgets', 'icons-complete', 'remember', 'allocated-bounds',
+    'capture-after', 'animate',
+];
+
+assert(combinedEvents.join(',') === expectedEvents.join(','),
+    'Margin redisplay ran its steps out of order');
+
+assert(transitions.length === 1 && transitions[0].uri === movedIcon.uri &&
+    transitions[0].desktop === desktop &&
+    transitions[0].node === capturedNode &&
+    transitions[0].from === startBounds && transitions[0].to === endBounds,
+    'Margin redisplay did not match the reused icon to its destination');
+
 print('Margin redisplay and widget affine placement order passed');
 
 // Standalone draws also save in their caller, after the awaited draw finishes.

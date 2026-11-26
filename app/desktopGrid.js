@@ -937,13 +937,45 @@ class GridOverlay extends Gtk.Widget {
     constructor(grid) {
         super({can_target: false});
         this._grid = grid;
+
+        this.connect('unmap', () => {
+            this._snapshotReadyPromiseResolve?.(false);
+        });
+    }
+
+    waitForNextSnapshot() {
+        if (!this.get_mapped())
+            return Promise.resolve(false);
+
+        if (this._snapshotReadyPromiseResolve)
+            return this._snapshotReadyPromise;
+
+        // A covered window may miss the frame. Let the relayout continue.
+        const timeout = GLib.timeout_source_new(250);
+
+        this._snapshotReadyPromise = new Promise(resolve => {
+            this._snapshotReadyPromiseResolve = resolve;
+        }).finally(() => {
+            this._snapshotReadyPromiseResolve = null;
+            timeout.destroy();
+        });
+
+        timeout.set_callback(() => {
+            this._snapshotReadyPromiseResolve?.(false);
+            return GLib.SOURCE_REMOVE;
+        });
+
+        timeout.attach(null);
+
+        this.queue_draw();
+        return this._snapshotReadyPromise;
     }
 
     vfunc_snapshot(snapshot) {
-        const w = this.get_allocated_width();
-        const h = this.get_allocated_height();
+        const width = this.get_allocated_width();
+        const height = this.get_allocated_height();
 
-        if (w <= 0 || h <= 0)
+        if (width <= 0 || height <= 0)
             return;
 
         this._grid._doDrawOnGrid(snapshot);
@@ -955,6 +987,8 @@ class GridOverlay extends Gtk.Widget {
             new Gdk.RGBA({red: 0, green: 0, blue: 0, alpha: 0.001}),
             rect
         );
+
+        this._snapshotReadyPromiseResolve?.(true);
     }
 });
 
@@ -2518,6 +2552,66 @@ const DesktopGrid = class extends WidgetGrid {
             this._relayoutCoalesceSource = 0;
         }
         super.destroy();
+    }
+
+    _getVisibleIconFrames() {
+        const frames = [];
+
+        for (const {uri, container} of this._fileItems.keys()) {
+            if (!container.get_mapped())
+                continue;
+
+            const [found, bounds] = container.compute_bounds(this._overlay);
+
+            if (!found || bounds.get_width() <= 0 || bounds.get_height() <= 0)
+                continue;
+
+            frames.push({
+                uri, container,
+                bounds: {
+                    x: bounds.get_x() + this._x,
+                    y: bounds.get_y() + this._y,
+                    width: bounds.get_width(),
+                    height: bounds.get_height(),
+                },
+            });
+        }
+
+        return frames;
+    }
+
+    captureIconSnapshots({includeRenderNodes = false} = {}) {
+        const snapshots = new Map();
+
+        for (const {uri, container, bounds} of this._getVisibleIconFrames()) {
+            const node = includeRenderNodes
+                ? this._captureIconRenderNode(container, bounds)
+                : null;
+
+            if (!includeRenderNodes || node)
+                snapshots.set(uri, {bounds, node});
+        }
+
+        return snapshots;
+    }
+
+    _captureIconRenderNode(container, bounds) {
+        const paintable = Gtk.WidgetPaintable.new(container);
+        const image = paintable.get_current_image();
+
+        paintable.set_widget(null);
+
+        const snapshot = new Gtk.Snapshot();
+
+        image.snapshot(snapshot, bounds.width, bounds.height);
+        return snapshot.to_node();
+    }
+
+    waitForIconSnapshot() {
+        if (!this._fileItems.size)
+            return Promise.resolve(false);
+
+        return this._drawArea.waitForNextSnapshot();
     }
 
     _setupAnimations() {
