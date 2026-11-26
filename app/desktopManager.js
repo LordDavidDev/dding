@@ -168,6 +168,10 @@ const DesktopManager = class {
             layoutRequest = this.layoutManager.selectLayoutAdaptations(
                 layoutRequest, this._desktops, this.Prefs
             );
+
+            // The glide runs outside the FIFO. Force remove its old icon images
+            // before this queued redraw replaces the live widgets.
+            this._finishIconRelayoutAnimations();
             await this._drawDesktop(fileList, layoutRequest);
             this._rememberSettledDesktopLayout(layoutRequest);
         });
@@ -499,28 +503,90 @@ const DesktopManager = class {
         const marginOnly = marginsChanged && !monitorschanged &&
             !changes.profileChanged;
 
-        const preSnapshots = marginOnly && this.Prefs.globalAnimations
+        this._finishIconRelayoutAnimations();
+
+        if (marginOnly) {
+            await this._redisplayDesktopForMarginChange(layoutRequest);
+            return;
+        }
+
+        await this._captureDesktopSnapshots();
+        await this._clearResizeAndPlaceDesktop(layoutRequest);
+        this._startDesktopRelayoutAnimation();
+    }
+
+    async _redisplayDesktopForMarginChange(layoutRequest) {
+        this._desktops.forEach(
+            desktop => desktop.finishWindowRelayoutAnimation()
+        );
+
+        const canAnimateIcons = this.Prefs.globalAnimations &&
+            !this.dragManager.dragItem && !this.dragManager.rubberBand;
+
+        const preSnapshots = canAnimateIcons
             ? this._captureIconSnapshots(this._desktops, {
                 includeRenderNodes: true,
             })
             : new Map();
 
-        await this._captureDesktopSnapshots();
+        try {
+            this._showIconSnapshots(preSnapshots);
+            await this._clearResizeAndPlaceDesktop(layoutRequest);
+
+            const postSnapshots = preSnapshots.size
+                ? await this._captureIconSnapshotsAfterPlacement()
+                : new Map();
+
+            const iconTransitions = this._matchIconTransitions(
+                preSnapshots, postSnapshots
+            );
+
+            this._startIconRelayoutAnimations(iconTransitions);
+        } catch (error) {
+            this._finishIconRelayoutAnimations();
+            throw error;
+        }
+    }
+
+    _clearResizeAndPlaceDesktop(layoutRequest) {
         this.clearAllLayersFromGrids(layoutRequest);
-        this.windowManager.resizeExistingGrids(changes);
-        await this.applyDesktopLayoutChange(layoutRequest);
 
-        const postSnapshots = preSnapshots.size
-            ? await this._captureIconSnapshotsAfterPlacement()
-            : new Map();
-
-        const iconTransitions = this._matchIconTransitions(
-            preSnapshots, postSnapshots
+        this.windowManager.resizeExistingGrids(
+            layoutRequest.geometryTransition.changes
         );
 
-        this._startDesktopRelayoutAnimation();
+        return this.applyDesktopLayoutChange(layoutRequest);
+    }
 
-        return iconTransitions;
+    _showIconSnapshots(preSnapshots) {
+        if (!preSnapshots.size)
+            return;
+
+        const snapshots = [...preSnapshots.values()];
+
+        for (const desktop of this._desktops) {
+            const desktopSnapshots = snapshots.filter(
+                snapshot => snapshot.desktop === desktop
+            );
+
+            desktop.showIconSnapshots(desktopSnapshots);
+        }
+    }
+
+    _startIconRelayoutAnimations(iconTransitions) {
+        for (const desktop of this._desktops) {
+            const desktopTransitions = iconTransitions.filter(
+                transition => transition.desktop === desktop
+            );
+
+            desktop.startIconRelayoutAnimation(desktopTransitions);
+        }
+    }
+
+    _finishIconRelayoutAnimations() {
+        this._desktops.forEach(
+            desktop => desktop.finishIconRelayoutAnimation()
+        );
     }
 
     // Icon URI -> {bounds: {x, y, width, height}, node, desktop}

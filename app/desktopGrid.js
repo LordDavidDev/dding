@@ -21,6 +21,34 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopGrid};
 
+const IconLayer = GObject.registerClass(
+class IconLayer extends Gtk.Fixed {
+    setHiddenIcons({all = false, widgets = []} = {}) {
+        this._hideAllIcons = all;
+        this._hiddenIconWidgets = new Set(widgets);
+        this.queue_draw();
+    }
+
+    vfunc_snapshot(snapshot) {
+        if (!this._hideAllIcons && !this._hiddenIconWidgets?.size) {
+            super.vfunc_snapshot(snapshot);
+            return;
+        }
+
+        // GTK can still snapshot the live icons and resolve iconPlaced.
+        // Only the visible icons contribute nodes to this frame.
+        const hiddenSnapshot = new Gtk.Snapshot();
+
+        for (let icon = this.get_first_child(); icon;
+            icon = icon.get_next_sibling()) {
+            const hidden = this._hideAllIcons ||
+                this._hiddenIconWidgets.has(icon);
+
+            this.snapshot_child(icon, hidden ? hiddenSnapshot : snapshot);
+        }
+    }
+});
+
 const DisplayGrid = class {
     constructor(params) {
         const {
@@ -132,7 +160,7 @@ const DisplayGrid = class {
         this._rootFixed = new Gtk.Fixed();
         this._rootFixed.set_size_request(this._windowWidth, this._windowHeight);
 
-        this._container = new Gtk.Fixed();
+        this._container = new IconLayer();
         this._containerContext = this._container.get_style_context();
         this._container.set_size_request(this._windowWidth, this._windowHeight);
         this._containerContext.add_class('unhighlightdroptarget');
@@ -2530,6 +2558,45 @@ const WidgetGrid = class extends ControlGrid {
     }
 };
 
+const IconRelayoutOverlay = GObject.registerClass(
+class IconRelayoutOverlay extends Gtk.Widget {
+    constructor(snapshots, originX, originY) {
+        super({can_target: false, hexpand: true, vexpand: true});
+        this._originX = originX;
+        this._originY = originY;
+        this._glideProgress = 0;
+        this._iconsToDraw = snapshots.map(({node, bounds}) => ({
+            node, from: bounds, to: bounds,
+        }));
+    }
+
+    setMovingIcons(movingIcons) {
+        this._iconsToDraw = movingIcons;
+        this.queue_draw();
+    }
+
+    setGlideProgress(progress) {
+        this._glideProgress = progress;
+        this.queue_draw();
+    }
+
+    vfunc_snapshot(snapshot) {
+        for (const {node, from, to} of this._iconsToDraw) {
+            const x = from.x + (to.x - from.x) * this._glideProgress;
+            const y = from.y + (to.y - from.y) * this._glideProgress;
+            const offset = new Graphene.Point({
+                x: x - this._originX,
+                y: y - this._originY,
+            });
+
+            snapshot.save();
+            snapshot.translate(offset);
+            snapshot.append_node(node);
+            snapshot.restore();
+        }
+    }
+});
+
 const DesktopGrid = class extends WidgetGrid {
     constructor(params) {
         super(params);
@@ -2547,11 +2614,104 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     destroy() {
+        this.finishIconRelayoutAnimation();
+
         if (this._relayoutCoalesceSource) {
             GLib.source_remove(this._relayoutCoalesceSource);
             this._relayoutCoalesceSource = 0;
         }
         super.destroy();
+    }
+
+    _setWidgetContainerLayer(onTop) {
+        if (onTop !== this.isWidgetContainerOnTop())
+            this.finishIconRelayoutAnimation();
+
+        super._setWidgetContainerLayer(onTop);
+    }
+
+    showIconSnapshots(snapshots) {
+        if (!this._overlay.get_mapped() || this.isWidgetContainerOnTop())
+            return;
+
+        const overlay = new IconRelayoutOverlay(snapshots, this._x, this._y);
+
+        this._iconRelayoutOverlay = overlay;
+        this._container.setHiddenIcons({all: true});
+        this._container.set_can_target(false);
+
+        overlay.connect('unmap', () => this.finishIconRelayoutAnimation());
+        this._overlay.add_overlay(overlay);
+        this._overlay.set_clip_overlay(overlay, true);
+    }
+
+    startIconRelayoutAnimation(transitions) {
+        const overlay = this._iconRelayoutOverlay;
+
+        if (!overlay)
+            return;
+
+        if (!transitions.length || !overlay.get_mapped()) {
+            this.finishIconRelayoutAnimation();
+            return;
+        }
+
+        const movingUris = new Set(transitions.map(({uri}) => uri));
+        const movingWidgets = [];
+
+        for (const fileItem of this._fileItems.keys()) {
+            if (movingUris.has(fileItem.uri))
+                movingWidgets.push(fileItem.container);
+        }
+
+        this._container.setHiddenIcons({widgets: movingWidgets});
+        overlay.setMovingIcons(transitions);
+
+        const target = Adw.CallbackAnimationTarget.new(
+            progress => overlay.setGlideProgress(progress)
+        );
+
+        const animation = new Adw.TimedAnimation({
+            widget: overlay,
+            value_from: 0,
+            value_to: 1,
+            duration: 350,
+            easing: Adw.Easing.EASE_OUT_CUBIC,
+            target,
+        });
+
+        this._iconRelayoutAnimation = animation;
+        animation.connect('done', () => this.finishIconRelayoutAnimation());
+        animation.play();
+    }
+
+    finishIconRelayoutAnimation() {
+        const overlay = this._iconRelayoutOverlay;
+
+        if (!overlay)
+            return;
+
+        this._iconRelayoutOverlay = null;
+        this._iconRelayoutAnimation?.pause();
+        this._iconRelayoutAnimation = null;
+        this._container.setHiddenIcons();
+        this._container.set_can_target(!this.isWidgetContainerOnTop());
+        this._clearOverlay(overlay);
+    }
+
+    finishWindowRelayoutAnimation() {
+        if (!this._freezeDesktop)
+            return;
+
+        if (this._relayoutCoalesceSource) {
+            GLib.source_remove(this._relayoutCoalesceSource);
+            this._relayoutCoalesceSource = 0;
+        }
+
+        this._pendingMargins = null;
+        this._offsetAnim.pause();
+        this._springAnimation.pause();
+        this._displayLive();
     }
 
     _getVisibleIconFrames() {

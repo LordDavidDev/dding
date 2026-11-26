@@ -1552,6 +1552,7 @@ const startBounds = {x: 600, y: 50, width: 80, height: 100};
 const endBounds = {...startBounds, x: 400};
 const capturedNode = {};
 let destinationBoundsReady = false;
+let transitions;
 const desktop = {
     captureIconSnapshots({includeRenderNodes = false} = {}) {
         if (includeRenderNodes) {
@@ -1574,12 +1575,26 @@ const desktop = {
             ['file:///new', {bounds: endBounds}],
         ]);
     },
+    finishIconRelayoutAnimation() {
+        combinedEvents.push('finish-icons');
+    },
+    finishWindowRelayoutAnimation() {
+        combinedEvents.push('finish-window');
+    },
     async displaySnapshot() {
-        await Promise.resolve();
-        combinedEvents.push('snapshot');
+        combinedEvents.push('capture-window');
     },
     requestAnimatedRelayout() {
-        combinedEvents.push('animate');
+        combinedEvents.push('animate-window');
+    },
+    showIconSnapshots(snapshots) {
+        assert(snapshots.some(snapshot => snapshot.node === capturedNode),
+            'Old overlay lost the captured icon');
+        combinedEvents.push('show-old-icons');
+    },
+    startIconRelayoutAnimation(iconTransitions) {
+        transitions = iconTransitions;
+        combinedEvents.push('animate-icons');
     },
     async waitForIconSnapshot() {
         await Promise.resolve();
@@ -1588,7 +1603,22 @@ const desktop = {
         return true;
     },
 };
-const transitions = await redisplayDesktop.call({
+const redisplayManager = {
+    _redisplayDesktopForMarginChange: loadMethod(
+        'app/desktopManager.js', '_redisplayDesktopForMarginChange'
+    ),
+    _clearResizeAndPlaceDesktop: loadMethod(
+        'app/desktopManager.js', '_clearResizeAndPlaceDesktop'
+    ),
+    _showIconSnapshots: loadMethod(
+        'app/desktopManager.js', '_showIconSnapshots'
+    ),
+    _startIconRelayoutAnimations: loadMethod(
+        'app/desktopManager.js', '_startIconRelayoutAnimations'
+    ),
+    _finishIconRelayoutAnimations: loadMethod(
+        'app/desktopManager.js', '_finishIconRelayoutAnimations'
+    ),
     _captureIconSnapshots: loadMethod(
         'app/desktopManager.js', '_captureIconSnapshots'
     ),
@@ -1609,6 +1639,7 @@ const transitions = await redisplayDesktop.call({
     ),
 
     Prefs: {globalAnimations: true},
+    dragManager: {},
     _desktops: [desktop],
     clearAllLayersFromGrids(request) {
         assert(request === redisplayRequest, 'Clearing lost the redisplay request');
@@ -1649,12 +1680,14 @@ const transitions = await redisplayDesktop.call({
     _rememberSettledDesktopLayout() {
         combinedEvents.push('remember');
     },
-}, redisplayRequest);
+};
+
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
 
 const expectedEvents = [
-    'capture-before', 'snapshot', 'clear', 'resize', 'affine', 'icons',
-    'widgets', 'icons-complete', 'remember', 'allocated-bounds',
-    'capture-after', 'animate',
+    'finish-icons', 'finish-window', 'capture-before', 'show-old-icons',
+    'clear', 'resize', 'affine', 'icons', 'widgets', 'icons-complete',
+    'remember', 'allocated-bounds', 'capture-after', 'animate-icons',
 ];
 
 assert(combinedEvents.join(',') === expectedEvents.join(','),
@@ -1668,6 +1701,32 @@ assert(transitions.length === 1 && transitions[0].uri === movedIcon.uri &&
 
 print('Margin redisplay and widget affine placement order passed');
 
+redisplayManager.Prefs.globalAnimations = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(!combinedEvents.includes('capture-before') &&
+    !combinedEvents.includes('capture-window') && transitions.length === 0,
+    'A margin change with animations disabled captured a snapshot');
+
+redisplayManager.Prefs.globalAnimations = true;
+redisplayManager.dragManager.dragItem = movedIcon;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(!combinedEvents.includes('capture-before') &&
+    !combinedEvents.includes('capture-window') && transitions.length === 0,
+    'A margin change during an icon drag captured a snapshot');
+
+redisplayManager.dragManager.dragItem = null;
+redisplayRequest.operationFlags.monitorschanged = true;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(combinedEvents.includes('capture-window') &&
+    combinedEvents.includes('animate-window') &&
+    !combinedEvents.includes('capture-before'),
+    'A combined monitor and margin change bypassed the window animation');
+
+print('Redisplay chooses the animation path from the request and drag state');
+
 // Standalone draws also save in their caller, after the awaited draw finishes.
 const runDraw = loadMethod(
     'app/desktopManager.js', '_runSerializedDrawDesktop'
@@ -1678,6 +1737,9 @@ await runDraw.call({
     runSerializedDesktopMutation: update => update(),
     layoutManager: {
         selectLayoutAdaptations: () => preparedDrawRequest,
+    },
+    _finishIconRelayoutAnimations() {
+        standaloneEvents.push('finish-icons');
     },
     async _drawDesktop(_files, request) {
         assert(request === preparedDrawRequest,
@@ -1692,8 +1754,8 @@ await runDraw.call({
         standaloneEvents.push('save');
     },
 }, []);
-assert(standaloneEvents.join(',') === 'draw,draw-complete,save',
-    'Standalone draw saved before rendering finished');
+assert(standaloneEvents.join(',') === 'finish-icons,draw,draw-complete,save',
+    'Standalone draw did not finish the animation before replacing icons');
 
 // Sort/stack construction renders presentation without accepting profile state.
 const presentationEvents = [];
