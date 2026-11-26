@@ -1536,17 +1536,41 @@ assert(await getFileList.call(cancelledRead) === null &&
 print('Icon-size resize, direct read and reasoned draw run in awaited order');
 
 // Capture widget affine input before icons can replace shared saved geometry.
-const applyCombinedLayout = loadMethod(
-    'app/desktopManager.js', 'applyDesktopLayoutChange'
-);
+const redisplayDesktop = loadMethod('app/desktopManager.js', 'redisplayDesktop');
 const combinedEvents = [];
 const widgetPlacements = {w: {x: 500, y: -60}};
 let releaseIconDraw;
 const widgetsAttached = new Promise(resolve => {
     releaseIconDraw = resolve;
 });
-await applyCombinedLayout.call({
-    _desktops: [],
+const redisplayRequest = {
+    operationFlags: {redisplay: true, marginsChanged: true},
+    geometryTransition: {changes: {}},
+};
+await redisplayDesktop.call({
+    _captureDesktopSnapshots: loadMethod('app/desktopManager.js', '_captureDesktopSnapshots'),
+    _startDesktopRelayoutAnimation: loadMethod('app/desktopManager.js', '_startDesktopRelayoutAnimation'),
+    applyDesktopLayoutChange: loadMethod('app/desktopManager.js', 'applyDesktopLayoutChange'),
+    _desktops: [{
+        async displaySnapshot() {
+            await Promise.resolve();
+            combinedEvents.push('snapshot');
+        },
+        requestAnimatedRelayout() {
+            combinedEvents.push('animate');
+        },
+    }],
+    clearAllLayersFromGrids(request) {
+        assert(request === redisplayRequest, 'Clearing lost the redisplay request');
+        combinedEvents.push('clear');
+    },
+    windowManager: {
+        resizeExistingGrids(changes) {
+            assert(changes === redisplayRequest.geometryTransition.changes,
+                'Resize lost the redisplay geometry');
+            combinedEvents.push('resize');
+        },
+    },
     _performSanityChecks() {},
     layoutManager: {
         selectLayoutAdaptations: request => request,
@@ -1574,11 +1598,11 @@ await applyCombinedLayout.call({
     _rememberSettledDesktopLayout() {
         combinedEvents.push('remember');
     },
-}, {operationFlags: {redisplay: true}});
+}, redisplayRequest);
 assert(combinedEvents.join(',') ===
-    'affine,icons,widgets,icons-complete,remember',
-'Shared geometry was accepted before widget affine placement settled');
-print('Widget affine preparation and combined acceptance order passed');
+    'snapshot,clear,resize,affine,icons,widgets,icons-complete,remember,animate',
+'Margin redisplay did not capture, resize, settle and animate in order');
+print('Margin redisplay and widget affine placement order passed');
 
 // Standalone draws also save in their caller, after the awaited draw finishes.
 const runDraw = loadMethod(

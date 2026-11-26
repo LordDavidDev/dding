@@ -492,6 +492,24 @@ const DesktopManager = class {
         this.widgetManager.clearFromGrids(layoutRequest);
     }
 
+    async redisplayDesktop(layoutRequest) {
+        await this._captureDesktopSnapshots();
+        this.clearAllLayersFromGrids(layoutRequest);
+        this.windowManager.resizeExistingGrids(layoutRequest.geometryTransition.changes);
+        await this.applyDesktopLayoutChange(layoutRequest);
+        this._startDesktopRelayoutAnimation();
+    }
+
+    async _captureDesktopSnapshots() {
+        const snapshots = this._desktops.map(desktop => desktop.displaySnapshot());
+
+        await Promise.all(snapshots).catch(error => logError(error));
+    }
+
+    _startDesktopRelayoutAnimation() {
+        this._desktops.forEach(desktop => desktop.requestAnimatedRelayout());
+    }
+
     async applyDesktopLayoutChange(layoutRequest) {
         this._performSanityChecks();
 

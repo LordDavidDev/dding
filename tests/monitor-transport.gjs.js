@@ -210,7 +210,7 @@ let failure = null;
     assert(getRegisteredProfile(layoutManager) === previousProfile, 'profile failure discarded prior state');
     assert(!manager._geometryNeedsRecovery, 'profile failure triggered geometry recovery');
     // Lifecycle overrides travel with the same operation as its geometry.
-    for (const scenario of ['first', 'resize', 'grid', 'count', 'recovery']) {
+    for (const scenario of ['first', 'resize', 'grid', 'margin', 'count', 'recovery']) {
         const probe = Object.create(Manager.prototype);
         const nextGeometry = [{...desktopList[0], monitorIndex: 7}];
         const rebuild = scenario === 'count' || scenario === 'recovery';
@@ -218,10 +218,11 @@ let failure = null;
             firstDesktop: scenario === 'first',
             monitorCountChanged: scenario === 'count',
             monitorschangedList: scenario === 'resize' ? [0] : [],
-            gridschangedList: ['resize', 'grid'].includes(scenario) ? [0] : [],
+            gridschangedList: ['resize', 'grid', 'margin'].includes(scenario) ? [0] : [],
+            marginsChanged: scenario === 'margin',
             monitorschanged: scenario === 'resize',
-            gridschanged: scenario === 'grid',
-            redisplay: ['resize', 'grid'].includes(scenario),
+            gridschanged: ['grid', 'margin'].includes(scenario),
+            redisplay: ['resize', 'grid', 'margin'].includes(scenario),
         };
         probe._desktopList = nextGeometry;
         probe._monitorMembers = {};
@@ -234,6 +235,11 @@ let failure = null;
         probe._desktopManager = {
             clearAllLayersFromGrids(layoutRequest) {
                 clearedOperation = layoutRequest;
+            },
+            async redisplayDesktop(layoutRequest) {
+                this.clearAllLayersFromGrids(layoutRequest);
+                probe.resizeExistingGrids(layoutRequest.geometryTransition.changes);
+                await this.applyDesktopLayoutChange(layoutRequest);
             },
             async applyDesktopLayoutChange(layoutRequest) {
                 appliedOperation = layoutRequest;
@@ -252,8 +258,6 @@ let failure = null;
         }];
         probe.createGridWindows = async () => events.push('rebuild');
         probe.queue_draw = () => {};
-        probe._displayDesktopSnapShots = async () => {};
-        probe._displayAnimationToLive = () => {};
         // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
         await probe._applyGridWindowsUpdate(nextGeometry);
         assert(clearedOperation.geometryTransition === probe.geometryTransition,
@@ -269,7 +273,9 @@ let failure = null;
         assert(appliedOperation === clearedOperation,
             'Clearing and placement received different operations');
         assert(appliedOperation.operationFlags.gridschanged ===
-            (rebuild || scenario === 'grid'), 'Grid execution override lost');
+            (rebuild || scenario === 'grid' || scenario === 'margin'), 'Grid execution override lost');
+        assert(appliedOperation.operationFlags.marginsChanged ===
+            (scenario === 'margin'), 'Margin execution flag lost');
         assert(appliedOperation.operationFlags.monitorschanged ===
             (rebuild || scenario === 'resize'), 'Monitor override lost');
         let expectedEvents = 'grid';
