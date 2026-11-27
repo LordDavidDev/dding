@@ -1601,7 +1601,7 @@ const desktop = {
     },
     startIconRelayoutAnimation(iconTransitions) {
         transitions = iconTransitions;
-        glideIsRunning = Boolean(transitions.length);
+        glideIsRunning = transitions.some(({moves}) => moves);
         combinedEvents.push('animate-icons');
     },
     async waitForIconSnapshot() {
@@ -1701,11 +1701,16 @@ const expectedEvents = [
 assert(combinedEvents.join(',') === expectedEvents.join(','),
     'Margin redisplay ran its steps out of order');
 
-assert(transitions.length === 1 && transitions[0].uri === movedIcon.uri &&
-    transitions[0].desktop === desktop &&
-    transitions[0].node === capturedNode &&
-    transitions[0].from === startBounds && transitions[0].to === endBounds,
+const [moving, stationary] = transitions;
+
+assert(moving?.uri === movedIcon.uri && moving.moves &&
+    moving.desktop === desktop && moving.node === capturedNode &&
+    moving.from === startBounds && moving.to === endBounds,
     'Margin redisplay did not match the reused icon to its destination');
+assert(transitions.length === 2 && stationary?.uri === 'file:///unchanged' &&
+    !stationary.moves && stationary.from === startBounds &&
+    stationary.to === startBounds,
+    'Stationary icon did not stay in the overlay at its original position');
 
 print('Margin redisplay and widget affine placement order passed');
 
@@ -1713,8 +1718,10 @@ destinationBounds = startBounds;
 destinationBoundsReady = false;
 combinedEvents.length = 0;
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
-assert(transitions.length === 1 && transitions[0].from === midGlideBounds &&
-    transitions[0].to === startBounds,
+const reversed = transitions.find(({uri}) => uri === movedIcon.uri);
+
+assert(reversed?.moves && reversed.from === midGlideBounds &&
+    reversed.to === startBounds,
     'Margin reversal did not reuse the last drawn position');
 
 print('Margin reversal starts from the drawn icon position');

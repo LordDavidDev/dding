@@ -631,9 +631,9 @@ const DesktopManager = class {
                 continue;
 
             const {bounds: from, node} = source;
+            const moves = from.x !== to.x || from.y !== to.y;
 
-            if (from.x !== to.x || from.y !== to.y)
-                transitions.push({uri, desktop, node, from, to});
+            transitions.push({uri, desktop, node, from, to, moves});
         }
 
         return transitions;

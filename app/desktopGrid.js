@@ -2572,8 +2572,8 @@ class IconRelayoutOverlay extends Gtk.Widget {
         this._lastDrawnGlideProgress = 0;
     }
 
-    setMovingIcons(movingIcons) {
-        this._iconsToDraw = movingIcons;
+    setIconsToDraw(icons) {
+        this._iconsToDraw = icons;
         this.queue_draw();
     }
 
@@ -2683,21 +2683,23 @@ const DesktopGrid = class extends WidgetGrid {
         if (!overlay)
             return;
 
-        if (!transitions.length || !overlay.get_mapped()) {
+        const anyIconMoves = transitions.some(({moves}) => moves);
+
+        if (!anyIconMoves || !overlay.get_mapped()) {
             this.finishIconRelayoutAnimation();
             return;
         }
 
-        const movingUris = new Set(transitions.map(({uri}) => uri));
-        const movingWidgets = [];
+        const snapshotUris = new Set(transitions.map(({uri}) => uri));
+        const hiddenIconWidgets = [];
 
         for (const fileItem of this._fileItems.keys()) {
-            if (movingUris.has(fileItem.uri))
-                movingWidgets.push(fileItem.container);
+            if (snapshotUris.has(fileItem.uri))
+                hiddenIconWidgets.push(fileItem.container);
         }
 
-        this._container.setHiddenIcons({widgets: movingWidgets});
-        overlay.setMovingIcons(transitions);
+        this._container.setHiddenIcons({widgets: hiddenIconWidgets});
+        overlay.setIconsToDraw(transitions);
 
         const target = Adw.CallbackAnimationTarget.new(
             progress => overlay.setGlideProgress(progress)
