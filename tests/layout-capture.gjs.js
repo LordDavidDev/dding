@@ -1550,16 +1550,21 @@ const redisplayRequest = {
 const movedIcon = {uri: 'file:///moved', iconPlaced: Promise.resolve(true)};
 const startBounds = {x: 600, y: 50, width: 80, height: 100};
 const endBounds = {...startBounds, x: 400};
+const midGlideBounds = {...startBounds, x: 480};
 const capturedNode = {};
 let destinationBoundsReady = false;
+let destinationBounds = endBounds;
+let glideIsRunning = false;
 let transitions;
 const desktop = {
     captureIconSnapshots({includeRenderNodes = false} = {}) {
         if (includeRenderNodes) {
             combinedEvents.push('capture-before');
 
+            const bounds = glideIsRunning ? midGlideBounds : startBounds;
+
             return new Map([
-                [movedIcon.uri, {bounds: startBounds, node: capturedNode}],
+                [movedIcon.uri, {bounds, node: capturedNode}],
                 ['file:///unchanged', {bounds: startBounds, node: {}}],
                 ['file:///unplaced', {bounds: startBounds, node: {}}],
             ]);
@@ -1570,12 +1575,13 @@ const desktop = {
         combinedEvents.push('capture-after');
 
         return new Map([
-            [movedIcon.uri, {bounds: endBounds}],
+            [movedIcon.uri, {bounds: destinationBounds}],
             ['file:///unchanged', {bounds: startBounds}],
             ['file:///new', {bounds: endBounds}],
         ]);
     },
     finishIconRelayoutAnimation() {
+        glideIsRunning = false;
         combinedEvents.push('finish-icons');
     },
     finishWindowRelayoutAnimation() {
@@ -1588,12 +1594,14 @@ const desktop = {
         combinedEvents.push('animate-window');
     },
     showIconSnapshots(snapshots) {
-        assert(snapshots.some(snapshot => snapshot.node === capturedNode),
+        assert(snapshots.some(snapshot => snapshot.uri === movedIcon.uri &&
+            snapshot.node === capturedNode),
             'Old overlay lost the captured icon');
         combinedEvents.push('show-old-icons');
     },
     startIconRelayoutAnimation(iconTransitions) {
         transitions = iconTransitions;
+        glideIsRunning = Boolean(transitions.length);
         combinedEvents.push('animate-icons');
     },
     async waitForIconSnapshot() {
@@ -1685,7 +1693,7 @@ const redisplayManager = {
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
 
 const expectedEvents = [
-    'finish-icons', 'finish-window', 'capture-before', 'show-old-icons',
+    'finish-window', 'capture-before', 'finish-icons', 'show-old-icons',
     'clear', 'resize', 'affine', 'icons', 'widgets', 'icons-complete',
     'remember', 'allocated-bounds', 'capture-after', 'animate-icons',
 ];
@@ -1700,6 +1708,16 @@ assert(transitions.length === 1 && transitions[0].uri === movedIcon.uri &&
     'Margin redisplay did not match the reused icon to its destination');
 
 print('Margin redisplay and widget affine placement order passed');
+
+destinationBounds = startBounds;
+destinationBoundsReady = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(transitions.length === 1 && transitions[0].from === midGlideBounds &&
+    transitions[0].to === startBounds,
+    'Margin reversal did not reuse the last drawn position');
+
+print('Margin reversal starts from the drawn icon position');
 
 redisplayManager.Prefs.globalAnimations = false;
 combinedEvents.length = 0;

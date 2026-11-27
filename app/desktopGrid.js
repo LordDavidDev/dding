@@ -2565,9 +2565,11 @@ class IconRelayoutOverlay extends Gtk.Widget {
         this._originX = originX;
         this._originY = originY;
         this._glideProgress = 0;
-        this._iconsToDraw = snapshots.map(({node, bounds}) => ({
-            node, from: bounds, to: bounds,
+        this._iconsToDraw = snapshots.map(({uri, node, bounds}) => ({
+            uri, node, from: bounds, to: bounds,
         }));
+        this._lastDrawnIcons = this._iconsToDraw;
+        this._lastDrawnGlideProgress = 0;
     }
 
     setMovingIcons(movingIcons) {
@@ -2580,10 +2582,33 @@ class IconRelayoutOverlay extends Gtk.Widget {
         this.queue_draw();
     }
 
+    captureDrawnIconSnapshots() {
+        const snapshots = new Map();
+
+        for (const {uri, node, from, to} of this._lastDrawnIcons) {
+            const position = this._getIconPosition(
+                from, to, this._lastDrawnGlideProgress
+            );
+
+            snapshots.set(uri, {node, bounds: {...from, ...position}});
+        }
+
+        return snapshots;
+    }
+
+    _getIconPosition(from, to, progress) {
+        return {
+            x: from.x + (to.x - from.x) * progress,
+            y: from.y + (to.y - from.y) * progress,
+        };
+    }
+
     vfunc_snapshot(snapshot) {
         for (const {node, from, to} of this._iconsToDraw) {
-            const x = from.x + (to.x - from.x) * this._glideProgress;
-            const y = from.y + (to.y - from.y) * this._glideProgress;
+            const {x, y} = this._getIconPosition(
+                from, to, this._glideProgress
+            );
+
             const offset = new Graphene.Point({
                 x: x - this._originX,
                 y: y - this._originY,
@@ -2594,6 +2619,10 @@ class IconRelayoutOverlay extends Gtk.Widget {
             snapshot.append_node(node);
             snapshot.restore();
         }
+
+        // Progress can advance before GTK draws the next frame.
+        this._lastDrawnIcons = this._iconsToDraw;
+        this._lastDrawnGlideProgress = this._glideProgress;
     }
 });
 
@@ -2640,7 +2669,10 @@ const DesktopGrid = class extends WidgetGrid {
         this._container.setHiddenIcons({all: true});
         this._container.set_can_target(false);
 
-        overlay.connect('unmap', () => this.finishIconRelayoutAnimation());
+        overlay.connect('unmap', () => {
+            if (this._iconRelayoutOverlay === overlay)
+                this.finishIconRelayoutAnimation();
+        });
         this._overlay.add_overlay(overlay);
         this._overlay.set_clip_overlay(overlay, true);
     }
@@ -2681,7 +2713,10 @@ const DesktopGrid = class extends WidgetGrid {
         });
 
         this._iconRelayoutAnimation = animation;
-        animation.connect('done', () => this.finishIconRelayoutAnimation());
+        animation.connect('done', () => {
+            if (this._iconRelayoutAnimation === animation)
+                this.finishIconRelayoutAnimation();
+        });
         animation.play();
     }
 
@@ -2741,15 +2776,25 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     captureIconSnapshots({includeRenderNodes = false} = {}) {
-        const snapshots = new Map();
+        // Before relayout, use the overlay's last drawn bounds and render
+        // nodes if an overlay exists. Read all other icons from the live
+        // grid. After relayout, read all bounds from the live grid.
+        const snapshots = includeRenderNodes && this._iconRelayoutOverlay
+            ? this._iconRelayoutOverlay.captureDrawnIconSnapshots()
+            : new Map();
 
         for (const {uri, container, bounds} of this._getVisibleIconFrames()) {
+            if (snapshots.has(uri))
+                continue;
+
             const node = includeRenderNodes
                 ? this._captureIconRenderNode(container, bounds)
                 : null;
 
-            if (!includeRenderNodes || node)
-                snapshots.set(uri, {bounds, node});
+            if (includeRenderNodes && !node)
+                continue;
+
+            snapshots.set(uri, {bounds, node});
         }
 
         return snapshots;

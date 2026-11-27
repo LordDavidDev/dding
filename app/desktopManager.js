@@ -503,13 +503,12 @@ const DesktopManager = class {
         const marginOnly = marginsChanged && !monitorschanged &&
             !changes.profileChanged;
 
-        this._finishIconRelayoutAnimations();
-
         if (marginOnly) {
             await this._redisplayDesktopForMarginChange(layoutRequest);
             return;
         }
 
+        this._finishIconRelayoutAnimations();
         await this._captureDesktopSnapshots();
         await this._clearResizeAndPlaceDesktop(layoutRequest);
         this._startDesktopRelayoutAnimation();
@@ -530,6 +529,7 @@ const DesktopManager = class {
             : new Map();
 
         try {
+            this._finishIconRelayoutAnimations();
             this._showIconSnapshots(preSnapshots);
             await this._clearResizeAndPlaceDesktop(layoutRequest);
 
@@ -562,7 +562,9 @@ const DesktopManager = class {
         if (!preSnapshots.size)
             return;
 
-        const snapshots = [...preSnapshots.values()];
+        const snapshots = Array.from(preSnapshots, ([uri, snapshot]) => ({
+            uri, ...snapshot,
+        }));
 
         for (const desktop of this._desktops) {
             const desktopSnapshots = snapshots.filter(
