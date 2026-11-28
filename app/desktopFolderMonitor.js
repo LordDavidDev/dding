@@ -285,7 +285,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
     async _updateFileList() {
         if (this._readingDesktopFiles) {
-            // just notify that the files changed while being read from disk.
+            // Keep changes that arrive during a read or redraw pending.
             this._desktopFilesChanged = true;
 
             if (this._desktopEnumerateCancellable && !this._forceDraw) {
@@ -297,55 +297,62 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         }
 
         this._readingDesktopFiles = true;
-        this._forceDraw = false;
-        this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
-        let fileList;
 
-        while (true) {
-            this._desktopFilesChanged = false;
-            try {
-                // eslint-disable-next-line no-await-in-loop
-                fileList = await this._doReadAsync();
-            } catch (e) {
-                if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
-                    fileList = [];
-                    break;
-                }
+        try {
+            this._forceDraw = false;
+            this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
+            let fileList;
 
-                throw e;
-            }
-
-            if (this._forcedExit)
-                return;
-
-            if (fileList !== null) {
-                if (!this._desktopFilesChanged)
-                    break;
-
-                if (this._forceDraw) {
-                    this._fileList = fileList;
+            while (true) {
+                this._desktopFilesChanged = false;
+                try {
                     // eslint-disable-next-line no-await-in-loop
-                    await this.desktopManager.refreshDesktop();
-                    this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
+                    fileList = await this._doReadAsync();
+                } catch (e) {
+                    if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+                        fileList = [];
+                        break;
+                    }
+
+                    throw e;
                 }
+
+                if (this._forcedExit)
+                    return;
+
+                if (fileList !== null) {
+                    if (!this._desktopFilesChanged)
+                        break;
+
+                    if (this._forceDraw) {
+                        this._fileList = fileList;
+                        // eslint-disable-next-line no-await-in-loop
+                        await this.desktopManager.refreshDesktop();
+                        this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
+                    }
+                }
+
+                // eslint-disable-next-line no-await-in-loop
+                await this.DesktopIconsUtil.waitDelayMs(500);
+
+                if (
+                    (GLib.get_monotonic_time() - this._lastDesktopUpdateRequest) >
+                    1000000
+                )
+                    this._forceDraw = true;
+                else
+                    this._forceDraw = false;
             }
 
-            // eslint-disable-next-line no-await-in-loop
-            await this.DesktopIconsUtil.waitDelayMs(500);
-
-            if (
-                (GLib.get_monotonic_time() - this._lastDesktopUpdateRequest) >
-                1000000
-            )
-                this._forceDraw = true;
-            else
-                this._forceDraw = false;
+            this._forceDraw = false;
+            this._fileList = fileList;
+            await this.desktopManager.refreshDesktop();
+        } finally {
+            this._readingDesktopFiles = false;
         }
 
-        this._forceDraw = false;
-        this._fileList = fileList;
-        await this.desktopManager.refreshDesktop();
-        this._readingDesktopFiles = false;
+        if (this._desktopFilesChanged && !this._forcedExit)
+            await this._updateFileList();
     }
 
     _destroyDiscardedFileItems(fileList) {
