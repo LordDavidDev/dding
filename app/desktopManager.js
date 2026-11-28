@@ -169,9 +169,9 @@ const DesktopManager = class {
                 layoutRequest, this._desktops, this.Prefs
             );
 
-            // The glide runs outside the FIFO. Force remove its old icon images
-            // before this queued redraw replaces the live widgets.
-            this._finishIconRelayoutAnimations();
+            // The glide runs outside the FIFO. Remove the old snapshots
+            // before this queued redraw replaces the live actors.
+            this._finishRelayoutGlides();
             await this._drawDesktop(fileList, layoutRequest);
             this._rememberSettledDesktopLayout(layoutRequest);
         });
@@ -508,7 +508,7 @@ const DesktopManager = class {
             return;
         }
 
-        this._finishIconRelayoutAnimations();
+        this._finishRelayoutGlides();
         await this._captureDesktopSnapshots();
         await this._clearResizeAndPlaceDesktop(layoutRequest);
         this._startDesktopRelayoutAnimation();
@@ -527,8 +527,8 @@ const DesktopManager = class {
             : {icons: new Map(), widgets: new Map()};
 
         try {
-            this._finishIconRelayoutAnimations();
-            this._showIconSnapshots(startingSnapshots.icons);
+            this._finishRelayoutGlides();
+            this._showStartingSnapshots(startingSnapshots);
             await this._clearResizeAndPlaceDesktop(layoutRequest);
 
             const endingPositions = await this._captureEndingPositions(
@@ -539,9 +539,13 @@ const DesktopManager = class {
                 startingSnapshots.icons, endingPositions.icons
             );
 
-            this._startIconRelayoutAnimations(iconTransitions);
+            const widgetTransitions = this._matchTransitions(
+                startingSnapshots.widgets, endingPositions.widgets
+            );
+
+            this._startRelayoutGlides(iconTransitions, widgetTransitions);
         } catch (error) {
-            this._finishIconRelayoutAnimations();
+            this._finishRelayoutGlides();
             throw error;
         }
     }
@@ -556,37 +560,45 @@ const DesktopManager = class {
         return this.applyDesktopLayoutChange(layoutRequest);
     }
 
-    _showIconSnapshots(preSnapshots) {
-        if (!preSnapshots.size)
+    _showStartingSnapshots(startingSnapshots) {
+        if (!startingSnapshots.icons.size && !startingSnapshots.widgets.size)
             return;
 
-        const snapshots = Array.from(preSnapshots, ([id, snapshot]) => ({
-            id, ...snapshot,
-        }));
-
-        for (const desktop of this._desktops) {
-            const desktopSnapshots = snapshots.filter(
-                snapshot => snapshot.desktop === desktop
-            );
-
-            desktop.showIconSnapshots(desktopSnapshots);
-        }
-    }
-
-    _startIconRelayoutAnimations(iconTransitions) {
-        for (const desktop of this._desktops) {
-            const desktopTransitions = iconTransitions.filter(
-                transition => transition.desktop === desktop
-            );
-
-            desktop.startIconRelayoutAnimation(desktopTransitions);
-        }
-    }
-
-    _finishIconRelayoutAnimations() {
-        this._desktops.forEach(
-            desktop => desktop.finishIconRelayoutAnimation()
+        const icons = Array.from(
+            startingSnapshots.icons, ([id, {desktop, node, bounds}]) => ({
+                id, desktop, node, from: bounds,
+            })
         );
+
+        const widgets = Array.from(
+            startingSnapshots.widgets, ([id, {desktop, node, bounds}]) => ({
+                id, desktop, node, from: bounds,
+            })
+        );
+
+        for (const desktop of this._desktops) {
+            const belongsToDesktop = snapshot => snapshot.desktop === desktop;
+
+            desktop.showStartingSnapshots({
+                icons: icons.filter(belongsToDesktop),
+                widgets: widgets.filter(belongsToDesktop),
+            });
+        }
+    }
+
+    _startRelayoutGlides(iconTransitions, widgetTransitions) {
+        for (const desktop of this._desktops) {
+            const belongsToDesktop = item => item.desktop === desktop;
+
+            desktop.startRelayoutGlide({
+                icons: iconTransitions.filter(belongsToDesktop),
+                widgets: widgetTransitions.filter(belongsToDesktop),
+            });
+        }
+    }
+
+    _finishRelayoutGlides() {
+        this._desktops.forEach(desktop => desktop.finishRelayoutGlide());
     }
 
     _captureStartingSnapshots() {
@@ -610,9 +622,9 @@ const DesktopManager = class {
         return this._mergeRelayoutSnapshots(snapshotsByGrid);
     }
 
-    // Each map holds {bounds: {x, y, width, height}, node, desktop}.
     // Keys are icon URIs or widget instance IDs. Bounds are global.
-    // Only the starting snapshot includes a Gsk.RenderNode.
+    // Starting records hold {bounds, node, desktop}.
+    // Ending records hold {bounds, actor, desktop} in GTK stacking order.
     _mergeRelayoutSnapshots(snapshotsByGrid) {
         const icons = new Map();
         const widgets = new Map();
@@ -633,16 +645,13 @@ const DesktopManager = class {
     _matchTransitions(preSnapshots, postSnapshots) {
         const transitions = [];
 
-        for (const [id, {desktop, bounds: to}] of postSnapshots) {
+        for (const [id, {actor, desktop, bounds: to}] of postSnapshots) {
             const source = preSnapshots.get(id);
-
-            if (!source)
-                continue;
-
-            const {bounds: from, node} = source;
+            const from = source?.bounds ?? to;
+            const node = source?.node ?? null;
             const moves = from.x !== to.x || from.y !== to.y;
 
-            transitions.push({id, desktop, node, from, to, moves});
+            transitions.push({id, actor, desktop, node, from, to, moves});
         }
 
         return transitions;

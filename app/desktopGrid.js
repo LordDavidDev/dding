@@ -21,31 +21,18 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopGrid};
 
-const IconLayer = GObject.registerClass(
-class IconLayer extends Gtk.Fixed {
-    setHiddenIcons({all = false, widgets = []} = {}) {
-        this._hideAllIcons = all;
-        this._hiddenIconWidgets = new Set(widgets);
+const DesktopActorLayer = GObject.registerClass(
+class DesktopActorLayer extends Gtk.Fixed {
+    setDrawingSuppressed(suppressed) {
+        this._drawingSuppressed = suppressed;
         this.queue_draw();
     }
 
     vfunc_snapshot(snapshot) {
-        if (!this._hideAllIcons && !this._hiddenIconWidgets?.size) {
-            super.vfunc_snapshot(snapshot);
-            return;
-        }
+        // Let GTK snapshot the live children without drawing them on screen.
+        const target = this._drawingSuppressed ? new Gtk.Snapshot() : snapshot;
 
-        // GTK can still snapshot the live icons and resolve iconPlaced.
-        // Only the visible icons contribute nodes to this frame.
-        const hiddenSnapshot = new Gtk.Snapshot();
-
-        for (let icon = this.get_first_child(); icon;
-            icon = icon.get_next_sibling()) {
-            const hidden = this._hideAllIcons ||
-                this._hiddenIconWidgets.has(icon);
-
-            this.snapshot_child(icon, hidden ? hiddenSnapshot : snapshot);
-        }
+        super.vfunc_snapshot(target);
     }
 });
 
@@ -160,7 +147,7 @@ const DisplayGrid = class {
         this._rootFixed = new Gtk.Fixed();
         this._rootFixed.set_size_request(this._windowWidth, this._windowHeight);
 
-        this._container = new IconLayer();
+        this._container = new DesktopActorLayer();
         this._containerContext = this._container.get_style_context();
         this._container.set_size_request(this._windowWidth, this._windowHeight);
         this._containerContext.add_class('unhighlightdroptarget');
@@ -2006,7 +1993,7 @@ const WidgetGrid = class extends ControlGrid {
         this.widgetGridEnabled = false;
         this._gridSize = this.Enums.WIDGET_GRID_SIZE;
 
-        this._widgetContainer = new Gtk.Fixed();
+        this._widgetContainer = new DesktopActorLayer();
         this._rootFixed.put(this._widgetContainer, 0, 0);
         this.resizeGrid();
         this._widgetContainer.set_name('widget-container');
@@ -2558,22 +2545,20 @@ const WidgetGrid = class extends ControlGrid {
     }
 };
 
-const IconRelayoutOverlay = GObject.registerClass(
-class IconRelayoutOverlay extends Gtk.Widget {
-    constructor(snapshots, originX, originY) {
+const DesktopRelayoutOverlay = GObject.registerClass(
+class DesktopRelayoutOverlay extends Gtk.Widget {
+    constructor(startingItems, originX, originY) {
         super({can_target: false, hexpand: true, vexpand: true});
         this._originX = originX;
         this._originY = originY;
         this._glideProgress = 0;
-        this._iconsToDraw = snapshots.map(({id, node, bounds}) => ({
-            id, node, from: bounds, to: bounds,
-        }));
-        this._lastDrawnIcons = this._iconsToDraw;
+        this._itemsToDraw = startingItems;
+        this._lastDrawnItems = startingItems;
         this._lastDrawnGlideProgress = 0;
     }
 
-    setIconsToDraw(icons) {
-        this._iconsToDraw = icons;
+    setItemsToDraw(items) {
+        this._itemsToDraw = items;
         this.queue_draw();
     }
 
@@ -2582,11 +2567,11 @@ class IconRelayoutOverlay extends Gtk.Widget {
         this.queue_draw();
     }
 
-    captureDrawnIconSnapshots() {
+    captureDrawnSnapshots(layer) {
         const snapshots = new Map();
 
-        for (const {id, node, from, to} of this._lastDrawnIcons) {
-            const position = this._getIconPosition(
+        for (const {id, node, from, to} of this._lastDrawnItems[layer]) {
+            const position = this._getItemPosition(
                 from, to, this._lastDrawnGlideProgress
             );
 
@@ -2596,7 +2581,10 @@ class IconRelayoutOverlay extends Gtk.Widget {
         return snapshots;
     }
 
-    _getIconPosition(from, to, progress) {
+    _getItemPosition(from, to, progress) {
+        if (progress === 0)
+            return from;
+
         return {
             x: from.x + (to.x - from.x) * progress,
             y: from.y + (to.y - from.y) * progress,
@@ -2604,8 +2592,17 @@ class IconRelayoutOverlay extends Gtk.Widget {
     }
 
     vfunc_snapshot(snapshot) {
-        for (const {node, from, to} of this._iconsToDraw) {
-            const {x, y} = this._getIconPosition(
+        this._drawItems(snapshot, this._itemsToDraw.widgets);
+        this._drawItems(snapshot, this._itemsToDraw.icons);
+
+        // Progress can advance before GTK draws the next frame.
+        this._lastDrawnItems = this._itemsToDraw;
+        this._lastDrawnGlideProgress = this._glideProgress;
+    }
+
+    _drawItems(snapshot, items) {
+        for (const {node, from, to} of items) {
+            const {x, y} = this._getItemPosition(
                 from, to, this._glideProgress
             );
 
@@ -2619,10 +2616,6 @@ class IconRelayoutOverlay extends Gtk.Widget {
             snapshot.append_node(node);
             snapshot.restore();
         }
-
-        // Progress can advance before GTK draws the next frame.
-        this._lastDrawnIcons = this._iconsToDraw;
-        this._lastDrawnGlideProgress = this._glideProgress;
     }
 });
 
@@ -2643,7 +2636,7 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     destroy() {
-        this.finishIconRelayoutAnimation();
+        this.finishRelayoutGlide();
 
         if (this._relayoutCoalesceSource) {
             GLib.source_remove(this._relayoutCoalesceSource);
@@ -2654,52 +2647,56 @@ const DesktopGrid = class extends WidgetGrid {
 
     _setWidgetContainerLayer(onTop) {
         if (onTop !== this.isWidgetContainerOnTop())
-            this.finishIconRelayoutAnimation();
+            this.finishRelayoutGlide();
 
         super._setWidgetContainerLayer(onTop);
     }
 
-    showIconSnapshots(snapshots) {
+    showStartingSnapshots(snapshots) {
         if (!this._overlay.get_mapped() || this.isWidgetContainerOnTop())
             return;
 
-        const overlay = new IconRelayoutOverlay(snapshots, this._x, this._y);
+        const overlay = new DesktopRelayoutOverlay(
+            snapshots, this._x, this._y
+        );
 
-        this._iconRelayoutOverlay = overlay;
-        this._container.setHiddenIcons({all: true});
+        this._relayoutOverlay = overlay;
+        this._container.setDrawingSuppressed(true);
+        this._widgetContainer.setDrawingSuppressed(true);
+
         this._container.set_can_target(false);
 
         overlay.connect('unmap', () => {
-            if (this._iconRelayoutOverlay === overlay)
-                this.finishIconRelayoutAnimation();
+            if (this._relayoutOverlay === overlay)
+                this.finishRelayoutGlide();
         });
         this._overlay.add_overlay(overlay);
         this._overlay.set_clip_overlay(overlay, true);
     }
 
-    startIconRelayoutAnimation(transitions) {
-        const overlay = this._iconRelayoutOverlay;
+    startRelayoutGlide(transitions) {
+        const overlay = this._relayoutOverlay;
 
         if (!overlay)
             return;
 
-        const anyIconMoves = transitions.some(({moves}) => moves);
+        const anyItemMoves = transitions.icons.some(({moves}) => moves) ||
+            transitions.widgets.some(({moves}) => moves);
 
-        if (!anyIconMoves || !overlay.get_mapped()) {
-            this.finishIconRelayoutAnimation();
+        if (!anyItemMoves || !overlay.get_mapped()) {
+            this.finishRelayoutGlide();
             return;
         }
 
-        const snapshotUris = new Set(transitions.map(({id}) => id));
-        const hiddenIconWidgets = [];
+        const icons = this._collectGlideItems(transitions.icons);
+        const widgets = this._collectGlideItems(transitions.widgets);
 
-        for (const fileItem of this._fileItems.keys()) {
-            if (snapshotUris.has(fileItem.uri))
-                hiddenIconWidgets.push(fileItem.container);
+        if (!icons || !widgets) {
+            this.finishRelayoutGlide();
+            return;
         }
 
-        this._container.setHiddenIcons({widgets: hiddenIconWidgets});
-        overlay.setIconsToDraw(transitions);
+        overlay.setItemsToDraw({icons, widgets});
 
         const target = Adw.CallbackAnimationTarget.new(
             progress => overlay.setGlideProgress(progress)
@@ -2714,24 +2711,44 @@ const DesktopGrid = class extends WidgetGrid {
             target,
         });
 
-        this._iconRelayoutAnimation = animation;
+        this._relayoutGlide = animation;
         animation.connect('done', () => {
-            if (this._iconRelayoutAnimation === animation)
-                this.finishIconRelayoutAnimation();
+            if (this._relayoutGlide === animation)
+                this.finishRelayoutGlide();
         });
         animation.play();
     }
 
-    finishIconRelayoutAnimation() {
-        const overlay = this._iconRelayoutOverlay;
+    _collectGlideItems(transitions) {
+        const items = [];
+
+        for (const {id, actor, from, to, node} of transitions) {
+            if (!actor.get_mapped())
+                return null;
+
+            // A newly visible item stays at its destination for the glide.
+            const renderNode = node ?? this._captureRenderNode(actor, to);
+
+            if (!renderNode)
+                return null;
+
+            items.push({id, node: renderNode, from, to});
+        }
+
+        return items;
+    }
+
+    finishRelayoutGlide() {
+        const overlay = this._relayoutOverlay;
 
         if (!overlay)
             return;
 
-        this._iconRelayoutOverlay = null;
-        this._iconRelayoutAnimation?.pause();
-        this._iconRelayoutAnimation = null;
-        this._container.setHiddenIcons();
+        this._relayoutOverlay = null;
+        this._relayoutGlide?.pause();
+        this._relayoutGlide = null;
+        this._container.setDrawingSuppressed(false);
+        this._widgetContainer.setDrawingSuppressed(false);
         this._container.set_can_target(!this.isWidgetContainerOnTop());
         this._clearOverlay(overlay);
     }
@@ -2769,7 +2786,7 @@ const DesktopGrid = class extends WidgetGrid {
         };
 
         const hasItems = this._fileItems.size > 0 ||
-            this._getEmbeddedWidgetActors().length > 0;
+            this._getEmbeddedWidgetActors().size > 0;
 
         if (!hasItems)
             return noPositions;
@@ -2779,23 +2796,26 @@ const DesktopGrid = class extends WidgetGrid {
         if (!snapshotReady)
             return noPositions;
 
-        return {
-            desktop: this,
-            icons: this._captureIconSnapshots(),
-            widgets: this._captureEmbeddedWidgetSnapshots(),
-        };
+        const icons = this._captureIconSnapshots();
+        const widgets = this._captureEmbeddedWidgetSnapshots();
+
+        if (!icons || !widgets)
+            return noPositions;
+
+        return {desktop: this, icons, widgets};
     }
 
     _captureIconSnapshots({includeRenderNodes = false} = {}) {
-        if (!this._fileItems.size)
-            return new Map();
+        return this._captureLayerSnapshots(
+            'icons', this._getIconActors(), includeRenderNodes
+        );
+    }
 
-        // Before relayout, use the overlay's last drawn bounds and render
-        // nodes if an overlay exists. Read all other icons from the live
-        // grid. After relayout, read all bounds from the live grid.
-        const overlaySnapshots = includeRenderNodes
-            ? this._iconRelayoutOverlay?.captureDrawnIconSnapshots()
-            : null;
+    _getIconActors() {
+        const actors = new Map();
+
+        if (!this._fileItems.size)
+            return actors;
 
         const urisByActor = new Map(
             Array.from(this._fileItems.keys(), ({uri, container}) => [
@@ -2803,51 +2823,70 @@ const DesktopGrid = class extends WidgetGrid {
             ])
         );
 
-        const snapshots = new Map();
-
         // Capture icons back to front in GTK child order. Raising a
         // free-position icon changes that order without changing _fileItems.
         for (let actor = this._container.get_first_child(); actor;
             actor = actor.get_next_sibling()) {
             const uri = urisByActor.get(actor);
 
-            if (!uri || overlaySnapshots?.has(uri))
+            if (uri)
+                actors.set(uri, actor);
+        }
+
+        return actors;
+    }
+
+    _captureEmbeddedWidgetSnapshots({includeRenderNodes = false} = {}) {
+        return this._captureLayerSnapshots(
+            'widgets', this._getEmbeddedWidgetActors(), includeRenderNodes
+        );
+    }
+
+    _captureLayerSnapshots(layer, actorsById, includeRenderNodes) {
+        const snapshots = new Map();
+
+        if (!actorsById.size)
+            return snapshots;
+
+        // The starting capture reuses the overlay's last drawn positions.
+        // Ending positions come from the live GTK allocation.
+        const overlaySnapshots = includeRenderNodes
+            ? this._relayoutOverlay?.captureDrawnSnapshots(layer)
+            : null;
+
+        for (const [id, actor] of actorsById) {
+            if (overlaySnapshots?.has(id))
                 continue;
 
             const snapshot = this._captureActorSnapshot(
                 actor, includeRenderNodes
             );
 
-            if (snapshot)
-                snapshots.set(uri, snapshot);
+            if (!snapshot) {
+                // Every mapped actor needs a destination when both layers
+                // are hidden. Fall back to the live layers if one is missing.
+                if (!includeRenderNodes && actor.get_mapped())
+                    return null;
+
+                continue;
+            }
+
+            snapshots.set(id, includeRenderNodes
+                ? snapshot
+                : {bounds: snapshot.bounds, actor});
         }
 
-        // The outgoing overlay draws above the live icon layer.
+        // Keep the outgoing overlay entries in their last drawn order.
         if (overlaySnapshots) {
-            for (const [uri, snapshot] of overlaySnapshots)
-                snapshots.set(uri, snapshot);
-        }
-
-        return snapshots;
-    }
-
-    _captureEmbeddedWidgetSnapshots({includeRenderNodes = false} = {}) {
-        const snapshots = new Map();
-
-        for (const actor of this._getEmbeddedWidgetActors()) {
-            const snapshot = this._captureActorSnapshot(
-                actor, includeRenderNodes
-            );
-
-            if (snapshot)
-                snapshots.set(actor.widgetInstanceId, snapshot);
+            for (const [id, snapshot] of overlaySnapshots)
+                snapshots.set(id, snapshot);
         }
 
         return snapshots;
     }
 
     _getEmbeddedWidgetActors() {
-        const actors = [];
+        const actors = new Map();
 
         if (!this.Prefs.showDesktopWidgets || this.isWidgetContainerOnTop())
             return actors;
@@ -2858,7 +2897,7 @@ const DesktopGrid = class extends WidgetGrid {
             actor = actor.get_next_sibling()) {
             // Exclude widget chrome and other add widget buttons.
             if (actor.widgetInstanceId && actor.get_name() === 'ding-widget')
-                actors.push(actor);
+                actors.set(actor.widgetInstanceId, actor);
         }
 
         return actors;
