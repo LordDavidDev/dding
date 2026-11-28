@@ -1552,12 +1552,30 @@ const startBounds = {x: 600, y: 50, width: 80, height: 100};
 const endBounds = {...startBounds, x: 400};
 const midGlideBounds = {...startBounds, x: 480};
 const capturedNode = {};
+const embeddedWidget = {instanceId: 'web-widget', actor: {}};
+const widgetStart = {x: 45, y: 75, width: 160, height: 80};
+const widgetEnd = {...widgetStart, x: 0};
+let hasPlacedIcons = true;
+let widgetActors = [];
 let destinationBoundsReady = false;
 let destinationBounds = endBounds;
 let glideIsRunning = false;
 let transitions;
 const desktop = {
-    captureIconSnapshots({includeRenderNodes = false} = {}) {
+    captureStartingSnapshots: loadMethod(
+        'app/desktopGrid.js', 'captureStartingSnapshots'
+    ),
+    captureEndingPositions: loadMethod(
+        'app/desktopGrid.js', 'captureEndingPositions'
+    ),
+
+    get _fileItems() {
+        return {size: hasPlacedIcons ? 1 : 0};
+    },
+    _captureIconSnapshots({includeRenderNodes = false} = {}) {
+        if (!hasPlacedIcons)
+            return new Map();
+
         if (includeRenderNodes) {
             combinedEvents.push('capture-before');
 
@@ -1580,6 +1598,25 @@ const desktop = {
             ['file:///new', {bounds: endBounds}],
         ]);
     },
+    _captureEmbeddedWidgetSnapshots({includeRenderNodes = false} = {}) {
+        if (!widgetActors.length)
+            return new Map();
+
+        assert(includeRenderNodes || destinationBoundsReady,
+            'Destination widget bounds were read before the snapshot');
+
+        combinedEvents.push(
+            includeRenderNodes ? 'widget-before' : 'widget-after'
+        );
+
+        const bounds = includeRenderNodes ? widgetStart : widgetEnd;
+        const node = includeRenderNodes ? capturedNode : null;
+
+        return new Map([[embeddedWidget.instanceId, {bounds, node}]]);
+    },
+    _getEmbeddedWidgetActors() {
+        return widgetActors;
+    },
     finishIconRelayoutAnimation() {
         glideIsRunning = false;
         combinedEvents.push('finish-icons');
@@ -1594,8 +1631,9 @@ const desktop = {
         combinedEvents.push('animate-window');
     },
     showIconSnapshots(snapshots) {
-        assert(snapshots.some(snapshot => snapshot.uri === movedIcon.uri &&
-            snapshot.node === capturedNode),
+        const capturedIcon = snapshots.find(({id}) => id === movedIcon.uri);
+
+        assert(capturedIcon?.node === capturedNode,
             'Old overlay lost the captured icon');
         combinedEvents.push('show-old-icons');
     },
@@ -1604,11 +1642,13 @@ const desktop = {
         glideIsRunning = transitions.some(({moves}) => moves);
         combinedEvents.push('animate-icons');
     },
-    async waitForIconSnapshot() {
-        await Promise.resolve();
-        combinedEvents.push('allocated-bounds');
-        destinationBoundsReady = true;
-        return true;
+    _drawArea: {
+        async waitForNextSnapshot() {
+            await Promise.resolve();
+            combinedEvents.push('allocated-bounds');
+            destinationBoundsReady = true;
+            return true;
+        },
     },
 };
 const redisplayManager = {
@@ -1627,14 +1667,17 @@ const redisplayManager = {
     _finishIconRelayoutAnimations: loadMethod(
         'app/desktopManager.js', '_finishIconRelayoutAnimations'
     ),
-    _captureIconSnapshots: loadMethod(
-        'app/desktopManager.js', '_captureIconSnapshots'
+    _captureStartingSnapshots: loadMethod(
+        'app/desktopManager.js', '_captureStartingSnapshots'
     ),
-    _captureIconSnapshotsAfterPlacement: loadMethod(
-        'app/desktopManager.js', '_captureIconSnapshotsAfterPlacement'
+    _mergeRelayoutSnapshots: loadMethod(
+        'app/desktopManager.js', '_mergeRelayoutSnapshots'
     ),
-    _matchIconTransitions: loadMethod(
-        'app/desktopManager.js', '_matchIconTransitions'
+    _captureEndingPositions: loadMethod(
+        'app/desktopManager.js', '_captureEndingPositions'
+    ),
+    _matchTransitions: loadMethod(
+        'app/desktopManager.js', '_matchTransitions'
     ),
     _captureDesktopSnapshots: loadMethod(
         'app/desktopManager.js', '_captureDesktopSnapshots'
@@ -1703,14 +1746,18 @@ assert(combinedEvents.join(',') === expectedEvents.join(','),
 
 const [moving, stationary] = transitions;
 
-assert(moving?.uri === movedIcon.uri && moving.moves &&
+assert(
+    moving?.id === movedIcon.uri && moving.moves &&
     moving.desktop === desktop && moving.node === capturedNode &&
     moving.from === startBounds && moving.to === endBounds,
-    'Margin redisplay did not match the reused icon to its destination');
-assert(transitions.length === 2 && stationary?.uri === 'file:///unchanged' &&
+    'Margin redisplay did not match the reused icon to its destination'
+);
+assert(
+    transitions.length === 2 && stationary?.id === 'file:///unchanged' &&
     !stationary.moves && stationary.from === startBounds &&
     stationary.to === startBounds,
-    'Stationary icon did not stay in the overlay at its original position');
+    'Stationary icon did not stay in the overlay at its original position'
+);
 
 print('Margin redisplay and widget affine placement order passed');
 
@@ -1718,39 +1765,192 @@ destinationBounds = startBounds;
 destinationBoundsReady = false;
 combinedEvents.length = 0;
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
-const reversed = transitions.find(({uri}) => uri === movedIcon.uri);
+const reversed = transitions.find(({id}) => id === movedIcon.uri);
 
-assert(reversed?.moves && reversed.from === midGlideBounds &&
+assert(
+    reversed?.moves && reversed.from === midGlideBounds &&
     reversed.to === startBounds,
-    'Margin reversal did not reuse the last drawn position');
+    'Margin reversal did not reuse the last drawn position'
+);
 
 print('Margin reversal starts from the drawn icon position');
 
 redisplayManager.Prefs.globalAnimations = false;
 combinedEvents.length = 0;
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
-assert(!combinedEvents.includes('capture-before') &&
+assert(
+    !combinedEvents.includes('capture-before') &&
     !combinedEvents.includes('capture-window') && transitions.length === 0,
-    'A margin change with animations disabled captured a snapshot');
+    'A margin change with animations disabled captured a snapshot'
+);
 
 redisplayManager.Prefs.globalAnimations = true;
 redisplayManager.dragManager.dragItem = movedIcon;
 combinedEvents.length = 0;
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
-assert(!combinedEvents.includes('capture-before') &&
+assert(
+    !combinedEvents.includes('capture-before') &&
     !combinedEvents.includes('capture-window') && transitions.length === 0,
-    'A margin change during an icon drag captured a snapshot');
+    'A margin change during an icon drag captured a snapshot'
+);
 
 redisplayManager.dragManager.dragItem = null;
 redisplayRequest.operationFlags.monitorschanged = true;
 combinedEvents.length = 0;
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
-assert(combinedEvents.includes('capture-window') &&
+assert(
+    combinedEvents.includes('capture-window') &&
     combinedEvents.includes('animate-window') &&
     !combinedEvents.includes('capture-before'),
-    'A combined monitor and margin change bypassed the window animation');
+    'A combined monitor and margin change bypassed the window animation'
+);
 
 print('Redisplay chooses the animation path from the request and drag state');
+
+redisplayRequest.operationFlags.monitorschanged = false;
+widgetActors = [embeddedWidget.actor];
+hasPlacedIcons = false;
+destinationBoundsReady = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+
+const [widgetBounds] = redisplayManager._matchTransitions(
+    desktop._captureEmbeddedWidgetSnapshots({includeRenderNodes: true}),
+    desktop._captureEmbeddedWidgetSnapshots()
+);
+
+assert(widgetBounds?.from === widgetStart && widgetBounds.to === widgetEnd,
+    'Embedded widget bounds did not match by instance ID');
+assert(
+    combinedEvents.includes('widget-before') &&
+    combinedEvents.includes('widget-after') &&
+    combinedEvents.includes('allocated-bounds') &&
+    !combinedEvents.includes('capture-before') &&
+    !combinedEvents.includes('capture-after'),
+    'Widget-only redisplay captured icons or skipped the snapshot wait'
+);
+
+hasPlacedIcons = true;
+destinationBoundsReady = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(
+    combinedEvents.includes('capture-after') &&
+    combinedEvents.includes('widget-after') &&
+    combinedEvents.filter(event => event === 'allocated-bounds').length === 1,
+    'Icons and widgets did not share one grid snapshot'
+);
+
+hasPlacedIcons = false;
+widgetActors = [];
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(!combinedEvents.includes('allocated-bounds'),
+    'An empty grid waited for an animation snapshot');
+
+print('Embedded widget and icon captures skip empty layers and share a frame');
+
+const raisedActor = {get_next_sibling: () => null};
+const menuActor = {get_next_sibling: () => raisedActor};
+const lowerActor = {get_next_sibling: () => menuActor};
+const raisedIcon = {uri: 'file:///raised', container: raisedActor};
+const lowerIcon = {uri: 'file:///lower', container: lowerActor};
+const captureIconsInOrder = loadMethod(
+    'app/desktopGrid.js', '_captureIconSnapshots'
+);
+
+const stackingGrid = {
+    _fileItems: new Map([[raisedIcon, []], [lowerIcon, []]]),
+    _container: {get_first_child: () => lowerActor},
+    _captureActorSnapshot(actor) {
+        assert(actor !== menuActor, 'A menu entered the icon capture');
+        return {bounds: startBounds, node: actor};
+    },
+};
+
+const startingOrder = captureIconsInOrder.call(
+    stackingGrid, {includeRenderNodes: true}
+);
+
+assert([...startingOrder.keys()].join(',') === 'file:///lower,file:///raised',
+    'Icon capture did not use the live stacking order');
+
+const drawnLowerIcon = {bounds: midGlideBounds, node: {}};
+
+stackingGrid._iconRelayoutOverlay = {
+    captureDrawnIconSnapshots() {
+        return new Map([[lowerIcon.uri, drawnLowerIcon]]);
+    },
+};
+
+const interruptedOrder = captureIconsInOrder.call(
+    stackingGrid, {includeRenderNodes: true}
+);
+const endingOrder = captureIconsInOrder.call(stackingGrid);
+const interruptedUris = [...interruptedOrder.keys()].join(',');
+
+assert(
+    interruptedUris === 'file:///raised,file:///lower' &&
+    interruptedOrder.get(lowerIcon.uri) === drawnLowerIcon,
+    'The outgoing overlay did not keep its icons above the live layer'
+);
+assert(
+    [...endingOrder.keys()].join(',') === [...startingOrder.keys()].join(','),
+    'Destination capture did not use the placed stacking order'
+);
+
+stackingGrid._fileItems.clear();
+stackingGrid._iconRelayoutOverlay.captureDrawnIconSnapshots = () => {
+    throw new Error('An iconless grid tried to capture its overlay');
+};
+
+const emptyIconSnapshots = captureIconsInOrder.call(
+    stackingGrid, {includeRenderNodes: true}
+);
+
+assert(!emptyIconSnapshots.size, 'An iconless grid returned icon snapshots');
+
+print('Icon captures retain live and outgoing overlay stacking order');
+
+const frontWidget = {
+    widgetInstanceId: 'front',
+    get_name: () => 'ding-widget',
+    get_next_sibling: () => null,
+};
+const widgetControl = {
+    widgetInstanceId: 'add',
+    get_name: () => 'ding-widget-add-button',
+    get_next_sibling: () => frontWidget,
+};
+const backWidget = {
+    widgetInstanceId: 'back',
+    get_name: () => 'ding-widget',
+    get_next_sibling: () => widgetControl,
+};
+const widgetStackingGrid = {
+    Prefs: {showDesktopWidgets: true},
+    isWidgetContainerOnTop: () => false,
+    _widgetContainer: {get_first_child: () => backWidget},
+    _getEmbeddedWidgetActors: loadMethod(
+        'app/desktopGrid.js', '_getEmbeddedWidgetActors'
+    ),
+    _captureActorSnapshot(widgetActor) {
+        return {bounds: widgetStart, node: widgetActor};
+    },
+};
+const captureWidgetStacking = loadMethod(
+    'app/desktopGrid.js', '_captureEmbeddedWidgetSnapshots'
+);
+const widgetStacking = captureWidgetStacking.call(widgetStackingGrid);
+
+assert([...widgetStacking.keys()].join(',') === 'back,front',
+    'Widget capture did not preserve GTK order or captured a control');
+
+widgetStackingGrid.isWidgetContainerOnTop = () => true;
+assert(!captureWidgetStacking.call(widgetStackingGrid).size,
+    'Widget capture included the edit layer where pinned actors can attach');
+
+print('Widget captures use content children in the desktop stacking order');
 
 // Standalone draws also save in their caller, after the awaited draw finishes.
 const runDraw = loadMethod(

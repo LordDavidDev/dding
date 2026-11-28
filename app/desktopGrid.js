@@ -2565,8 +2565,8 @@ class IconRelayoutOverlay extends Gtk.Widget {
         this._originX = originX;
         this._originY = originY;
         this._glideProgress = 0;
-        this._iconsToDraw = snapshots.map(({uri, node, bounds}) => ({
-            uri, node, from: bounds, to: bounds,
+        this._iconsToDraw = snapshots.map(({id, node, bounds}) => ({
+            id, node, from: bounds, to: bounds,
         }));
         this._lastDrawnIcons = this._iconsToDraw;
         this._lastDrawnGlideProgress = 0;
@@ -2585,12 +2585,12 @@ class IconRelayoutOverlay extends Gtk.Widget {
     captureDrawnIconSnapshots() {
         const snapshots = new Map();
 
-        for (const {uri, node, from, to} of this._lastDrawnIcons) {
+        for (const {id, node, from, to} of this._lastDrawnIcons) {
             const position = this._getIconPosition(
                 from, to, this._lastDrawnGlideProgress
             );
 
-            snapshots.set(uri, {node, bounds: {...from, ...position}});
+            snapshots.set(id, {node, bounds: {...from, ...position}});
         }
 
         return snapshots;
@@ -2690,7 +2690,7 @@ const DesktopGrid = class extends WidgetGrid {
             return;
         }
 
-        const snapshotUris = new Set(transitions.map(({uri}) => uri));
+        const snapshotUris = new Set(transitions.map(({id}) => id));
         const hiddenIconWidgets = [];
 
         for (const fileItem of this._fileItems.keys()) {
@@ -2751,59 +2751,148 @@ const DesktopGrid = class extends WidgetGrid {
         this._displayLive();
     }
 
-    _getVisibleIconFrames() {
-        const frames = [];
+    captureStartingSnapshots() {
+        const options = {includeRenderNodes: true};
 
-        for (const {uri, container} of this._fileItems.keys()) {
-            if (!container.get_mapped())
-                continue;
-
-            const [found, bounds] = container.compute_bounds(this._overlay);
-
-            if (!found || bounds.get_width() <= 0 || bounds.get_height() <= 0)
-                continue;
-
-            frames.push({
-                uri, container,
-                bounds: {
-                    x: bounds.get_x() + this._x,
-                    y: bounds.get_y() + this._y,
-                    width: bounds.get_width(),
-                    height: bounds.get_height(),
-                },
-            });
-        }
-
-        return frames;
+        return {
+            desktop: this,
+            icons: this._captureIconSnapshots(options),
+            widgets: this._captureEmbeddedWidgetSnapshots(options),
+        };
     }
 
-    captureIconSnapshots({includeRenderNodes = false} = {}) {
+    async captureEndingPositions() {
+        const noPositions = {
+            desktop: this,
+            icons: new Map(),
+            widgets: new Map(),
+        };
+
+        const hasItems = this._fileItems.size > 0 ||
+            this._getEmbeddedWidgetActors().length > 0;
+
+        if (!hasItems)
+            return noPositions;
+
+        const snapshotReady = await this._drawArea.waitForNextSnapshot();
+
+        if (!snapshotReady)
+            return noPositions;
+
+        return {
+            desktop: this,
+            icons: this._captureIconSnapshots(),
+            widgets: this._captureEmbeddedWidgetSnapshots(),
+        };
+    }
+
+    _captureIconSnapshots({includeRenderNodes = false} = {}) {
+        if (!this._fileItems.size)
+            return new Map();
+
         // Before relayout, use the overlay's last drawn bounds and render
         // nodes if an overlay exists. Read all other icons from the live
         // grid. After relayout, read all bounds from the live grid.
-        const snapshots = includeRenderNodes && this._iconRelayoutOverlay
-            ? this._iconRelayoutOverlay.captureDrawnIconSnapshots()
-            : new Map();
+        const overlaySnapshots = includeRenderNodes
+            ? this._iconRelayoutOverlay?.captureDrawnIconSnapshots()
+            : null;
 
-        for (const {uri, container, bounds} of this._getVisibleIconFrames()) {
-            if (snapshots.has(uri))
+        const urisByActor = new Map(
+            Array.from(this._fileItems.keys(), ({uri, container}) => [
+                container, uri,
+            ])
+        );
+
+        const snapshots = new Map();
+
+        // Capture icons back to front in GTK child order. Raising a
+        // free-position icon changes that order without changing _fileItems.
+        for (let actor = this._container.get_first_child(); actor;
+            actor = actor.get_next_sibling()) {
+            const uri = urisByActor.get(actor);
+
+            if (!uri || overlaySnapshots?.has(uri))
                 continue;
 
-            const node = includeRenderNodes
-                ? this._captureIconRenderNode(container, bounds)
-                : null;
+            const snapshot = this._captureActorSnapshot(
+                actor, includeRenderNodes
+            );
 
-            if (includeRenderNodes && !node)
-                continue;
+            if (snapshot)
+                snapshots.set(uri, snapshot);
+        }
 
-            snapshots.set(uri, {bounds, node});
+        // The outgoing overlay draws above the live icon layer.
+        if (overlaySnapshots) {
+            for (const [uri, snapshot] of overlaySnapshots)
+                snapshots.set(uri, snapshot);
         }
 
         return snapshots;
     }
 
-    _captureIconRenderNode(container, bounds) {
-        const paintable = Gtk.WidgetPaintable.new(container);
+    _captureEmbeddedWidgetSnapshots({includeRenderNodes = false} = {}) {
+        const snapshots = new Map();
+
+        for (const actor of this._getEmbeddedWidgetActors()) {
+            const snapshot = this._captureActorSnapshot(
+                actor, includeRenderNodes
+            );
+
+            if (snapshot)
+                snapshots.set(actor.widgetInstanceId, snapshot);
+        }
+
+        return snapshots;
+    }
+
+    _getEmbeddedWidgetActors() {
+        const actors = [];
+
+        if (!this.Prefs.showDesktopWidgets || this.isWidgetContainerOnTop())
+            return actors;
+
+        // In the normal desktop layer, pinned widgets use their own windows.
+        // Walk GTK children back to front to preserve widget stacking.
+        for (let actor = this._widgetContainer.get_first_child(); actor;
+            actor = actor.get_next_sibling()) {
+            // Exclude widget chrome and other add widget buttons.
+            if (actor.widgetInstanceId && actor.get_name() === 'ding-widget')
+                actors.push(actor);
+        }
+
+        return actors;
+    }
+
+    _captureActorSnapshot(actor, includeRenderNodes) {
+        if (!actor.get_mapped())
+            return null;
+
+        const [found, rectangle] = actor.compute_bounds(this._overlay);
+
+        if (!found || rectangle.get_width() <= 0 ||
+            rectangle.get_height() <= 0)
+            return null;
+
+        const bounds = {
+            x: rectangle.get_x() + this._x,
+            y: rectangle.get_y() + this._y,
+            width: rectangle.get_width(),
+            height: rectangle.get_height(),
+        };
+
+        const node = includeRenderNodes
+            ? this._captureRenderNode(actor, bounds)
+            : null;
+
+        if (includeRenderNodes && !node)
+            return null;
+
+        return {bounds, node};
+    }
+
+    _captureRenderNode(actor, bounds) {
+        const paintable = Gtk.WidgetPaintable.new(actor);
         const image = paintable.get_current_image();
 
         paintable.set_widget(null);
@@ -2812,13 +2901,6 @@ const DesktopGrid = class extends WidgetGrid {
 
         image.snapshot(snapshot, bounds.width, bounds.height);
         return snapshot.to_node();
-    }
-
-    waitForIconSnapshot() {
-        if (!this._fileItems.size)
-            return Promise.resolve(false);
-
-        return this._drawArea.waitForNextSnapshot();
     }
 
     _setupAnimations() {

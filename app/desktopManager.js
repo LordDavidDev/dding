@@ -519,26 +519,24 @@ const DesktopManager = class {
             desktop => desktop.finishWindowRelayoutAnimation()
         );
 
-        const canAnimateIcons = this.Prefs.globalAnimations &&
+        const animationsEnabled = this.Prefs.globalAnimations &&
             !this.dragManager.dragItem && !this.dragManager.rubberBand;
 
-        const preSnapshots = canAnimateIcons
-            ? this._captureIconSnapshots(this._desktops, {
-                includeRenderNodes: true,
-            })
-            : new Map();
+        const startingSnapshots = animationsEnabled
+            ? this._captureStartingSnapshots()
+            : {icons: new Map(), widgets: new Map()};
 
         try {
             this._finishIconRelayoutAnimations();
-            this._showIconSnapshots(preSnapshots);
+            this._showIconSnapshots(startingSnapshots.icons);
             await this._clearResizeAndPlaceDesktop(layoutRequest);
 
-            const postSnapshots = preSnapshots.size
-                ? await this._captureIconSnapshotsAfterPlacement()
-                : new Map();
+            const endingPositions = await this._captureEndingPositions(
+                startingSnapshots
+            );
 
-            const iconTransitions = this._matchIconTransitions(
-                preSnapshots, postSnapshots
+            const iconTransitions = this._matchTransitions(
+                startingSnapshots.icons, endingPositions.icons
             );
 
             this._startIconRelayoutAnimations(iconTransitions);
@@ -562,8 +560,8 @@ const DesktopManager = class {
         if (!preSnapshots.size)
             return;
 
-        const snapshots = Array.from(preSnapshots, ([uri, snapshot]) => ({
-            uri, ...snapshot,
+        const snapshots = Array.from(preSnapshots, ([id, snapshot]) => ({
+            id, ...snapshot,
         }));
 
         for (const desktop of this._desktops) {
@@ -591,41 +589,52 @@ const DesktopManager = class {
         );
     }
 
-    // Icon URI -> {bounds: {x, y, width, height}, node, desktop}
-    // Bounds use global desktop coordinates. The pre-layout map stores a
-    // Gsk.RenderNode for each icon and label. The post-layout map uses null.
-    // The desktop field holds the DesktopGrid that owns the icon.
-    _captureIconSnapshots(desktops, options) {
-        const snapshots = new Map();
+    _captureStartingSnapshots() {
+        const snapshotsByGrid = this._desktops.map(
+            desktop => desktop.captureStartingSnapshots()
+        );
 
-        for (const desktop of desktops) {
-            const desktopSnapshots = desktop.captureIconSnapshots(options);
+        return this._mergeRelayoutSnapshots(snapshotsByGrid);
+    }
 
-            for (const [uri, snapshot] of desktopSnapshots)
-                snapshots.set(uri, {...snapshot, desktop});
+    async _captureEndingPositions(startingSnapshots) {
+        if (!startingSnapshots.icons.size && !startingSnapshots.widgets.size)
+            return startingSnapshots;
+
+        const snapshotsByGrid = await Promise.all(
+            this._desktops.map(
+                desktop => desktop.captureEndingPositions()
+            )
+        );
+
+        return this._mergeRelayoutSnapshots(snapshotsByGrid);
+    }
+
+    // Each map holds {bounds: {x, y, width, height}, node, desktop}.
+    // Keys are icon URIs or widget instance IDs. Bounds are global.
+    // Only the starting snapshot includes a Gsk.RenderNode.
+    _mergeRelayoutSnapshots(snapshotsByGrid) {
+        const icons = new Map();
+        const widgets = new Map();
+
+        for (const snapshots of snapshotsByGrid) {
+            const {desktop} = snapshots;
+
+            for (const [uri, snapshot] of snapshots.icons)
+                icons.set(uri, {...snapshot, desktop});
+
+            for (const [instanceId, snapshot] of snapshots.widgets)
+                widgets.set(instanceId, {...snapshot, desktop});
         }
 
-        return snapshots;
+        return {icons, widgets};
     }
 
-    async _captureIconSnapshotsAfterPlacement() {
-        const desktops = this._desktops;
-        const snapshotsReady = await Promise.all(
-            desktops.map(desktop => desktop.waitForIconSnapshot())
-        );
-
-        const readyDesktops = desktops.filter(
-            (_desktop, index) => snapshotsReady[index]
-        );
-
-        return this._captureIconSnapshots(readyDesktops);
-    }
-
-    _matchIconTransitions(preSnapshots, postSnapshots) {
+    _matchTransitions(preSnapshots, postSnapshots) {
         const transitions = [];
 
-        for (const [uri, {desktop, bounds: to}] of postSnapshots) {
-            const source = preSnapshots.get(uri);
+        for (const [id, {desktop, bounds: to}] of postSnapshots) {
+            const source = preSnapshots.get(id);
 
             if (!source)
                 continue;
@@ -633,14 +642,15 @@ const DesktopManager = class {
             const {bounds: from, node} = source;
             const moves = from.x !== to.x || from.y !== to.y;
 
-            transitions.push({uri, desktop, node, from, to, moves});
+            transitions.push({id, desktop, node, from, to, moves});
         }
 
         return transitions;
     }
 
     async _captureDesktopSnapshots() {
-        const snapshots = this._desktops.map(desktop => desktop.displaySnapshot());
+        const snapshots = this._desktops
+            .map(desktop => desktop.displaySnapshot());
 
         await Promise.all(snapshots).catch(error => logError(error));
     }
