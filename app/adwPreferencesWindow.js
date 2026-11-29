@@ -674,9 +674,10 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
 
         this.desktopFolderGroup.set_title(_('Desktop Folder'));
         this.FolderGroupDescription = _('Current Desktop: ');
-        const desktoPath = this.getDesktopDir().get_path();
+        this._desktopDir = this.getDesktopDir();
+        const desktopPath = this._desktopDir.get_path();
         this.desktopFolderGroup.set_description(
-            `${this.FolderGroupDescription} ${desktoPath}`
+            `${this.FolderGroupDescription} ${desktopPath}`
         );
 
         prefsFrame.add(this.desktopFolderGroup);
