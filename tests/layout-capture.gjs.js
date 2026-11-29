@@ -722,6 +722,37 @@ const readManager = {
 await drawDesktop.call(readManager, [readItem], {operationFlags: {}});
 assert(readEvents.join(',') === 'place,load-icon',
     'Drawing saved before its caller completed placement');
+
+const stackDrawEvents = [];
+const hiddenStackMember = {
+    async updateIcon() {
+        throw new Error('The redraw tried to load a collapsed stack member');
+    },
+};
+const stackMarker = {
+    async updateIcon() {
+        stackDrawEvents.push('load-marker');
+    },
+    get iconPlaced() {
+        return Promise.resolve().then(() => {
+            stackDrawEvents.push('paint-marker');
+        });
+    },
+};
+
+await drawDesktop.call({
+    ...readManager,
+    Prefs: {keepStacked: true},
+    _placeAllFilesOnGrids() {
+        this._displayList = [stackMarker];
+    },
+    _refreshMenus() {
+        stackDrawEvents.push('refresh-menus');
+    },
+}, [hiddenStackMember], {operationFlags: {}});
+assert(stackDrawEvents.join(',') === 'load-marker,paint-marker,refresh-menus',
+    'Redraw refreshed menus before the stack marker was ready');
+
 const initialManager = Object.create(LayoutManager.prototype);
 initialManager._namespace = 'desktop';
 initialManager._currentMonitorConfiguration = {key: 'edits'};

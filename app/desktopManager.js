@@ -634,7 +634,9 @@ const DesktopManager = class {
 
         this._placeAllFilesOnGrids(layoutRequest);
 
-        const drawComplete = displayList.map(async fileItem => {
+        // Stacking replaces collapsed files with markers in the display list.
+        // Collapsed files never get the snapshot that resolves iconPlaced.
+        const drawComplete = this._displayList.map(async fileItem => {
             // Start icon loading early so late loads settle before first paint.
             await fileItem.updateIcon();
             if (selectedFiles) {
