@@ -144,7 +144,7 @@ const DisplayGrid = class {
         );
 
         // New: one fixed root that contains both layers
-        this._rootFixed = new Gtk.Fixed();
+        this._rootFixed = new DesktopActorLayer();
         this._rootFixed.set_size_request(this._windowWidth, this._windowHeight);
 
         this._container = new DesktopActorLayer();
@@ -2982,11 +2982,12 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     async displaySnapshot() {
-        if (this._freezeDesktop)
+        if (this._freezeDesktop || !this._overlay.get_mapped())
             return;
 
-        this._freezeDesktop = true;
         const snapshot = await this._captureSnapshotPaintable(this._window);
+
+        this._freezeDesktop = true;
         this._resetAll();
         this._snapshotPic.set_paintable(snapshot);
 
@@ -2997,8 +2998,8 @@ const DesktopGrid = class extends WidgetGrid {
 
         this._snapshotPic.opacity = 1;
         this._overlay.queue_draw();
-        this._rootFixed.opacity = 0;
-        this._rootFixed.queue_draw();
+        // Newly built icons still need their first GTK snapshot to settle.
+        this._rootFixed.setDrawingSuppressed(true);
     }
 
     _getCurrentMargins() {
@@ -3054,8 +3055,8 @@ const DesktopGrid = class extends WidgetGrid {
 
     _displayLive() {
         this._rootFixed.opacity = 1.0;
+        this._rootFixed.setDrawingSuppressed(false);
         this._snapshotPic.opacity = 0;
-        this._rootFixed.queue_draw();
         this._resetAll();
         this._clearOverlay(this._snapshotPic);
         this._animationInProgress = false;
@@ -3099,12 +3100,15 @@ const DesktopGrid = class extends WidgetGrid {
         return {sameShape, anchor, dx, dy, pivotx, pivoty};
     }
 
-    requestAnimatedRelayout() {
+    requestAnimatedRelayout(iconSizeChanged = false) {
+        if (!this._freezeDesktop)
+            return;
+
         this._cancelPendingWindowRelayout();
 
         // Allow a mode switch to finish before the bounce. Other relayouts
         // keep the short wait that coalesces requests in the same burst.
-        const resolutionChange = this.animationsEnabled &&
+        const resolutionChange = !iconSizeChanged && this.animationsEnabled &&
             this._snapshotResolutionChanged();
         const delay = resolutionChange
             ? this.Enums.DESKTOP_RESOLUTION_BOUNCE_DELAY_MS : 100;
@@ -3113,7 +3117,9 @@ const DesktopGrid = class extends WidgetGrid {
 
         this._relayoutCoalesceSource = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT, delay, () => {
-                this._playReprofileTransition(this._pendingMargins);
+                this._playReprofileTransition(
+                    this._pendingMargins, iconSizeChanged
+                );
                 this._relayoutCoalesceSource = 0;
                 this._pendingMargins = null;
                 return GLib.SOURCE_REMOVE;
@@ -3198,7 +3204,7 @@ const DesktopGrid = class extends WidgetGrid {
         });
     }
 
-    _playReprofileTransition(pendingMargins = null) {
+    _playReprofileTransition(pendingMargins = null, iconSizeChanged = false) {
         if (!this.animationsEnabled || !this._freezeDesktop) {
             this._displayLive();
             return;
@@ -3216,12 +3222,23 @@ const DesktopGrid = class extends WidgetGrid {
             this._computeTweenDelta(this._oldMargins, this._newMargins);
 
         const noshift = this._tweenDelta.dx === 0 && this._tweenDelta.dy === 0;
-        this._moveAway = !this._tweenDelta.sameShape;
+        this._moveAway = iconSizeChanged || !this._tweenDelta.sameShape;
         if (noshift && !this._moveAway) {
             // No visible change, so just end the animation
             this._displayLive();
             return;
         }
+
+        if (iconSizeChanged && this._tweenDelta.sameShape) {
+            const {x, y, width, height} = this._newMargins.contentRectangle;
+
+            this._tweenDelta.pivotx = x + width / 2;
+            this._tweenDelta.pivoty = y + height / 2;
+        }
+
+        this._rootFixed.opacity = 0;
+        this._rootFixed.setDrawingSuppressed(false);
+
         // Initialize transform for the OLD snapshot we are animating
         // - translation starts at the old position
         // - scale is 1.0 (no depth change yet)

@@ -1492,13 +1492,31 @@ for (const monitorschanged of [false, true]) {
 }
 print('Shared operation flags preserve pinned-window lifecycle decisions');
 
-// Icon-size changes rebuild items, then await drawing with the direct reason.
+// Icon-size changes capture the old scene after a replacement read succeeds.
 const onIconSizeChanged = loadMethod('app/desktopManager.js', 'onIconSizeChanged');
+const runDraw = loadMethod('app/desktopManager.js', '_runSerializedDrawDesktop');
 const sizeEvents = [];
 const rebuiltItems = [];
 const sizeManager = {
+    Prefs: {globalAnimations: true},
+    dragManager: {},
+    _runSerializedDrawDesktop: runDraw,
+    _drawDesktopAfterIconSizeChange: loadMethod(
+        'app/desktopManager.js', '_drawDesktopAfterIconSizeChange'
+    ),
     _applyIconSizeChange() {
         sizeEvents.push('resize');
+    },
+    _finishRelayoutGlides() {},
+    _finishWindowRelayoutAnimations() {
+        sizeEvents.push('finish-window');
+    },
+    async _captureDesktopSnapshots() {
+        sizeEvents.push('capture');
+    },
+    _startDesktopRelayoutAnimation(iconSizeChanged) {
+        assert(iconSizeChanged, 'Icon-size change did not request a bounce');
+        sizeEvents.push('bounce');
     },
     async runSerializedDesktopMutation(callback) {
         await callback();
@@ -1509,7 +1527,7 @@ const sizeManager = {
             return rebuiltItems;
         },
     },
-    async _runSerializedDrawDesktop(items, request) {
+    async _drawAndRememberDesktop(items, request) {
         assert(items === rebuiltItems && request.operationFlags.initialRead &&
             request.operationFlags.iconSizeChanged &&
             request.iconSizeDirection === 'increased',
@@ -1518,12 +1536,16 @@ const sizeManager = {
     },
 };
 await onIconSizeChanged.call(sizeManager, 'increased');
-assert(sizeEvents.join() === 'resize,read,draw',
-    'Icon-size flow did not await resize, rebuild and draw in order');
+assert(sizeEvents.join() === 'read,finish-window,capture,resize,draw,bounce',
+    'Icon-size flow did not await capture, resize and placement before bouncing');
 sizeEvents.length = 0;
 sizeManager.desktopMonitor.getFileList = async () => null;
 await onIconSizeChanged.call(sizeManager, 'increased');
-assert(sizeEvents.join() === 'resize', 'Cancelled read reached desktop drawing');
+assert(!sizeEvents.length, 'A cancelled read touched the visible desktop');
+await runDraw.call(sizeManager, rebuiltItems, {operationFlags: {initialRead: true}});
+assert(sizeEvents.join() === 'finish-window,capture,resize,draw,bounce' &&
+    sizeManager._pendingIconSizeDirection === null,
+'The replacement directory read did not apply the pending icon size');
 const getFileList = loadMethod('app/desktopFolderMonitor.js', 'getFileList');
 const cancelledRead = {
     _fileList: rebuiltItems, async _doReadAsync() {
@@ -1533,7 +1555,7 @@ const cancelledRead = {
 assert(await getFileList.call(cancelledRead) === null &&
     cancelledRead._fileList === rebuiltItems,
 'Cancelled manual read replaced the current file list');
-print('Icon-size resize, direct read and reasoned draw run in awaited order');
+print('Icon-size redraws capture before resizing and bounce after placement');
 
 // Capture widget affine input before icons can replace shared saved geometry.
 const redisplayDesktop = loadMethod('app/desktopManager.js', 'redisplayDesktop');
@@ -1711,6 +1733,9 @@ const redisplayManager = {
     ),
     _startDesktopRelayoutAnimation: loadMethod(
         'app/desktopManager.js', '_startDesktopRelayoutAnimation'
+    ),
+    _finishWindowRelayoutAnimations: loadMethod(
+        'app/desktopManager.js', '_finishWindowRelayoutAnimations'
     ),
     applyDesktopLayoutChange: loadMethod(
         'app/desktopManager.js', 'applyDesktopLayoutChange'
@@ -2026,13 +2051,13 @@ assert(!captureWidgetStacking.call(widgetStackingGrid).size,
 print('Widget captures use content children in the desktop stacking order');
 
 // Standalone draws also save in their caller, after the awaited draw finishes.
-const runDraw = loadMethod(
-    'app/desktopManager.js', '_runSerializedDrawDesktop'
-);
 const standaloneEvents = [];
 const preparedDrawRequest = {operationFlags: {snapToGrid: true}};
 await runDraw.call({
     runSerializedDesktopMutation: update => update(),
+    _drawAndRememberDesktop: loadMethod(
+        'app/desktopManager.js', '_drawAndRememberDesktop'
+    ),
     layoutManager: {
         selectLayoutAdaptations: () => preparedDrawRequest,
     },
