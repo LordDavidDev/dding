@@ -2629,20 +2629,18 @@ const DesktopGrid = class extends WidgetGrid {
         this._pendingMargins = null;
         this._newMargins = null;
         this._tweenDelta = null;
-        this._reverse = 0.33; // single tuning knob for spring snappiness
-        // in ms
-        this._duration =  Math.max(350, this.Enums.TRANSITIONDURATION ?? 0);
         this._setupAnimations();
     }
 
     destroy() {
         this.finishRelayoutGlide();
-
-        if (this._relayoutCoalesceSource) {
-            GLib.source_remove(this._relayoutCoalesceSource);
-            this._relayoutCoalesceSource = 0;
-        }
+        this._cancelPendingWindowRelayout();
         super.destroy();
+    }
+
+    resizeWindow() {
+        this._cancelPendingWindowRelayout();
+        super.resizeWindow();
     }
 
     _setWidgetContainerLayer(onTop) {
@@ -2757,11 +2755,7 @@ const DesktopGrid = class extends WidgetGrid {
         if (!this._freezeDesktop)
             return;
 
-        if (this._relayoutCoalesceSource) {
-            GLib.source_remove(this._relayoutCoalesceSource);
-            this._relayoutCoalesceSource = 0;
-        }
-
+        this._cancelPendingWindowRelayout();
         this._pendingMargins = null;
         this._offsetAnim.pause();
         this._springAnimation.pause();
@@ -2997,6 +2991,7 @@ const DesktopGrid = class extends WidgetGrid {
         this._snapshotPic.set_paintable(snapshot);
 
         this._oldMargins = this._getCurrentMargins();
+        this._snapshotDesktopDescription = this._desktopDescription;
 
         this._overlay.add_overlay(this._snapshotPic);
 
@@ -3065,6 +3060,7 @@ const DesktopGrid = class extends WidgetGrid {
         this._clearOverlay(this._snapshotPic);
         this._animationInProgress = false;
         this._freezeDesktop = false;
+        this._snapshotDesktopDescription = null;
     }
 
     _computeTweenDelta(Old, New) {
@@ -3104,18 +3100,19 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     requestAnimatedRelayout() {
-        if (this._relayoutCoalesceSource) {
-            GLib.source_remove(this._relayoutCoalesceSource);
-            this._relayoutCoalesceSource = 0;
-        }
+        this._cancelPendingWindowRelayout();
 
-        // coalesce multiple relayouts within this time
-        const relayoutBurstMs = 100;
+        // Allow a mode switch to finish before the bounce. Other relayouts
+        // keep the short wait that coalesces requests in the same burst.
+        const resolutionChange = this.animationsEnabled &&
+            this._snapshotResolutionChanged();
+        const delay = resolutionChange
+            ? this.Enums.DESKTOP_RESOLUTION_BOUNCE_DELAY_MS : 100;
 
         this._pendingMargins = this._getCurrentMargins();
 
         this._relayoutCoalesceSource = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT, relayoutBurstMs, () => {
+            GLib.PRIORITY_DEFAULT, delay, () => {
                 this._playReprofileTransition(this._pendingMargins);
                 this._relayoutCoalesceSource = 0;
                 this._pendingMargins = null;
@@ -3124,10 +3121,32 @@ const DesktopGrid = class extends WidgetGrid {
         );
     }
 
+    _cancelPendingWindowRelayout() {
+        if (this._relayoutCoalesceSource) {
+            GLib.source_remove(this._relayoutCoalesceSource);
+            this._relayoutCoalesceSource = 0;
+        }
+    }
+
+    _snapshotResolutionChanged() {
+        const previous = this._snapshotDesktopDescription;
+        const current = this._desktopDescription;
+
+        return previous && previous.zoom === current.zoom &&
+            previous.scaleFactor === current.scaleFactor &&
+            (previous.width !== current.width ||
+                previous.height !== current.height);
+    }
+
     _setupSpringAnimation() {
-        const dampingRatio = 0.58; // < 1 => underdamped (dip then settle)
-        const stiffness   = 250 + Math.round((1 - this._reverse) * 350);
-        const mass        = 1.0;
+        const softness = this.Enums.DESKTOP_BOUNCE_SOFTNESS;
+
+        // Below 1, the spring overshoots before settling.
+        const dampingRatio = 0.70;
+        // Higher stiffness pulls the snapshot back to normal scale faster.
+        const stiffness = 250 + Math.round((1 - softness) * 350);
+        // Higher mass adds inertia and slows the bounce.
+        const mass = 1.0;
 
         const springParams =
             Adw.SpringParams.new(dampingRatio, mass, stiffness);
@@ -3144,7 +3163,7 @@ const DesktopGrid = class extends WidgetGrid {
             value_from: 1.0,
             value_to:   1.0,
             spring_params: springParams,
-            initial_velocity: -3.0, // negative => dip “away”, then return
+            initial_velocity: -2.4, // Negative velocity makes it dip first.
             epsilon: 0.001,
             clamp: false,
             target: springTarget,
@@ -3157,30 +3176,24 @@ const DesktopGrid = class extends WidgetGrid {
             const x = Math.round(-this._tweenDelta.dx * t);
             const y = Math.round(-this._tweenDelta.dy * t);
             this._setLiveOffset(x, y);
-            this._snapshotPic.opacity = 1 - t;
 
-            // Fade in the NEW live layers only near the end
-            if (t > 0.8)
-                this._rootFixed.opacity = t;
+            // Fade in the live layers as the old snapshot fades out.
+            this._snapshotPic.opacity = 1 - t;
+            this._rootFixed.opacity = t;
         });
 
         this._offsetAnim = new Adw.TimedAnimation({
             widget: this._overlay,
             value_from: 0.0,
             value_to: 1.0,
-            duration: this._duration,
-            easing: Adw.Easing.EASE_OUT_CUBIC,
+            duration: this.Enums.DESKTOP_BOUNCE_DURATION_MS,
+            easing: Adw.Easing.EASE_IN_OUT_SINE,
             target,
         });
 
         this._offsetAnim.connect('done', () => {
-            this._setLiveOffset(-this._tweenDelta.dx, -this._tweenDelta.dy);
-            // Ensure we end exactly at identity scale
-            if (this._moveAway) {
-                this._setLiveTransform(
-                    1.0, this._tweenDelta.pivotx, this._tweenDelta.pivoty
-                );
-            }
+            // Stop the spring before restoring the scene at its normal scale.
+            this._springAnimation.pause();
             this._displayLive();
         });
     }
@@ -3219,9 +3232,9 @@ const DesktopGrid = class extends WidgetGrid {
             this._tweenDelta.pivoty
         );
 
-        this._offsetAnim.play();
         if (this._moveAway)
             this._springAnimation.play();
+        this._offsetAnim.play();
     }
 
     get animationsEnabled() {

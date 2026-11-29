@@ -210,7 +210,11 @@ export const IgnoreKeys = [
     'KEY_Meta_R', 'KEY_Alt_L', 'KEY_Alt_R', 'KEY_Super_L',
     'KEY_Super_R', 'KEY_ISO_Level3_Shift', 'KEY_ISO_Level5_Shift',
 ];
-export const TRANSITIONDURATION = 500; // in ms
+export const DESKTOP_BOUNCE_DURATION_MS = 600;
+// From 0 (snappiest) to 1 (softest). Higher values lower spring stiffness.
+export const DESKTOP_BOUNCE_SOFTNESS = 0.915;
+// Give the monitor time to show a picture again after switching modes.
+export const DESKTOP_RESOLUTION_BOUNCE_DELAY_MS = 3000;
 export const DESKTOP_MARGIN_COALESCE_MS = 450;
 
 export const WidgetManagerDebugFlags = Object.freeze({
