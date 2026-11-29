@@ -34,7 +34,7 @@ import * as WindowTypeManager from './windowTypeManager.js';
 import * as GnomeShellOverride from './gnomeShellOverride.js';
 import * as VisibleArea from './visibleArea.js';
 import * as FileUtils from './utils/fileUtils.js';
-import {GlobalShortcuts} from './dependencies/localFiles.js';
+import {Enums, GlobalShortcuts} from './dependencies/localFiles.js';
 
 const GnomeShellVersion = parseInt(Config.PACKAGE_VERSION.split('.')[0]);
 
@@ -93,6 +93,7 @@ const DingManager = class {
     _init() {
         this.launchDesktop = 0;
         this.waylandClient = null;
+        this._desktopMarginUpdateId = 0;
         this.DesktopIconsUsableArea = null;
         this.scaleFactorId = 0;
         this.dingExtensionServiceImplementation = null;
@@ -204,7 +205,7 @@ const DingManager = class {
         this.monitorsChangedId =
             Main.layoutManager.connect(
                 'monitors-changed',
-                this._updateDesktopGeometry.bind(this)
+                this._updateDesktopGeometry.bind(this, null)
             );
 
         /*
@@ -214,7 +215,7 @@ const DingManager = class {
         this.workareasChangedId =
             global.display.connect(
                 'workareas-changed',
-                this._updateDesktopGeometry.bind(this)
+                this._updateDesktopGeometry.bind(this, 'workareas-changed')
             );
 
         /*
@@ -224,7 +225,7 @@ const DingManager = class {
         this.visibleAreaId =
             this.visibleArea.connect(
                 'updated-usable-area',
-                this._updateDesktopGeometry.bind(this)
+                this._updateDesktopGeometry.bind(this, 'updated-usable-area')
             );
 
         /*
@@ -234,7 +235,7 @@ const DingManager = class {
         this.scaleFactorId =
             St.ThemeContext.get_for_stage(global.stage).connect(
                 'notify::scale-factor',
-                () => this._updateDesktopGeometry()
+                this._updateDesktopGeometry.bind(this, null)
             );
 
         this.dbusConnectionId = this._acquireDBusName();
@@ -271,7 +272,7 @@ const DingManager = class {
                 appPath,
                 null,
                 Gio.DBusSignalFlags.NONE,
-                this._updateDesktopGeometry.bind(this)
+                this._updateDesktopGeometry.bind(this, null)
             );
 
         if (!this.ShortcutManager)
@@ -336,9 +337,10 @@ const DingManager = class {
             this.remoteGeometryUpdateRequestedId = 0;
         }
 
+        this._cancelDesktopMarginUpdate();
+
         this.ShortcutManager?.disable();
         this.ShortcutManager = null;
-        this.visibleArea?.disable();
         this.visibleArea = null;
         this.windowTypeManager?.disable();
         this.windowTypeManager = null;
@@ -445,15 +447,37 @@ const DingManager = class {
 
     /**
      * Sends updated geometry data to the DING desktop program over DBus
+     *
+     * @param {string|null} [marginSignal] Source of a margin notification.
      */
-    _updateDesktopGeometry() {
-        if (this.remoteDingActions &&
-            (Main.layoutManager.monitors.length !== 0)
-        ) {
+    _updateDesktopGeometry(marginSignal = null) {
+        this._cancelDesktopMarginUpdate();
+
+        if (!this.remoteDingActions || !Main.layoutManager.monitors.length)
+            return;
+
+        if (!marginSignal) {
             this.remoteDingActions.activate_action(
-                'updateGridWindows',
-                this._getDesktopGeometry()
+                'updateGridWindows', this._getDesktopGeometry()
             );
+            return;
+        }
+
+        // Both margin signals feed the same timer. Read geometry after the
+        // notifications settle so DING receives the latest work area.
+        this._desktopMarginUpdateId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT, Enums.DESKTOP_MARGIN_COALESCE_MS, () => {
+                this._desktopMarginUpdateId = 0;
+                this._updateDesktopGeometry();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+    }
+
+    _cancelDesktopMarginUpdate() {
+        if (this._desktopMarginUpdateId) {
+            GLib.source_remove(this._desktopMarginUpdateId);
+            this._desktopMarginUpdateId = 0;
         }
     }
 

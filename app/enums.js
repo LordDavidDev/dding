@@ -212,6 +212,7 @@ export const IgnoreKeys = [
     'KEY_Super_R', 'KEY_ISO_Level3_Shift', 'KEY_ISO_Level5_Shift',
 ];
 export const TRANSITIONDURATION = 500; // in ms
+export const DESKTOP_MARGIN_COALESCE_MS = 450;
 
 export const WidgetManagerDebugFlags = Object.freeze({
     NONE:            0,

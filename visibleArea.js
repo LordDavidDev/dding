@@ -15,8 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import GLib from 'gi://GLib';
-
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 export {VisibleArea};
@@ -27,16 +25,8 @@ var VisibleArea = class {
     constructor() {
         this._usableAreas = {};
         this._marginsList = {};
-        this._refreshTimerId = null;
         // This UUID allows to ensure that the object is really a DesktopIconsIntegration object
         this._extensionUUID = '130cbc66-235c-4bd6-8571-98d2d8bba5e2';
-    }
-
-    disable() {
-        if (this._refreshTimerId !== null) {
-            GLib.source_remove(this._refreshTimerId);
-            this._refreshTimerId = null;
-        }
     }
 
     setMarginsForExtension(extensionUUID, margins) {
@@ -48,14 +38,7 @@ var VisibleArea = class {
         } else {
             this._marginsList[extensionUUID] = margins;
         }
-        if (this._refreshTimerId)
-            GLib.source_remove(this._refreshTimerId);
-
-        this._refreshTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
-            this._refreshMargins();
-            this._refreshTimerId = null;
-            return GLib.SOURCE_REMOVE;
-        });
+        this._refreshMargins();
     }
 
     _refreshMargins() {
