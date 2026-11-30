@@ -576,9 +576,21 @@ const DesktopManager = class {
         }
 
         this._finishRelayoutGlides();
-        await this._captureDesktopSnapshots();
-        await this._clearResizeAndPlaceDesktop(layoutRequest);
-        this._startDesktopRelayoutAnimation();
+
+        if (!this.Prefs.globalAnimations) {
+            this._finishWindowRelayoutAnimations();
+            await this._clearResizeAndPlaceDesktop(layoutRequest);
+            return;
+        }
+
+        try {
+            await this._captureDesktopSnapshots();
+            await this._clearResizeAndPlaceDesktop(layoutRequest);
+            this._startDesktopRelayoutAnimation();
+        } catch (error) {
+            this._finishWindowRelayoutAnimations();
+            throw error;
+        }
     }
 
     async _redisplayDesktopForMarginChange(layoutRequest) {

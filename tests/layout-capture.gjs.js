@@ -1882,6 +1882,41 @@ assert(
     'A combined monitor and margin change bypassed the window animation'
 );
 
+redisplayManager.Prefs.globalAnimations = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+
+assert(
+    combinedEvents.includes('finish-window') &&
+    combinedEvents.includes('resize') && combinedEvents.includes('remember') &&
+    !combinedEvents.includes('capture-window') &&
+    !combinedEvents.includes('animate-window'),
+    'Disabled animations did not apply geometry directly'
+);
+
+redisplayManager.Prefs.globalAnimations = true;
+const resizeError = new Error('Test resize placement failed');
+const failedResizeManager = {
+    ...redisplayManager,
+    async _clearResizeAndPlaceDesktop() {
+        throw resizeError;
+    },
+};
+
+combinedEvents.length = 0;
+
+try {
+    await redisplayDesktop.call(failedResizeManager, redisplayRequest);
+    throw new Error('Resize placement should have failed');
+} catch (error) {
+    assert(error === resizeError, 'Redisplay lost the resize placement error');
+
+    assert(
+        combinedEvents.join() === 'finish-glide,capture-window,finish-window',
+        'Failed resize placement left the snapshot visible'
+    );
+}
+
 print('Redisplay chooses the animation path from the request and drag state');
 
 redisplayRequest.operationFlags.monitorschanged = false;

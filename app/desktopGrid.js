@@ -147,7 +147,7 @@ const DisplayGrid = class {
         this._rootFixed = new DesktopActorLayer();
         this._rootFixed.set_size_request(this._windowWidth, this._windowHeight);
 
-        this._container = new DesktopActorLayer();
+        this._container = new Gtk.Fixed();
         this._containerContext = this._container.get_style_context();
         this._container.set_size_request(this._windowWidth, this._windowHeight);
         this._containerContext.add_class('unhighlightdroptarget');
@@ -1993,7 +1993,7 @@ const WidgetGrid = class extends ControlGrid {
         this.widgetGridEnabled = false;
         this._gridSize = this.Enums.WIDGET_GRID_SIZE;
 
-        this._widgetContainer = new DesktopActorLayer();
+        this._widgetContainer = new Gtk.Fixed();
         this._rootFixed.put(this._widgetContainer, 0, 0);
         this.resizeGrid();
         this._widgetContainer.set_name('widget-container');
@@ -2626,8 +2626,6 @@ const DesktopGrid = class extends WidgetGrid {
         this._oldMargins = null;
         this._animationInProgress = false;
         this._freezeDesktop = false;
-        this._pendingMargins = null;
-        this._newMargins = null;
         this._tweenDelta = null;
         this._setupAnimations();
     }
@@ -2660,8 +2658,7 @@ const DesktopGrid = class extends WidgetGrid {
         );
 
         this._relayoutOverlay = overlay;
-        this._container.setDrawingSuppressed(true);
-        this._widgetContainer.setDrawingSuppressed(true);
+        this._rootFixed.setDrawingSuppressed(true);
 
         this._container.set_can_target(false);
 
@@ -2746,8 +2743,7 @@ const DesktopGrid = class extends WidgetGrid {
         this._relayoutOverlay = null;
         this._relayoutGlide?.pause();
         this._relayoutGlide = null;
-        this._container.setDrawingSuppressed(false);
-        this._widgetContainer.setDrawingSuppressed(false);
+        this._rootFixed.setDrawingSuppressed(false);
         this._container.set_can_target(!this.isWidgetContainerOnTop());
         this._clearOverlay(overlay);
     }
@@ -2757,7 +2753,6 @@ const DesktopGrid = class extends WidgetGrid {
             return;
 
         this._cancelPendingWindowRelayout();
-        this._pendingMargins = null;
         this._offsetAnim.pause();
         this._springAnimation.pause();
         this._displayLive();
@@ -2982,12 +2977,16 @@ const DesktopGrid = class extends WidgetGrid {
         return {bounds, node};
     }
 
-    _captureRenderNode(actor, bounds) {
-        const paintable = Gtk.WidgetPaintable.new(actor);
+    _captureWidgetImage(widget) {
+        const paintable = Gtk.WidgetPaintable.new(widget);
         const image = paintable.get_current_image();
 
         paintable.set_widget(null);
+        return image;
+    }
 
+    _captureRenderNode(actor, bounds) {
+        const image = this._captureWidgetImage(actor);
         const snapshot = new Gtk.Snapshot();
 
         image.snapshot(snapshot, bounds.width, bounds.height);
@@ -3022,10 +3021,7 @@ const DesktopGrid = class extends WidgetGrid {
                     }
                 } catch (e) {
                     logError(e);
-                    const widgetPaintable = Gtk.WidgetPaintable.new(widget);
-                    const gdkpic = widgetPaintable.get_current_image();
-                    widgetPaintable.set_widget(null);
-                    resolve(gdkpic);
+                    resolve(this._captureWidgetImage(widget));
                     return GLib.SOURCE_REMOVE;
                 }
 
@@ -3047,7 +3043,7 @@ const DesktopGrid = class extends WidgetGrid {
         const snapshot = await this._captureSnapshotPaintable(this._window);
 
         this._freezeDesktop = true;
-        this._resetAll();
+        this._resetSnapshotTransform();
         this._snapshotPic.set_paintable(snapshot);
 
         this._oldMargins = this._getCurrentMargins();
@@ -3083,28 +3079,20 @@ const DesktopGrid = class extends WidgetGrid {
         return contentRectangle;
     }
 
-    _setLiveOffset(dx, dy) {
+    _setSnapshotOffset(dx, dy) {
         this._snapshotPic.tx = Math.round(dx);
         this._snapshotPic.ty = Math.round(dy);
     }
 
-    _setLiveTransform(scale, pivotx, pivoty) {
+    _setSnapshotScale(scale, pivotx, pivoty) {
         this._snapshotPic.scale = Number(scale);
         this._snapshotPic.pivot_x = Math.round(pivotx);
         this._snapshotPic.pivot_y = Math.round(pivoty);
     }
 
-    _resetLiveTransform() {
-        this._setLiveTransform(1.0, 0, 0);
-    }
-
-    _resetLiveOffset() {
-        this._setLiveOffset(0, 0);
-    }
-
-    _resetAll() {
-        this._resetLiveOffset();
-        this._resetLiveTransform();
+    _resetSnapshotTransform() {
+        this._setSnapshotOffset(0, 0);
+        this._setSnapshotScale(1.0, 0, 0);
     }
 
     _clearOverlay(widget) {
@@ -3116,8 +3104,9 @@ const DesktopGrid = class extends WidgetGrid {
         this._rootFixed.opacity = 1.0;
         this._rootFixed.setDrawingSuppressed(false);
         this._snapshotPic.opacity = 0;
-        this._resetAll();
+        this._resetSnapshotTransform();
         this._clearOverlay(this._snapshotPic);
+        this._snapshotPic.set_paintable(null);
         this._animationInProgress = false;
         this._freezeDesktop = false;
         this._snapshotDesktopDescription = null;
@@ -3132,31 +3121,26 @@ const DesktopGrid = class extends WidgetGrid {
             // If the content rectangles are the same shape, we can just tween
             // the top left corner of the content rectangle as the anchor
             // for pixel perfect alignment of the content rectangle.
-            const anchor = 'topleft';
             const dx = Old.left - New.left;
             const dy = Old.top - New.top;
             const pivotx = Old.contentRectangle.x;
             const pivoty = Old.contentRectangle.y;
 
-            return {sameShape, anchor, dx, dy, pivotx, pivoty};
+            return {sameShape, dx, dy, pivotx, pivoty};
         }
 
-        // If the content rectangles are not the same shape, or if the
-        // or both axis changed size, then we cannot just tween the
-        // top left corner of the content rectangle as the anchor.
-        // Instead, we need to tween the center, to account for the
-        // difference in aspect ratio.
+        // If either axis changes size, tween the center to account for the
+        // change in the content rectangle's dimensions.
         const ocx = Old.contentRectangle.x + Old.contentRectangle.width  / 2;
         const ocy = Old.contentRectangle.y + Old.contentRectangle.height / 2;
         const ncx = New.contentRectangle.x + New.contentRectangle.width  / 2;
         const ncy = New.contentRectangle.y + New.contentRectangle.height / 2;
-        const anchor = 'center';
         const dx = ocx - ncx;
         const dy = ocy - ncy;
         const pivotx = ncx;
         const pivoty = ncy;
 
-        return {sameShape, anchor, dx, dy, pivotx, pivoty};
+        return {sameShape, dx, dy, pivotx, pivoty};
     }
 
     requestAnimatedRelayout(iconSizeChanged = false) {
@@ -3169,18 +3153,16 @@ const DesktopGrid = class extends WidgetGrid {
         // keep the short wait that coalesces requests in the same burst.
         const resolutionChange = !iconSizeChanged && this.animationsEnabled &&
             this._snapshotResolutionChanged();
+
         const delay = resolutionChange
             ? this.Enums.DESKTOP_RESOLUTION_BOUNCE_DELAY_MS : 100;
 
-        this._pendingMargins = this._getCurrentMargins();
+        const targetMargins = this._getCurrentMargins();
 
         this._relayoutCoalesceSource = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT, delay, () => {
-                this._playReprofileTransition(
-                    this._pendingMargins, iconSizeChanged
-                );
                 this._relayoutCoalesceSource = 0;
-                this._pendingMargins = null;
+                this._playReprofileTransition(targetMargins, iconSizeChanged);
                 return GLib.SOURCE_REMOVE;
             }
         );
@@ -3218,7 +3200,8 @@ const DesktopGrid = class extends WidgetGrid {
 
         const springTarget = Adw.CallbackAnimationTarget.new(v => {
             const s = Number(v); // animates around 1.0 due to initial_velocity
-            this._setLiveTransform(
+
+            this._setSnapshotScale(
                 s, this._tweenDelta.pivotx, this._tweenDelta.pivoty
             );
         });
@@ -3238,9 +3221,10 @@ const DesktopGrid = class extends WidgetGrid {
     _setupOffsetAnimation() {
         const target = Adw.CallbackAnimationTarget.new(value => {
             const t = Number(value); // 0.0 to 1.0
-            const x = Math.round(-this._tweenDelta.dx * t);
-            const y = Math.round(-this._tweenDelta.dy * t);
-            this._setLiveOffset(x, y);
+
+            this._setSnapshotOffset(
+                -this._tweenDelta.dx * t, -this._tweenDelta.dy * t
+            );
 
             // Fade in the live layers as the old snapshot fades out.
             this._snapshotPic.opacity = 1 - t;
@@ -3263,7 +3247,7 @@ const DesktopGrid = class extends WidgetGrid {
         });
     }
 
-    _playReprofileTransition(pendingMargins = null, iconSizeChanged = false) {
+    _playReprofileTransition(targetMargins, iconSizeChanged) {
         if (!this.animationsEnabled || !this._freezeDesktop) {
             this._displayLive();
             return;
@@ -3275,24 +3259,23 @@ const DesktopGrid = class extends WidgetGrid {
         }
 
         this._animationInProgress = true;
-        this._newMargins = pendingMargins ?? this._getCurrentMargins();
+        const tween = this._computeTweenDelta(this._oldMargins, targetMargins);
+        this._tweenDelta = tween;
 
-        this._tweenDelta =
-            this._computeTweenDelta(this._oldMargins, this._newMargins);
+        const moves = tween.dx !== 0 || tween.dy !== 0;
+        const playsSpring = iconSizeChanged || !tween.sameShape;
 
-        const noshift = this._tweenDelta.dx === 0 && this._tweenDelta.dy === 0;
-        this._moveAway = iconSizeChanged || !this._tweenDelta.sameShape;
-        if (noshift && !this._moveAway) {
+        if (!moves && !playsSpring) {
             // No visible change, so just end the animation
             this._displayLive();
             return;
         }
 
-        if (iconSizeChanged && this._tweenDelta.sameShape) {
-            const {x, y, width, height} = this._newMargins.contentRectangle;
+        if (iconSizeChanged && tween.sameShape) {
+            const {x, y, width, height} = targetMargins.contentRectangle;
 
-            this._tweenDelta.pivotx = x + width / 2;
-            this._tweenDelta.pivoty = y + height / 2;
+            tween.pivotx = x + width / 2;
+            tween.pivoty = y + height / 2;
         }
 
         this._rootFixed.opacity = 0;
@@ -3301,14 +3284,11 @@ const DesktopGrid = class extends WidgetGrid {
         // Initialize transform for the OLD snapshot we are animating
         // - translation starts at the old position
         // - scale is 1.0 (no depth change yet)
-        // - pivot is from tweenDelta (center for shape change, topleft otherwise)
-        this._setLiveOffset(0, 0);
-        this._setLiveTransform(1.0,
-            this._tweenDelta.pivotx,
-            this._tweenDelta.pivoty
-        );
+        // - pivot is the center for size changes, otherwise the top left
+        this._setSnapshotOffset(0, 0);
+        this._setSnapshotScale(1.0, tween.pivotx, tween.pivoty);
 
-        if (this._moveAway)
+        if (playsSpring)
             this._springAnimation.play();
         this._offsetAnim.play();
     }
