@@ -1120,6 +1120,10 @@ const DesktopIconItem = class {
         return this._isSpecial;
     }
 
+    get isOnGrid() {
+        return this._grid !== null;
+    }
+
     get savedCoordinates() {
         return this._savedCoordinates;
     }

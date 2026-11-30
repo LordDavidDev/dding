@@ -1488,6 +1488,11 @@ const DesktopManager = class {
         return currentCompleteList;
     }
 
+    get allIconsOnGrid() {
+        // The draw can finish while some icons are still waiting for grid space.
+        return this._displayList.every(icon => icon.isOnGrid);
+    }
+
     get activeFileItem() {
         return this.fileItemMenu.activeFileItem;
     }
