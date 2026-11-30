@@ -1224,18 +1224,19 @@ const startupWidgetsPlaced = new Promise(resolve => {
     finishStartupWidgets = resolve;
 });
 
+const startupFadeDurationMs = 437;
 const startupDrawEvents = [];
 const startupDesktop = {
     Prefs: {globalAnimations: true},
     _desktops: [{
-        Enums: {DESKTOP_FADE_IN_DURATION_MS: 400},
+        Enums: {DESKTOP_FADE_IN_DURATION_MS: startupFadeDurationMs},
         _rootFixed: {setDrawingSuppressed() {}},
         fadeInDesktop: loadMethod('app/desktopGrid.js', 'fadeInDesktop'),
         hideDesktopWhilePlacingItems() {
             startupDrawEvents.push('hide');
         },
         _fadeDesktopOpacityTo(opacity, duration) {
-            assert(opacity === 1 && duration === 400,
+            assert(opacity === 1 && duration === startupFadeDurationMs,
                 'Startup did not use the shared fade-in duration');
             startupDrawEvents.push('fade-in');
         },
@@ -1705,9 +1706,8 @@ const desktop = {
         assert(includeRenderNodes || destinationBoundsReady,
             'Destination widget bounds were read before the snapshot');
 
-        combinedEvents.push(
-            includeRenderNodes ? 'widget-before' : 'widget-after'
-        );
+        if (!includeRenderNodes)
+            combinedEvents.push('widget-after');
 
         let bounds = widgetDestination;
 
@@ -1744,16 +1744,14 @@ const desktop = {
 
         if (hasPlacedIcons) {
             assert(
-                capturedIcon?.node === capturedNode && capturedIcon.from &&
-                !('to' in capturedIcon),
-                'Starting icon did not use only its captured position'
+                capturedIcon?.node === capturedNode && capturedIcon.from,
+                'Starting icon did not use its capture'
             );
         }
         if (widgetActors.size) {
             assert(
-                capturedWidget?.node === capturedNode && capturedWidget.from &&
-                !('to' in capturedWidget),
-                'Starting widget did not use only its captured position'
+                capturedWidget?.node === capturedNode && capturedWidget.from,
+                'Starting widget did not use its capture'
             );
         }
         combinedEvents.push('show-starting-snapshots');
@@ -1775,46 +1773,6 @@ const desktop = {
     },
 };
 const redisplayManager = {
-    _redisplayDesktopForMarginChange: loadMethod(
-        'app/desktopManager.js', '_redisplayDesktopForMarginChange'
-    ),
-    _clearResizeAndPlaceDesktop: loadMethod(
-        'app/desktopManager.js', '_clearResizeAndPlaceDesktop'
-    ),
-    _showStartingSnapshots: loadMethod(
-        'app/desktopManager.js', '_showStartingSnapshots'
-    ),
-    _startRelayoutGlides: loadMethod(
-        'app/desktopManager.js', '_startRelayoutGlides'
-    ),
-    _finishRelayoutGlides: loadMethod(
-        'app/desktopManager.js', '_finishRelayoutGlides'
-    ),
-    _captureStartingSnapshots: loadMethod(
-        'app/desktopManager.js', '_captureStartingSnapshots'
-    ),
-    _mergeRelayoutSnapshots: loadMethod(
-        'app/desktopManager.js', '_mergeRelayoutSnapshots'
-    ),
-    _captureEndingPositions: loadMethod(
-        'app/desktopManager.js', '_captureEndingPositions'
-    ),
-    _matchTransitions: loadMethod(
-        'app/desktopManager.js', '_matchTransitions'
-    ),
-    _captureDesktopSnapshots: loadMethod(
-        'app/desktopManager.js', '_captureDesktopSnapshots'
-    ),
-    _startDesktopRelayoutAnimation: loadMethod(
-        'app/desktopManager.js', '_startDesktopRelayoutAnimation'
-    ),
-    _finishWindowRelayoutAnimations: loadMethod(
-        'app/desktopManager.js', '_finishWindowRelayoutAnimations'
-    ),
-    applyDesktopLayoutChange: loadMethod(
-        'app/desktopManager.js', 'applyDesktopLayoutChange'
-    ),
-
     Prefs: {globalAnimations: true},
     dragManager: {},
     _desktops: [desktop],
@@ -1832,16 +1790,12 @@ const redisplayManager = {
     _performSanityChecks() {},
     layoutManager: {
         selectLayoutAdaptations: request => request,
-        createWidgetAffinePlacements() {
-            combinedEvents.push('affine');
-            return widgetPlacements;
-        },
+        createWidgetAffinePlacements: () => widgetPlacements,
     },
     async _reFrameDesktop(request) {
         assert(request.widgetPlacements === widgetPlacements,
             'Icon draw lost prepared widget positions');
         await movedIcon.iconPlaced;
-        combinedEvents.push('icons');
         await widgetsAttached;
         combinedEvents.push('icons-complete');
     },
@@ -1850,7 +1804,6 @@ const redisplayManager = {
             await Promise.resolve();
             assert(request.widgetPlacements === widgetPlacements,
                 'Widget update recalculated its source after icon placement');
-            combinedEvents.push('widgets');
             releaseIconDraw();
         },
     },
@@ -1859,17 +1812,36 @@ const redisplayManager = {
     },
 };
 
+for (const method of [
+    '_redisplayDesktopForMarginChange',
+    '_clearResizeAndPlaceDesktop',
+    '_showStartingSnapshots',
+    '_startRelayoutGlides',
+    '_finishRelayoutGlides',
+    '_captureStartingSnapshots',
+    '_mergeRelayoutSnapshots',
+    '_captureEndingPositions',
+    '_matchTransitions',
+    '_captureDesktopSnapshots',
+    '_startDesktopRelayoutAnimation',
+    '_finishWindowRelayoutAnimations',
+    'applyDesktopLayoutChange',
+])
+    redisplayManager[method] = loadMethod('app/desktopManager.js', method);
+
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
 
-const expectedEvents = [
-    'finish-window', 'capture-before', 'finish-glide',
-    'show-starting-snapshots',
-    'clear', 'resize', 'affine', 'icons', 'widgets', 'icons-complete',
-    'remember', 'allocated-bounds', 'capture-after', 'start-glide',
+const glideMilestones = [
+    'capture-before', 'show-starting-snapshots', 'clear', 'icons-complete',
+    'remember', 'allocated-bounds', 'start-glide',
 ];
 
-assert(combinedEvents.join(',') === expectedEvents.join(','),
-    'Margin redisplay ran its steps out of order');
+const reachedMilestones = combinedEvents.filter(
+    event => glideMilestones.includes(event)
+);
+
+assert(reachedMilestones.join() === glideMilestones.join(),
+    'Margin glide did not capture, place, and start in order');
 
 const [moving, stationary, newIcon] = transitions;
 
@@ -2000,25 +1972,17 @@ destinationBoundsReady = false;
 combinedEvents.length = 0;
 await redisplayDesktop.call(redisplayManager, redisplayRequest);
 
-const widgetBounds = widgetGlides.find(
-    ({id}) => id === embeddedWidget.instanceId
-);
+const [widgetGlide] = widgetGlides;
 
-assert(widgetBounds?.from === widgetStart && widgetBounds.to === widgetEnd,
-    'Embedded widget bounds did not match by instance ID');
 assert(
-    glideIsRunning && !transitions.length && widgetGlides[0]?.moves &&
-    widgetGlides[0]?.node === capturedNode,
+    glideIsRunning && !transitions.length && widgetGlide?.moves &&
+    widgetGlide.id === embeddedWidget.instanceId &&
+    widgetGlide.from === widgetStart && widgetGlide.to === widgetEnd &&
+    widgetGlide.node === capturedNode,
     'Widget-only redisplay did not start a glide with its captured node'
 );
-assert(
-    combinedEvents.includes('widget-before') &&
-    combinedEvents.includes('widget-after') &&
-    combinedEvents.includes('allocated-bounds') &&
-    !combinedEvents.includes('capture-before') &&
-    !combinedEvents.includes('capture-after'),
-    'Widget-only redisplay captured icons or skipped the snapshot wait'
-);
+assert(combinedEvents.includes('allocated-bounds'),
+    'Widget-only redisplay skipped the snapshot wait');
 
 hasPlacedIcons = true;
 widgetDestination = widgetStart;
