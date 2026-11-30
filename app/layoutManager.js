@@ -452,12 +452,13 @@ export class LayoutManager {
     }
 
     // A settled observation adds baselines for new items. Only explicitly
-    // named edits replace known positions; absence never deletes memory.
+    // named edits replace known positions. A committed update also prunes
+    // items that no longer exist on the desktop.
     // Effective adaptations of known items are deliberately ignored.
     // Explicit drags use 'user'; accepted pinned feedback uses 'established'
     // without claiming whether the compositor or the user initiated the move.
     reconcileLayout(snapshot, iconUris = [], widgetIds = [],
-        placementAuthority = 'user') {
+        placementAuthority = 'user', currentItems = null) {
         if (!snapshot)
             return;
 
@@ -547,7 +548,7 @@ export class LayoutManager {
         if (!updatedLayout)
             return;
 
-        // Replace atomically; retain unedited items and the input snapshot.
+        this._pruneLayoutPlacements(updatedLayout, snapshot, currentItems);
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(updatedLayout));
         this._queueSave();
@@ -555,7 +556,7 @@ export class LayoutManager {
 
     // Accept a settled margin adaptation as one layout, including its new
     // usable dimensions. Ordinary reconciliation still protects known positions.
-    rememberAdaptedLayout(snapshot) {
+    rememberAdaptedLayout(snapshot, currentItems = null) {
         this._rememberLayout(snapshot);
         const rememberedLayout = this.rememberedLayout;
         const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
@@ -589,14 +590,30 @@ export class LayoutManager {
             }
         }
 
-        // Retain absent items and their authority; replace geometry and the
-        // observed positions together, after icons and widgets have settled.
         if (JSON.stringify(updatedLayout) === JSON.stringify(rememberedLayout))
             return;
 
+        this._pruneLayoutPlacements(updatedLayout, snapshot, currentItems);
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(updatedLayout));
         this._queueSave();
+    }
+
+    _pruneLayoutPlacements(layout, snapshot, currentItems) {
+        if (!currentItems)
+            return;
+
+        for (const kind of ['icons', 'widgets']) {
+            const items = currentItems[kind];
+            if (!items)
+                continue;
+
+            for (const identity of Object.keys(layout.placements[kind])) {
+                if (!items.has(identity) &&
+                    !Object.hasOwn(snapshot.placements[kind], identity))
+                    delete layout.placements[kind][identity];
+            }
+        }
     }
 
     _rememberLayout(snapshot) {
@@ -1039,39 +1056,37 @@ export class LayoutManager {
         return {icons, widgets, unresolvedMonitors};
     }
 
-    // Consume incoming coordinates into profile memory before any display
-    // mode changes the item. Duplicate destinations are resolved on placement.
-    recordDropPositions(fileList, desktops) {
-        const droppedFiles = fileList.filter(item =>
-            item.dropCoordinates != null);
+    // Remember drop destinations before placement, and keep them live for placement.
+    prepareDropPositions(fileList, desktops) {
+        const positions = [];
+        for (const item of fileList) {
+            if (item.dropCoordinates == null)
+                continue;
 
-        if (!droppedFiles.length)
-            return;
-
-        const positions = droppedFiles.map(item => {
             const [x, y] = item.dropCoordinates;
             const desktop = desktops.find(surface =>
                 surface.coordinatesBelongToThisGridWindow(x, y));
 
-            if (!desktop)
-                throw new Error('Drop destination has no desktop surface');
-
-            return {
-                uri: item.uri, savedCoordinates: [x, y],
-                _monitorIndex: desktop.monitorIndex,
-            };
-        });
-        const snapshot = this.captureLayout(desktops, {}, positions);
-
-        if (!snapshot)
-            return;
-
-        this.reconcileLayout(snapshot, droppedFiles.map(item => item.uri));
-
-        for (const item of droppedFiles) {
             item.savedCoordinates = null;
-            item.dropCoordinates = null;
-            item.pendingPlacementReason = 'user-drop';
+            if (desktop) {
+                item.pendingPlacementReason = 'user-drop';
+                positions.push({
+                    uri: item.uri,
+                    savedCoordinates: item.dropCoordinates,
+                    _monitorIndex: desktop.monitorIndex,
+                });
+            } else {
+                item.dropCoordinates = null;
+                item.pendingPlacementReason = null;
+            }
+        }
+
+        if (positions.length) {
+            const snapshot = this.captureLayout(
+                desktops, {}, positions, false, [],
+                this.rememberedLayout?.snappedToGrid ?? false
+            );
+            this.reconcileLayout(snapshot, positions.map(position => position.uri));
         }
     }
 
@@ -1082,23 +1097,7 @@ export class LayoutManager {
             return;
 
         for (const fileItem of fileList) {
-            let position = plan.icons[fileItem.uri];
-
-            // A pending drop is stored in reference coordinates, but must
-            // still be placed at its live destination while margins differ.
-            if (!position && fileItem.pendingPlacementReason === 'user-drop') {
-                const saved = this.rememberedLayout?.placements.icons[fileItem.uri];
-                const monitor = saved && this.rememberedLayout.monitors[saved.monitor];
-                const desktop = monitor && desktops.find(surface =>
-                    surface.monitorIndex === this.sourceMonitorIndices.get(saved.monitor));
-                if (desktop) {
-                    position = {
-                        monitorIndex: desktop.monitorIndex,
-                        x: saved.x / monitor.usableWidth * desktop.normalizedWidth,
-                        y: saved.y / monitor.usableHeight * desktop.normalizedHeight,
-                    };
-                }
-            }
+            const position = plan.icons[fileItem.uri];
 
             // An explicit incoming destination takes priority over memory.
             // Unknown items and unresolved surfaces keep the existing path.
@@ -2186,15 +2185,6 @@ export class LayoutManager {
 
         this._adaptIconPositions(fileList, placementContext, preferredDesktop);
 
-        // Incoming destinations were recorded on the target before adaptation.
-        // They override source-profile seeds, including on an unseen surface.
-        const droppedFiles = fileList.filter(fileItem =>
-            fileItem.pendingPlacementReason === 'user-drop'
-        );
-
-        if (droppedFiles.length)
-            this.applyRememberedIconPositions(droppedFiles, desktops);
-
         return fileList.filter(fileItem =>
             fileItem.savedCoordinates !== null
         ).map(fileItem => ({
@@ -2306,15 +2296,20 @@ export class LayoutManager {
     _normalizeSourceIconCoordinates(fileList, sourceLayout,
         destinationMonitorIndices, preferredDesktop) {
         for (const fileItem of fileList) {
+            if (fileItem.pendingPlacementReason === 'user-drop' &&
+                fileItem.dropCoordinates != null)
+                continue;
+
             const sourcePosition = sourceLayout.placements.icons[fileItem.uri];
             const monitorIndex = sourcePosition &&
                 (destinationMonitorIndices.get(sourcePosition.monitor) ??
                     preferredDesktop?.monitorIndex);
 
             // No source means no adaptation. Sequential placement assigns
-            // these items; pending drop destinations remain untouched.
+            // new items, and an undo can still use its recovered position.
             if (!sourcePosition || monitorIndex == null) {
-                fileItem.savedCoordinates = null;
+                if (fileItem.pendingPlacementReason !== 'recovered')
+                    fileItem.savedCoordinates = null;
                 continue;
             }
 
@@ -3094,6 +3089,9 @@ export class LayoutManager {
 
         this._reserveIconPlacement(fileItem, desktop, placement);
         fileItem.dropCoordinates = null;
+        if (fileItem.pendingPlacementReason === 'recovered')
+            fileItem.pendingPlacementReason = null;
+
         return true;
     }
 
