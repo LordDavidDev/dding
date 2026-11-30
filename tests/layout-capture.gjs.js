@@ -1213,8 +1213,36 @@ let finishStartupProfiles;
 const startupProfiles = new Promise(resolve => {
     finishStartupProfiles = resolve;
 });
+
+let startStartupWidgets;
+const startupWidgetsStarted = new Promise(resolve => {
+    startStartupWidgets = resolve;
+});
+
+let finishStartupWidgets;
+const startupWidgetsPlaced = new Promise(resolve => {
+    finishStartupWidgets = resolve;
+});
+
 const startupDrawEvents = [];
 const startupDesktop = {
+    Prefs: {globalAnimations: true},
+    _desktops: [{
+        Enums: {DESKTOP_FADE_IN_DURATION_MS: 400},
+        _rootFixed: {setDrawingSuppressed() {}},
+        fadeInDesktop: loadMethod('app/desktopGrid.js', 'fadeInDesktop'),
+        hideDesktopWhilePlacingItems() {
+            startupDrawEvents.push('hide');
+        },
+        _fadeDesktopOpacityTo(opacity, duration) {
+            assert(opacity === 1 && duration === 400,
+                'Startup did not use the shared fade-in duration');
+            startupDrawEvents.push('fade-in');
+        },
+        restoreLiveDesktop() {
+            startupDrawEvents.push('restore');
+        },
+    }],
     layoutManager: {
         waitForProfiles: () => startupProfiles,
         selectLayoutAdaptations: request => request,
@@ -1242,24 +1270,70 @@ const startupDesktop = {
     },
     async _startWidgetDisplay() {
         startupDrawEvents.push('widgets');
+        startStartupWidgets();
+        await startupWidgetsPlaced;
+        startupDrawEvents.push('widgets-ready');
     },
     _rememberSettledDesktopLayout() {
         startupDrawEvents.push('remember');
     },
 };
+
+for (const method of [
+    '_displayStartupDesktop',
+    '_placeStartupDesktop',
+    '_hideDesktopsWhilePlacingItems',
+    '_fadeInDesktops',
+    '_restoreLiveDesktops',
+])
+    startupDesktop[method] = loadMethod('app/desktopManager.js', method);
+
 const desktopStarting = syncStartup.call(startupDesktop);
 await Promise.resolve();
 await Promise.resolve();
 assert(!startupDrawEvents.length, 'First draw raced profile loading');
 finishStartupProfiles();
+await startupWidgetsStarted;
+assert(startupDrawEvents.join() === 'hide,draw,widgets',
+    'Startup faded in before widget placement finished');
+
+finishStartupWidgets();
 await desktopStarting;
-assert(startupDrawEvents.join(',') === 'draw,widgets,remember',
-    'Startup draw order changed');
+
+const placedStartupEvents = 'hide,draw,widgets,widgets-ready,remember,fade-in';
+assert(startupDrawEvents.join() === placedStartupEvents,
+    'Startup did not fade in the placed desktop');
+
+startupDrawEvents.length = 0;
+startupDesktop.Prefs.globalAnimations = false;
+await startupDesktop._displayStartupDesktop([], {});
+assert(startupDrawEvents.join() === 'draw,widgets,widgets-ready,remember',
+    'Startup used the fade with animations disabled');
+
+startupDrawEvents.length = 0;
+const startupError = new Error('Test startup placement failed');
+const failedStartupDesktop = {
+    ...startupDesktop,
+    Prefs: {globalAnimations: true},
+    async _drawDesktop() {
+        throw startupError;
+    },
+    async _startWidgetDisplay() {},
+};
+
+try {
+    await failedStartupDesktop._displayStartupDesktop([], {});
+    throw new Error('Startup placement should have failed');
+} catch (error) {
+    assert(error === startupError, 'Startup lost the placement error');
+    assert(startupDrawEvents.join() === 'hide,restore',
+        'Startup failure kept the desktop hidden');
+}
 
 startupDrawEvents.length = 0;
 startupDesktop.desktopMonitor.getFileList = async () => null;
 await syncStartup.call(startupDesktop);
-assert(startupDrawEvents.join(',') === 'draw,widgets',
+assert(startupDrawEvents.join(',') === 'draw,widgets,widgets-ready',
     'An unavailable desktop listing reached layout persistence');
 
 // Native and remote incoming files use the same pending in-memory placement.

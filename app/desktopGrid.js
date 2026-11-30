@@ -2759,7 +2759,9 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     fadeOutForMonitorChange() {
-        return this._fadeDesktopOpacityTo(0);
+        return this._fadeDesktopOpacityTo(
+            0, this.Enums.DESKTOP_FADE_OUT_DURATION_MS
+        );
     }
 
     hideDesktopWhilePlacingItems() {
@@ -2767,24 +2769,24 @@ const DesktopGrid = class extends WidgetGrid {
         this._rootFixed.setDrawingSuppressed(true);
     }
 
-    fadeInAfterMonitorChange() {
+    fadeInDesktop() {
         this._rootFixed.opacity = 0;
         this._rootFixed.setDrawingSuppressed(false);
-        this._fadeDesktopOpacityTo(1);
+        this._fadeDesktopOpacityTo(1, this.Enums.DESKTOP_FADE_IN_DURATION_MS);
     }
 
-    showDesktopAfterFailedMonitorChange() {
+    restoreLiveDesktop() {
         this._stopDesktopFade();
         this._rootFixed.opacity = 1;
         this._rootFixed.setDrawingSuppressed(false);
     }
 
     _stopDesktopFade() {
-        this._monitorFade?.pause();
-        this._monitorFade = null;
+        this._desktopFade?.pause();
+        this._desktopFade = null;
     }
 
-    _fadeDesktopOpacityTo(opacity) {
+    _fadeDesktopOpacityTo(opacity, duration) {
         this._stopDesktopFade();
 
         if (!this._overlay.get_mapped()) {
@@ -2796,18 +2798,18 @@ const DesktopGrid = class extends WidgetGrid {
             widget: this._overlay,
             value_from: this._rootFixed.opacity,
             value_to: opacity,
-            duration: 160,
+            duration,
             easing: Adw.Easing.EASE_IN_OUT_SINE,
             target: Adw.CallbackAnimationTarget.new(value => {
                 this._rootFixed.opacity = value;
             }),
         });
 
-        this._monitorFade = animation;
+        this._desktopFade = animation;
         return new Promise(resolve => {
             animation.connect('done', () => {
-                if (this._monitorFade === animation)
-                    this._monitorFade = null;
+                if (this._desktopFade === animation)
+                    this._desktopFade = null;
                 resolve();
             });
             animation.play();
@@ -2815,7 +2817,7 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     captureStartingSnapshots() {
-        this._monitorFade?.skip();
+        this._desktopFade?.skip();
         const options = {includeRenderNodes: true};
 
         return {
@@ -3036,7 +3038,7 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     async displaySnapshot() {
-        this._monitorFade?.skip();
+        this._desktopFade?.skip();
         if (this._freezeDesktop || !this._overlay.get_mapped())
             return;
 

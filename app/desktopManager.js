@@ -232,30 +232,10 @@ const DesktopManager = class {
             geometryTransition: this.windowManager.geometryTransition,
         };
 
-        await this.runSerializedDesktopMutation(async () => {
-            let preparedRequest = this.layoutManager.selectLayoutAdaptations(
-                layoutRequest, this._desktops, this.Prefs
-            );
-            preparedRequest = {
-                ...preparedRequest,
-                widgetPlacements:
-                    this.layoutManager.createWidgetAffinePlacements(
-                        this._desktops, preparedRequest.sourceLayout,
-                        preparedRequest.sourceMonitorIndices
-                    ),
-            };
+        await this.runSerializedDesktopMutation(
+            this._displayStartupDesktop.bind(this, fileList, layoutRequest)
+        ).catch(e => logError(e));
 
-            await Promise.all([
-                this._drawDesktop(fileList, preparedRequest),
-                this._startWidgetDisplay({
-                    ...preparedRequest,
-                    operationFlags: {redisplay: true},
-                }),
-            ]);
-
-            if (fileList !== null)
-                this._rememberSettledDesktopLayout(preparedRequest);
-        }).catch(e => logError(e));
         // First intitiation complete, valid file read from
         // desktopdir, even if a prior fileList was read, the
         // forced new read reconciles settled positions with layout memory.
@@ -263,6 +243,47 @@ const DesktopManager = class {
         // force a queue draw of all windows now that we have drawn the desktop,
         // and poke mutter to map the meta window.
         this.windowManager.queue_draw();
+    }
+
+    async _displayStartupDesktop(fileList, layoutRequest) {
+        if (!this.Prefs.globalAnimations) {
+            await this._placeStartupDesktop(fileList, layoutRequest);
+            return;
+        }
+
+        try {
+            this._hideDesktopsWhilePlacingItems();
+            await this._placeStartupDesktop(fileList, layoutRequest);
+            this._fadeInDesktops();
+        } catch (error) {
+            this._restoreLiveDesktops();
+            throw error;
+        }
+    }
+
+    async _placeStartupDesktop(fileList, layoutRequest) {
+        let preparedRequest = this.layoutManager.selectLayoutAdaptations(
+            layoutRequest, this._desktops, this.Prefs
+        );
+
+        preparedRequest = {
+            ...preparedRequest,
+            widgetPlacements: this.layoutManager.createWidgetAffinePlacements(
+                this._desktops, preparedRequest.sourceLayout,
+                preparedRequest.sourceMonitorIndices
+            ),
+        };
+
+        await Promise.all([
+            this._drawDesktop(fileList, preparedRequest),
+            this._startWidgetDisplay({
+                ...preparedRequest,
+                operationFlags: {redisplay: true},
+            }),
+        ]);
+
+        if (fileList !== null)
+            this._rememberSettledDesktopLayout(preparedRequest);
     }
 
     async _performSanityChecks() {
@@ -526,17 +547,11 @@ const DesktopManager = class {
         try {
             await this._fadeDesktopWindowsOut();
             await this._replaceDesktopWindows(layoutRequest);
-            this._desktops.forEach(
-                desktop => desktop.hideDesktopWhilePlacingItems()
-            );
+            this._hideDesktopsWhilePlacingItems();
             await this.applyDesktopLayoutChange(layoutRequest);
-            this._desktops.forEach(
-                desktop => desktop.fadeInAfterMonitorChange()
-            );
+            this._fadeInDesktops();
         } catch (error) {
-            this._desktops.forEach(
-                desktop => desktop.showDesktopAfterFailedMonitorChange()
-            );
+            this._restoreLiveDesktops();
             throw error;
         }
 
@@ -548,6 +563,20 @@ const DesktopManager = class {
         await this.windowManager.createGridWindows();
     }
 
+    _hideDesktopsWhilePlacingItems() {
+        this._desktops.forEach(
+            desktop => desktop.hideDesktopWhilePlacingItems()
+        );
+    }
+
+    _fadeInDesktops() {
+        this._desktops.forEach(desktop => desktop.fadeInDesktop());
+    }
+
+    _restoreLiveDesktops() {
+        this._desktops.forEach(desktop => desktop.restoreLiveDesktop());
+    }
+
     async _fadeDesktopWindowsOut() {
         this._finishRelayoutGlides();
         this._finishWindowRelayoutAnimations();
@@ -556,10 +585,13 @@ const DesktopManager = class {
             desktop => desktop.fadeOutForMonitorChange()
         );
 
-        // A removed or covered output may never finish fading.
+        // A removed or covered output may never finish fading. Allow
+        // 90 ms for frame scheduling beyond the animation duration.
+        const timeoutMs = this.Enums.DESKTOP_FADE_OUT_DURATION_MS + 90;
+
         await Promise.race([
             Promise.all(fades),
-            this.DesktopIconsUtil.waitDelayMs(250),
+            this.DesktopIconsUtil.waitDelayMs(timeoutMs),
         ]);
     }
 

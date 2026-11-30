@@ -244,10 +244,14 @@ let failure = null;
         let appliedOperation;
         probe._desktopManager = Object.assign(Object.create(Desktop.prototype), {
             windowManager: probe,
+            Enums: {DESKTOP_FADE_OUT_DURATION_MS: 220},
             Prefs: {globalAnimations: animations},
             DesktopIconsUtil: {
-                waitDelayMs: () => scenario === 'count-timeout'
-                    ? Promise.resolve() : new Promise(() => {}),
+                waitDelayMs(ms) {
+                    assert(ms === 310, 'Rebuild ignored the fade-out duration');
+                    return scenario === 'count-timeout'
+                        ? Promise.resolve() : new Promise(() => {});
+                },
             },
             clearAllLayersFromGrids(layoutRequest) {
                 clearedOperation = layoutRequest;
@@ -285,10 +289,10 @@ let failure = null;
             hideDesktopWhilePlacingItems() {
                 events.push('hide-for-placement');
             },
-            fadeInAfterMonitorChange() {
+            fadeInDesktop() {
                 events.push('fade-in');
             },
-            showDesktopAfterFailedMonitorChange() {
+            restoreLiveDesktop() {
                 events.push('show-live');
             },
         }];
