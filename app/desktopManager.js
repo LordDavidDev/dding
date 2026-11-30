@@ -511,6 +511,58 @@ const DesktopManager = class {
         this.widgetManager.clearFromGrids(layoutRequest);
     }
 
+    async rebuildDesktopAfterMonitorChange(layoutRequest) {
+        await this._replaceDesktopWindows(layoutRequest);
+        await this.applyDesktopLayoutChange(layoutRequest);
+        this.windowManager.queue_draw();
+    }
+
+    async redisplayDesktopAfterMonitorChange(layoutRequest) {
+        if (!this.Prefs.globalAnimations) {
+            await this.rebuildDesktopAfterMonitorChange(layoutRequest);
+            return;
+        }
+
+        try {
+            await this._fadeDesktopWindowsOut();
+            await this._replaceDesktopWindows(layoutRequest);
+            this._desktops.forEach(
+                desktop => desktop.hideDesktopWhilePlacingItems()
+            );
+            await this.applyDesktopLayoutChange(layoutRequest);
+            this._desktops.forEach(
+                desktop => desktop.fadeInAfterMonitorChange()
+            );
+        } catch (error) {
+            this._desktops.forEach(
+                desktop => desktop.showDesktopAfterFailedMonitorChange()
+            );
+            throw error;
+        }
+
+        this.windowManager.queue_draw();
+    }
+
+    async _replaceDesktopWindows(layoutRequest) {
+        this.clearAllLayersFromGrids(layoutRequest);
+        await this.windowManager.createGridWindows();
+    }
+
+    async _fadeDesktopWindowsOut() {
+        this._finishRelayoutGlides();
+        this._finishWindowRelayoutAnimations();
+
+        const fades = this._desktops.map(
+            desktop => desktop.fadeOutForMonitorChange()
+        );
+
+        // A removed or covered output may never finish fading.
+        await Promise.race([
+            Promise.all(fades),
+            this.DesktopIconsUtil.waitDelayMs(250),
+        ]);
+    }
+
     async redisplayDesktop(layoutRequest) {
         const {marginsChanged, monitorschanged} = layoutRequest.operationFlags;
         const {changes} = layoutRequest.geometryTransition;

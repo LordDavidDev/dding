@@ -264,7 +264,7 @@ const WindowManager = class {
         };
 
         if (this._geometryNeedsRecovery) {
-            await this._handleMonitorCountChange(layoutRequest);
+            await this._desktopManager.rebuildDesktopAfterMonitorChange(layoutRequest);
             return;
         }
 
@@ -274,24 +274,12 @@ const WindowManager = class {
         }
 
         if (changes.monitorCountChanged) {
-            await this._handleMonitorCountChange(layoutRequest);
+            await this._desktopManager.redisplayDesktopAfterMonitorChange(layoutRequest);
             return;
         }
 
         if (changes.redisplay)
             await this._handleRedisplay(layoutRequest);
-    }
-
-    async _handleMonitorCountChange(layoutRequest) {
-        // monitor has been plugged in or removed.
-        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
-        await this.createGridWindows();
-
-        // WindowManager owns the serialized geometry update flow; desktopManager
-        // only applies the resulting desktop mutations.
-        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
-
-        this.queue_draw();
     }
 
     async _handleFirstDesktop(layoutRequest) {
