@@ -36,7 +36,7 @@ import {
     WidgetManager
 } from '../dependencies/localFiles.js';
 
-import {Adw, Gtk, Gdk, Gio, GLib, GLibUnix} from '../dependencies/gi.js';
+import {Gtk, Gdk, Gio, GLib, GLibUnix} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 import {LayoutManager} from './layoutManager.js';
 
@@ -245,44 +245,13 @@ const DesktopManager = class {
     }
 
     async _performSanityChecks() {
-        // show error if monitor frame buffer scaling is not enabled first,
-        //  as windows may be awry
         if (this.windowManager.differentZooms &&
             !this.fractionalScaling &&
             !this._framebufferWarningDone) {
-            const header = _('Monitor Frame Buffer Scaling is not enabled');
-            const text = _('Multiple monitors with different zoom settings, recommend per monitor framebuffer scaling.\n\nPlease enable in Mutter Dconf Settings');
-            // show notification as well as error dialog as windows may
-            //  not be postioned correctly
+            const header = _('Fractional scaling is unavailable');
+            const text = _('GNOME is using physical monitor layout, which limits display scaling to steps of 100%.');
             this.dbusManager.doNotify(header, text);
             this._framebufferWarningDone = true;
-
-            const window = this.getDialogParentWindow();
-            const dialog = new Adw.AlertDialog();
-            dialog.set_body_use_markup(true);
-            dialog.set_heading_use_markup(true);
-            dialog.set_heading(header);
-            const secondaryText = _('Multiple monitors with different zoom settings.\n\nEnable per monitor framebuffer scaling in Mutter Dconf Settings?');
-            dialog.set_body(secondaryText);
-            dialog.add_response('cancel', _('Cancel'));
-            dialog.add_response('enable', _('Enable'));
-            dialog.set_close_response('cancel');
-            dialog.set_default_response('enable');
-            dialog.set_response_appearance(
-                'enable', Adw.ResponseAppearance.SUGGESTED);
-            dialog.set_response_appearance(
-                'cancel', Adw.ResponseAppearance.DEFAULT);
-            dialog.set_prefer_wide_layout(true);
-            const runDialog = new Promise(resolve => {
-                dialog.choose(window, null, (actor, asyncResult) => {
-                    const response = actor.choose_finish(asyncResult);
-                    if (response === 'enable')
-                        this.Prefs.fractionalScaling = true;
-                    dialog.close();
-                    resolve(response);
-                });
-            });
-            await runDialog;
         }
 
         const fileType = this.desktopDir.query_file_type(
