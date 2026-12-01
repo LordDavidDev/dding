@@ -355,9 +355,8 @@ const WindowManager = class {
         this._layoutModeChanged = layoutMode !== this._priorLayoutMode;
         this._priorLayoutMode = layoutMode;
 
-        // See if there are different zooms in the desktops when logical scaling
-        // is not active. If scaleFactor is 1, zoom differences do not matter.
-        this._differentZooms = this._desktopList[0]?.scaleFactor !== 1 &&
+        // The mixed-scale warning applies outside logical layout mode.
+        this._differentZooms = this._desktopList[0]?.mutterLayoutMode !== 1 &&
             this._desktopList.some((d, index) => {
                 const nextd = this._desktopList[index + 1];
                 if (nextd != null)
@@ -374,7 +373,7 @@ const WindowManager = class {
         const monitorsByIndex = {};
 
         for (const geometry of desktopList) {
-            const divisor = geometry.scaleFactor === 1 ? 1 : geometry.zoom;
+            const divisor = geometry.mutterLayoutMode === 1 ? 1 : geometry.zoom;
             const physicalMembers =
                 this._monitorMembers[geometry.monitorIndex] ?? [];
 

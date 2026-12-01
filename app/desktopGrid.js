@@ -263,10 +263,9 @@ const DisplayGrid = class {
         this._y = this._desktopDescription.y;
         this._monitor = this._desktopDescription.monitorIndex;
 
-        // GNOME Shell reports logical coordinates when the scale factor is 1.
-        // In that case, DING should not divide the geometry by zoom again.
+        // Mutter layout mode 1 reports dimensions already divided by zoom.
         const coordinatesAreLogical =
-            this._desktopDescription.scaleFactor === 1;
+            this._desktopDescription.mutterLayoutMode === 1;
 
         this._sizer = coordinatesAreLogical ? 1 : this._desktopDescription.zoom;
 

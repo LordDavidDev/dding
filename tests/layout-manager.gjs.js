@@ -20,7 +20,7 @@ const memoryUtilities = {
 
 const layoutManager = new LayoutManager(memoryUtilities);
 const monitorGeometry = (monitorIndex, width = 1920) => ({
-    monitorIndex, width, height: 1080, zoom: 1, scaleFactor: 1,
+    monitorIndex, width, height: 1080, zoom: 1, mutterLayoutMode: 1,
 });
 
 const displayPortMonitor = {
@@ -112,7 +112,7 @@ for (const specificationField of specificationFields) {
 }
 
 layoutManager.updateMonitorConfiguration([
-    {...monitorGeometry(0, 3840), height: 2160, zoom: 2, scaleFactor: 2},
+    {...monitorGeometry(0, 3840), height: 2160, zoom: 2, mutterLayoutMode: 2},
 ], {0: [displayPortMonitor, hdmiMonitor]});
 const scaledProfile = getRegisteredProfile(layoutManager);
 
