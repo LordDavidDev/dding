@@ -3030,17 +3030,17 @@ export class LayoutManager {
         return desktops[0];
     }
 
-    _getClosestDesktop(desktops, itemPositionX) {
+    _getClosestDesktop(desktops, itemPositionX, itemPositionY) {
         let closestDesktop = null;
         let closestDistance = 100000000000;
 
-        // Preserve the original distance cap, strict tie-breaking and surface
-        // distance function; do not replace it with a new spatial heuristic.
         for (const desktop of desktops) {
             if (!this._hasAvailableCell(desktop.index))
                 continue;
 
-            const distance = this._getDesktopDistance(desktop, itemPositionX);
+            const distance = this._getDesktopDistance(
+                desktop, itemPositionX, itemPositionY
+            );
 
             if (distance < closestDistance) {
                 closestDesktop = desktop;
@@ -3051,14 +3051,12 @@ export class LayoutManager {
         return closestDesktop;
     }
 
-    _getDesktopDistance(desktop, itemPositionX) {
+    _getDesktopDistance(desktop, itemPositionX, itemPositionY) {
         const {x, y, width, height} = desktop.windowGlobalRectangle;
         const geometryScale = desktop.geometryScale;
 
-        // Preserve the original metric, including X in both terms and the
-        // multiplication after window dimensions have already been floored.
         return Math.pow(itemPositionX - (x + width * geometryScale / 2), 2) +
-            Math.pow(itemPositionX - (y + height * geometryScale / 2), 2);
+            Math.pow(itemPositionY - (y + height * geometryScale / 2), 2);
     }
 
     _prepareFilesForReassignment(fileList, sortSpecialFolders) {
@@ -3264,30 +3262,24 @@ export class LayoutManager {
 
     _placeFilesOnFallbackDesktop(fileList, preferredDesktop,
         {desktops, preferences}) {
+        const {x: preferredX, y: preferredY} =
+            preferredDesktop.gridGlobalRectangle;
+
         for (let fileItem of fileList) {
-            let desktopX;
-            let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
-            let desktopY = preferredDesktop.gridGlobalRectangle.y;
-
-            if (fileItem.savedCoordinates)
-                x = fileItem.savedCoordinates[0];
-            else if (fileItem.dropCoordinates)
-                x = fileItem.dropCoordinates[0];
-
+            const [x, y] = fileItem.savedCoordinates ??
+                fileItem.dropCoordinates ?? [preferredX, preferredY];
 
             // Rejected surfaces must not prevent trying another candidate.
-            // Keep the existing distance policy and order on successful paths.
             let candidates = desktops;
             let placed = false;
 
             while (candidates.length) {
-                const newDesktop = this._getClosestDesktop(candidates, x);
+                const newDesktop = this._getClosestDesktop(candidates, x, y);
 
                 if (!newDesktop)
                     break;
 
-                desktopX = newDesktop.gridGlobalRectangle.x;
-                desktopY = newDesktop.gridGlobalRectangle.y;
+                const {x: desktopX, y: desktopY} = newDesktop.gridGlobalRectangle;
                 placed = this._placeIconOnDesktop(
                     fileItem, newDesktop, desktopX, desktopY, preferences
                 );
