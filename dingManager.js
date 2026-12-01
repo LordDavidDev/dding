@@ -42,6 +42,7 @@ Gio._promisify(
     Gio.DataInputStream.prototype, 'read_line_async', 'read_line_finish_utf8'
 );
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
+Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
 const fileProto = imports.system.version >= 17200
     ? Gio.File.prototype : Gio._LocalFilePrototype;
@@ -95,7 +96,8 @@ const DingManager = class {
         this.waylandClient = null;
         this._desktopMarginUpdateId = 0;
         this.DesktopIconsUsableArea = null;
-        this.scaleFactorId = 0;
+        this._layoutMode = 1;
+        this._layoutModeCancellable = null;
         this.dingExtensionServiceImplementation = null;
         this.dingExtensionServiceInterface = null;
 
@@ -173,7 +175,7 @@ const DingManager = class {
     /**
      * The true code that configures everything and launches the desktop program
      */
-    _activateDelayedLaunch() {
+    async _activateDelayedLaunch() {
         if (this.killingProcess) {
             this.startupProcessKillWaitId =
                 GLib.idle_add(
@@ -196,6 +198,16 @@ const DingManager = class {
             this.startupPreparedId = null;
         }
 
+        try {
+            if (Main.layoutManager.monitors?.length)
+                this._layoutMode = await this._getCurrentLayoutMode();
+        } catch (error) {
+            if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return;
+
+            console.error(error, 'Failed to read Mutter layout mode');
+        }
+
         this.windowTypeManager.enable();
 
         /*
@@ -205,7 +217,17 @@ const DingManager = class {
         this.monitorsChangedId =
             Main.layoutManager.connect(
                 'monitors-changed',
-                this._updateDesktopGeometry.bind(this, null)
+                async () => {
+                    try {
+                        this._layoutMode = await this._getCurrentLayoutMode();
+                    } catch (error) {
+                        if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                            return;
+
+                        console.error(error, 'Failed to read Mutter layout mode');
+                    }
+                    this._updateDesktopGeometry();
+                }
             );
 
         /*
@@ -226,16 +248,6 @@ const DingManager = class {
             this.visibleArea.connect(
                 'updated-usable-area',
                 this._updateDesktopGeometry.bind(this, 'updated-usable-area')
-            );
-
-        /*
-         * Detect changes in the shell scale factor so desktop geometry is
-         * refreshed whenever GNOME Shell changes scaling.
-         */
-        this.scaleFactorId =
-            St.ThemeContext.get_for_stage(global.stage).connect(
-                'notify::scale-factor',
-                this._updateDesktopGeometry.bind(this, null)
             );
 
         this.dbusConnectionId = this._acquireDBusName();
@@ -296,6 +308,9 @@ const DingManager = class {
      * This will hapen on log out.
      */
     disable() {
+        this._layoutModeCancellable?.cancel();
+        this._layoutModeCancellable = null;
+
         this.DesktopIconsUsableArea = null;
         if (this.startupProcessKillWaitId) {
             GLib.source_remove(this.startupProcessKillWaitId);
@@ -317,11 +332,6 @@ const DingManager = class {
         if (this.visibleAreaId) {
             this.visibleArea?.disconnect(this.visibleAreaId);
             this.visibleAreaId = 0;
-        }
-        if (this.scaleFactorId) {
-            St.ThemeContext.get_for_stage(global.stage)
-            .disconnect(this.scaleFactorId);
-            this.scaleFactorId = 0;
         }
         if (this.dbusConnectionId)
             this._stopDbusService();
@@ -481,12 +491,40 @@ const DingManager = class {
         }
     }
 
+    async _getCurrentLayoutMode() {
+        const displayConfig = 'org.gnome.Mutter.DisplayConfig';
+
+        this._layoutModeCancellable?.cancel();
+        const cancellable = new Gio.Cancellable();
+        this._layoutModeCancellable = cancellable;
+
+        const defaultTimeout = -1;
+
+        const state = await Gio.DBus.session.call(
+            displayConfig,
+            '/org/gnome/Mutter/DisplayConfig',
+            displayConfig,
+            'GetCurrentState',
+            null,
+            null,
+            Gio.DBusCallFlags.NONE,
+            defaultTimeout,
+            cancellable
+        );
+
+        cancellable.set_error_if_cancelled();
+
+        return state.get_child_value(3)
+            .lookup_value('layout-mode', null)?.get_uint32() ?? 1;
+    }
+
     /**
      * Gets current desktop Geometry from visibleArea.js
      */
     _getDesktopGeometry() {
         let desktopList = [];
         let ws = global.workspace_manager.get_workspace_by_index(0);
+        const mutterLayoutMode = this._layoutMode ?? 1;
         const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
         // Keep Mutter's logical grouping and physical specifications intact.
         // Monitor numbers only join this snapshot to the geometry below;
@@ -515,6 +553,9 @@ const DingManager = class {
                 'width': area.width,
                 'height': area.height,
                 'zoom': area.scale,
+                mutterLayoutMode,
+                // For backward compatibility, send scaleFactor for older
+                // DING versions.
                 scaleFactor,
                 'marginTop': area.marginTop,
                 'marginBottom': area.marginBottom,

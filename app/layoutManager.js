@@ -86,8 +86,11 @@ export class LayoutManager {
         const logicalMonitors = desktopList.map(monitorGeometry => {
             // Preserve DesktopGrid's conversion to logical dimensions.
             // Margins are excluded from these monitor-local bounds.
-            const geometryDivisor = monitorGeometry.scaleFactor === 1
-                ? 1 : monitorGeometry.zoom;
+
+            const logicalGeometry = monitorGeometry.mutterLayoutMode === 1;
+            const geometryDivisor = logicalGeometry
+                ? 1
+                : monitorGeometry.zoom;
 
             const logicalWidth =
                 Math.floor(monitorGeometry.width / geometryDivisor);

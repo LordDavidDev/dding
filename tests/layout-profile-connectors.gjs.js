@@ -29,8 +29,8 @@ function configure(manager, connector = 'DP-2', width = 2560,
     serial = samsung.serial) {
     manager.setNamespace('file:///desktop');
     manager.updateMonitorConfiguration([
-        {monitorIndex: 8, width: 1920, height: 1080, scaleFactor: 1},
-        {monitorIndex: 2, width, height: 1440, scaleFactor: 1},
+        {monitorIndex: 8, width: 1920, height: 1080, mutterLayoutMode: 1},
+        {monitorIndex: 2, width, height: 1440, mutterLayoutMode: 1},
     ], {8: [laptop], 2: [{...samsung, connector, serial}]});
 }
 
@@ -64,7 +64,7 @@ const displayPortLayout = remember(manager);
 // The source is now laptop-only. Restoration must search saved configurations,
 // rather than adapt the latest source when the same Samsung returns via HDMI.
 manager.updateMonitorConfiguration([
-    {monitorIndex: 8, width: 1920, height: 1080, scaleFactor: 1},
+    {monitorIndex: 8, width: 1920, height: 1080, mutterLayoutMode: 1},
 ], {8: [laptop]});
 manager.rememberAdaptedLayout(manager.captureLayout(desktops().slice(0, 1), {}));
 const profileCount = manager._profiles.size;
@@ -136,8 +136,8 @@ assert(rejectedEmptyMapping && manager._destinationMonitorIndices === null,
 
 // Reordering and renumbering the logical monitors must preserve ownership.
 manager.updateMonitorConfiguration([
-    {monitorIndex: 4, width: 2560, height: 1440, scaleFactor: 1},
-    {monitorIndex: 9, width: 1920, height: 1080, scaleFactor: 1},
+    {monitorIndex: 4, width: 2560, height: 1440, mutterLayoutMode: 1},
+    {monitorIndex: 9, width: 1920, height: 1080, mutterLayoutMode: 1},
 ], {4: [{...samsung, connector: 'HDMI-1'}], 9: [laptop]});
 const renumberedDesktops = desktops().map(surface => ({
     ...surface, monitorIndex: surface.monitorIndex === 2 ? 4 : 9,

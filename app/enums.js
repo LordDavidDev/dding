@@ -155,7 +155,6 @@ export const SCHEMA_NAUTILUS = 'org.gnome.nautilus.preferences';
 export const SCHEMA_NAUTILUS_COMPRESSION = 'org.gnome.nautilus.compression';
 export const SCHEMA_GTK = 'org.gtk.gtk4.Settings.FileChooser';
 export const SCHEMA = 'org.gnome.shell.extensions.gtk4-ding';
-export const SCHEMA_MUTTER = 'org.gnome.mutter';
 export const SCHEMA_GNOME_SETTINGS = 'org.gnome.desktop.interface';
 export const DCONF_TERMINAL_EXEC_KEY = 'exec';
 export const DCONF_TERMINAL_EXEC_STRING = 'exec-arg';

@@ -91,15 +91,6 @@ const Preferences = class {
                 new Gio.Settings({settings_schema: compressionSchema});
         }
 
-        // Mutter Settings
-        const schemaMutter =
-            schemaSource.lookup(this._Enums.SCHEMA_MUTTER, true);
-
-        if (schemaMutter) {
-            this.mutterSettings =
-                new Gio.Settings({settings_schema: schemaMutter});
-        }
-
         // Depreciated Gnome Default Terminal Settings
         const schemaTerminalSettings =
             schemaSource.lookup(this._Enums.TERMINAL_SCHEMA, true);
@@ -228,7 +219,6 @@ const Preferences = class {
             .get_string('show-image-thumbnails') !== 'never';
 
         this.darkmode = this._adwStyleManager.get_dark();
-        this._premultiplied = this._getPreMultiplied();
 
         // Gtk Theme and animation Changes
         this._gtkSettings =
@@ -556,12 +546,6 @@ const Preferences = class {
         this.schemaTerminalSettings?.connect('changed', () => {
             this._updateTerminalSettings()
             .catch(e => logError(e));
-        });
-
-        // Mutter settings
-        this.mutterSettings.connect('changed', () => {
-            this._premultiplied = this._getPreMultiplied();
-            this._desktopManager.onMutterSettingsChanged();
         });
 
         if (this.accentColorsAvailable)
@@ -921,39 +905,6 @@ const Preferences = class {
             this._terminalExecString = '-e';
     }
 
-    _getPreMultiplied() {
-        const scalingEnabled = 'scale-monitor-framebuffer';
-
-        try {
-            return this.mutterSettings
-                .get_strv('experimental-features')
-                .includes(scalingEnabled);
-        } catch (e) {}
-
-        return false;
-    }
-
-    _setPreMultiplied(premultiplied) {
-        const scalingEnabled = 'scale-monitor-framebuffer';
-
-        try {
-            const featurearray =
-                this.mutterSettings.get_strv('experimental-features');
-
-            if (premultiplied && !featurearray.includes(scalingEnabled))
-                featurearray.push(scalingEnabled);
-
-            if (!premultiplied && featurearray.includes(scalingEnabled)) {
-                const index = featurearray.indexOf(scalingEnabled);
-                featurearray.splice(index, 1);
-            }
-
-            this.mutterSettings.set_strv('experimental-features', featurearray);
-        } catch (e) {
-            console.log('Error setting premultiplied:', e);
-        }
-    }
-
     /*
      * Load widget layout/config state from widgets.json into _widgetState.
      */
@@ -1048,10 +999,6 @@ const Preferences = class {
         this.desktopSettings.set_strv('unstackedtypes', array);
     }
 
-    set fractionalScaling(boolean) {
-        this._setPreMultiplied(boolean);
-    }
-
     set widgetState(state = null) {
         if (!state)
             return;
@@ -1112,10 +1059,6 @@ const Preferences = class {
 
     get showDropPlace() {
         return this._showDropPlace && !this.freePositionIcons;
-    }
-
-    get fractionalScaling() {
-        return this._premultiplied;
     }
 
     get widgetState() {
