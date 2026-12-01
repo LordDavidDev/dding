@@ -245,13 +245,11 @@ const DesktopManager = class {
     }
 
     async _performSanityChecks() {
-        if (this.windowManager.differentZooms &&
-            !this.fractionalScaling &&
-            !this._framebufferWarningDone) {
+        if (this.windowManager.differentZooms && !this._mixedScaleWarningDone) {
             const header = _('Fractional scaling is unavailable');
             const text = _('GNOME is using physical monitor layout, which limits display scaling to steps of 100%.');
             this.dbusManager.doNotify(header, text);
-            this._framebufferWarningDone = true;
+            this._mixedScaleWarningDone = true;
         }
 
         const fileType = this.desktopDir.query_file_type(
@@ -1356,10 +1354,6 @@ const DesktopManager = class {
         await this._drawDesktop(fileList, layoutRequest);
     }
 
-    onMutterSettingsChanged() {
-        this.windowManager.requestGeometryUpdate();
-    }
-
     async onGtkSettingsChanged() {
         // No serializer here. The actual desktop mutation is serialized later
         // when the reload reaches refreshDesktop().
@@ -1462,14 +1456,6 @@ const DesktopManager = class {
 
     get desktopDir() {
         return this.desktopMonitor.desktopDir;
-    }
-
-    get fractionalScaling() {
-        return this.Prefs.fractionalScaling;
-    }
-
-    set fractionalScaling(boolean) {
-        this.Prefs.fractionalScaling = boolean;
     }
 
     get _desktops() {

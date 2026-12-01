@@ -754,13 +754,6 @@ const WindowManager = class {
         this._desktops = [];
     }
 
-    onMutterSettingsChanged() {
-        for (let desktop of this._desktops)
-            desktop._premultiplied = this._premultiplied;
-
-        this.requestGeometryUpdate();
-    }
-
     // Read-only snapshot, null until the first update:
     // {
     //     previous: null | {primaryMonitorIndex, monitorsByIndex},
