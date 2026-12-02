@@ -108,6 +108,7 @@ const DesktopManager = class {
         this._compositeStackList = null;
         this._displayList = [];
         this._desktopUpdateQueue = Promise.resolve();
+        this._pendingIconSizeDirection = null;
         // Track last seen keyboard modifier state so accelerators can query it
         this._lastModifierState = 0;
         this.ignoreKeys = this.Enums.IgnoreKeys.map(_k => Gdk[_k]);
@@ -165,12 +166,30 @@ const DesktopManager = class {
             if (this.windowsPromiseResolve || !fileList)
                 return;
 
-            layoutRequest = this.layoutManager.selectLayoutAdaptations(
-                layoutRequest, this._desktops, this.Prefs
-            );
-            await this._drawDesktop(fileList, layoutRequest);
-            this._rememberSettledDesktopLayout(layoutRequest);
+            // The glide runs outside the FIFO. Remove the old snapshots
+            // before this queued redraw replaces the live actors.
+            this._finishRelayoutGlides();
+
+            const iconSizeDirection = layoutRequest.operationFlags?.initialRead
+                ? this._pendingIconSizeDirection : null;
+
+            if (iconSizeDirection) {
+                await this._drawDesktopAfterIconSizeChange(
+                    fileList, layoutRequest, iconSizeDirection
+                );
+                return;
+            }
+
+            await this._drawAndRememberDesktop(fileList, layoutRequest);
         });
+    }
+
+    async _drawAndRememberDesktop(fileList, layoutRequest) {
+        layoutRequest = this.layoutManager.selectLayoutAdaptations(
+            layoutRequest, this._desktops, this.Prefs
+        );
+        await this._drawDesktop(fileList, layoutRequest);
+        this._rememberSettledDesktopLayout(layoutRequest);
     }
 
     async _syncStartupDesktop() {
@@ -213,30 +232,10 @@ const DesktopManager = class {
             geometryTransition: this.windowManager.geometryTransition,
         };
 
-        await this.runSerializedDesktopMutation(async () => {
-            let preparedRequest = this.layoutManager.selectLayoutAdaptations(
-                layoutRequest, this._desktops, this.Prefs
-            );
-            preparedRequest = {
-                ...preparedRequest,
-                widgetPlacements:
-                    this.layoutManager.createWidgetAffinePlacements(
-                        this._desktops, preparedRequest.sourceLayout,
-                        preparedRequest.sourceMonitorIndices
-                    ),
-            };
+        await this.runSerializedDesktopMutation(
+            this._displayStartupDesktop.bind(this, fileList, layoutRequest)
+        ).catch(e => logError(e));
 
-            await Promise.all([
-                this._drawDesktop(fileList, preparedRequest),
-                this._startWidgetDisplay({
-                    ...preparedRequest,
-                    operationFlags: {redisplay: true},
-                }),
-            ]);
-
-            if (fileList !== null)
-                this._rememberSettledDesktopLayout(preparedRequest);
-        }).catch(e => logError(e));
         // First intitiation complete, valid file read from
         // desktopdir, even if a prior fileList was read, the
         // forced new read reconciles settled positions with layout memory.
@@ -244,6 +243,47 @@ const DesktopManager = class {
         // force a queue draw of all windows now that we have drawn the desktop,
         // and poke mutter to map the meta window.
         this.windowManager.queue_draw();
+    }
+
+    async _displayStartupDesktop(fileList, layoutRequest) {
+        if (!this.Prefs.globalAnimations) {
+            await this._placeStartupDesktop(fileList, layoutRequest);
+            return;
+        }
+
+        try {
+            this._hideDesktopsWhilePlacingItems();
+            await this._placeStartupDesktop(fileList, layoutRequest);
+            this._fadeInDesktops();
+        } catch (error) {
+            this._restoreLiveDesktops();
+            throw error;
+        }
+    }
+
+    async _placeStartupDesktop(fileList, layoutRequest) {
+        let preparedRequest = this.layoutManager.selectLayoutAdaptations(
+            layoutRequest, this._desktops, this.Prefs
+        );
+
+        preparedRequest = {
+            ...preparedRequest,
+            widgetPlacements: this.layoutManager.createWidgetAffinePlacements(
+                this._desktops, preparedRequest.sourceLayout,
+                preparedRequest.sourceMonitorIndices
+            ),
+        };
+
+        await Promise.all([
+            this._drawDesktop(fileList, preparedRequest),
+            this._startWidgetDisplay({
+                ...preparedRequest,
+                operationFlags: {redisplay: true},
+            }),
+        ]);
+
+        if (fileList !== null)
+            this._rememberSettledDesktopLayout(preparedRequest);
     }
 
     async _performSanityChecks() {
@@ -490,6 +530,260 @@ const DesktopManager = class {
 
         // Widgets: clear from all grids
         this.widgetManager.clearFromGrids(layoutRequest);
+    }
+
+    async rebuildDesktopAfterMonitorChange(layoutRequest) {
+        await this._replaceDesktopWindows(layoutRequest);
+        await this.applyDesktopLayoutChange(layoutRequest);
+        this.windowManager.queue_draw();
+    }
+
+    async redisplayDesktopAfterMonitorChange(layoutRequest) {
+        if (!this.Prefs.globalAnimations) {
+            await this.rebuildDesktopAfterMonitorChange(layoutRequest);
+            return;
+        }
+
+        try {
+            await this._fadeDesktopWindowsOut();
+            await this._replaceDesktopWindows(layoutRequest);
+            this._hideDesktopsWhilePlacingItems();
+            await this.applyDesktopLayoutChange(layoutRequest);
+            this._fadeInDesktops();
+        } catch (error) {
+            this._restoreLiveDesktops();
+            throw error;
+        }
+
+        this.windowManager.queue_draw();
+    }
+
+    async _replaceDesktopWindows(layoutRequest) {
+        this.clearAllLayersFromGrids(layoutRequest);
+        await this.windowManager.createGridWindows();
+    }
+
+    _hideDesktopsWhilePlacingItems() {
+        this._desktops.forEach(
+            desktop => desktop.hideDesktopWhilePlacingItems()
+        );
+    }
+
+    _fadeInDesktops() {
+        this._desktops.forEach(desktop => desktop.fadeInDesktop());
+    }
+
+    _restoreLiveDesktops() {
+        this._desktops.forEach(desktop => desktop.restoreLiveDesktop());
+    }
+
+    async _fadeDesktopWindowsOut() {
+        this._finishRelayoutGlides();
+        this._finishWindowRelayoutAnimations();
+
+        const fades = this._desktops.map(
+            desktop => desktop.fadeOutForMonitorChange()
+        );
+
+        // A removed or covered output may never finish fading. Allow
+        // 90 ms for frame scheduling beyond the animation duration.
+        const timeoutMs = this.Enums.DESKTOP_FADE_OUT_DURATION_MS + 90;
+
+        await Promise.race([
+            Promise.all(fades),
+            this.DesktopIconsUtil.waitDelayMs(timeoutMs),
+        ]);
+    }
+
+    async redisplayDesktop(layoutRequest) {
+        const {marginsChanged, monitorschanged} = layoutRequest.operationFlags;
+        const {changes} = layoutRequest.geometryTransition;
+
+        const marginOnly = marginsChanged && !monitorschanged &&
+            !changes.profileChanged;
+
+        if (marginOnly) {
+            await this._redisplayDesktopForMarginChange(layoutRequest);
+            return;
+        }
+
+        this._finishRelayoutGlides();
+
+        if (!this.Prefs.globalAnimations) {
+            this._finishWindowRelayoutAnimations();
+            await this._clearResizeAndPlaceDesktop(layoutRequest);
+            return;
+        }
+
+        try {
+            await this._captureDesktopSnapshots();
+            await this._clearResizeAndPlaceDesktop(layoutRequest);
+            this._startDesktopRelayoutAnimation();
+        } catch (error) {
+            this._finishWindowRelayoutAnimations();
+            throw error;
+        }
+    }
+
+    async _redisplayDesktopForMarginChange(layoutRequest) {
+        this._finishWindowRelayoutAnimations();
+
+        const animationsEnabled = this.Prefs.globalAnimations &&
+            !this.dragManager.dragItem && !this.dragManager.rubberBand;
+
+        const startingSnapshots = animationsEnabled
+            ? this._captureStartingSnapshots()
+            : {icons: new Map(), widgets: new Map()};
+
+        try {
+            this._finishRelayoutGlides();
+            this._showStartingSnapshots(startingSnapshots);
+            await this._clearResizeAndPlaceDesktop(layoutRequest);
+
+            const endingPositions = await this._captureEndingPositions(
+                startingSnapshots
+            );
+
+            const iconTransitions = this._matchTransitions(
+                startingSnapshots.icons, endingPositions.icons
+            );
+
+            const widgetTransitions = this._matchTransitions(
+                startingSnapshots.widgets, endingPositions.widgets
+            );
+
+            this._startRelayoutGlides(iconTransitions, widgetTransitions);
+        } catch (error) {
+            this._finishRelayoutGlides();
+            throw error;
+        }
+    }
+
+    _clearResizeAndPlaceDesktop(layoutRequest) {
+        this.clearAllLayersFromGrids(layoutRequest);
+
+        this.windowManager.resizeExistingGrids(
+            layoutRequest.geometryTransition.changes
+        );
+
+        return this.applyDesktopLayoutChange(layoutRequest);
+    }
+
+    _showStartingSnapshots(startingSnapshots) {
+        if (!startingSnapshots.icons.size && !startingSnapshots.widgets.size)
+            return;
+
+        const icons = Array.from(
+            startingSnapshots.icons, ([id, {desktop, node, bounds}]) => ({
+                id, desktop, node, from: bounds,
+            })
+        );
+
+        const widgets = Array.from(
+            startingSnapshots.widgets, ([id, {desktop, node, bounds}]) => ({
+                id, desktop, node, from: bounds,
+            })
+        );
+
+        for (const desktop of this._desktops) {
+            const belongsToDesktop = snapshot => snapshot.desktop === desktop;
+
+            desktop.showStartingSnapshots({
+                icons: icons.filter(belongsToDesktop),
+                widgets: widgets.filter(belongsToDesktop),
+            });
+        }
+    }
+
+    _startRelayoutGlides(iconTransitions, widgetTransitions) {
+        for (const desktop of this._desktops) {
+            const belongsToDesktop = item => item.desktop === desktop;
+
+            desktop.startRelayoutGlide({
+                icons: iconTransitions.filter(belongsToDesktop),
+                widgets: widgetTransitions.filter(belongsToDesktop),
+            });
+        }
+    }
+
+    _finishRelayoutGlides() {
+        this._desktops.forEach(desktop => desktop.finishRelayoutGlide());
+    }
+
+    _captureStartingSnapshots() {
+        const snapshotsByGrid = this._desktops.map(
+            desktop => desktop.captureStartingSnapshots()
+        );
+
+        return this._mergeRelayoutSnapshots(snapshotsByGrid);
+    }
+
+    async _captureEndingPositions(startingSnapshots) {
+        if (!startingSnapshots.icons.size && !startingSnapshots.widgets.size)
+            return startingSnapshots;
+
+        const snapshotsByGrid = await Promise.all(
+            this._desktops.map(
+                desktop => desktop.captureEndingPositions()
+            )
+        );
+
+        return this._mergeRelayoutSnapshots(snapshotsByGrid);
+    }
+
+    // Keys are icon URIs or widget instance IDs. Bounds are global.
+    // Starting records hold {bounds, node, desktop}.
+    // Ending records hold {bounds, actor, desktop} in GTK stacking order.
+    _mergeRelayoutSnapshots(snapshotsByGrid) {
+        const icons = new Map();
+        const widgets = new Map();
+
+        for (const snapshots of snapshotsByGrid) {
+            const {desktop} = snapshots;
+
+            for (const [uri, snapshot] of snapshots.icons)
+                icons.set(uri, {...snapshot, desktop});
+
+            for (const [instanceId, snapshot] of snapshots.widgets)
+                widgets.set(instanceId, {...snapshot, desktop});
+        }
+
+        return {icons, widgets};
+    }
+
+    _matchTransitions(preSnapshots, postSnapshots) {
+        const transitions = [];
+
+        for (const [id, {actor, desktop, bounds: to}] of postSnapshots) {
+            const source = preSnapshots.get(id);
+            const from = source?.bounds ?? to;
+            const node = source?.node ?? null;
+            const moves = from.x !== to.x || from.y !== to.y;
+
+            transitions.push({id, actor, desktop, node, from, to, moves});
+        }
+
+        return transitions;
+    }
+
+    async _captureDesktopSnapshots() {
+        const snapshots = this._desktops.map(
+            desktop => desktop.displaySnapshot().catch(error => logError(error))
+        );
+
+        await Promise.all(snapshots);
+    }
+
+    _startDesktopRelayoutAnimation(iconSizeChanged = false) {
+        this._desktops.forEach(
+            desktop => desktop.requestAnimatedRelayout(iconSizeChanged)
+        );
+    }
+
+    _finishWindowRelayoutAnimations() {
+        this._desktops.forEach(
+            desktop => desktop.finishWindowRelayoutAnimation()
+        );
     }
 
     async applyDesktopLayoutChange(layoutRequest) {
@@ -1438,21 +1732,47 @@ const DesktopManager = class {
     }
 
     async onIconSizeChanged(direction) {
-        await this.runSerializedDesktopMutation(
-            this._applyIconSizeChange.bind(this)
-        );
+        // If another directory read supersedes this one, its redraw applies
+        // the pending size change using the files it has just loaded.
+        this._pendingIconSizeDirection = direction;
 
         // Rebuild items with the new icon size outside the desktop serializer.
         const fileList = await this.desktopMonitor.getFileList();
 
-        // A concurrent directory read owns the refresh if this one was cancelled.
         if (fileList === null)
             return;
 
         await this._runSerializedDrawDesktop(fileList, {
-            operationFlags: {initialRead: true, iconSizeChanged: true},
-            iconSizeDirection: direction,
+            operationFlags: {initialRead: true},
         });
+    }
+
+    async _drawDesktopAfterIconSizeChange(fileList, layoutRequest, direction) {
+        this._pendingIconSizeDirection = null;
+        this._finishWindowRelayoutAnimations();
+
+        const animate = this.Prefs.globalAnimations &&
+            !this.dragManager.dragItem && !this.dragManager.rubberBand;
+
+        try {
+            if (animate)
+                await this._captureDesktopSnapshots();
+
+            this._applyIconSizeChange();
+            await this._drawAndRememberDesktop(fileList, {
+                ...layoutRequest,
+                operationFlags: {
+                    ...layoutRequest.operationFlags, iconSizeChanged: true,
+                },
+                iconSizeDirection: direction,
+            });
+
+            if (animate)
+                this._startDesktopRelayoutAnimation(true);
+        } catch (error) {
+            this._finishWindowRelayoutAnimations();
+            throw error;
+        }
     }
 
     _applyIconSizeChange() {

@@ -1213,8 +1213,37 @@ let finishStartupProfiles;
 const startupProfiles = new Promise(resolve => {
     finishStartupProfiles = resolve;
 });
+
+let startStartupWidgets;
+const startupWidgetsStarted = new Promise(resolve => {
+    startStartupWidgets = resolve;
+});
+
+let finishStartupWidgets;
+const startupWidgetsPlaced = new Promise(resolve => {
+    finishStartupWidgets = resolve;
+});
+
+const startupFadeDurationMs = 437;
 const startupDrawEvents = [];
 const startupDesktop = {
+    Prefs: {globalAnimations: true},
+    _desktops: [{
+        Enums: {DESKTOP_FADE_IN_DURATION_MS: startupFadeDurationMs},
+        _rootFixed: {setDrawingSuppressed() {}},
+        fadeInDesktop: loadMethod('app/desktopGrid.js', 'fadeInDesktop'),
+        hideDesktopWhilePlacingItems() {
+            startupDrawEvents.push('hide');
+        },
+        _fadeDesktopOpacityTo(opacity, duration) {
+            assert(opacity === 1 && duration === startupFadeDurationMs,
+                'Startup did not use the shared fade-in duration');
+            startupDrawEvents.push('fade-in');
+        },
+        restoreLiveDesktop() {
+            startupDrawEvents.push('restore');
+        },
+    }],
     layoutManager: {
         waitForProfiles: () => startupProfiles,
         selectLayoutAdaptations: request => request,
@@ -1242,24 +1271,70 @@ const startupDesktop = {
     },
     async _startWidgetDisplay() {
         startupDrawEvents.push('widgets');
+        startStartupWidgets();
+        await startupWidgetsPlaced;
+        startupDrawEvents.push('widgets-ready');
     },
     _rememberSettledDesktopLayout() {
         startupDrawEvents.push('remember');
     },
 };
+
+for (const method of [
+    '_displayStartupDesktop',
+    '_placeStartupDesktop',
+    '_hideDesktopsWhilePlacingItems',
+    '_fadeInDesktops',
+    '_restoreLiveDesktops',
+])
+    startupDesktop[method] = loadMethod('app/desktopManager.js', method);
+
 const desktopStarting = syncStartup.call(startupDesktop);
 await Promise.resolve();
 await Promise.resolve();
 assert(!startupDrawEvents.length, 'First draw raced profile loading');
 finishStartupProfiles();
+await startupWidgetsStarted;
+assert(startupDrawEvents.join() === 'hide,draw,widgets',
+    'Startup faded in before widget placement finished');
+
+finishStartupWidgets();
 await desktopStarting;
-assert(startupDrawEvents.join(',') === 'draw,widgets,remember',
-    'Startup draw order changed');
+
+const placedStartupEvents = 'hide,draw,widgets,widgets-ready,remember,fade-in';
+assert(startupDrawEvents.join() === placedStartupEvents,
+    'Startup did not fade in the placed desktop');
+
+startupDrawEvents.length = 0;
+startupDesktop.Prefs.globalAnimations = false;
+await startupDesktop._displayStartupDesktop([], {});
+assert(startupDrawEvents.join() === 'draw,widgets,widgets-ready,remember',
+    'Startup used the fade with animations disabled');
+
+startupDrawEvents.length = 0;
+const startupError = new Error('Test startup placement failed');
+const failedStartupDesktop = {
+    ...startupDesktop,
+    Prefs: {globalAnimations: true},
+    async _drawDesktop() {
+        throw startupError;
+    },
+    async _startWidgetDisplay() {},
+};
+
+try {
+    await failedStartupDesktop._displayStartupDesktop([], {});
+    throw new Error('Startup placement should have failed');
+} catch (error) {
+    assert(error === startupError, 'Startup lost the placement error');
+    assert(startupDrawEvents.join() === 'hide,restore',
+        'Startup failure kept the desktop hidden');
+}
 
 startupDrawEvents.length = 0;
 startupDesktop.desktopMonitor.getFileList = async () => null;
 await syncStartup.call(startupDesktop);
-assert(startupDrawEvents.join(',') === 'draw,widgets',
+assert(startupDrawEvents.join(',') === 'draw,widgets,widgets-ready',
     'An unavailable desktop listing reached layout persistence');
 
 // Native and remote incoming files use the same pending in-memory placement.
@@ -1492,13 +1567,31 @@ for (const monitorschanged of [false, true]) {
 }
 print('Shared operation flags preserve pinned-window lifecycle decisions');
 
-// Icon-size changes rebuild items, then await drawing with the direct reason.
+// Icon-size changes capture the old scene after a replacement read succeeds.
 const onIconSizeChanged = loadMethod('app/desktopManager.js', 'onIconSizeChanged');
+const runDraw = loadMethod('app/desktopManager.js', '_runSerializedDrawDesktop');
 const sizeEvents = [];
 const rebuiltItems = [];
 const sizeManager = {
+    Prefs: {globalAnimations: true},
+    dragManager: {},
+    _runSerializedDrawDesktop: runDraw,
+    _drawDesktopAfterIconSizeChange: loadMethod(
+        'app/desktopManager.js', '_drawDesktopAfterIconSizeChange'
+    ),
     _applyIconSizeChange() {
         sizeEvents.push('resize');
+    },
+    _finishRelayoutGlides() {},
+    _finishWindowRelayoutAnimations() {
+        sizeEvents.push('finish-window');
+    },
+    async _captureDesktopSnapshots() {
+        sizeEvents.push('capture');
+    },
+    _startDesktopRelayoutAnimation(iconSizeChanged) {
+        assert(iconSizeChanged, 'Icon-size change did not request a bounce');
+        sizeEvents.push('bounce');
     },
     async runSerializedDesktopMutation(callback) {
         await callback();
@@ -1509,7 +1602,7 @@ const sizeManager = {
             return rebuiltItems;
         },
     },
-    async _runSerializedDrawDesktop(items, request) {
+    async _drawAndRememberDesktop(items, request) {
         assert(items === rebuiltItems && request.operationFlags.initialRead &&
             request.operationFlags.iconSizeChanged &&
             request.iconSizeDirection === 'increased',
@@ -1518,12 +1611,16 @@ const sizeManager = {
     },
 };
 await onIconSizeChanged.call(sizeManager, 'increased');
-assert(sizeEvents.join() === 'resize,read,draw',
-    'Icon-size flow did not await resize, rebuild and draw in order');
+assert(sizeEvents.join() === 'read,finish-window,capture,resize,draw,bounce',
+    'Icon-size flow did not await capture, resize and placement before bouncing');
 sizeEvents.length = 0;
 sizeManager.desktopMonitor.getFileList = async () => null;
 await onIconSizeChanged.call(sizeManager, 'increased');
-assert(sizeEvents.join() === 'resize', 'Cancelled read reached desktop drawing');
+assert(!sizeEvents.length, 'A cancelled read touched the visible desktop');
+await runDraw.call(sizeManager, rebuiltItems, {operationFlags: {initialRead: true}});
+assert(sizeEvents.join() === 'finish-window,capture,resize,draw,bounce' &&
+    sizeManager._pendingIconSizeDirection === null,
+'The replacement directory read did not apply the pending icon size');
 const getFileList = loadMethod('app/desktopFolderMonitor.js', 'getFileList');
 const cancelledRead = {
     _fileList: rebuiltItems, async _doReadAsync() {
@@ -1533,32 +1630,172 @@ const cancelledRead = {
 assert(await getFileList.call(cancelledRead) === null &&
     cancelledRead._fileList === rebuiltItems,
 'Cancelled manual read replaced the current file list');
-print('Icon-size resize, direct read and reasoned draw run in awaited order');
+print('Icon-size redraws capture before resizing and bounce after placement');
 
 // Capture widget affine input before icons can replace shared saved geometry.
-const applyCombinedLayout = loadMethod(
-    'app/desktopManager.js', 'applyDesktopLayoutChange'
-);
+const redisplayDesktop = loadMethod('app/desktopManager.js', 'redisplayDesktop');
 const combinedEvents = [];
 const widgetPlacements = {w: {x: 500, y: -60}};
 let releaseIconDraw;
 const widgetsAttached = new Promise(resolve => {
     releaseIconDraw = resolve;
 });
-await applyCombinedLayout.call({
-    _desktops: [],
+const redisplayRequest = {
+    operationFlags: {redisplay: true, marginsChanged: true},
+    geometryTransition: {changes: {}},
+};
+const movedIcon = {uri: 'file:///moved', iconPlaced: Promise.resolve(true)};
+const startBounds = {x: 600, y: 50, width: 80, height: 100};
+const endBounds = {...startBounds, x: 400};
+const midGlideBounds = {...startBounds, x: 480};
+const capturedNode = {};
+const newIconActor = {get_mapped: () => true};
+const embeddedWidget = {instanceId: 'web-widget', actor: {}};
+const widgetStart = {x: 45, y: 75, width: 160, height: 80};
+const widgetEnd = {...widgetStart, x: 0};
+const widgetMidGlide = {...widgetStart, x: 20};
+let widgetDestination = widgetEnd;
+let widgetGlides = [];
+let hasPlacedIcons = true;
+const widgetActors = new Map();
+let destinationBoundsReady = false;
+let destinationBounds = endBounds;
+let glideIsRunning = false;
+let transitions;
+const desktop = {
+    captureStartingSnapshots: loadMethod(
+        'app/desktopGrid.js', 'captureStartingSnapshots'
+    ),
+    captureEndingPositions: loadMethod(
+        'app/desktopGrid.js', 'captureEndingPositions'
+    ),
+
+    get _fileItems() {
+        return {size: hasPlacedIcons ? 1 : 0};
+    },
+    _captureIconSnapshots({includeRenderNodes = false} = {}) {
+        if (!hasPlacedIcons)
+            return new Map();
+
+        if (includeRenderNodes) {
+            combinedEvents.push('capture-before');
+
+            const bounds = glideIsRunning ? midGlideBounds : startBounds;
+
+            return new Map([
+                [movedIcon.uri, {bounds, node: capturedNode}],
+                ['file:///unchanged', {bounds: startBounds, node: {}}],
+                ['file:///unplaced', {bounds: startBounds, node: {}}],
+            ]);
+        }
+
+        assert(destinationBoundsReady,
+            'Destination capture did not wait for a fresh snapshot');
+        combinedEvents.push('capture-after');
+
+        return new Map([
+            [movedIcon.uri, {bounds: destinationBounds}],
+            ['file:///unchanged', {bounds: startBounds}],
+            ['file:///new', {bounds: endBounds, actor: newIconActor}],
+        ]);
+    },
+    _captureEmbeddedWidgetSnapshots({includeRenderNodes = false} = {}) {
+        if (!widgetActors.size)
+            return new Map();
+
+        assert(includeRenderNodes || destinationBoundsReady,
+            'Destination widget bounds were read before the snapshot');
+
+        if (!includeRenderNodes)
+            combinedEvents.push('widget-after');
+
+        let bounds = widgetDestination;
+
+        if (includeRenderNodes)
+            bounds = glideIsRunning ? widgetMidGlide : widgetStart;
+
+        const node = includeRenderNodes ? capturedNode : null;
+
+        return new Map([[embeddedWidget.instanceId, {bounds, node}]]);
+    },
+    _getEmbeddedWidgetActors() {
+        return widgetActors;
+    },
+    finishRelayoutGlide() {
+        glideIsRunning = false;
+        combinedEvents.push('finish-glide');
+    },
+    finishWindowRelayoutAnimation() {
+        combinedEvents.push('finish-window');
+    },
+    async displaySnapshot() {
+        combinedEvents.push('capture-window');
+    },
+    requestAnimatedRelayout() {
+        combinedEvents.push('animate-window');
+    },
+    showStartingSnapshots({icons: iconSnapshots, widgets: widgetSnapshots}) {
+        const capturedIcon = iconSnapshots.find(
+            ({id}) => id === movedIcon.uri
+        );
+        const capturedWidget = widgetSnapshots.find(
+            ({id}) => id === embeddedWidget.instanceId
+        );
+
+        if (hasPlacedIcons) {
+            assert(
+                capturedIcon?.node === capturedNode && capturedIcon.from,
+                'Starting icon did not use its capture'
+            );
+        }
+        if (widgetActors.size) {
+            assert(
+                capturedWidget?.node === capturedNode && capturedWidget.from,
+                'Starting widget did not use its capture'
+            );
+        }
+        combinedEvents.push('show-starting-snapshots');
+    },
+    startRelayoutGlide({icons: iconItems, widgets: widgetItems}) {
+        transitions = iconItems;
+        widgetGlides = widgetItems;
+        glideIsRunning = iconItems.some(({moves}) => moves) ||
+            widgetItems.some(({moves}) => moves);
+        combinedEvents.push('start-glide');
+    },
+    _drawArea: {
+        async waitForNextSnapshot() {
+            await Promise.resolve();
+            combinedEvents.push('allocated-bounds');
+            destinationBoundsReady = true;
+            return true;
+        },
+    },
+};
+const redisplayManager = {
+    Prefs: {globalAnimations: true},
+    dragManager: {},
+    _desktops: [desktop],
+    clearAllLayersFromGrids(request) {
+        assert(request === redisplayRequest, 'Clearing lost the redisplay request');
+        combinedEvents.push('clear');
+    },
+    windowManager: {
+        resizeExistingGrids(changes) {
+            assert(changes === redisplayRequest.geometryTransition.changes,
+                'Resize lost the redisplay geometry');
+            combinedEvents.push('resize');
+        },
+    },
     _performSanityChecks() {},
     layoutManager: {
         selectLayoutAdaptations: request => request,
-        createWidgetAffinePlacements() {
-            combinedEvents.push('affine');
-            return widgetPlacements;
-        },
+        createWidgetAffinePlacements: () => widgetPlacements,
     },
     async _reFrameDesktop(request) {
         assert(request.widgetPlacements === widgetPlacements,
             'Icon draw lost prepared widget positions');
-        combinedEvents.push('icons');
+        await movedIcon.iconPlaced;
         await widgetsAttached;
         combinedEvents.push('icons-complete');
     },
@@ -1567,29 +1804,338 @@ await applyCombinedLayout.call({
             await Promise.resolve();
             assert(request.widgetPlacements === widgetPlacements,
                 'Widget update recalculated its source after icon placement');
-            combinedEvents.push('widgets');
             releaseIconDraw();
         },
     },
     _rememberSettledDesktopLayout() {
         combinedEvents.push('remember');
     },
-}, {operationFlags: {redisplay: true}});
-assert(combinedEvents.join(',') ===
-    'affine,icons,widgets,icons-complete,remember',
-'Shared geometry was accepted before widget affine placement settled');
-print('Widget affine preparation and combined acceptance order passed');
+};
+
+for (const method of [
+    '_redisplayDesktopForMarginChange',
+    '_clearResizeAndPlaceDesktop',
+    '_showStartingSnapshots',
+    '_startRelayoutGlides',
+    '_finishRelayoutGlides',
+    '_captureStartingSnapshots',
+    '_mergeRelayoutSnapshots',
+    '_captureEndingPositions',
+    '_matchTransitions',
+    '_captureDesktopSnapshots',
+    '_startDesktopRelayoutAnimation',
+    '_finishWindowRelayoutAnimations',
+    'applyDesktopLayoutChange',
+])
+    redisplayManager[method] = loadMethod('app/desktopManager.js', method);
+
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+
+const glideMilestones = [
+    'capture-before', 'show-starting-snapshots', 'clear', 'icons-complete',
+    'remember', 'allocated-bounds', 'start-glide',
+];
+
+const reachedMilestones = combinedEvents.filter(
+    event => glideMilestones.includes(event)
+);
+
+assert(reachedMilestones.join() === glideMilestones.join(),
+    'Margin glide did not capture, place, and start in order');
+
+const [moving, stationary, newIcon] = transitions;
+
+assert(
+    moving?.id === movedIcon.uri && moving.moves &&
+    moving.desktop === desktop && moving.node === capturedNode &&
+    moving.from === startBounds && moving.to === endBounds,
+    'Margin redisplay did not match the reused icon to its destination'
+);
+assert(
+    stationary?.id === 'file:///unchanged' &&
+    !stationary.moves && stationary.from === startBounds &&
+    stationary.to === startBounds,
+    'Stationary icon did not stay in the overlay at its original position'
+);
+assert(
+    transitions.length === 3 && newIcon?.id === 'file:///new' &&
+    newIcon.actor === newIconActor && !newIcon.node && !newIcon.moves &&
+    newIcon.from === endBounds && newIcon.to === endBounds,
+    'The new icon lost its live actor or position in the ending order'
+);
+
+const collectGlideItems = loadMethod(
+    'app/desktopGrid.js', '_collectGlideItems'
+);
+const newIconNode = {};
+const captureNewIcon = {
+    _captureRenderNode(actor, bounds) {
+        assert(actor === newIconActor && bounds === endBounds,
+            'The new capture did not use the ending actor and bounds');
+        return newIconNode;
+    },
+};
+const newIconItems = collectGlideItems.call(captureNewIcon, [newIcon]);
+
+assert(newIconItems[0]?.node === newIconNode,
+    'The overlay did not capture the new icon');
+assert(collectGlideItems.call({_captureRenderNode: () => null}, [newIcon]) ===
+    null, 'A missing actor render node did not stop overlay preparation');
+
+print('Margin redisplay and widget affine placement order passed');
+
+destinationBounds = startBounds;
+destinationBoundsReady = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+const reversed = transitions.find(({id}) => id === movedIcon.uri);
+
+assert(
+    reversed?.moves && reversed.from === midGlideBounds &&
+    reversed.to === startBounds,
+    'Margin reversal did not reuse the last drawn position'
+);
+
+print('Margin reversal starts from the drawn icon position');
+
+redisplayManager.Prefs.globalAnimations = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(
+    !combinedEvents.includes('capture-before') &&
+    !combinedEvents.includes('capture-window') && transitions.length === 0,
+    'A margin change with animations disabled captured a snapshot'
+);
+
+redisplayManager.Prefs.globalAnimations = true;
+redisplayManager.dragManager.dragItem = movedIcon;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(
+    !combinedEvents.includes('capture-before') &&
+    !combinedEvents.includes('capture-window') && transitions.length === 0,
+    'A margin change during an icon drag captured a snapshot'
+);
+
+redisplayManager.dragManager.dragItem = null;
+redisplayRequest.operationFlags.monitorschanged = true;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(
+    combinedEvents.includes('capture-window') &&
+    combinedEvents.includes('animate-window') &&
+    !combinedEvents.includes('capture-before'),
+    'A combined monitor and margin change bypassed the window animation'
+);
+
+redisplayManager.Prefs.globalAnimations = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+
+assert(
+    combinedEvents.includes('finish-window') &&
+    combinedEvents.includes('resize') && combinedEvents.includes('remember') &&
+    !combinedEvents.includes('capture-window') &&
+    !combinedEvents.includes('animate-window'),
+    'Disabled animations did not apply geometry directly'
+);
+
+redisplayManager.Prefs.globalAnimations = true;
+const resizeError = new Error('Test resize placement failed');
+const failedResizeManager = {
+    ...redisplayManager,
+    async _clearResizeAndPlaceDesktop() {
+        throw resizeError;
+    },
+};
+
+combinedEvents.length = 0;
+
+try {
+    await redisplayDesktop.call(failedResizeManager, redisplayRequest);
+    throw new Error('Resize placement should have failed');
+} catch (error) {
+    assert(error === resizeError, 'Redisplay lost the resize placement error');
+
+    assert(
+        combinedEvents.join() === 'finish-glide,capture-window,finish-window',
+        'Failed resize placement left the snapshot visible'
+    );
+}
+
+print('Redisplay chooses the animation path from the request and drag state');
+
+redisplayRequest.operationFlags.monitorschanged = false;
+widgetActors.set(embeddedWidget.instanceId, embeddedWidget.actor);
+hasPlacedIcons = false;
+destinationBoundsReady = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+
+const [widgetGlide] = widgetGlides;
+
+assert(
+    glideIsRunning && !transitions.length && widgetGlide?.moves &&
+    widgetGlide.id === embeddedWidget.instanceId &&
+    widgetGlide.from === widgetStart && widgetGlide.to === widgetEnd &&
+    widgetGlide.node === capturedNode,
+    'Widget-only redisplay did not start a glide with its captured node'
+);
+assert(combinedEvents.includes('allocated-bounds'),
+    'Widget-only redisplay skipped the snapshot wait');
+
+hasPlacedIcons = true;
+widgetDestination = widgetStart;
+destinationBoundsReady = false;
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(
+    combinedEvents.includes('capture-after') &&
+    combinedEvents.includes('widget-after') &&
+    combinedEvents.filter(event => event === 'allocated-bounds').length === 1,
+    'Icons and widgets did not share one grid snapshot'
+);
+assert(
+    widgetGlides[0]?.from === widgetMidGlide &&
+    widgetGlides[0]?.to === widgetStart && transitions.length === 3,
+    'The shared glide did not reverse the widget from its drawn position'
+);
+
+hasPlacedIcons = false;
+widgetActors.clear();
+combinedEvents.length = 0;
+await redisplayDesktop.call(redisplayManager, redisplayRequest);
+assert(!combinedEvents.includes('allocated-bounds'),
+    'An empty grid waited for an animation snapshot');
+
+print('Embedded widget and icon captures skip empty layers and share a frame');
+
+const raisedActor = {get_next_sibling: () => null};
+const menuActor = {get_next_sibling: () => raisedActor};
+const lowerActor = {get_next_sibling: () => menuActor};
+const raisedIcon = {uri: 'file:///raised', container: raisedActor};
+const lowerIcon = {uri: 'file:///lower', container: lowerActor};
+const captureIconsInOrder = loadMethod(
+    'app/desktopGrid.js', '_captureIconSnapshots'
+);
+
+const stackingGrid = {
+    _fileItems: new Map([[raisedIcon, []], [lowerIcon, []]]),
+    _getIconActors: loadMethod('app/desktopGrid.js', '_getIconActors'),
+    _captureLayerSnapshots: loadMethod(
+        'app/desktopGrid.js', '_captureLayerSnapshots'
+    ),
+    _container: {get_first_child: () => lowerActor},
+    _captureActorSnapshot(actor) {
+        assert(actor !== menuActor, 'A menu entered the icon capture');
+        return {bounds: startBounds, node: actor};
+    },
+};
+
+const startingOrder = captureIconsInOrder.call(
+    stackingGrid, {includeRenderNodes: true}
+);
+
+assert([...startingOrder.keys()].join(',') === 'file:///lower,file:///raised',
+    'Icon capture did not use the live stacking order');
+
+const drawnLowerIcon = {bounds: midGlideBounds, node: {}};
+
+stackingGrid._relayoutOverlay = {
+    captureDrawnSnapshots(layer) {
+        assert(layer === 'icons', 'Icon capture used the wrong overlay layer');
+        return new Map([[lowerIcon.uri, drawnLowerIcon]]);
+    },
+};
+
+const interruptedOrder = captureIconsInOrder.call(
+    stackingGrid, {includeRenderNodes: true}
+);
+const endingOrder = captureIconsInOrder.call(stackingGrid);
+const interruptedUris = [...interruptedOrder.keys()].join(',');
+const endingUris = [...endingOrder.keys()].join(',');
+
+assert(
+    interruptedUris === 'file:///raised,file:///lower' &&
+    interruptedOrder.get(lowerIcon.uri) === drawnLowerIcon,
+    'The outgoing overlay did not keep its icons above the live layer'
+);
+assert(
+    endingUris === [...startingOrder.keys()].join(',') &&
+    endingOrder.get(lowerIcon.uri)?.actor === lowerActor &&
+    endingOrder.get(raisedIcon.uri)?.actor === raisedActor,
+    'Destination capture did not use the placed stacking order'
+);
+
+stackingGrid._fileItems.clear();
+stackingGrid._relayoutOverlay.captureDrawnSnapshots = () => {
+    throw new Error('An iconless grid tried to capture its overlay');
+};
+
+const emptyIconSnapshots = captureIconsInOrder.call(
+    stackingGrid, {includeRenderNodes: true}
+);
+
+assert(!emptyIconSnapshots.size, 'An iconless grid returned icon snapshots');
+
+print('Icon captures retain live and outgoing overlay stacking order');
+
+const frontWidget = {
+    widgetInstanceId: 'front',
+    get_name: () => 'ding-widget',
+    get_next_sibling: () => null,
+};
+const widgetControl = {
+    widgetInstanceId: 'add',
+    get_name: () => 'ding-widget-add-button',
+    get_next_sibling: () => frontWidget,
+};
+const backWidget = {
+    widgetInstanceId: 'back',
+    get_name: () => 'ding-widget',
+    get_next_sibling: () => widgetControl,
+};
+const widgetStackingGrid = {
+    Prefs: {showDesktopWidgets: true},
+    isWidgetContainerOnTop: () => false,
+    _widgetContainer: {get_first_child: () => backWidget},
+    _getEmbeddedWidgetActors: loadMethod(
+        'app/desktopGrid.js', '_getEmbeddedWidgetActors'
+    ),
+    _captureLayerSnapshots: loadMethod(
+        'app/desktopGrid.js', '_captureLayerSnapshots'
+    ),
+    _captureActorSnapshot(widgetActor) {
+        return {bounds: widgetStart, node: widgetActor};
+    },
+};
+const captureWidgetStacking = loadMethod(
+    'app/desktopGrid.js', '_captureEmbeddedWidgetSnapshots'
+);
+const widgetStacking = captureWidgetStacking.call(widgetStackingGrid);
+
+assert([...widgetStacking.keys()].join(',') === 'back,front',
+    'Widget capture did not preserve GTK order or captured a control');
+
+widgetStackingGrid.isWidgetContainerOnTop = () => true;
+assert(!captureWidgetStacking.call(widgetStackingGrid).size,
+    'Widget capture included the edit layer where pinned actors can attach');
+
+print('Widget captures use content children in the desktop stacking order');
 
 // Standalone draws also save in their caller, after the awaited draw finishes.
-const runDraw = loadMethod(
-    'app/desktopManager.js', '_runSerializedDrawDesktop'
-);
 const standaloneEvents = [];
 const preparedDrawRequest = {operationFlags: {snapToGrid: true}};
 await runDraw.call({
     runSerializedDesktopMutation: update => update(),
+    _drawAndRememberDesktop: loadMethod(
+        'app/desktopManager.js', '_drawAndRememberDesktop'
+    ),
     layoutManager: {
         selectLayoutAdaptations: () => preparedDrawRequest,
+    },
+    _finishRelayoutGlides() {
+        standaloneEvents.push('finish-glide');
     },
     async _drawDesktop(_files, request) {
         assert(request === preparedDrawRequest,
@@ -1604,8 +2150,8 @@ await runDraw.call({
         standaloneEvents.push('save');
     },
 }, []);
-assert(standaloneEvents.join(',') === 'draw,draw-complete,save',
-    'Standalone draw saved before rendering finished');
+assert(standaloneEvents.join(',') === 'finish-glide,draw,draw-complete,save',
+    'Standalone draw did not finish the animation before replacing icons');
 
 // Sort/stack construction renders presentation without accepting profile state.
 const presentationEvents = [];

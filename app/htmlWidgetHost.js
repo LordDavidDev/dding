@@ -52,7 +52,7 @@ const HtmlWidgetHost = class {
         this._tickId = 0;
         this._mappedNotifyId = 0;
         this._parentNotifyId = 0;
-        this._previousParent = null;
+        this._lastParent = null;
         this._keyboardFocusable = this._mode === 'prefs';
 
         this._makeGtkWidget();
@@ -308,14 +308,14 @@ const HtmlWidgetHost = class {
         if (this._destroyed || !this._frame)
             return;
 
-        const currentParent = this._frame.get_parent?.() ?? null;
-        const previousParent = this._previousParent;
+        const parent = this._frame.get_parent();
 
-        this._previousParent = currentParent;
-
-        if (!currentParent || currentParent === previousParent)
+        // Margin relayout briefly detaches the frame from the same container.
+        // Keep the last attached parent so that move does not reload the page.
+        if (!parent || parent === this._lastParent?.deref())
             return;
 
+        this._lastParent = new WeakRef(parent);
         this.reloadForReparent().catch(e => logError(e));
     }
 

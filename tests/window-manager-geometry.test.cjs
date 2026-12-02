@@ -108,6 +108,11 @@ test('different variants are applied and replace the cached geometry', async () 
 
 function realApplyFixture() {
     const {manager} = fixture();
+    const source = fs.readFileSync(path.join(__dirname, '..', 'app/desktopManager.js'), 'utf8');
+    const start = source.indexOf('const DesktopManager = class');
+    const Desktop = vm.runInNewContext(`${source.slice(start)}\nDesktopManager`);
+    Object.setPrototypeOf(manager._desktopManager, Desktop.prototype);
+    manager._desktopManager.windowManager = manager;
     delete manager._applyGridWindowsUpdate;
     const area = {
         x: 0, y: 0, width: 1920, height: 1080, zoom: 1,

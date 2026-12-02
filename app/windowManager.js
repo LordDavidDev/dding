@@ -264,7 +264,7 @@ const WindowManager = class {
         };
 
         if (this._geometryNeedsRecovery) {
-            await this._handleMonitorCountChange(layoutRequest);
+            await this._desktopManager.rebuildDesktopAfterMonitorChange(layoutRequest);
             return;
         }
 
@@ -274,24 +274,12 @@ const WindowManager = class {
         }
 
         if (changes.monitorCountChanged) {
-            await this._handleMonitorCountChange(layoutRequest);
+            await this._desktopManager.redisplayDesktopAfterMonitorChange(layoutRequest);
             return;
         }
 
         if (changes.redisplay)
             await this._handleRedisplay(layoutRequest);
-    }
-
-    async _handleMonitorCountChange(layoutRequest) {
-        // monitor has been plugged in or removed.
-        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
-        await this.createGridWindows();
-
-        // WindowManager owns the serialized geometry update flow; desktopManager
-        // only applies the resulting desktop mutations.
-        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
-
-        this.queue_draw();
     }
 
     async _handleFirstDesktop(layoutRequest) {
@@ -302,12 +290,11 @@ const WindowManager = class {
         // desktopManager in sync startup
     }
 
-    async _handleRedisplay(layoutRequest) {
-        const changes = layoutRequest.geometryTransition.changes;
+    _handleRedisplay(layoutRequest) {
+        return this._desktopManager.redisplayDesktop(layoutRequest);
+    }
 
-        await this._displayDesktopSnapShots();
-        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
-
+    resizeExistingGrids(changes) {
         this._desktops.forEach((desktop, index) => {
             const monitor = this._desktopList[index];
             desktop.updateGridDescription(monitor);
@@ -321,13 +308,6 @@ const WindowManager = class {
                 desktop.resizeGrid();
             }
         });
-
-        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
-
-        // animate to the new margins and positions
-        // force a queue draw of all windows now that we have drawn the desktop,
-        // and poke mutter to map the meta window.
-        this._displayAnimationToLive();
     }
 
 
@@ -543,17 +523,6 @@ const WindowManager = class {
             gridschanged,
             redisplay,
         };
-    }
-
-    async _displayDesktopSnapShots() {
-        const array = this._desktops.map(
-            d => d.displaySnapshot()
-        );
-        await Promise.all(array).catch(e => logError(e));
-    }
-
-    _displayAnimationToLive() {
-        this._desktops.forEach(d => d.requestAnimatedRelayout());
     }
 
     async createGridWindows() {
