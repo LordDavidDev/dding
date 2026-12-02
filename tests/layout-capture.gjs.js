@@ -13,8 +13,9 @@ function loadMethod(fileName, methodName) {
         'cloneWidgetConfig', `return ({${source.slice(start, end)}});`)(
         Gio, 5, value => JSON.parse(JSON.stringify(value))
     );
-    return methodName.startsWith('set ')
-        ? Object.getOwnPropertyDescriptor(methods, methodName.slice(4)).set
+    const [accessor, property] = methodName.split(' ');
+    return property
+        ? Object.getOwnPropertyDescriptor(methods, property)[accessor]
         : methods[methodName];
 }
 
@@ -37,6 +38,42 @@ const getInstanceGlobalFrame = loadMethod(
 );
 const captureLayout = loadMethod('app/desktopManager.js', 'captureLayout');
 const layoutManager = Object.create(LayoutManager.prototype);
+
+const iconOnGrid = loadMethod('app/desktopIconItem.js', 'get isOnGrid');
+const allIconsOnGrid = loadMethod('app/desktopManager.js', 'get allIconsOnGrid');
+const waitingIcon = {
+    _grid: null,
+    get isOnGrid() {
+        return iconOnGrid.call(this);
+    },
+    _resolveIconPlaced: loadMethod('app/desktopIconItem.js', '_resolveIconPlaced'),
+};
+waitingIcon.iconPlaced = new Promise(resolve => {
+    waitingIcon.iconPlacedPromiseResolve = resolve;
+});
+loadMethod('app/desktopIconItem.js', 'iconCannotBeShown').call(waitingIcon);
+await waitingIcon.iconPlaced;
+const gridCheckManager = {
+    Prefs: {keepArranged: true},
+    _displayList: [waitingIcon],
+    get allIconsOnGrid() {
+        return allIconsOnGrid.call(this);
+    },
+    captureLayout() {
+        throw new Error('Cannot capture before all displayed icons are on the grid');
+    },
+    reconcileLayout: loadMethod('app/desktopManager.js', 'reconcileLayout'),
+};
+assert(!gridCheckManager.reconcileLayout() && !gridCheckManager.allIconsOnGrid,
+    'A resolved placement promise allowed an incomplete save');
+loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call(
+    gridCheckManager, {operationFlags: {}}
+);
+loadMethod('app/desktopManager.js', '_rememberArrangedLayout').call(
+    gridCheckManager
+);
+waitingIcon._grid = {};
+assert(gridCheckManager.allIconsOnGrid, 'Placed icons did not pass the grid check');
 
 // Special-icon drags establish their originals in every presentation mode.
 const moveIcons = loadMethod(
@@ -563,6 +600,8 @@ restoreManager._addFilesToDesktop = files => {
         'Unstacking lost restored original positions');
 };
 restoreManager.Prefs.keepStacked = false;
+restoreManager.allIconsOnGrid = true;
+restoreManager._currentLayoutItems = () => null;
 restoreManager._rememberSettledDesktopLayout = loadMethod(
     'app/desktopManager.js', '_rememberSettledDesktopLayout'
 );
@@ -701,11 +740,12 @@ const readItem = {
     },
 };
 const readManager = {
+    allIconsOnGrid: true, _currentLayoutItems: () => null,
     Prefs: {keepStacked: false},
     layoutManager: {
         selectLayoutAdaptations: request => ({
             ...request, operationFlags: request.operationFlags ?? {},
-        }), recordDropPositions() {}, applyRememberedIconPositions() {
+        }), prepareDropPositions() {}, applyRememberedIconPositions() {
             readEvents.push('recover');
         },
     },
@@ -1003,6 +1043,7 @@ const arrangedItem = {
 };
 const arrangedSpecial = {uri: 'b', isSpecial: true};
 const arrangementManager = {
+    allIconsOnGrid: true, _currentLayoutItems: () => null,
     Prefs: {keepStacked: false, sortSpecialFolders: false},
     _compositeStackList: null,
     _displayList: [arrangedItem, arrangedSpecial],
@@ -1214,6 +1255,12 @@ finishStartupProfiles();
 await desktopStarting;
 assert(startupDrawEvents.join(',') === 'draw,widgets,remember',
     'Startup draw order changed');
+
+startupDrawEvents.length = 0;
+startupDesktop.desktopMonitor.getFileList = async () => null;
+await syncStartup.call(startupDesktop);
+assert(startupDrawEvents.join(',') === 'draw,widgets',
+    'An unavailable desktop listing reached layout persistence');
 
 // Native and remote incoming files use the same pending in-memory placement.
 const pendingIncoming = {
@@ -1594,6 +1641,7 @@ const individualPositions = [{
 }];
 const stackedAcceptance = [];
 loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
+    allIconsOnGrid: true, _currentLayoutItems: () => null,
     Prefs: {keepStacked: true, freePositionIcons: false},
     _desktops: [], _displayList: [{uri: 'marker', isStackMarker: true}],
     widgetManager: {exportPlacements: () => ({w: {x: 20, y: 30}})},
@@ -1621,6 +1669,7 @@ print('Sort/stack presentation defers saving to combined acceptance');
 for (const keepStacked of [false, true]) {
     const events = [];
     const target = {
+        allIconsOnGrid: true,
         Prefs: {keepStacked, keepArranged: false, freePositionIcons: true},
         _desktops: [], _displayList: [{uri: 'moved', pendingPlacementReason: 'user-drop'}],
         widgetManager: {exportPlacements: () => ({})},
@@ -1648,6 +1697,7 @@ print('Automatic adaptations preserve references in normal and stacked modes');
 
 const newProfileEvents = [];
 loadMethod('app/desktopManager.js', '_rememberSettledDesktopLayout').call({
+    allIconsOnGrid: true, _currentLayoutItems: () => null,
     Prefs: {keepStacked: false, keepArranged: false},
     _displayList: [],
     captureLayout: () => ({key: 'new-profile'}),

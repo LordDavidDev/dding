@@ -233,7 +233,9 @@ const DesktopManager = class {
                     operationFlags: {redisplay: true},
                 }),
             ]);
-            this._rememberSettledDesktopLayout(preparedRequest);
+
+            if (fileList !== null)
+                this._rememberSettledDesktopLayout(preparedRequest);
         }).catch(e => logError(e));
         // First intitiation complete, valid file read from
         // desktopdir, even if a prior fileList was read, the
@@ -516,6 +518,9 @@ const DesktopManager = class {
 
 
     _rememberSettledDesktopLayout(layoutRequest = null) {
+        if (this.windowsPromiseResolve || !this.allIconsOnGrid)
+            return;
+
         const intentionalIconUris = this._displayList.filter(fileItem =>
             fileItem.pendingPlacementReason === 'user-drop'
         ).map(fileItem => fileItem.uri);
@@ -535,20 +540,21 @@ const DesktopManager = class {
                     this._desktops, this.widgetManager.exportPlacements(),
                     layoutRequest.individualIconPositions, false, [],
                     !this.Prefs.freePositionIcons
-                )
+                ), this._currentLayoutItems()
             );
         } else if (!operationFlags.skipAutomaticReferenceRewrite &&
             !this.Prefs.keepStacked && (!layoutRequest ||
             this.Prefs.keepArranged || operationFlags.applyAffine ||
             operationFlags.applyWebCola || operationFlags.applyHungarian)) {
             this.layoutManager.rememberAdaptedLayout(
-                this.captureLayout(capturedIconUris)
+                this.captureLayout(capturedIconUris), this._currentLayoutItems()
             );
         }
 
         if (this.reconcileLayout(capturedIconUris)) {
             for (const fileItem of this._displayList) {
-                if (intentionalIconUris.includes(fileItem.uri))
+                if (intentionalIconUris.includes(fileItem.uri) &&
+                    fileItem.dropCoordinates === null)
                     fileItem.pendingPlacementReason = null;
             }
         }
@@ -579,6 +585,19 @@ const DesktopManager = class {
         const selectedFiles = this.getCurrentSelectionAsUri();
         const displayList = [...fileList];
 
+        if (operationFlags.initialRead) {
+            const previousFiles = this._compositeStackList ?? this._displayList;
+            const pendingDrops = new Map(previousFiles.filter(fileItem =>
+                fileItem.pendingPlacementReason === 'user-drop' &&
+                fileItem.dropCoordinates != null
+            ).map(fileItem => [fileItem.uri, fileItem.dropCoordinates]));
+
+            for (const fileItem of displayList) {
+                if (fileItem.dropCoordinates == null && pendingDrops.has(fileItem.uri))
+                    fileItem.dropCoordinates = pendingDrops.get(fileItem.uri);
+            }
+        }
+
         //* Remove all files from the grids just before placing new files to
         // prevent flickering icons *//
         if (operationFlags.initialRead)
@@ -587,7 +606,7 @@ const DesktopManager = class {
             this._clearAllFilesFromGrids();
         this._displayList = displayList;
 
-        this.layoutManager.recordDropPositions(displayList, this._desktops);
+        this.layoutManager.prepareDropPositions(displayList, this._desktops);
 
         // Ordinary reads seed profile positions here. Geometry transitions
         // restore them in LayoutManager after adaptation and cell preparation.
@@ -720,11 +739,23 @@ const DesktopManager = class {
     }
 
     rememberLayout() {
-        this.layoutManager.reconcileLayout(this.captureLayout());
+        this.reconcileLayout();
+    }
+
+    _currentLayoutItems() {
+        // Collapsed icons and hidden widgets still have saved positions.
+        const icons = this._compositeStackList ?? this._displayList;
+        const widgets = this.Prefs.widgetState?.instances;
+
+        return {
+            icons: new Set(icons.map(icon => icon.uri)),
+            widgets: Array.isArray(widgets)
+                ? new Set(widgets.map(widget => widget.instanceId)) : null,
+        };
     }
 
     reconcileLayout(iconUris = [], widgetIds = [], authority = 'user') {
-        if (this.windowsPromiseResolve)
+        if (this.windowsPromiseResolve || !this.allIconsOnGrid)
             return false;
 
         try {
@@ -734,7 +765,7 @@ const DesktopManager = class {
                 return false;
 
             this.layoutManager.reconcileLayout(
-                snapshot, iconUris, widgetIds, authority
+                snapshot, iconUris, widgetIds, authority, this._currentLayoutItems()
             );
             return true;
         } catch (error) {
@@ -1065,7 +1096,7 @@ const DesktopManager = class {
     }
 
     _rememberArrangedLayout() {
-        if (this.Prefs.keepStacked || this._compositeStackList)
+        if (this.Prefs.keepStacked || this._compositeStackList || !this.allIconsOnGrid)
             return;
 
         try {
@@ -1082,8 +1113,10 @@ const DesktopManager = class {
             if (!snapshot)
                 return;
 
-            this.layoutManager.reconcileLayout(snapshot,
-                arrangedFiles.map(item => item.uri));
+            this.layoutManager.reconcileLayout(
+                snapshot, arrangedFiles.map(item => item.uri), [], 'user',
+                this._currentLayoutItems()
+            );
             this.layoutManager.applyRememberedIconPositions(
                 arrangedFiles, this._desktops
             );
@@ -1486,6 +1519,11 @@ const DesktopManager = class {
             currentCompleteList = this._displayList;
 
         return currentCompleteList;
+    }
+
+    get allIconsOnGrid() {
+        // The draw can finish while some icons are still waiting for grid space.
+        return this._displayList.every(icon => icon.isOnGrid);
     }
 
     get activeFileItem() {

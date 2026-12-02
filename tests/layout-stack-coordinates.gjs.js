@@ -18,10 +18,15 @@ function gridMethod(name, path = 'app/desktopGrid.js') {
     return new Function(`return ({${source.slice(start, end)}});`)()[name];
 }
 
+let savedState;
 const manager = new LayoutManager({
     getLayoutsStateFile: () => 'memory',
-    readJsonFile: async () => null,
-    writeJsonFile: async () => {},
+    readJsonFile: async () => ({
+        version: 2, profiles: [], lastActiveProfileKeysByNamespace: {},
+    }),
+    writeJsonFile: async (_file, state) => {
+        savedState = state;
+    },
 });
 await manager.waitForProfiles();
 manager.setNamespace('file:///desktop');
@@ -74,14 +79,17 @@ const secondDrop = item('second');
 firstDrop.dropCoordinates = secondDrop.dropCoordinates = [320, 260];
 firstDrop.pendingPlacementReason = secondDrop.pendingPlacementReason =
     'user-drop';
-manager.recordDropPositions([firstDrop, secondDrop], [desktop]);
-for (const dropped of [firstDrop, secondDrop]) {
-    const saved = manager.rememberedLayout.placements.icons[dropped.uri];
-    assert(saved.x === 220 && saved.y === 220 && saved.authority === 'user',
-        'Pending destination was not recorded as profile-local user intent');
-    assert(dropped.dropCoordinates === null,
-        'Pending destination survived recording');
-}
+manager.prepareDropPositions([firstDrop, secondDrop], [desktop]);
+await manager._savePendingProfiles();
+const savedIcons = savedState.profiles.find(profile =>
+    profile.key === keyA).placements.icons;
+assert(savedIcons.first.x === 220 && savedIcons.first.y === 220 &&
+    savedIcons.second.x === 220 && savedIcons.second.y === 220 &&
+    savedIcons.known.x === 10 && desktop._fileItems.size === 0,
+'Saving unplaced drop destinations changed an unrelated position');
+assert(firstDrop.dropCoordinates.join() === '320,260' &&
+    secondDrop.dropCoordinates.join() === '320,260',
+'Saving unplaced drop destinations consumed their live coordinates');
 const originals = [known, firstDrop, secondDrop, automatic];
 for (const file of originals)
     file.savedCoordinates = [800, 500];
@@ -151,22 +159,18 @@ assert(returned.placements.icons.first.x ===
 assert(originalA !== settledA, 'Edits did not update the active profile');
 print('Profile-backed stacks, drops, edits, unstack and A-B-A passed');
 
-// A pending destination remains in live coordinates when the reference uses
-// a different usable width, including for stacked-position preparation.
+// A drop at an adapted margin remains live until it is actually placed.
 desktop.normalizedWidth = 700;
 const changedMarginDrop = item('changed-margin-drop');
 changedMarginDrop.dropCoordinates = [450, 180];
-manager.recordDropPositions([changedMarginDrop], [desktop]);
-assert(manager.rememberedLayout.monitors.m0.usableWidth === 800 &&
-    Math.abs(manager.rememberedLayout.placements.icons[changedMarginDrop.uri].x -
-        350 / 700 * 800) < 1e-9,
-'A pending drop should be recorded in the unchanged reference geometry');
+manager.prepareDropPositions([changedMarginDrop], [desktop]);
 manager.applyRememberedIconPositions([changedMarginDrop], [desktop]);
-assert(Math.abs(changedMarginDrop.savedCoordinates[0] - 450) < 1e-9 &&
-    Math.abs(changedMarginDrop.savedCoordinates[1] - 180) < 1e-9,
-'A pending drop should return to its live destination under changed margins');
+assert(changedMarginDrop.dropCoordinates.join() === '450,180' &&
+    changedMarginDrop.savedCoordinates === null &&
+    manager.rememberedLayout.placements.icons['changed-margin-drop'].x === 400,
+'The pending drop lost its live or reference coordinates');
 desktop.normalizedWidth = 800;
-print('Pending drops preserve their live destination with a stable reference');
+print('Pending drops retain live coordinates until placement');
 
 // Profile changes discard both queued arrivals and unconsumed item intent.
 const [, desktopBytes] = Gio.File.new_for_path('app/desktopManager.js')
