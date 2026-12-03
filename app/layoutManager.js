@@ -63,7 +63,7 @@ export class LayoutManager {
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
         this._savingProfiles = null;
         // Layout memory is not changed until the saved state has been read.
-        this._profilesLoaded = false;
+        this._profilesLoading = true;
         this._loadProfilesPromise = this._initializeProfiles();
     }
 
@@ -461,7 +461,7 @@ export class LayoutManager {
     // without claiming whether the compositor or the user initiated the move.
     reconcileLayout(snapshot, iconUris = [], widgetIds = [],
         placementAuthority = 'user') {
-        if (!snapshot || !this._profilesLoaded)
+        if (!snapshot || this._profilesLoading)
             return;
 
         if (snapshot.key !== this._currentMonitorConfiguration?.key ||
@@ -549,7 +549,7 @@ export class LayoutManager {
 
         // LOCAL FIX: an intentional edit makes anchors for other areas stale.
         if (changes.some(change => change.authority !== 'baseline'))
-            this._usableAreaAnchors.delete(snapshot.key);
+            this._usableAreaAnchors?.delete(snapshot.key);
 
         // Replace atomically; retain unedited items and the input snapshot.
         this._rememberedLayouts.set(snapshot.key,
@@ -561,7 +561,7 @@ export class LayoutManager {
     // usable dimensions. Ordinary reconciliation still protects known positions.
     rememberAdaptedLayout(snapshot) {
         // A settled observation before loading would shadow saved memory.
-        if (!this._profilesLoaded)
+        if (this._profilesLoading)
             return;
 
         this._rememberLayout(snapshot);
@@ -629,6 +629,8 @@ export class LayoutManager {
         if (previousSignature === nextSignature)
             return;
 
+        // The anchor cache is optional state; absent means empty.
+        this._usableAreaAnchors ??= new Map();
         let anchors = this._usableAreaAnchors.get(profileKey);
 
         if (!anchors) {
@@ -670,7 +672,7 @@ export class LayoutManager {
         try {
             const profileKey = this._currentMonitorConfiguration?.key;
             const currentLayout = this.rememberedLayout;
-            const anchors = this._usableAreaAnchors.get(profileKey);
+            const anchors = this._usableAreaAnchors?.get(profileKey);
 
             if (!currentLayout || !anchors?.size || !desktops?.length)
                 return;
@@ -830,7 +832,7 @@ export class LayoutManager {
             console.error(error, 'Failed to load layouts; starting fresh');
             this._queueSave();
         } finally {
-            this._profilesLoaded = true;
+            this._profilesLoading = false;
         }
     }
 
@@ -1147,7 +1149,7 @@ export class LayoutManager {
     // mode changes the item. Duplicate destinations are resolved on placement.
     recordDropPositions(fileList, desktops) {
         // Before memory loads, placement uses the drop coordinates directly.
-        if (!this._profilesLoaded)
+        if (this._profilesLoading)
             return;
 
         const droppedFiles = [];

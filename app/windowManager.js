@@ -141,21 +141,19 @@ const WindowManager = class {
 
                             const {geometry, monitorMembers} =
                                 this._decodeDesktopUpdate(nextUpdate);
+                            const desktopList = geometry.recursiveUnpack();
 
                             // No monitors (transient hot-plug state, or a
                             // command line without -D): keep the current
-                            // windows and layout until monitors return.
-                            if (geometry.n_children() === 0) {
-                                console.log('Ignoring desktop update ' +
-                                    'without monitors');
+                            // windows, members and layout until monitors
+                            // return.
+                            if (!desktopList.length)
                                 return;
-                            }
 
                             // Keep member data even when geometry is unchanged.
                             this._monitorMembers = monitorMembers;
                             const geometryChanged = this._geometryNeedsRecovery ||
                                 !this._lastAppliedGeometry?.equal(geometry);
-                            const desktopList = geometry.recursiveUnpack();
 
                             let profileChanged = false;
 
