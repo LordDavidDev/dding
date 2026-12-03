@@ -133,9 +133,8 @@ const DisplayGrid = class {
         this._rootFixed.set_size_request(this._windowWidth, this._windowHeight);
 
         this._container = new Gtk.Fixed();
-        this._containerContext = this._container.get_style_context();
         this._container.set_size_request(this._windowWidth, this._windowHeight);
-        this._containerContext.add_class('unhighlightdroptarget');
+        this._container.add_css_class('unhighlightdroptarget');
 
         // icon grid goes in rootFixed
         this._rootFixed.put(this._container, 0, 0);
@@ -160,12 +159,23 @@ const DisplayGrid = class {
         // and to avoit commiting content too early so that the shell
         // errors on commiting first frame before acknowleding ack from wayland
         // compositor.
-        this._window.set_visible(!this._hidden);
+        // present() would also show a hidden window; keep the user's hidden
+        // state. The window maps, and settles, when it is shown later.
+        if (this._hidden) {
+            this._window.set_visible(false);
+            return Promise.resolve(false);
+        }
+
+        this._window.set_visible(true);
         this._window.present();
         return this._mappedPromise;
     }
 
     ensureAllocationComplete() {
+        // A hidden window is not allocated until shown; do not wait for it.
+        if (this._hidden)
+            return Promise.resolve();
+
         if (this._allocPromise)
             return this._allocPromise;
 
@@ -183,8 +193,8 @@ const DisplayGrid = class {
             };
 
             const isAllocated = widget => {
-                const aw = widget.get_allocated_width();
-                const ah = widget.get_allocated_height();
+                const aw = widget.get_width();
+                const ah = widget.get_height();
                 return aw > 0 && ah > 0;
             };
 
@@ -231,7 +241,7 @@ const DisplayGrid = class {
     }
 
     hide() {
-        this._window.hide();
+        this._window.set_visible(false);
         this._hidden = true;
     }
 
@@ -286,6 +296,8 @@ const DisplayGrid = class {
         this._window.set_title(this._desktopName);
         this._window.set_default_size(this._windowWidth, this._windowHeight);
         this._window.set_size_request(this._windowWidth, this._windowHeight);
+        // The overlay's minimum would otherwise keep the old window size.
+        this._overlay.set_size_request(this._windowWidth, this._windowHeight);
         this.scale = this._window.get_scale_factor();
     }
 
@@ -819,6 +831,12 @@ const DisplayGrid = class {
         return true;
     }
 
+    // Whether the item is placed on this grid and its window is mapped, so
+    // that the item will receive a first paint.
+    isItemDisplayed(fileItem) {
+        return this._fileItems.has(fileItem) && this._window.get_mapped();
+    }
+
     removeItem(fileItem) {
         if (this._fileItems.has(fileItem))
             this._fileItems.delete(fileItem);
@@ -941,8 +959,8 @@ class GridOverlay extends Gtk.Widget {
     }
 
     vfunc_snapshot(snapshot) {
-        const w = this.get_allocated_width();
-        const h = this.get_allocated_height();
+        const w = this.get_width();
+        const h = this.get_height();
 
         if (w <= 0 || h <= 0)
             return;
@@ -987,7 +1005,8 @@ const DrawGrid =  class extends DisplayGrid {
     highLightGridAt(x, y) {
         const globalCoordinates = false;
         const selected = this.getCoordinatesOfGridContaining(x, y, globalCoordinates);
-        this._selectedList = [selected];
+        // Outside the grid (margins) there is no cell to highlight.
+        this._selectedList = selected ? [selected] : null;
         this.updateOverlay();
     }
 
@@ -1202,16 +1221,15 @@ const ControlGrid = class extends DrawGrid {
     }
 
     receiveMotion(x, y, global) {
-        let X;
-        let Y;
+        // Global coordinates are snapped in grid-local space like local ones.
+        if (global)
+            [x, y] = this.coordinatesGlobalToLocal(x, y);
 
-        if (!global) {
-            [x, y] = this._desktopManager.layoutManager.snapDragPosition(
-                this._desktopIndex, x, y
-            );
+        [x, y] = this._desktopManager.layoutManager.snapDragPosition(
+            this._desktopIndex, x, y
+        );
 
-            [X, Y] = this.coordinatesLocalToGlobal(x, y);
-        }
+        const [X, Y] = this.coordinatesLocalToGlobal(x, y);
 
         this._dragManager.onDragMotion(X, Y);
     }
@@ -1347,7 +1365,7 @@ const ControlGrid = class extends DrawGrid {
     }
 
     _onKeyPress(actor, keyval, keycode, state)  {
-        this._desktopManager.onKeyPress(
+        return this._desktopManager.onKeyPress(
             keyval,
             keycode,
             state,
@@ -2323,11 +2341,10 @@ const WidgetGrid = class extends ControlGrid {
         if (!this._draggedWidget)
             return;
 
-        const ctx = this._draggedWidget.get_style_context();
         if (isDragging)
-            ctx.add_class('dragging');
+            this._draggedWidget.add_css_class('dragging');
         else
-            ctx.remove_class('dragging');
+            this._draggedWidget.remove_css_class('dragging');
     }
 
     _getWidgetOffsets(instanceId) {
@@ -2478,8 +2495,8 @@ const WidgetGrid = class extends ControlGrid {
     _doDrawGridRectangles(snapshot) {
         const enabled = this.widgetGridEnabled;
         if (enabled) {
-            const width = this._drawArea.get_allocated_width();
-            const height = this._drawArea.get_allocated_height();
+            const width = this._drawArea.get_width();
+            const height = this._drawArea.get_height();
             const gridColor = new Gdk.RGBA({red: 0.3, green: 0.3, blue: 0.3, alpha: 0.18});
 
             for (let x = 0; x < width; x += this._gridSize) {
@@ -2528,6 +2545,12 @@ const DesktopGrid = class extends WidgetGrid {
 
     _captureSnapshotPaintable(widget) {
         return new Promise(resolve => {
+            // Bounded retry: a hidden, unmapped or destroyed window never
+            // gets a size, so give up (null) instead of spinning forever.
+            const retryIntervalMs = 16;
+            const maximumRetries = 125; // about two seconds
+            let retries = 0;
+
             const capture = () => {
                 const width = widget.get_width();
                 const height = widget.get_height();
@@ -2541,6 +2564,11 @@ const DesktopGrid = class extends WidgetGrid {
             };
 
             const retry = () => {
+                if (this._destroying || !widget.get_visible()) {
+                    resolve(null);
+                    return GLib.SOURCE_REMOVE;
+                }
+
                 try {
                     const paintable = capture();
                     if (paintable) {
@@ -2556,13 +2584,20 @@ const DesktopGrid = class extends WidgetGrid {
                     return GLib.SOURCE_REMOVE;
                 }
 
+                retries++;
+                if (retries > maximumRetries) {
+                    resolve(null);
+                    return GLib.SOURCE_REMOVE;
+                }
+
                 return GLib.SOURCE_CONTINUE;
             };
 
             if (retry() === GLib.SOURCE_REMOVE)
                 return;
 
-            GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, retry);
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, retryIntervalMs,
+                retry);
         });
     }
 
@@ -2572,6 +2607,13 @@ const DesktopGrid = class extends WidgetGrid {
 
         this._freezeDesktop = true;
         const snapshot = await this._captureSnapshotPaintable(this._window);
+
+        // Nothing to animate from; the relayout then shows live content.
+        if (!snapshot || this._destroying) {
+            this._freezeDesktop = false;
+            return;
+        }
+
         this._resetAll();
         this._snapshotPic.set_paintable(snapshot);
 

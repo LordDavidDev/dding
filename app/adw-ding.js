@@ -133,6 +133,9 @@ const adWDingApp = GObject.registerClass(
         _onCommandLine(app, commandLine) {
             let argv = [];
             argv = commandLine.get_arguments();
+            // Each command line, including remote ones, is judged on its own.
+            this.errorFound = false;
+            this.showHelp = false;
             try {
                 // Parse options from the main arguments
                 this._parseOptions(argv);
@@ -236,9 +239,17 @@ const adWDingApp = GObject.registerClass(
             this.newDesktopsVariants = [];
 
             // modified for GJS to work like passing optioncontext
-            args.forEach((arg, index, array) => {
+            for (let index = 0; index < args.length; index++) {
+                const arg = args[index];
+                // Long options also accept the --name=value form.
+                const separator = arg.startsWith('--') ? arg.indexOf('=') : -1;
+                const argName = separator > 0 ? arg.slice(0, separator) : arg;
+                const inlineValue =
+                    separator > 0 ? arg.slice(separator + 1) : null;
+
+                // eslint-disable-next-line no-loop-func
                 this.options.some(entry => {
-                    const longname = arg === `--${entry.long_name}`;
+                    const longname = argName === `--${entry.long_name}`;
                     const shortname = arg === `-${entry.short_name}`;
 
                     if (longname || shortname) {
@@ -251,10 +262,11 @@ const adWDingApp = GObject.registerClass(
 
                         let value;
 
-                        if (longname && entry.long_name.includes('='))
-                            value = entry.split('=')[1];
+                        // A separate value is consumed, not parsed as an arg.
+                        if (longname && inlineValue !== null)
+                            value = inlineValue;
                         else
-                            value = array[index += 1] ?? null;
+                            value = args[index += 1] ?? null;
 
                         assignFunction(value);
 
@@ -262,7 +274,7 @@ const adWDingApp = GObject.registerClass(
                     }
                     return false;
                 });
-            });
+            }
         }
 
         _printUsage() {

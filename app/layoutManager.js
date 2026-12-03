@@ -62,6 +62,8 @@ export class LayoutManager {
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
         this._savingProfiles = null;
+        // Layout memory is not changed until the saved state has been read.
+        this._profilesLoaded = false;
         this._loadProfilesPromise = this._initializeProfiles();
     }
 
@@ -459,7 +461,7 @@ export class LayoutManager {
     // without claiming whether the compositor or the user initiated the move.
     reconcileLayout(snapshot, iconUris = [], widgetIds = [],
         placementAuthority = 'user') {
-        if (!snapshot)
+        if (!snapshot || !this._profilesLoaded)
             return;
 
         if (snapshot.key !== this._currentMonitorConfiguration?.key ||
@@ -558,6 +560,10 @@ export class LayoutManager {
     // Accept a settled margin adaptation as one layout, including its new
     // usable dimensions. Ordinary reconciliation still protects known positions.
     rememberAdaptedLayout(snapshot) {
+        // A settled observation before loading would shadow saved memory.
+        if (!this._profilesLoaded)
+            return;
+
         this._rememberLayout(snapshot);
         const rememberedLayout = this.rememberedLayout;
         const updatedLayout = JSON.parse(JSON.stringify(rememberedLayout));
@@ -794,7 +800,8 @@ export class LayoutManager {
     }
 
     stopLayoutManager() {
-        this._savePendingProfiles().catch(error => console.error(error,
+        // Callers may wait for the final write; the returned promise resolves.
+        return this._savePendingProfiles().catch(error => console.error(error,
             'Failed to save layout profiles during shutdown'));
     }
 
@@ -822,6 +829,8 @@ export class LayoutManager {
         } catch (error) {
             console.error(error, 'Failed to load layouts; starting fresh');
             this._queueSave();
+        } finally {
+            this._profilesLoaded = true;
         }
     }
 
@@ -868,8 +877,8 @@ export class LayoutManager {
                     continue;
                 }
 
-                if (profile.placements &&
-                    !this._rememberedLayouts.has(profile.key)) {
+                // Loaded authority wins over any runtime layout of the key.
+                if (profile.placements) {
                     this._rememberedLayouts.set(profile.key,
                         this._freezeSavedValue(profile));
                 }
@@ -1137,31 +1146,56 @@ export class LayoutManager {
     // Consume incoming coordinates into profile memory before any display
     // mode changes the item. Duplicate destinations are resolved on placement.
     recordDropPositions(fileList, desktops) {
-        const droppedFiles = fileList.filter(item =>
-            item.dropCoordinates != null);
-
-        if (!droppedFiles.length)
+        // Before memory loads, placement uses the drop coordinates directly.
+        if (!this._profilesLoaded)
             return;
 
-        const positions = droppedFiles.map(item => {
+        const droppedFiles = [];
+        const positions = [];
+
+        for (const item of fileList) {
+            if (item.dropCoordinates == null)
+                continue;
+
             const [x, y] = item.dropCoordinates;
             const desktop = desktops.find(surface =>
                 surface.coordinatesBelongToThisGridWindow(x, y));
 
-            if (!desktop)
-                throw new Error('Drop destination has no desktop surface');
+            // A destination on no surface (stale click position, removed or
+            // moved monitor) falls back to ordinary placement.
+            if (!desktop) {
+                item.dropCoordinates = null;
 
-            return {
+                if (item.pendingPlacementReason === 'user-drop')
+                    item.pendingPlacementReason = null;
+
+                continue;
+            }
+
+            droppedFiles.push(item);
+            positions.push({
                 uri: item.uri, savedCoordinates: [x, y],
                 _monitorIndex: desktop.monitorIndex,
-            };
-        });
-        const snapshot = this.captureLayout(desktops, {}, positions);
+            });
+        }
 
-        if (!snapshot)
+        if (!droppedFiles.length)
             return;
 
-        this.reconcileLayout(snapshot, droppedFiles.map(item => item.uri));
+        try {
+            const snapshot = this.captureLayout(desktops, {}, positions);
+
+            if (!snapshot)
+                return;
+
+            this.reconcileLayout(snapshot, droppedFiles.map(item => item.uri));
+        } catch (error) {
+            // Memory cannot accept the drop yet, for example while the usable
+            // area awaits adaptation. Keep the drop coordinates so placement
+            // still honours them; settled reconciliation records the result.
+            console.error(error, 'Failed to record drop positions');
+            return;
+        }
 
         for (const item of droppedFiles) {
             item.savedCoordinates = null;
@@ -2628,6 +2662,8 @@ export class LayoutManager {
     // Keep affine file coordinates until a complete surface result is valid.
 
     _refineAffineLayout(fileList, sourceLayout, desktops, preferences) {
+        const filesByUri = this._mapFilesByUri(fileList);
+
         for (const desktop of desktops) {
             if (!this._gridGeometries.has(desktop.index))
                 continue;
@@ -2642,8 +2678,7 @@ export class LayoutManager {
                     continue;
 
                 for (const position of positions) {
-                    const fileItem = fileList.find(item =>
-                        item.uri === position.id);
+                    const fileItem = filesByUri.get(position.id);
                     fileItem.temporarySavedPosition =
                         desktop.coordinatesLocalToGlobal(
                             position.x, position.y
@@ -2693,6 +2728,8 @@ export class LayoutManager {
     // This proposes coordinates only; sequential placement applies them.
 
     _snapFilePositionsToGrid(fileList, desktops) {
+        const filesByUri = this._mapFilesByUri(fileList);
+
         for (const desktop of desktops) {
             const positions = fileList.filter(fileItem =>
                 fileItem._monitorIndex === desktop.monitorIndex &&
@@ -2708,11 +2745,23 @@ export class LayoutManager {
             );
 
             for (const position of assignedPositions) {
-                const fileItem = fileList.find(item => item.uri === position.id);
+                const fileItem = filesByUri.get(position.id);
                 fileItem.temporarySavedPosition =
                     desktop.coordinatesLocalToGlobal(position.x, position.y);
             }
         }
+    }
+
+    // Same result as fileList.find() by URI: the first item wins, in O(n).
+    _mapFilesByUri(fileList) {
+        const filesByUri = new Map();
+
+        for (const fileItem of fileList) {
+            if (!filesByUri.has(fileItem.uri))
+                filesByUri.set(fileItem.uri, fileItem);
+        }
+
+        return filesByUri;
     }
 
     _assignPositionsToGrid(positions, desktop) {
@@ -2997,17 +3046,18 @@ export class LayoutManager {
         return desktops[0];
     }
 
-    _getClosestDesktop(desktops, itemPositionX) {
+    _getClosestDesktop(desktops, itemPositionX, itemPositionY) {
         let closestDesktop = null;
         let closestDistance = 100000000000;
 
-        // Preserve the original distance cap, strict tie-breaking and surface
-        // distance function; do not replace it with a new spatial heuristic.
+        // Preserve the original distance cap and strict tie-breaking.
         for (const desktop of desktops) {
             if (!this._hasAvailableCell(desktop.index))
                 continue;
 
-            const distance = this._getDesktopDistance(desktop, itemPositionX);
+            const distance = this._getDesktopDistance(
+                desktop, itemPositionX, itemPositionY
+            );
 
             if (distance < closestDistance) {
                 closestDesktop = desktop;
@@ -3018,14 +3068,16 @@ export class LayoutManager {
         return closestDesktop;
     }
 
-    _getDesktopDistance(desktop, itemPositionX) {
+    _getDesktopDistance(desktop, itemPositionX, itemPositionY) {
         const {x, y, width, height} = desktop.windowGlobalRectangle;
         const geometryScale = desktop.geometryScale;
 
-        // Preserve the original metric, including X in both terms and the
-        // multiplication after window dimensions have already been floored.
+        // Squared distance to the surface centre. The vertical term uses the
+        // item's Y (it used X before, which misjudged vertically stacked
+        // monitors). Keep the multiplication after window dimensions have
+        // already been floored.
         return Math.pow(itemPositionX - (x + width * geometryScale / 2), 2) +
-            Math.pow(itemPositionX - (y + height * geometryScale / 2), 2);
+            Math.pow(itemPositionY - (y + height * geometryScale / 2), 2);
     }
 
     _prepareFilesForReassignment(fileList, sortSpecialFolders) {
@@ -3235,11 +3287,15 @@ export class LayoutManager {
             let desktopX;
             let x = desktopX = preferredDesktop.gridGlobalRectangle.x;
             let desktopY = preferredDesktop.gridGlobalRectangle.y;
+            let y = desktopY;
 
-            if (fileItem.savedCoordinates)
+            if (fileItem.savedCoordinates) {
                 x = fileItem.savedCoordinates[0];
-            else if (fileItem.dropCoordinates)
+                y = fileItem.savedCoordinates[1];
+            } else if (fileItem.dropCoordinates) {
                 x = fileItem.dropCoordinates[0];
+                y = fileItem.dropCoordinates[1];
+            }
 
 
             // Rejected surfaces must not prevent trying another candidate.
@@ -3248,7 +3304,7 @@ export class LayoutManager {
             let placed = false;
 
             while (candidates.length) {
-                const newDesktop = this._getClosestDesktop(candidates, x);
+                const newDesktop = this._getClosestDesktop(candidates, x, y);
 
                 if (!newDesktop)
                     break;

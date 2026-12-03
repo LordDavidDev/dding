@@ -141,6 +141,16 @@ const WindowManager = class {
 
                             const {geometry, monitorMembers} =
                                 this._decodeDesktopUpdate(nextUpdate);
+
+                            // No monitors (transient hot-plug state, or a
+                            // command line without -D): keep the current
+                            // windows and layout until monitors return.
+                            if (geometry.n_children() === 0) {
+                                console.log('Ignoring desktop update ' +
+                                    'without monitors');
+                                return;
+                            }
+
                             // Keep member data even when geometry is unchanged.
                             this._monitorMembers = monitorMembers;
                             const geometryChanged = this._geometryNeedsRecovery ||
@@ -306,28 +316,32 @@ const WindowManager = class {
         const changes = layoutRequest.geometryTransition.changes;
 
         await this._displayDesktopSnapShots();
-        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
 
-        this._desktops.forEach((desktop, index) => {
-            const monitor = this._desktopList[index];
-            desktop.updateGridDescription(monitor);
+        try {
+            this._desktopManager.clearAllLayersFromGrids(layoutRequest);
 
-            if (changes.windowResizeMonitorIndices
-                .includes(monitor.monitorIndex)) {
-                desktop.resizeWindow();
-                desktop.resizeGrid();
-            } else if (changes.gridResizeMonitorIndices
-                .includes(monitor.monitorIndex)) {
-                desktop.resizeGrid();
-            }
-        });
+            this._desktops.forEach((desktop, index) => {
+                const monitor = this._desktopList[index];
+                desktop.updateGridDescription(monitor);
 
-        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
+                if (changes.windowResizeMonitorIndices
+                    .includes(monitor.monitorIndex)) {
+                    desktop.resizeWindow();
+                    desktop.resizeGrid();
+                } else if (changes.gridResizeMonitorIndices
+                    .includes(monitor.monitorIndex)) {
+                    desktop.resizeGrid();
+                }
+            });
 
-        // animate to the new margins and positions
-        // force a queue draw of all windows now that we have drawn the desktop,
-        // and poke mutter to map the meta window.
-        this._displayAnimationToLive();
+            await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
+        } finally {
+            // animate to the new margins and positions
+            // force a queue draw of all windows now that we have drawn the
+            // desktop, and poke mutter to map the meta window.
+            // Also on failure, so the frozen snapshot never hides live icons.
+            this._displayAnimationToLive();
+        }
     }
 
 
@@ -349,7 +363,7 @@ const WindowManager = class {
 
         // Find the new primary monitor
         this._primaryScreen = this._desktopList[this._primaryIndex] ?? null;
-        this._primaryMonitorIndex = this._primaryScreen.monitorIndex ?? null;
+        this._primaryMonitorIndex = this._primaryScreen?.monitorIndex ?? null;
 
         const previousScaleFactor = this._priorScaleFactor;
         const currentScaleFactor = this._desktopList[0]?.scaleFactor ?? null;
@@ -758,7 +772,7 @@ const WindowManager = class {
 
     onMutterSettingsChanged() {
         for (let desktop of this._desktops)
-            desktop._premultiplied = this._premultiplied;
+            desktop._premultiplied = this._Prefs.fractionalScaling;
 
         this.requestGeometryUpdate();
     }

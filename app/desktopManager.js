@@ -233,8 +233,15 @@ const DesktopManager = class {
                     operationFlags: {redisplay: true},
                 }),
             ]);
-            this._rememberSettledDesktopLayout(preparedRequest);
+            // Nothing was drawn if the startup read failed or was superseded.
+            if (fileList)
+                this._rememberSettledDesktopLayout(preparedRequest);
         }).catch(e => logError(e));
+
+        // A failed or superseded startup read returns null; hand the read to
+        // the monitor's retrying update path so the desktop still gets drawn.
+        if (!fileList)
+            this.desktopMonitor.reLoadFileList().catch(e => logError(e));
         // First intitiation complete, valid file read from
         // desktopdir, even if a prior fileList was read, the
         // forced new read reconciles settled positions with layout memory.
@@ -289,36 +296,42 @@ const DesktopManager = class {
             Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
             null);
         if (fileType === Gio.FileType.SYMBOLIC_LINK) {
-            const header = _('Can Not Show the Desktop');
-            // TRANSLATORS: {desktop} folder path automatically inserted
-            const text = _('The Desktop folder {desktop} is a Symbolic Link\n\nPlease set the Desktop Folder to a real Folder');
-            const errorDialog = this.showError(
-                header,
-                text.replace('{desktop}', this.desktopDir.get_path())
-            );
-            await errorDialog.run();
+            if (this._claimSanityDialog('desktop-symlink')) {
+                const header = _('Can Not Show the Desktop');
+                // TRANSLATORS: {desktop} folder path automatically inserted
+                const text = _('The Desktop folder {desktop} is a Symbolic Link\n\nPlease set the Desktop Folder to a real Folder');
+                const errorDialog = this.showError(
+                    header,
+                    text.replace('{desktop}', this.desktopDir.get_path())
+                );
+                await errorDialog.run();
+            }
             this._desktops.forEach(d => d.setErrorState());
         } else if (fileType !== Gio.FileType.DIRECTORY) {
-            const header = _('Can Not Show the Desktop');
-            // TRANSLATORS: {desktop} folder path automatically inserted
-            const text = _('The Desktop folder {desktop} does not exist, or is not a Directory\n\nCheck your xdg-utils installation and set the correct Desktop Folder');
-            const errorDialog = this.showError(
-                header,
-                text.replace('{desktop}', this.desktopDir.get_path())
-            );
-            await errorDialog.run();
+            if (this._claimSanityDialog('desktop-missing')) {
+                const header = _('Can Not Show the Desktop');
+                // TRANSLATORS: {desktop} folder path automatically inserted
+                const text = _('The Desktop folder {desktop} does not exist, or is not a Directory\n\nCheck your xdg-utils installation and set the correct Desktop Folder');
+                const errorDialog = this.showError(
+                    header,
+                    text.replace('{desktop}', this.desktopDir.get_path())
+                );
+                await errorDialog.run();
+            }
             this._desktops.forEach(d => d.setErrorState());
         }
 
         const inodeHandlers = Gio.AppInfo.get_all_for_type('inode/directory');
-        if (!GLib.find_program_in_path('nautilus')) {
+        if (!GLib.find_program_in_path('nautilus') &&
+            this._claimSanityDialog('nautilus-missing')) {
             const header = _('GNOME Files not found');
             const text = _('The GNOME Files application is required by Gtk4 Desktop Icons NG.');
             const errorDialog = this.showError(header, text);
             await errorDialog.run();
         }
 
-        if (!inodeHandlers.length) {
+        if (!inodeHandlers.length &&
+            this._claimSanityDialog('no-file-manager')) {
             const helpURL = 'https://gitlab.com/smedius/desktop-icons-ng/-/issues/73';
             const header = _('There is no default File Manager');
             const text = _('There is no application that handles mimetype "inode/directory"');
@@ -326,13 +339,27 @@ const DesktopManager = class {
             await errorDialog.run();
         }
 
-        if (!inodeHandlers.some(a => a.get_id() === 'org.gnome.Nautilus.desktop')) {
+        if (!inodeHandlers.some(a => a.get_id() === 'org.gnome.Nautilus.desktop') &&
+            this._claimSanityDialog('nautilus-not-registered')) {
             const helpURL = 'https://gitlab.com/smedius/desktop-icons-ng/-/issues/73';
             const header = _('Gnome Files is not registered as a File Manager');
             const text = _('The Gnome Files application is not programmed to open Folders!\nCheck your xdg-utils installation\nCheck Gnome Files .desktop File installation');
             const errorDialog = this.showError(header, text, helpURL);
             await errorDialog.run();
         }
+    }
+
+    _claimSanityDialog(key) {
+        // Each sanity dialog is shown at most once per session; the checks
+        // themselves still run so error state follows rebuilt windows.
+        if (!this._shownSanityDialogs)
+            this._shownSanityDialogs = new Set();
+
+        if (this._shownSanityDialogs.has(key))
+            return false;
+
+        this._shownSanityDialogs.add(key);
+        return true;
     }
 
     showError(text, secondaryText, helpURL = null, timeout = 0,
@@ -358,16 +385,24 @@ const DesktopManager = class {
     }
 
     terminateProgram() {
-        this.layoutManager.stopLayoutManager();
+        const layoutSaved = this.layoutManager.stopLayoutManager();
+        // Stopping the widgets queues a widgets.json save; wait for it too.
         this._stopWidgetDisplay();
+        this._holdUntilLayoutSaved(Promise.allSettled([
+            layoutSaved,
+            this.Prefs.whenWidgetStateSaved?.() ?? Promise.resolve(),
+        ]));
         this.windowManager.stopDragHandling();
         this.clipboardManager.destroy();
         this.dragManager.destroy();
         this.dropOperations.destroy();
         this.desktopMonitor.stopMonitoring();
 
-        if (this._dbusGeometryIface)
-            this._dbusGeometryIface.unexport();
+        // The geometry signal interface is exported by the window manager.
+        if (this.windowManager._dbusGeometryIface) {
+            this.windowManager._dbusGeometryIface.unexport();
+            this.windowManager._dbusGeometryIface = null;
+        }
 
         if (this._compositeStackList && this._compositeStackList.length) {
             this._displayList.forEach(f => {
@@ -380,6 +415,34 @@ const DesktopManager = class {
         }
 
         this.windowManager.destroyDesktops();
+    }
+
+    _holdUntilLayoutSaved(layoutSaved) {
+        // Keep the application alive until pending layout memory is written,
+        // bounded so that a stalled write cannot prevent shutdown.
+        let released = false;
+        let timeoutId = 0;
+        const releaseApplication = () => {
+            if (released)
+                return;
+
+            released = true;
+
+            if (timeoutId) {
+                GLib.source_remove(timeoutId);
+                timeoutId = 0;
+            }
+
+            this.mainApp.release();
+        };
+
+        this.mainApp.hold();
+        timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+            timeoutId = 0;
+            releaseApplication();
+            return GLib.SOURCE_REMOVE;
+        });
+        layoutSaved.finally(releaseApplication);
     }
 
     // Keyboard and Mouse Events
@@ -434,13 +497,19 @@ const DesktopManager = class {
 
     onKeyPress(keyval, keycode, state, grid) {
         this.keyEventGrid = grid;
-        if (this.popupmenu || this.fileItemMenu.popupmenu)
+        if (this.desktopMenuManager.popupmenu || this.fileItemMenu.popupmenu)
             return true;
 
         if (this.ignoreKeys.includes(keyval))
             return true;
 
-        let key = String.fromCharCode(Gdk.keyval_to_unicode(keyval));
+        // Keys without a printable character (Home, End, F-keys, Tab...) are
+        // not part of a type-ahead search; let them propagate.
+        const unicode = Gdk.keyval_to_unicode(keyval);
+        if (!unicode || unicode < 0x20 || unicode === 0x7f)
+            return false;
+
+        let key = String.fromCharCode(unicode);
         if (this.keypressTimeoutID && this.searchString)
             this.searchString = this.searchString.concat(key);
         else
@@ -524,7 +593,7 @@ const DesktopManager = class {
     }
 
     async applyDesktopLayoutChange(layoutRequest) {
-        this._performSanityChecks();
+        this._performSanityChecks().catch(e => logError(e));
 
         // Prepare both paths from the same saved profile before display work.
         layoutRequest = this.layoutManager.selectLayoutAdaptations(
@@ -549,6 +618,11 @@ const DesktopManager = class {
 
 
     _rememberSettledDesktopLayout(layoutRequest = null) {
+        // Nothing was drawn while startup windows are pending; remembering
+        // empty grids now would replace or shadow the saved arrangement.
+        if (this.windowsPromiseResolve)
+            return;
+
         const intentionalIconUris = this._displayList.filter(fileItem =>
             fileItem.pendingPlacementReason === 'user-drop'
         ).map(fileItem => fileItem.uri);
@@ -588,16 +662,38 @@ const DesktopManager = class {
     // Destktop Icon Placement and Display
     // ********************************************************************** */
 
-    _removeAllFilesFromGrids() {
-        for (let fileItem of this._displayList)
-            fileItem.removeFromGrid({callOnDestroy: true});
+    _removeAllFilesFromGrids(newFileList = []) {
+        // Destroy the previous read, including hidden stack members that were
+        // never part of the displayed list. Items reused by the new read stay.
+        const retainedFiles = new Set(newFileList);
+        const previousFiles = new Set([
+            ...this._displayList, ...this._compositeStackList ?? [],
+        ]);
+
+        for (let fileItem of previousFiles) {
+            fileItem.removeFromGrid({
+                callOnDestroy: !retainedFiles.has(fileItem),
+            });
+        }
+
+        // The new read replaces the individual list; never keep destroyed
+        // originals there. Stacking rebuilds it from the new read.
+        if (this._compositeStackList) {
+            this._compositeStackList = this.Prefs.keepStacked
+                ? [...newFileList] : null;
+        }
 
         this._displayList = [];
     }
 
     _clearAllFilesFromGrids() {
-        for (let fileItem of this._displayList)
+        for (let fileItem of this._displayList) {
             fileItem.removeFromGrid({callOnDestroy: false});
+
+            // Stack markers are recreated by every stacked presentation.
+            if (fileItem.isStackMarker)
+                fileItem.onDestroy();
+        }
 
         this._displayList = [];
     }
@@ -613,7 +709,7 @@ const DesktopManager = class {
         //* Remove all files from the grids just before placing new files to
         // prevent flickering icons *//
         if (operationFlags.initialRead)
-            this._removeAllFilesFromGrids();
+            this._removeAllFilesFromGrids(displayList);
         else
             this._clearAllFilesFromGrids();
         this._displayList = displayList;
@@ -640,7 +736,11 @@ const DesktopManager = class {
                     fileItem.setSelected();
             }
             // Wait for either snapshot placement or the not-shown fallback.
-            await fileItem.iconPlaced;
+            // Only icons shown on a mapped grid get a first paint; hidden
+            // stack members and icons on hidden windows would never settle.
+            if (this._desktops.some(desktop =>
+                desktop.isItemDisplayed(fileItem)))
+                await fileItem.iconPlaced;
         });
 
         await Promise.all([...drawComplete]);
@@ -999,19 +1099,19 @@ const DesktopManager = class {
         });
 
         this._findFileTextArea.connect('changed', () => {
-            let context = this._findFileTextArea.get_style_context();
+            const entry = this._findFileTextArea;
 
             if (this._scanForFiles(this._findFileTextArea.text, true)) {
                 this._findFileButton.sensitive = true;
 
-                if (context.has_class('not-found'))
-                    context.remove_class('not-found');
+                if (entry.has_css_class('not-found'))
+                    entry.remove_css_class('not-found');
             } else {
                 this._findFileButton.sensitive = false;
                 this._findFileTextArea.error_bell();
 
-                if (!context.has_class('not-found'))
-                    context.add_class('not-found');
+                if (!entry.has_css_class('not-found'))
+                    entry.add_css_class('not-found');
             }
 
             this.searchEventTime = GLib.get_monotonic_time();
@@ -1026,7 +1126,7 @@ const DesktopManager = class {
             this._scanForFiles(null);
         }
 
-        this._findFileWindow.show();
+        this._findFileWindow.set_visible(true);
 
         this.mainApp.activate_action('textEntryAccelsTurnOff', null);
 
@@ -1258,27 +1358,36 @@ const DesktopManager = class {
             if (this.fileItemMenu.popupmenu)
                 await this.fileItemMenu.menuclosed().catch(e => logError(e));
 
-            this._renameWindow = new AskRenamePopup.AskRenamePopup(
-                fileItem,
-                allowReturnOnSameName,
-                () => {
-                    const parentWindow = this.getDialogParentWindow();
-                    if (parentWindow)
-                        parentWindow.grab_focus();
-                    this.mainApp.activate_action('textEntryAccelsTurnOn', null);
-                    if (this.newItemDoRename)
-                        this.newItemDoRename.delete(fileItem.fileName);
-                    this._renameWindow = null;
-                },
-                this.dropOperations.setPendingFilePosition.bind(
-                    this.dropOperations
-                ),
-                {
-                    FileUtils: this.FileUtils,
-                    DesktopIconsUtil: this.DesktopIconsUtil,
-                    DBusUtils: this.DBusUtils,
-                }
-            );
+            try {
+                this._renameWindow = new AskRenamePopup.AskRenamePopup(
+                    fileItem,
+                    allowReturnOnSameName,
+                    () => {
+                        const parentWindow = this.getDialogParentWindow();
+                        if (parentWindow)
+                            parentWindow.grab_focus();
+                        this.mainApp.activate_action('textEntryAccelsTurnOn', null);
+                        if (this.newItemDoRename)
+                            this.newItemDoRename.delete(fileItem.fileName);
+                        this._renameWindow = null;
+                    },
+                    this.dropOperations.setPendingFilePosition.bind(
+                        this.dropOperations
+                    ),
+                    {
+                        FileUtils: this.FileUtils,
+                        DesktopIconsUtil: this.DesktopIconsUtil,
+                        DBusUtils: this.DBusUtils,
+                    }
+                );
+            } catch (e) {
+                // e.g. the item left its grid while the menu was closing.
+                // Turn Off/On calls are counted, so balance the Off above.
+                logError(e, 'Could not open the rename popup');
+                this.mainApp.activate_action('textEntryAccelsTurnOn', null);
+                this.newItemDoRename?.delete(fileItem.fileName);
+                this._renameWindow = null;
+            }
         }
     }
 
@@ -1317,7 +1426,7 @@ const DesktopManager = class {
                 }
             } catch (e) {
                 if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                    this._performSanityChecks();
+                    this._performSanityChecks().catch(err => logError(err));
                 else
                     console.error(e, `Failed to create folder ${e.message}`);
                 const header = _('Folder Creation Failed');
@@ -1384,7 +1493,8 @@ const DesktopManager = class {
     }
 
     onMutterSettingsChanged() {
-        this.windowManager.requestGeometryUpdate();
+        // Propagates the premultiplied setting and requests new geometry.
+        this.windowManager.onMutterSettingsChanged();
     }
 
     async onGtkSettingsChanged() {
