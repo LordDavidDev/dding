@@ -33,10 +33,15 @@ const DEFAULT_QUERY_ATTRIBUTES = [
  * @param priority
  * @param queryAttributes
  * @param queryFlags Gio.FileQueryInfoFlags for the children info
+ * @param options
+ * @param options.withChildren return [info, child] pairs. The enumerator
+ * makes each child from the raw name, so it also works for names that GJS
+ * cannot convert to a string. queryAttributes must include standard::name.
  */
 export async function enumerateDir(dir, cancellable = null, priority = GLib.PRIORITY_DEFAULT,
     queryAttributes = DEFAULT_QUERY_ATTRIBUTES,
-    queryFlags = Gio.FileQueryInfoFlags.NONE) {
+    queryFlags = Gio.FileQueryInfoFlags.NONE,
+    {withChildren = false} = {}) {
     let childrenEnumerator;
     try {
         childrenEnumerator = await dir.enumerate_children_async(queryAttributes,
@@ -54,7 +59,12 @@ export async function enumerateDir(dir, cancellable = null, priority = GLib.PRIO
             if (!batch.length)
                 return children;
 
-            children.push(...batch);
+            if (withChildren) {
+                children.push(...batch.map(info =>
+                    [info, childrenEnumerator.get_child(info)]));
+            } else {
+                children.push(...batch);
+            }
         }
     } finally {
         if (!childrenEnumerator?.is_closed())
@@ -69,15 +79,18 @@ export async function enumerateDir(dir, cancellable = null, priority = GLib.PRIO
  * @param cancellable
  * @param priority
  * @param queryAttributes
+ * @param options see enumerateDir()
  */
 export async function enumerateDirOrEmpty(
     dir,
     cancellable = null,
     priority = GLib.PRIORITY_DEFAULT,
-    queryAttributes = DEFAULT_QUERY_ATTRIBUTES
+    queryAttributes = DEFAULT_QUERY_ATTRIBUTES,
+    options = {}
 ) {
     try {
-        return await enumerateDir(dir, cancellable, priority, queryAttributes);
+        return await enumerateDir(dir, cancellable, priority, queryAttributes,
+            Gio.FileQueryInfoFlags.NONE, options);
     } catch (e) {
         if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
             console.warn(`Directory does not exist: ${dir.get_path()}`);
@@ -85,6 +98,41 @@ export async function enumerateDirOrEmpty(
         }
 
         throw e;
+    }
+}
+
+/**
+ * Return the path of a file, or null when it has none. GJS throws when it
+ * converts a path that is not valid UTF-8, so such a path is null too.
+ *
+ * @param file a Gio.File
+ * @returns {?string} the path
+ */
+export function getPathOrNull(file) {
+    try {
+        return file.get_path();
+    } catch (e) {
+        return null;
+    }
+}
+
+/**
+ * Return a string key for the name of a file: its basename, which GJS can
+ * only make for a name that is valid UTF-8. Other names use the escaped
+ * name from the URI followed by "/", e.g. "caf%E9.txt/" for the Latin-1
+ * name "café.txt". That key is ASCII, stable and different for every name.
+ * No file name contains "/", so it never equals the key of another file,
+ * a path built from it does not exist, and it has no file extension.
+ *
+ * @param file a Gio.File
+ * @returns {string} the key
+ */
+export function getFileNameKey(file) {
+    try {
+        return file.get_basename();
+    } catch (e) {
+        const uri = file.get_uri();
+        return `${uri.slice(uri.lastIndexOf('/') + 1)}/`;
     }
 }
 
@@ -109,10 +157,11 @@ export async function recursivelyDeleteDir(dir, deleteParent, cancellable = null
 
     // Children symlinks must be reported as links, not as their targets
     const children = await enumerateDir(dir, cancellable, priority,
-        DEFAULT_QUERY_ATTRIBUTES, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
-    for (let info of children)
+        DEFAULT_QUERY_ATTRIBUTES, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+        {withChildren: true});
+    for (let [info, child] of children)
         // eslint-disable-next-line no-await-in-loop
-        await deleteFile(dir.get_child(info.get_name()), info, cancellable, priority);
+        await deleteFile(child, info, cancellable, priority);
 
 
     if (deleteParent)
@@ -143,7 +192,7 @@ export async function deleteFile(file, info = null, cancellable = null,
     } else {
         throw new GLib.Error(Gio.IOErrorEnum,
             Gio.IOErrorEnum.NOT_SUPPORTED,
-            `${file.get_path()} of type ${type} cannot be removed`);
+            `${getPathOrNull(file) ?? file.get_uri()} of type ${type} cannot be removed`);
     }
 }
 
@@ -339,7 +388,16 @@ export function createUniqueSymbolicLink(
     cancellable = null,
     creationObserver = null
 ) {
-    const sourcePath = source.get_path();
+    // The link target is passed as a string, which GJS cannot make from a
+    // path that is not valid UTF-8.
+    let sourcePath;
+    try {
+        sourcePath = source.get_path();
+    } catch (e) {
+        throw new GLib.Error(Gio.IOErrorEnum,
+            Gio.IOErrorEnum.INVALID_FILENAME,
+            `Cannot link to ${source.get_uri()}, its name is not valid UTF-8`);
+    }
     if (!sourcePath)
         throw new Error('Symbolic links require a local source file');
 

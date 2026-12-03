@@ -370,10 +370,34 @@ const DesktopDropOperations = class {
             ? this._createFilePlacementCallbacks(dropPosition)
             : null;
 
+        // A link target is passed as a path string, which GJS cannot make
+        // when the name is not valid UTF-8. Skip such files, link the rest.
+        const linkable = fileList.filter(uri => {
+            try {
+                Gio.File.new_for_uri(uri).get_path();
+                return true;
+            } catch (e) {
+                return false;
+            }
+        });
+
+        if (linkable.length < fileList.length) {
+            console.log('Not linking files with names that are not UTF-8');
+            const header = _('Making SymLink Failed');
+            const text = _(
+                'Could not create a symbolic link to a file whose name' +
+                ' is not valid UTF-8'
+            );
+            this._dbusManager.doNotify(header, text);
+        }
+
+        if (!linkable.length)
+            return;
+
         try {
             await this._DesktopIconsUtil.createSymbolicLinks(
                 destination,
-                fileList,
+                linkable,
                 pendingPlacement
             );
         } catch (error) {
@@ -482,7 +506,15 @@ const DesktopDropOperations = class {
         if (!dropCoordinates)
             return;
 
-        const basename = file.get_basename();
+        let basename;
+        try {
+            basename = file.get_basename();
+        } catch (e) {
+            // GJS cannot convert a name that is not valid UTF-8. Key it like
+            // fileItem.fileName does; the key does not depend on the folder,
+            // so it matches the file that the copy or move creates.
+            basename = this._desktopManager.FileUtils.getFileNameKey(file);
+        }
         let selfCopy = false;
         for (const fileItem of this.currentWorkingList) {
             if (fileItem.fileName !== basename)

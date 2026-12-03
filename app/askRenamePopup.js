@@ -68,7 +68,9 @@ const AskRenamePopup = class {
         contentBox.attach(label, 0, 0, 2, 1);
 
         this._textArea = new Gtk.Entry();
-        this._textArea.text = fileItem.fileName;
+        // The edit name is the file name, with any bytes that are not
+        // valid UTF-8 replaced; renaming works from the URI.
+        this._textArea.text = fileItem.editName;
 
         contentBox.attach(this._textArea, 0, 1, 1, 1);
 
@@ -136,7 +138,7 @@ const AskRenamePopup = class {
             0,
             this.DesktopIconsUtil
             .getFileExtensionOffset(
-                fileItem.fileName,
+                fileItem.editName,
                 {'isDirectory': fileItem.isDirectory}
             )
             .offset
@@ -154,7 +156,7 @@ const AskRenamePopup = class {
             return;
         }
 
-        if (text === this._fileItem.fileName) {
+        if (text === this._fileItem.editName) {
             this._button.sensitive = !!this._allowReturnOnSameName;
             return;
         }

@@ -123,7 +123,7 @@ const ClipboardManager = class {
         const uriList = `${uris.join('\r\n')}\r\n`;
 
         const pathList =
-            `${selectedFiles.map(file => file.get_path()).join('\n')}\n`;
+            `${selectedFiles.map(file => this._getPathText(file)).join('\n')}\n`;
 
         const fileList = Gdk.FileList.new_from_array(selectedFiles);
 
@@ -348,10 +348,29 @@ const ClipboardManager = class {
             contents.references, contents.format
         );
 
-        return files?.length && files.every(uri =>
-            Gio.File.new_for_uri(uri).get_path() !== null)
+        return files?.length && files.every(uri => this._hasPath(uri))
             ? files
             : null;
+    }
+
+    // A link needs the path as a string, which GJS cannot make for a name
+    // that is not valid UTF-8.
+    _hasPath(uri) {
+        try {
+            return Gio.File.new_for_uri(uri).get_path() !== null;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // text/plain lists paths. GJS cannot convert a path that is not valid
+    // UTF-8, so such a file is listed by its URI, which is ASCII.
+    _getPathText(file) {
+        try {
+            return file.get_path();
+        } catch (e) {
+            return file.get_uri();
+        }
     }
 
     _pasteFiles(contents, position) {

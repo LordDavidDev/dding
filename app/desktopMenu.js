@@ -957,8 +957,17 @@ const DesktopBackgroundMenu = class {
     }
 
     _templatesDirSelectionFilter(fileinfo) {
+        let fileName;
+        try {
+            fileName = fileinfo.get_name();
+        } catch (e) {
+            // A template is copied from its path, which GJS cannot make
+            // for a name that is not valid UTF-8.
+            return null;
+        }
+
         const name = this._desktopIconsUtil.getFileExtensionOffset(
-            fileinfo.get_name()).basename;
+            fileName).basename;
         const hiddenfile = name.substring(0, 1) === '.';
 
         if (!this._Prefs.showHidden && hiddenfile)

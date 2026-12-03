@@ -61,7 +61,9 @@ const AppImageFileIcon = class extends FileItemIcon {
     }
 
     async _launchAppImageFile(context, _fileList, forceNoSandbox = false) {
-        if (this._writableByOthers || !this._attributeCanExecute) {
+        if (this._writableByOthers ||
+            this._writableByOtherGroup ||
+            !this._attributeCanExecute) {
             const title = _('Invalid Permissions on AppImage File');
             const a =  _('This AppImage File has incorrect Permissions.');
             const aa = _('Right Click to edit Properties, then:');
@@ -73,8 +75,12 @@ const AppImageFileIcon = class extends FileItemIcon {
             const f = _('None');
             const g = _('Enable option');
             const h = _('Allow Executing File as a Program');
+            const i = _('Group Access');
             if (this._writableByOthers)
                 error += `\n${b} "${c}", "${d}" ${e} "${f}"`;
+
+            if (this._writableByOtherGroup)
+                error += `\n${b} "${i}", "${d}" ${e} "${f}"`;
 
             if (!this._attributeCanExecute)
                 error += `\n${g}, "${h}"`;
@@ -110,6 +116,20 @@ const AppImageFileIcon = class extends FileItemIcon {
 
         if (this._launchWithHelper(context))
             return;
+
+        // Running it needs its path, which GJS cannot make from a name that
+        // is not valid UTF-8.
+        if (this.path === null) {
+            this._showerrorpopup(
+                _('AppImage Launch Failed'),
+                _(
+                    'The name of this AppImage is not valid UTF-8, so it can' +
+                    ' only be launched with an AppImage launcher.\n\n' +
+                    'Rename the file to launch it.'
+                )
+            );
+            return;
+        }
 
         if (await this._launchAppImageDirect())
             return;
@@ -290,6 +310,7 @@ const AppImageFileIcon = class extends FileItemIcon {
         this.metadataTrusted &&
         this._ownedByUserOrRoot &&
         !this._desktopManager.writableByOthers &&
-        !this._writableByOthers;
+        !this._writableByOthers &&
+        !this._writableByOtherGroup;
     }
 };

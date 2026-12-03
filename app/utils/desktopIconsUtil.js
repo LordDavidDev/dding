@@ -632,7 +632,8 @@ const DesktopIconsUtil = class {
             return true;
 
         // Multiple zip file archive- needs external checking
-        const path = file.get_path();
+        // The path is null when GJS cannot convert it, e.g. not UTF-8.
+        const path = this.FileUtils.getPathOrNull(file);
         if (!path || cancellable?.is_cancelled())
             return false;
 
@@ -665,7 +666,8 @@ const DesktopIconsUtil = class {
      * @returns {Promise<boolean>} whether the archive is encrypted
      */
     async checkIf7zEncrypted(file, cancellable = null) {
-        const path = file.get_path();
+        // The path is null when GJS cannot convert it, e.g. not UTF-8.
+        const path = this.FileUtils.getPathOrNull(file);
         if (!path || cancellable?.is_cancelled())
             return false;
 

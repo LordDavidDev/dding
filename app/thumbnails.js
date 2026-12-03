@@ -519,6 +519,17 @@ const ThumbnailLoader = class {
         return thumbnailPixbuf;
     }
 
+    // GJS has no path string for a name that is not valid UTF-8, so such an
+    // image is read from a stream.
+    _loadPixbufFromStream(gioFile, cancellable) {
+        const stream = gioFile.read(cancellable);
+        try {
+            return GdkPixbuf.Pixbuf.new_from_stream(stream, cancellable);
+        } finally {
+            stream.close(null);
+        }
+    }
+
     _drawPdfOn(ctx, firstPage) {
         ctx.setSourceRGBA(1, 1, 1, 1);
         ctx.save();
@@ -528,11 +539,13 @@ const ThumbnailLoader = class {
         ctx.save();
     }
 
-    _loadImageAsIcon(file) {
+    _loadImageAsIcon(file, cancellable = null) {
         let thumbnailPixbuf = null;
 
         try {
-            const pixbuf = GdkPixbuf.Pixbuf.new_from_file(file.path);
+            const pixbuf = file.path
+                ? GdkPixbuf.Pixbuf.new_from_file(file.path)
+                : this._loadPixbufFromStream(file.file, cancellable);
             let width = WIDTH;
             let height = HEIGHT;
             const aspectRatio = pixbuf.width / pixbuf.height;

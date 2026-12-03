@@ -31,6 +31,18 @@ try {
     console.log(`desktop-icons: Could not read the current user id: ${e}`);
 }
 
+// GLib has no getgid(). The first "Gid:" value of this process is the real
+// group id, the primary group of the user.
+let currentUserGid = null;
+try {
+    const [, status] = GLib.file_get_contents('/proc/self/status');
+    const gid = new TextDecoder().decode(status).match(/^Gid:\s*(\d+)/m);
+    if (gid)
+        currentUserGid = Number(gid[1]);
+} catch (e) {
+    console.log(`desktop-icons: Could not read the current group id: ${e}`);
+}
+
 const FileItemIcon = class extends DesktopIconItem {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
         super(desktopManager, fileTypeEnum);
@@ -58,7 +70,7 @@ const FileItemIcon = class extends DesktopIconItem {
         }
 
         if (this._attributeCanExecute)
-            this._execLine = this.file.get_path();
+            this._execLine = this.path;
         else
             this._execLine = null;
         if (this._dropCoordinates)
@@ -215,6 +227,22 @@ const FileItemIcon = class extends DesktopIconItem {
             this._ownedByUserOrRoot = uid === currentUserUid || uid === 0;
         } else {
             this._ownedByUserOrRoot = true;
+        }
+
+        // A launcher writable by its group is only accepted when that group
+        // is the primary group of the user, as on user private group
+        // systems, where DING used to create launchers with mode 0764.
+        // Without the gid keep the previous behaviour and do not refuse.
+        if (currentUserGid !== null &&
+            fileInfo.has_attribute(Gio.FILE_ATTRIBUTE_UNIX_GID)) {
+            const gid =
+                fileInfo.get_attribute_uint32(Gio.FILE_ATTRIBUTE_UNIX_GID);
+
+            this._writableByOtherGroup =
+                (this._unixmode & this.Enums.UnixPermissions.S_IWGRP) !== 0 &&
+                gid !== currentUserGid;
+        } else {
+            this._writableByOtherGroup = false;
         }
 
         this._attributeContentType = fileInfo.get_content_type();
@@ -814,6 +842,16 @@ const FileItemIcon = class extends DesktopIconItem {
         return this._displayName || null;
     }
 
+    get editName() {
+        try {
+            return this._fileInfo.get_name();
+        } catch (e) {
+            // Like Files, edit a name that is not valid UTF-8 with its
+            // invalid bytes replaced.
+            return this._fileInfo.get_edit_name();
+        }
+    }
+
     get execLine() {
         return this._execLine;
     }
@@ -827,7 +865,12 @@ const FileItemIcon = class extends DesktopIconItem {
     }
 
     get fileName() {
-        return this._fileInfo.get_name();
+        try {
+            return this._fileInfo.get_name();
+        } catch (e) {
+            // GJS cannot convert a name that is not valid UTF-8.
+            return this.FileUtils.getFileNameKey(this._file);
+        }
     }
 
     get fileSize() {
@@ -859,7 +902,8 @@ const FileItemIcon = class extends DesktopIconItem {
     }
 
     get path() {
-        return this._file.get_path();
+        // null as well when GJS cannot convert the path to a string.
+        return this.FileUtils.getPathOrNull(this._file);
     }
 
     get x() {
@@ -883,7 +927,7 @@ const FileItemIcon = class extends DesktopIconItem {
     }
 
     get writableByOthers() {
-        return this._writableByOthers;
+        return this._writableByOthers || this._writableByOtherGroup;
     }
 
     get ownedByUserOrRoot() {

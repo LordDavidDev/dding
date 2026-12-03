@@ -119,7 +119,18 @@ const SymLinkIcon = class {
             }
 
             _monitorSymlink() {
-                let symlinkTarget = this._fileInfo.get_symlink_target();
+                let symlinkTarget;
+                try {
+                    symlinkTarget = this._fileInfo.get_symlink_target();
+                } catch (e) {
+                    // GJS cannot convert a target that is not valid UTF-8,
+                    // so changes of that target are not followed.
+                    console.log(
+                        `Not monitoring the target of ${this.uri}: ${e.message}`
+                    );
+                    return;
+                }
+
                 if (!symlinkTarget)
                     return;
 

@@ -334,7 +334,9 @@ const DragManager = class {
             uriList += '\r\n';
             return uriList;
         case this._Enums.DndTargetInfo.TEXT_PLAIN:
-            pathList = fileList.map(f => f.path).join('\n');
+            // A file without a path string, such as one with a name that
+            // is not valid UTF-8, is listed by its URI.
+            pathList = fileList.map(f => f.path ?? f.uri).join('\n');
             pathList += '\n';
             return pathList;
         }

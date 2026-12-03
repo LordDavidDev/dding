@@ -30,7 +30,8 @@ const DesktopFileIcon = class extends FileItemIcon {
         this._isDesktopFile =
             this._attributeContentType === 'application/x-desktop';
 
-        if (this._isDesktopFile && this._writableByOthers) {
+        if (this._isDesktopFile &&
+            (this._writableByOthers || this._writableByOtherGroup)) {
             console.log(
                 `desktop-icons: File ${this._displayName} is writable` +
                 'by others - will not allow launching'
@@ -38,10 +39,13 @@ const DesktopFileIcon = class extends FileItemIcon {
         }
 
         if (this._isDesktopFile) {
+            // GJS cannot convert a path that is not valid UTF-8, so such a
+            // launcher cannot be read, see _launchDesktopFile().
+            const path = this.path;
             try {
-                this._desktopFile = DesktopAppInfo.new_from_filename(
-                    this._file.get_path()
-                );
+                this._desktopFile = path
+                    ? DesktopAppInfo.new_from_filename(path)
+                    : null;
 
                 if (!this._desktopFile) {
                     console.log(
@@ -150,6 +154,18 @@ const DesktopFileIcon = class extends FileItemIcon {
             this._showerrorpopup(title, error);
             return;
         }
+        if (this.path === null) {
+            const title = _('Broken Desktop File');
+            const error =
+                _(
+                    'The name of this .desktop file is not valid UTF-8,' +
+                    ' so it can not be read.\n\n' +
+                    'Rename the file to launch it.'
+                );
+
+            this._showerrorpopup(title, error);
+            return;
+        }
         if (!this._isValidDesktopFile) {
             const title = _('Broken Desktop File');
             const error =
@@ -163,7 +179,9 @@ const DesktopFileIcon = class extends FileItemIcon {
             return;
         }
 
-        if (this._writableByOthers || !this._attributeCanExecute) {
+        if (this._writableByOthers ||
+            this._writableByOtherGroup ||
+            !this._attributeCanExecute) {
             const title = _('Invalid Permissions on Desktop File');
             const a =  _('This Desktop File has incorrect Permissions.');
             const aa = _('Right Click to edit Properties, then:');
@@ -175,8 +193,12 @@ const DesktopFileIcon = class extends FileItemIcon {
             const f = _('None');
             const g = _('Enable option');
             const h = _('Allow Executing File as a Program');
+            const i = _('Group Access');
             if (this._writableByOthers)
                 error += `\n${b} "${c}", "${d}" ${e} "${f}"`;
+
+            if (this._writableByOtherGroup)
+                error += `\n${b} "${i}", "${d}" ${e} "${f}"`;
 
             if (!this._attributeCanExecute)
                 error += `\n${g}, "${h}"`;
@@ -320,7 +342,8 @@ const DesktopFileIcon = class extends FileItemIcon {
                this.metadataTrusted &&
                this._ownedByUserOrRoot &&
                !this._desktopManager.writableByOthers &&
-               !this._writableByOthers;
+               !this._writableByOthers &&
+               !this._writableByOtherGroup;
     }
 
     get prefersNonDefaultGPU() {

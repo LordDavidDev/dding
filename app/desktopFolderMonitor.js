@@ -42,9 +42,6 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this._fileList = [];
         this._forcedExit = false;
         this._writableByOthers = false;
-        // Names that cannot be represented as UTF-8 strings are skipped;
-        // remember them so each one is only reported once.
-        this._undecodableNames = new Set();
         this._lastReadFailed = false;
 
         this._updateWritableByOthers().catch(e => console.error(e));
@@ -249,21 +246,14 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             return;
         }
 
-        const basename = this._getDecodableBasename(file);
-        const otherBasename =
-            otherFile ? this._getDecodableBasename(otherFile) : null;
+        // The key starts like the name, even when that is not valid UTF-8.
+        const basename = this.FileUtils.getFileNameKey(file);
 
-        // Files with undecodable names are never shown, so their events
-        // matter only when they are renamed to a decodable name.
-        if (basename === null && otherBasename === null)
-            return;
-
-        if (!this.Prefs.showHidden &&
-            (basename === null || basename[0] === '.')) {
+        if (!this.Prefs.showHidden && (basename[0] === '.')) {
             // If the file is not visible, we don't need to refresh the desktop
             // Unless it is a hidden file being renamed to visible
-            if (!otherFile || otherBasename === null ||
-                (otherBasename[0] === '.'))
+            if (!otherFile ||
+                (this.FileUtils.getFileNameKey(otherFile)[0] === '.'))
                 return;
         }
 
@@ -445,25 +435,24 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
             const getLocalFilesInfos =
                 async () => {
-                    const childrenInfo =
+                    // The enumerator makes each child from its raw name, so
+                    // names that GJS cannot convert to strings work too.
+                    const children =
                         await this.FileUtils.enumerateDirOrEmpty(
                             this._desktopDir,
                             cancellable,
                             GLib.PRIORITY_DEFAULT,
-                            this.Enums.DEFAULT_ATTRIBUTES
+                            this.Enums.DEFAULT_ATTRIBUTES,
+                            {withChildren: true}
                         );
 
-                    childrenInfo?.forEach(info => {
-                        const fileName = this._getDecodableName(info);
-                        if (fileName === null)
-                            return;
-
+                    children?.forEach(([info, child]) => {
                         let fileItem;
                         try {
                             fileItem =
                                 new IconCreator(
                                     this.desktopManager,
-                                    this._desktopDir.get_child(fileName),
+                                    child,
                                     info,
                                     this.Enums.FileType.NONE,
                                     null
@@ -501,7 +490,8 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                         if (fileItem.savedCoordinates === null ||
                             fileItem.dropCoordinates === null
                         ) {
-                            const basename = fileItem.file.get_basename();
+                            const basename =
+                                this.FileUtils.getFileNameKey(fileItem.file);
                             this._checkBasenameInPending(fileItem, basename);
                         }
 
@@ -580,35 +570,6 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         } finally {
             if (cancellable === this._desktopEnumerateCancellable)
                 this._desktopEnumerateCancellable = null;
-        }
-    }
-
-    _getDecodableName(info) {
-        // GJS throws when a raw file name is not valid UTF-8. Such a file
-        // cannot be handled by the icon code, so skip it with one warning.
-        try {
-            return info.get_name();
-        } catch (e) {
-            const displayName = info.get_display_name() ?? '';
-
-            if (!this._undecodableNames.has(displayName)) {
-                this._undecodableNames.add(displayName);
-                console.warn(
-                    `desktop-icons: Not showing "${displayName}" from ` +
-                    `${this._desktopDir.get_uri()}, its file name is not ` +
-                    'valid UTF-8'
-                );
-            }
-
-            return null;
-        }
-    }
-
-    _getDecodableBasename(file) {
-        try {
-            return file.get_basename();
-        } catch (e) {
-            return null;
         }
     }
 

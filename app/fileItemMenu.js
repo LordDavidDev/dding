@@ -54,7 +54,13 @@ const FileItemMenu = class {
     }
 
     _scriptsDirSelectionFilter(fileinfo) {
-        let name = fileinfo.get_name();
+        let name;
+        try {
+            name = fileinfo.get_name();
+        } catch (e) {
+            // GJS cannot convert a script name that is not valid UTF-8
+            return null;
+        }
         let hidden = name.substring(0, 1) === '.';
         let executable = fileinfo.get_attribute_boolean('access::can-execute');
         if (!hidden && executable)
@@ -896,7 +902,7 @@ const FileItemActions = class {
 
         for (let fileItem of this._desktopManager.getCurrentSelection()) {
             extractFileItemURI = fileItem.file.get_uri();
-            extractFolderName = fileItem.fileName;
+            extractFolderName = fileItem.editName ?? fileItem.fileName;
             position = fileItem.getCoordinates().slice(0, 2);
             fileItem.unsetSelected();
         }
@@ -961,6 +967,13 @@ const FileItemActions = class {
             return;
         const pathnameArray = this._desktopManager.getCurrentSelection()
             .map(f => f.path);
+
+        // A name that is not valid UTF-8 has no usable path string
+        if (pathnameArray.includes(null)) {
+            this._dbusManager.doNotify(
+                _('Mail Error'), this._invalidFileNameText);
+            return;
+        }
 
         if (this._desktopManager.checkIfDirectoryIsSelected()) {
             this._mailzippedFilesFromSelection(pathnameArray)
@@ -1416,12 +1429,20 @@ const FileItemActions = class {
         let currentUri =
             `NAUTILUS_SCRIPT_CURRENT_URI=${this._desktopDir.get_uri()}`;
         let params = [menuItemPath];
-        for (let item of this._desktopManager.getCurrentSelection() ?? []) {
-            if (!item.isSpecial) {
-                pathList += `${item.file.get_path()}\n`;
-                uriList += `${item.file.get_uri()}\n`;
-                params.push(item.file.get_path());
-            }
+        const selection = (this._desktopManager.getCurrentSelection() ?? [])
+            .filter(item => !item.isSpecial);
+
+        // Scripts receive paths; a name that is not valid UTF-8 has none
+        if (selection.some(item => item.path === null)) {
+            this._dbusManager.doNotify(
+                _('Could not run the script'), this._invalidFileNameText);
+            return;
+        }
+
+        for (let item of selection) {
+            pathList += `${item.path}\n`;
+            uriList += `${item.file.get_uri()}\n`;
+            params.push(item.path);
         }
 
         let environ = this._DesktopIconsUtil.getFilteredEnviron();
@@ -1439,6 +1460,10 @@ const FileItemActions = class {
 
     get _desktopDir() {
         return this._desktopManager.desktopDir;
+    }
+
+    get _invalidFileNameText() {
+        return _('A selected file name is not valid UTF-8. Rename the file first.');
     }
 
     get activeFileItem() {
