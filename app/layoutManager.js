@@ -42,6 +42,10 @@ export class LayoutManager {
         this._profiles = new Map();
         // Remembered arrangements are separate from live monitor enumeration.
         this._rememberedLayouts = new Map();
+        // LOCAL FIX: exact layouts for other usable areas of the same profile.
+        // Lets a temporary margin change (dash-to-dock, screen off/on) return
+        // to the exact prior arrangement instead of re-adapting lossy copies.
+        this._usableAreaAnchors = new Map();
         this._profileTransition = null;
         this._sourceLayout = null;
         // No saved source on first startup: sequential placement starts empty.
@@ -541,6 +545,10 @@ export class LayoutManager {
         if (!updatedLayout)
             return;
 
+        // LOCAL FIX: an intentional edit makes anchors for other areas stale.
+        if (changes.some(change => change.authority !== 'baseline'))
+            this._usableAreaAnchors.delete(snapshot.key);
+
         // Replace atomically; retain unedited items and the input snapshot.
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(updatedLayout));
@@ -588,10 +596,103 @@ export class LayoutManager {
         if (JSON.stringify(updatedLayout) === JSON.stringify(rememberedLayout))
             return;
 
+        // LOCAL FIX: before an adaptation to a different usable area replaces
+        // the remembered layout, keep the exact layout for the old area.
+        this._stashUsableAreaAnchor(snapshot.key, rememberedLayout,
+            updatedLayout);
+
         this._rememberedLayouts.set(snapshot.key,
             this._freezeSavedValue(updatedLayout));
         this._queueSave();
     }
+
+    // LOCAL FIX helpers ---------------------------------------------------
+    _usableAreaSignature(layout) {
+        return JSON.stringify(Object.entries(layout?.monitors ?? {})
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([reference, monitor]) => [reference,
+                monitor.usableWidth, monitor.usableHeight,
+                monitor.grid?.columnCount ?? null,
+                monitor.grid?.rowCount ?? null]));
+    }
+
+    _stashUsableAreaAnchor(profileKey, previousLayout, nextLayout) {
+        const previousSignature = this._usableAreaSignature(previousLayout);
+        const nextSignature = this._usableAreaSignature(nextLayout);
+
+        if (previousSignature === nextSignature)
+            return;
+
+        let anchors = this._usableAreaAnchors.get(profileKey);
+
+        if (!anchors) {
+            anchors = new Map();
+            this._usableAreaAnchors.set(profileKey, anchors);
+        }
+
+        // Keep the first exact layout seen for an area; never replace it
+        // with a copy derived from another area.
+        if (!anchors.has(previousSignature))
+            anchors.set(previousSignature, previousLayout);
+
+        while (anchors.size > 8)
+            anchors.delete(anchors.keys().next().value);
+    }
+
+    _layoutMatchesDesktops(layout, desktops, monitorIndices) {
+        for (const desktop of desktops) {
+            const savedMonitor = Object.entries(layout.monitors).find(
+                ([reference]) =>
+                    monitorIndices.get(reference) === desktop.monitorIndex
+            )?.[1];
+            const grid = this.getGridGeometry(desktop.index);
+
+            if (!savedMonitor || !grid || !savedMonitor.grid ||
+                savedMonitor.usableWidth !== desktop.normalizedWidth ||
+                savedMonitor.usableHeight !== desktop.normalizedHeight ||
+                savedMonitor.grid.columnCount !== grid.columnCount ||
+                savedMonitor.grid.rowCount !== grid.rowCount)
+                return false;
+        }
+
+        return true;
+    }
+
+    // If the live usable area returned to one we hold an exact layout for,
+    // make that layout current again so it is restored without adaptation.
+    _restoreUsableAreaAnchor(desktops) {
+        try {
+            const profileKey = this._currentMonitorConfiguration?.key;
+            const currentLayout = this.rememberedLayout;
+            const anchors = this._usableAreaAnchors.get(profileKey);
+
+            if (!currentLayout || !anchors?.size || !desktops?.length)
+                return;
+
+            const monitorIndices =
+                this._resolveSourceMonitorIndices(currentLayout);
+
+            if (this._layoutMatchesDesktops(currentLayout, desktops,
+                monitorIndices))
+                return;
+
+            for (const [signature, anchor] of anchors) {
+                if (!this._layoutMatchesDesktops(anchor, desktops,
+                    monitorIndices))
+                    continue;
+
+                anchors.delete(signature);
+                this._stashUsableAreaAnchor(profileKey, currentLayout,
+                    anchor);
+                this._rememberedLayouts.set(profileKey, anchor);
+                this._queueSave();
+                return;
+            }
+        } catch (error) {
+            console.error(error, 'Failed to restore usable area anchor');
+        }
+    }
+    // ---------------------------------------------------------------------
 
     _rememberLayout(snapshot) {
         if (!snapshot ||
@@ -1829,6 +1930,10 @@ export class LayoutManager {
     // Each optional stage reads its preset flag; sequential placement is last.
     selectLayoutAdaptations(layoutRequest, desktops, preferences) {
         const {operationFlags = {}, geometryTransition} = layoutRequest;
+
+        // LOCAL FIX: return to an exact layout when the area is known again.
+        this._restoreUsableAreaAnchor(desktops);
+
         const currentProfileLayout = this.rememberedLayout;
 
         const layoutRequested = Boolean(operationFlags.initialRead ||
@@ -1887,7 +1992,10 @@ export class LayoutManager {
         const applyAffine = Boolean(
             layoutNeeded &&
             sourceLayout &&
-            (unseenDestination || adaptRememberedLayoutForMargins ||
+            (unseenDestination ||
+                // LOCAL FIX: no remap when the saved area already matches.
+                (adaptRememberedLayoutForMargins &&
+                    !savedLayoutMatchesTargetGrid) ||
                 adaptSavedLayoutToTargetArea)
         );
 
