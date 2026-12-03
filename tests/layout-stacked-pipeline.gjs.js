@@ -119,7 +119,7 @@ for (const unseen of [false, true]) {
         'Retained Keep Arranged preference disabled stacked adaptation');
         assert(selected.operationFlags.applyAffine &&
             selected.operationFlags.applyWebCola &&
-            selected.operationFlags.applyHungarian === !freePositionIcons,
+            selected.operationFlags.applyHungarian,
         'Changed/unseen surface skipped a required coordinate stage');
         const context = {
             ...selected, desktops: [desktop], preferences,
@@ -182,22 +182,16 @@ for (const unseen of [false, true]) {
             !unstack.operationFlags.applyHungarian,
         'Unstack repeated adaptation of an already-current profile');
 
-        // An explicit target drop overrides an older adaptation source.
-        const dropSnapshot = {
-            ...snapshot, placements: {
-                ...snapshot.placements,
-                icons: {dropped: {monitor: 'm0', x: 140, y: 160}},
-            },
-        };
-        manager.reconcileLayout(dropSnapshot, ['dropped']);
+        // A pending drop stays in live coordinates until individual placement.
         const dropped = icon('dropped');
+        dropped.dropCoordinates = [240, 200];
         dropped.pendingPlacementReason = 'user-drop';
         const dropPositions = manager.prepareStackedIconPositions(
             [icon('a'), dropped, icon('new-arrival')], context
         );
-        assert(JSON.stringify(dropPositions.find(position =>
-            position.uri === 'dropped').savedCoordinates) === '[240,200]',
-        'Source adaptation overwrote an explicit target drop');
+        assert(!dropPositions.some(position => position.uri === 'dropped') &&
+            dropped.dropCoordinates.join() === '240,200',
+        'Stacked preparation consumed an unplaced drop');
     }
 }
 print('Stacked and ordinary stages agree; widget edits and unstack passed');

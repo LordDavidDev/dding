@@ -383,6 +383,9 @@ const aboutApp = class AboutDialog {
             `<p>* DDING 1.0 for Gnome 50, 51</p>
 <ul><li>Hard fork of Adw. Desktop Icons 100.31 as DDING, David's Desktop Icons NG, with its own extension, settings and application IDs.</li>
 <li>Fixes about sixty bugs: a single badly named file no longer blanks the desktop, drops on the Trash and launchers work, copy and move decide by the destination disk, failed archive extraction can no longer delete through symlinks, GNOME Shell no longer loads GTK and WebKit, and many lifecycle, D-Bus and widget fixes.</li></ul>
+            <p>* Adw version 100.32 for Gnome 50, 51</p>
+<ul><li>Fix progressive icon layout distortion during repeated dock, margin, and icon-size changes while preserving deliberate moves and arrangements.</li>
+<li>Improve icon placement across monitor and resolution changes and on crowded desktops.</li></ul>
             <p>* Adw version 100.31 for Gnome 50, 51</p>
 <ul><li>Remember and restore icon and widget layouts for monitor configurations, and adapt positions to monitor, resolution, grid, and margin changes while preserving spatial relationships and resolving collisions.</li>
 <li>Preserve individual positions in stacks and pinned widget positions outside grid bounds. Fix Weather preferences in dark mode and update translations.</li></ul>
@@ -676,9 +679,10 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
 
         this.desktopFolderGroup.set_title(_('Desktop Folder'));
         this.FolderGroupDescription = _('Current Desktop: ');
-        const desktoPath = this.getDesktopDir().get_path();
+        this._desktopDir = this.getDesktopDir();
+        const desktopPath = this._desktopDir.get_path();
         this.desktopFolderGroup.set_description(
-            `${this.FolderGroupDescription} ${desktoPath}`
+            `${this.FolderGroupDescription} ${desktopPath}`
         );
 
         prefsFrame.add(this.desktopFolderGroup);

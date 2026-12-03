@@ -248,8 +248,12 @@ assert(assignedPositions[0].x === 2 && assignedPositions[1].x === 122 &&
 assert(competingPositions[0].x === 100,
     'Grid assignment mutated WebCoLa output');
 const overcrowdedPositions = [...competingPositions, {id: 'c', x: 0, y: 0}];
-assert(manager._assignPositionsToGrid(overcrowdedPositions, desktop) ===
-    overcrowdedPositions, 'Overcrowded surface lost sequential fallback');
+const overcrowdedAssignment = manager._assignPositionsToGrid(overcrowdedPositions, desktop);
+assert(overcrowdedAssignment.length === 2 &&
+    new Set(overcrowdedAssignment.map(position => position.id)).size === 2 &&
+    overcrowdedAssignment.find(position => position.id === 'c')?.x === 2 &&
+    overcrowdedAssignment.find(position => position.id === 'b')?.x === 122,
+'Overcrowded assignment should fill all cells with the optimal subset');
 
 // WebCoLa returns continuous positions; shared preparation handles snapping.
 const originalSolver = manager._runWebColaLayout;
@@ -364,7 +368,7 @@ for (const request of [
         },
     }));
     const beforeAssignments = gridAssignments;
-    const shouldPrepare = !request.freePositionIcons && !request.keepArranged &&
+    const shouldPrepare = !request.keepArranged &&
         Object.keys(request.operationFlags).length > 0;
     const preferences = {
         freePositionIcons: Boolean(request.freePositionIcons),
@@ -429,11 +433,20 @@ assert(stageFlags(changedGrid, {freePositionIcons: false},
     {operationFlags: {initialRead: true}}).join() === 'true,false,true,true',
 'Different cell counts should request WebCoLa then Hungarian');
 assert(stageFlags(exactProfile, {freePositionIcons: true},
-    {operationFlags: {iconSizeChanged: true}}).join() === 'true,false,true,false',
-'Freeform footprint change should request WebCoLa without affine mapping');
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'increased'}).join() === 'true,false,false,false',
+'A return to reference geometry and grid should restore freeform positions');
 assert(stageFlags(exactProfile, {freePositionIcons: false},
-    {operationFlags: {iconSizeChanged: true}}).join() === 'true,false,true,true',
-'Grid icon-size change should request WebCoLa then Hungarian without affine');
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased'}).join() === 'true,false,false,false',
+'A return to a snapped reference grid should restore positions');
+assert(stageFlags(changedGrid, {freePositionIcons: false},
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'increased'}).join() === 'true,false,true,true',
+'An icon-size change away from the reference grid should refine and assign');
+assert(stageFlags(changedGrid, {freePositionIcons: true},
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'increased'}).join() === 'true,false,true,true',
+'A free-position size increase should refine and assign distinct cells');
+assert(stageFlags(changedGrid, {freePositionIcons: true},
+    {operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased'}).join() === 'true,false,true,true',
+'A free-position size decrease should refine and assign distinct cells');
 
 const marginRequest = {
     operationFlags: {
@@ -454,8 +467,94 @@ assert(stageFlags(exactProfile, {freePositionIcons: false}, marginRequest).join(
 const changedArea = JSON.parse(JSON.stringify(exactProfile));
 changedArea.monitors.m0.usableWidth += 60;
 assert(stageFlags(changedArea, {freePositionIcons: false}, marginRequest).join() ===
-    'false,true,true,true', 'Changed usable size should request all stages');
+    'false,true,false,false', 'Matching grid counts should map margins without refinement');
+const changedAreaAndGrid = JSON.parse(JSON.stringify(changedArea));
+changedAreaAndGrid.monitors.m0.grid.columnCount++;
+assert(stageFlags(changedAreaAndGrid, {freePositionIcons: false}, marginRequest).join() ===
+    'false,true,true,true', 'Changed grid counts should request refinement and assignment');
+assert(stageFlags(changedAreaAndGrid, {freePositionIcons: true}, marginRequest).join() ===
+    'false,true,true,true', 'Free-position margin refinement should assign distinct cells');
+assert(stageFlags(changedArea, {freePositionIcons: true}, marginRequest).join() ===
+    'false,true,false,false', 'Free-position matching-grid margins should remain affine only');
+const changedAreaWithoutGrid = JSON.parse(JSON.stringify(changedArea));
+delete changedAreaWithoutGrid.monitors.m0.grid;
+assert(stageFlags(changedAreaWithoutGrid, {freePositionIcons: false}, marginRequest).join() ===
+    'false,true,true,true', 'Missing grid facts should retain the refinement fallback');
+const combinedGeometryRequest = {
+    ...marginRequest,
+    operationFlags: {...marginRequest.operationFlags, monitorschanged: true},
+};
+assert(stageFlags(changedArea, {freePositionIcons: false}, combinedGeometryRequest).join() ===
+    'false,true,true,true', 'A simultaneous monitor change must retain large-change refinement');
 print('Saved mode, grid counts, footprint and margin changes select stage flags');
+
+// Check stage choices across simultaneous reasons, including restoration when
+// an icon-size change returns to the reference grid.
+for (let mask = 0; mask < 2048; mask++) {
+    const bit = index => Boolean(mask & (1 << index));
+    const hasReference = bit(0);
+    const hasSource = bit(1);
+    const marginsChanged = bit(2);
+    const profileChanged = bit(3);
+    const snapToGrid = bit(4);
+    const iconSizeChanged = bit(5);
+    const savedGridMatches = bit(6);
+    const usableAreaMatches = bit(7);
+    const freePositionIcons = bit(8);
+    const snappedToGrid = bit(9);
+    const layoutNeeded = bit(10);
+    const unseen = !hasReference && hasSource;
+    const reference = hasReference ? {snappedToGrid} : null;
+    const actual = selector._selectLayoutPipelineStages({
+        layoutRequested: true, layoutNeeded, snapToGrid,
+        hasSource, hasReference, destinationNeedsSourceAdaptation: unseen,
+        referenceSnappedToGrid: Boolean(reference?.snappedToGrid),
+        marginsChanged, iconSizeChanged, monitorGeometryChanged: false,
+        monitorProfileChanged: profileChanged,
+        referenceUsableAreaMatches: usableAreaMatches,
+        referenceGridCountsMatch: savedGridMatches,
+        savedGeometryAndGridMatch: savedGridMatches,
+        gridMode: !freePositionIcons, keepArranged: false, keepStacked: false,
+    });
+    // A margin change back to the saved area and grid restores exactly.
+    const expectedAffine = layoutNeeded && hasSource && (unseen ||
+        marginsChanged && hasReference && !profileChanged && !savedGridMatches ||
+        hasReference && !snapToGrid && !savedGridMatches && !usableAreaMatches);
+    const restoresReferenceGrid = iconSizeChanged && hasReference &&
+        savedGridMatches && usableAreaMatches && !profileChanged;
+    const expectedCola = layoutNeeded && hasSource &&
+        (unseen || iconSizeChanged && !restoresReferenceGrid || !savedGridMatches);
+    const expectedHungarian = expectedCola || (layoutNeeded && !freePositionIcons &&
+        (snapToGrid || iconSizeChanged && !restoresReferenceGrid ||
+            !reference?.snappedToGrid || !savedGridMatches));
+    assert(actual.applyAffine === Boolean(expectedAffine) &&
+        actual.applyWebCola === Boolean(expectedCola) &&
+        actual.applyHungarian === Boolean(expectedHungarian) &&
+        actual.restorePositions === (!expectedAffine && !snapToGrid),
+    `Unexpected stage selection for combination ${mask}`);
+}
+print('Transition cases select stages for combined changes');
+
+// The flag is only a pipeline decision; reconciliation does not use it yet.
+selector._rememberedLayouts = new Map([['target', exactProfile]]);
+const rewriteFlag = (request, prefs = {freePositionIcons: true}) =>
+    selector.selectLayoutAdaptations(request, [desktop], prefs)
+        .operationFlags.skipAutomaticReferenceRewrite;
+assert(rewriteFlag(marginRequest) && rewriteFlag({
+    operationFlags: {iconSizeChanged: true}, iconSizeDirection: 'decreased',
+}), 'Automatic adaptations should identify an existing reference to preserve');
+assert(!rewriteFlag({operationFlags: {initialRead: true}}) &&
+    !rewriteFlag({operationFlags: {snapToGrid: true}}, {freePositionIcons: false}) &&
+    !rewriteFlag(marginRequest, {keepArranged: true}),
+'Ordinary restores and explicit arrangement paths should not skip reference writes');
+selector._rememberedLayouts = new Map([['source', exactProfile]]);
+selector._profileTransition = {
+    requiresTransformation: true, source: {profileKey: 'source'},
+};
+assert(!rewriteFlag({operationFlags: {initialRead: true}}),
+    'An unseen destination must be allowed to establish its reference');
+selector._profileTransition = {requiresTransformation: false};
+print('Pipeline identifies automatic reference rewrites without changing reconciliation');
 
 assert(stageFlags(exactProfile, {freePositionIcons: false},
     {operationFlags: {unstack: true}}).join() === 'true,false,false,false',
@@ -582,9 +681,8 @@ for (const freePositionIcons of [false, true]) {
             desktops: [target], primaryMonitorIndex: target.monitorIndex,
             preferences: {freePositionIcons},
         });
-        assert(events.join() === (freePositionIcons
-            ? 'webcola,place' : 'webcola,hungarian,place'),
-        'Known-profile adaptation stages ran in the wrong order');
+        assert(events.join() === 'webcola,hungarian,place',
+            'Known-profile adaptation stages ran in the wrong order');
         assert(savedProfile.placements.icons.remembered.x === 270,
             'Profile restoration mutated its saved source');
     }

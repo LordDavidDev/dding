@@ -43,8 +43,8 @@ const WindowManager = class {
         this._priorPrimaryIndex = null;
         this._priorPrimaryMonitorIndex = null;
         this._differentZooms = false;
-        this._scaleFactorChanged = false;
-        this._priorScaleFactor = null;
+        this._layoutModeChanged = false;
+        this._priorLayoutMode = null;
         this._hidden = false;
         this._pendingGridWindowsUpdate = null;
         this._gridWindowsUpdatePromise = null;
@@ -272,7 +272,7 @@ const WindowManager = class {
         };
 
         if (this._geometryNeedsRecovery) {
-            await this._handleMonitorCountChange(layoutRequest);
+            await this._desktopManager.rebuildDesktopAfterMonitorChange(layoutRequest);
             return;
         }
 
@@ -282,24 +282,12 @@ const WindowManager = class {
         }
 
         if (changes.monitorCountChanged) {
-            await this._handleMonitorCountChange(layoutRequest);
+            await this._desktopManager.redisplayDesktopAfterMonitorChange(layoutRequest);
             return;
         }
 
         if (changes.redisplay)
             await this._handleRedisplay(layoutRequest);
-    }
-
-    async _handleMonitorCountChange(layoutRequest) {
-        // monitor has been plugged in or removed.
-        this._desktopManager.clearAllLayersFromGrids(layoutRequest);
-        await this.createGridWindows();
-
-        // WindowManager owns the serialized geometry update flow; desktopManager
-        // only applies the resulting desktop mutations.
-        await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
-
-        this.queue_draw();
     }
 
     async _handleFirstDesktop(layoutRequest) {
@@ -310,36 +298,24 @@ const WindowManager = class {
         // desktopManager in sync startup
     }
 
-    async _handleRedisplay(layoutRequest) {
-        const changes = layoutRequest.geometryTransition.changes;
+    _handleRedisplay(layoutRequest) {
+        return this._desktopManager.redisplayDesktop(layoutRequest);
+    }
 
-        await this._displayDesktopSnapShots();
+    resizeExistingGrids(changes) {
+        this._desktops.forEach((desktop, index) => {
+            const monitor = this._desktopList[index];
+            desktop.updateGridDescription(monitor);
 
-        try {
-            this._desktopManager.clearAllLayersFromGrids(layoutRequest);
-
-            this._desktops.forEach((desktop, index) => {
-                const monitor = this._desktopList[index];
-                desktop.updateGridDescription(monitor);
-
-                if (changes.windowResizeMonitorIndices
-                    .includes(monitor.monitorIndex)) {
-                    desktop.resizeWindow();
-                    desktop.resizeGrid();
-                } else if (changes.gridResizeMonitorIndices
-                    .includes(monitor.monitorIndex)) {
-                    desktop.resizeGrid();
-                }
-            });
-
-            await this._desktopManager.applyDesktopLayoutChange(layoutRequest);
-        } finally {
-            // animate to the new margins and positions
-            // force a queue draw of all windows now that we have drawn the
-            // desktop, and poke mutter to map the meta window.
-            // Also on failure, so the frozen snapshot never hides live icons.
-            this._displayAnimationToLive();
-        }
+            if (changes.windowResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
+                desktop.resizeWindow();
+                desktop.resizeGrid();
+            } else if (changes.gridResizeMonitorIndices
+                .includes(monitor.monitorIndex)) {
+                desktop.resizeGrid();
+            }
+        });
     }
 
 
@@ -363,14 +339,12 @@ const WindowManager = class {
         this._primaryScreen = this._desktopList[this._primaryIndex] ?? null;
         this._primaryMonitorIndex = this._primaryScreen?.monitorIndex ?? null;
 
-        const previousScaleFactor = this._priorScaleFactor;
-        const currentScaleFactor = this._desktopList[0]?.scaleFactor ?? null;
-        this._scaleFactorChanged = currentScaleFactor !== previousScaleFactor;
-        this._priorScaleFactor = currentScaleFactor;
+        const layoutMode = this._desktopList[0]?.mutterLayoutMode ?? null;
+        this._layoutModeChanged = layoutMode !== this._priorLayoutMode;
+        this._priorLayoutMode = layoutMode;
 
-        // See if there are different zooms in the desktops when logical scaling
-        // is not active. If scaleFactor is 1, zoom differences do not matter.
-        this._differentZooms = this._desktopList[0]?.scaleFactor !== 1 &&
+        // The mixed-scale warning applies outside logical layout mode.
+        this._differentZooms = this._desktopList[0]?.mutterLayoutMode !== 1 &&
             this._desktopList.some((d, index) => {
                 const nextd = this._desktopList[index + 1];
                 if (nextd != null)
@@ -387,7 +361,7 @@ const WindowManager = class {
         const monitorsByIndex = {};
 
         for (const geometry of desktopList) {
-            const divisor = geometry.scaleFactor === 1 ? 1 : geometry.zoom;
+            const divisor = geometry.mutterLayoutMode === 1 ? 1 : geometry.zoom;
             const physicalMembers =
                 this._monitorMembers[geometry.monitorIndex] ?? [];
 
@@ -475,7 +449,7 @@ const WindowManager = class {
             };
         }
 
-        if (this._scaleFactorChanged) {
+        if (this._layoutModeChanged) {
             newDesktopList.forEach((_area, index) => {
                 monitorschangedList.push(index);
                 gridschangedList.push(index);
@@ -557,17 +531,6 @@ const WindowManager = class {
             gridschanged,
             redisplay,
         };
-    }
-
-    async _displayDesktopSnapShots() {
-        const array = this._desktops.map(
-            d => d.displaySnapshot()
-        );
-        await Promise.all(array).catch(e => logError(e));
-    }
-
-    _displayAnimationToLive() {
-        this._desktops.forEach(d => d.requestAnimatedRelayout());
     }
 
     async createGridWindows() {
@@ -765,13 +728,6 @@ const WindowManager = class {
     destroyDesktops() {
         this._desktops.forEach(desktop => desktop.destroy());
         this._desktops = [];
-    }
-
-    onMutterSettingsChanged() {
-        for (let desktop of this._desktops)
-            desktop._premultiplied = this._Prefs.fractionalScaling;
-
-        this.requestGeometryUpdate();
     }
 
     // Read-only snapshot, null until the first update:

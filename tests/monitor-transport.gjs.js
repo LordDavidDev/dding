@@ -20,6 +20,11 @@ const Manager = new Function('GLib', 'console',
         .replace('const WindowManager = ', '').trim().replace(/;$/, '')});`)(
     GLib, {error: (...args) => profileErrors.push(args)}
 );
+const desktopSource = read('app/desktopManager.js');
+const Desktop = new Function(
+    `return (${desktopSource.slice(desktopSource.indexOf('const DesktopManager = class'))
+        .replace('const DesktopManager = ', '').trim().replace(/;$/, '')});`
+)();
 const shellSource = read('dingManager.js');
 const methodStart = shellSource.indexOf('    _getDesktopGeometry() {');
 const methodEnd = shellSource.indexOf('\n    /**', methodStart);
@@ -210,18 +215,23 @@ let failure = null;
     assert(getRegisteredProfile(layoutManager) === previousProfile, 'profile failure discarded prior state');
     assert(!manager._geometryNeedsRecovery, 'profile failure triggered geometry recovery');
     // Lifecycle overrides travel with the same operation as its geometry.
-    for (const scenario of ['first', 'resize', 'grid', 'count', 'recovery']) {
+    for (const scenario of ['first', 'resize', 'grid', 'margin', 'count',
+        'count-timeout', 'count-failure', 'count-no-animation', 'recovery']) {
         const probe = Object.create(Manager.prototype);
         const nextGeometry = [{...desktopList[0], monitorIndex: 7}];
-        const rebuild = scenario === 'count' || scenario === 'recovery';
+        const monitorCountChanged = scenario.startsWith('count');
+        const rebuild = monitorCountChanged || scenario === 'recovery';
+        const animations = scenario !== 'count-no-animation';
+        const fade = monitorCountChanged && animations;
         const flags = {
             firstDesktop: scenario === 'first',
-            monitorCountChanged: scenario === 'count',
+            monitorCountChanged,
             monitorschangedList: scenario === 'resize' ? [0] : [],
-            gridschangedList: ['resize', 'grid'].includes(scenario) ? [0] : [],
+            gridschangedList: ['resize', 'grid', 'margin'].includes(scenario) ? [0] : [],
+            marginsChanged: scenario === 'margin',
             monitorschanged: scenario === 'resize',
-            gridschanged: scenario === 'grid',
-            redisplay: ['resize', 'grid'].includes(scenario),
+            gridschanged: ['grid', 'margin'].includes(scenario),
+            redisplay: ['resize', 'grid', 'margin'].includes(scenario),
         };
         probe._desktopList = nextGeometry;
         probe._monitorMembers = {};
@@ -229,16 +239,36 @@ let failure = null;
         probe._geometryNeedsRecovery = scenario === 'recovery';
         probe._computeDesktopChangeInfo = () => flags;
         const events = [];
+        const placementError = new Error('Test placement failed');
         let clearedOperation;
         let appliedOperation;
-        probe._desktopManager = {
+        probe._desktopManager = Object.assign(Object.create(Desktop.prototype), {
+            windowManager: probe,
+            Enums: {DESKTOP_FADE_OUT_DURATION_MS: 220},
+            Prefs: {globalAnimations: animations},
+            DesktopIconsUtil: {
+                waitDelayMs(ms) {
+                    assert(ms === 310, 'Rebuild ignored the fade-out duration');
+                    return scenario === 'count-timeout'
+                        ? Promise.resolve() : new Promise(() => {});
+                },
+            },
             clearAllLayersFromGrids(layoutRequest) {
                 clearedOperation = layoutRequest;
             },
+            async redisplayDesktop(layoutRequest) {
+                this.clearAllLayersFromGrids(layoutRequest);
+                probe.resizeExistingGrids(layoutRequest.geometryTransition.changes);
+                await this.applyDesktopLayoutChange(layoutRequest);
+            },
             async applyDesktopLayoutChange(layoutRequest) {
                 appliedOperation = layoutRequest;
+                if (fade)
+                    events.push('place');
+                if (scenario === 'count-failure')
+                    throw placementError;
             },
-        };
+        });
         probe._desktops = [{
             // Exercise renumbering: selection must use destination indices.
             monitorIndex: 0,
@@ -249,13 +279,34 @@ let failure = null;
             resizeGrid() {
                 events.push('grid');
             },
+            finishRelayoutGlide() {},
+            finishWindowRelayoutAnimation() {},
+            async fadeOutForMonitorChange() {
+                events.push('fade-out');
+                if (scenario === 'count-timeout')
+                    await new Promise(() => {});
+            },
+            hideDesktopWhilePlacingItems() {
+                events.push('hide-for-placement');
+            },
+            fadeInDesktop() {
+                events.push('fade-in');
+            },
+            restoreLiveDesktop() {
+                events.push('show-live');
+            },
         }];
         probe.createGridWindows = async () => events.push('rebuild');
         probe.queue_draw = () => {};
-        probe._displayDesktopSnapShots = async () => {};
-        probe._displayAnimationToLive = () => {};
-        // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
-        await probe._applyGridWindowsUpdate(nextGeometry);
+        let rebuildError;
+        try {
+            // eslint-disable-next-line no-await-in-loop -- Verify each settled state.
+            await probe._applyGridWindowsUpdate(nextGeometry);
+        } catch (error) {
+            rebuildError = error;
+        }
+        assert(rebuildError === (scenario === 'count-failure' ? placementError : undefined),
+            'Rebuild changed the placement result');
         assert(clearedOperation.geometryTransition === probe.geometryTransition,
             'Clearing lost the layoutRequest geometry');
         assert(probe.geometryTransition.changes.windowsRebuilt ===
@@ -263,18 +314,25 @@ let failure = null;
 
         if (scenario === 'first') {
             assert(!appliedOperation, 'First geometry performed early placement');
+            assert(events.join(',') === 'rebuild', 'Startup animated the rebuild');
             continue;
         }
 
         assert(appliedOperation === clearedOperation,
             'Clearing and placement received different operations');
         assert(appliedOperation.operationFlags.gridschanged ===
-            (rebuild || scenario === 'grid'), 'Grid execution override lost');
+            (rebuild || scenario === 'grid' || scenario === 'margin'), 'Grid execution override lost');
+        assert(appliedOperation.operationFlags.marginsChanged ===
+            (scenario === 'margin'), 'Margin execution flag lost');
         assert(appliedOperation.operationFlags.monitorschanged ===
             (rebuild || scenario === 'resize'), 'Monitor override lost');
         let expectedEvents = 'grid';
 
-        if (rebuild)
+        if (scenario === 'count-failure')
+            expectedEvents = 'fade-out,rebuild,hide-for-placement,place,show-live';
+        else if (fade)
+            expectedEvents = 'fade-out,rebuild,hide-for-placement,place,fade-in';
+        else if (rebuild)
             expectedEvents = 'rebuild';
         else if (scenario === 'resize')
             expectedEvents = 'window,grid';

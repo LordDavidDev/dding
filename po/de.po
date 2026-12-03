@@ -27,10 +27,9 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 06:42-0500\n"
-"PO-Revision-Date: 2026-10-16 01:24+0000\n"
-"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
-"memory@weblate.org>\n"
+"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"PO-Revision-Date: 2026-11-19 14:59+0000\n"
+"Last-Translator: Weblate <noreply-mt-weblate@weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/gtk4-desktop-"
 "icons-ng/dding-pot/de/>\n"
 "Language: de\n"
@@ -38,7 +37,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 #: app/adwPreferencesWindow.js:161
 msgid "CSS Override"
@@ -85,229 +84,229 @@ msgstr "Tastenkürzel nur bearbeitbar, wenn Erweiterung aktiv ist…"
 msgid "Help translate in your web browser"
 msgstr "Hilf mit, zu übersetzen (im Webbrowser)"
 
-#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Desktop"
 msgstr "Schreibtisch"
 
-#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
 msgid "Files"
 msgstr "Dateien"
 
-#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:693
 msgid "Tweaks"
 msgstr "Optimierungen"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:656 app/adwPreferencesWindow.js:657
 msgid "More"
 msgstr "Mehr"
 
-#: app/adwPreferencesWindow.js:662
+#: app/adwPreferencesWindow.js:668
 msgid "Desktop Settings"
 msgstr "Desktop-Einstellungen"
 
-#: app/adwPreferencesWindow.js:663
+#: app/adwPreferencesWindow.js:669
 msgid "Settings for the Desktop Program"
 msgstr "Einstellungen für das Desktop-Programm"
 
-#: app/adwPreferencesWindow.js:669
+#: app/adwPreferencesWindow.js:675
 msgid "Desktop Folder"
 msgstr "Schreibtisch-Ordner"
 
-#: app/adwPreferencesWindow.js:670
+#: app/adwPreferencesWindow.js:676
 msgid "Current Desktop: "
 msgstr "Aktuelle Arbeitsfläche: "
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:680
+#: app/adwPreferencesWindow.js:686
 msgid "Files Settings"
 msgstr "Dateieinstellungen"
 
-#: app/adwPreferencesWindow.js:681
+#: app/adwPreferencesWindow.js:687
 msgid "Settings shared with Gnome Files"
 msgstr "Mit Gnome-Dateimanager geteilte Einstellungen"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:688
+#: app/adwPreferencesWindow.js:694
 msgid "Miscellaneous Tweaks"
 msgstr "Verschiedenes Tweaks"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:718
 msgid "Size for the desktop icons"
 msgstr "Größe der Arbeitsflächensymbole"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:720
 msgid "Tiny"
 msgstr "Winzig"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:721
 msgid "Small"
 msgstr "Klein"
 
-#: app/adwPreferencesWindow.js:716
+#: app/adwPreferencesWindow.js:722
 msgid "Standard"
 msgstr "Standard"
 
-#: app/adwPreferencesWindow.js:717
+#: app/adwPreferencesWindow.js:723
 msgid "Large"
 msgstr "Groß"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:729
 msgid "New icons alignment"
 msgstr "Ausrichtung der Arbeitsflächensymbole"
 
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:731
 msgid "Top left corner"
 msgstr "Obere linke Ecke"
 
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:732
 msgid "Top right corner"
 msgstr "Obere rechte Ecke"
 
-#: app/adwPreferencesWindow.js:727
+#: app/adwPreferencesWindow.js:733
 msgid "Bottom left corner"
 msgstr "Untere linke Ecke"
 
-#: app/adwPreferencesWindow.js:728
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom right corner"
 msgstr "Untere rechte Ecke"
 
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:740
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr ""
 "Neue Symbole zunächst zu sekundären Monitoren hinzufügen, sofern verfügbar"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:738
+#: app/adwPreferencesWindow.js:744
 msgid "Snap icons to grid"
 msgstr "Symbole am Raster ausrichten"
 
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:750
 msgid "Show desktop widgets"
 msgstr "Desktop-Widgets"
 
-#: app/adwPreferencesWindow.js:749
+#: app/adwPreferencesWindow.js:755
 msgid "New Desktop Folder"
 msgstr "Neuer Schreibtisch-Ordner"
 
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:756
 msgid "Set a new folder for the desktop"
 msgstr "Einen neuen Ordner für den Schreibtisch festlegen"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Wählen"
 
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:762
 msgid "Set Desktop back to ~/"
 msgstr "Zurücksetzen auf ~/"
 
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:764
 msgid "Restore Default Desktop Folder"
 msgstr "Standard Schreibtisch-Ordner wiederherstellen"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:760
+#: app/adwPreferencesWindow.js:766
 msgid "Restore"
 msgstr "Zurücksetzen"
 
-#: app/adwPreferencesWindow.js:769
+#: app/adwPreferencesWindow.js:775
 msgid "Highlight the drop grid"
 msgstr "Das Raster anzeigen"
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:785
 #: schemas/org.gnome.shell.extensions.dding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:781
+#: app/adwPreferencesWindow.js:787
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
-#: app/adwPreferencesWindow.js:797
+#: app/adwPreferencesWindow.js:803
 msgid "Add information emblems for links, encryption"
 msgstr "Emblem für Verknüpfungen oder Verschlüsselung hinzufügen"
 
-#: app/adwPreferencesWindow.js:801
+#: app/adwPreferencesWindow.js:807
 msgid "Use dark text in icon labels"
 msgstr "Symbolbeschriftung mit dunklem Text"
 
-#: app/adwPreferencesWindow.js:806
+#: app/adwPreferencesWindow.js:812
 msgid "Show the personal folder on the desktop"
 msgstr "Persönlichen Ordner auf dem Desktop anzeigen"
 
-#: app/adwPreferencesWindow.js:811
+#: app/adwPreferencesWindow.js:817
 msgid "Show the trash icon on the desktop"
 msgstr "Papierkorbsymbol auf dem Desktop anzeigen"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:816
+#: app/adwPreferencesWindow.js:822
 msgid "Show external drives on the desktop"
 msgstr "Externe Laufwerke auf dem Desktop anzeigen"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:821
+#: app/adwPreferencesWindow.js:827
 msgid "Show network drives on the desktop"
 msgstr "Netzwerk-Laufwerke auf dem Desktop anzeigen"
 
-#: app/adwPreferencesWindow.js:826
+#: app/adwPreferencesWindow.js:832
 msgid "Add new drives to the opposite side of the desktop"
 msgstr ""
 "Neue Laufwerke auf der gegenüberliegenden Seite des Desktops hinzufügen"
 
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:837
 msgid "Action to Open Items"
 msgstr "Aktion zum Öffnen von Elementen"
 
-#: app/adwPreferencesWindow.js:833
+#: app/adwPreferencesWindow.js:839
 msgid "Single click"
 msgstr "Einfacher Klick"
 
-#: app/adwPreferencesWindow.js:834
+#: app/adwPreferencesWindow.js:840
 msgid "Double click"
 msgstr "Doppelklick"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:845
 msgid "Show image thumbnails"
 msgstr "Miniatur-Vorschaubilder anzeigen"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:847
 msgid "Always"
 msgstr "Immer"
 
-#: app/adwPreferencesWindow.js:842
+#: app/adwPreferencesWindow.js:848
 msgid "On this computer only"
 msgstr "Nur auf diesem Computer"
 
-#: app/adwPreferencesWindow.js:843
+#: app/adwPreferencesWindow.js:849
 msgid "Never"
 msgstr "Nie"
 
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:854
 msgid "Show a context menu item to delete permanently"
 msgstr "Aktion zum dauerhaften Löschen anzeigen"
 
-#: app/adwPreferencesWindow.js:853
+#: app/adwPreferencesWindow.js:859
 msgid "Show hidden files"
 msgstr "Verborgene Dateien anzeigen"
 
-#: app/adwPreferencesWindow.js:858
+#: app/adwPreferencesWindow.js:864
 msgid "Open folders on drag hover"
 msgstr "Ordner beim Ziehen mit der Maus öffnen"
 
-#: app/adwPreferencesWindow.js:862
+#: app/adwPreferencesWindow.js:868
 msgid "About..."
 msgstr "Über…"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:875
+#: app/adwPreferencesWindow.js:881
 msgid "Translation"
 msgstr "Übersetzung"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:876
+#: app/adwPreferencesWindow.js:882
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -315,18 +314,18 @@ msgstr ""
 "bearbeitet."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:887
 msgid "Edit Translations"
 msgstr "Übersetzungen bearbeiten"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:888
 msgid "Verify, add or correct translation in your web browser"
 msgstr ""
 "Verifizieren, hinzufügen oder korrigieren Sie die Übersetzung in Ihrem "
 "Webbrowser"
 
-#: app/adwPreferencesWindow.js:883
+#: app/adwPreferencesWindow.js:889
 msgid "Translate"
 msgstr "Übersetzen"
 
@@ -445,7 +444,7 @@ msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
 #: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
 #: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
@@ -470,7 +469,7 @@ msgstr "Ordnername"
 msgid "File name"
 msgstr "Dateiname"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "OK"
@@ -838,21 +837,21 @@ msgstr ""
 msgid "Clear current selection before new search"
 msgstr "Aktuelle Auswahl vor einer neuen Suche löschen"
 
-#: app/desktopManager.js:981
+#: app/desktopManager.js:983
 msgid "Find Files on Desktop"
 msgstr "Dateien auf dem Schreibtisch finden"
 
-#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Neuer Ordner"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1323
+#: app/desktopManager.js:1325
 msgid "Folder Creation Failed"
 msgstr "Erstellen des Ordners fehlgeschlagen"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1324
+#: app/desktopManager.js:1326
 msgid "Could not create folder"
 msgstr "Ordner konnte nicht erstellt werden"
 
@@ -947,7 +946,7 @@ msgstr "Einfügen"
 
 #: app/desktopMenu.js:1028
 msgid "Paste as Link"
-msgstr ""
+msgstr "Als Verknüpfung"
 
 #: app/desktopMenu.js:1030 app/shortcuts.js:12
 msgid "Undo"
@@ -1271,7 +1270,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ kann keine Dateien dieses Typs öffnen!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1090
+#: app/preferences.js:1106
 msgid "Console"
 msgstr "Terminal"
 

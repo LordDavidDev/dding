@@ -42,6 +42,7 @@ function fixture(startingUp = false) {
         enable() {
             this.enableCount = (this.enableCount ?? 0) + 1;
         }
+
         disable() {
             assert.equal(sources.size, 0);
             assert.equal(signals.size, 0);
@@ -95,6 +96,7 @@ function fixture(startingUp = false) {
             }
         },
         GnomeShellVersion: 51, appID: 'test', appPath: '/test',
+        Enums: {DESKTOP_MARGIN_COALESCE_MS: 450},
         Main: {layoutManager},
         Meta: {is_wayland_compositor: () => true},
         GLib: {
@@ -117,10 +119,12 @@ function fixture(startingUp = false) {
         },
         Gio: {
             IOErrorEnum: {CANCELLED: 1},
-            DBus: {session: {
-                signal_subscribe: (...args) => connect(args[2], args[6]),
-                signal_unsubscribe: disconnect,
-            }},
+            DBus: {
+                session: {
+                    signal_subscribe: (...args) => connect(args[2], args[6]),
+                    signal_unsubscribe: disconnect,
+                },
+            },
             DBusSignalFlags: {NONE: 0},
             DBusActionGroup: {get: () => ({})},
         },
@@ -147,6 +151,67 @@ function fixture(startingUp = false) {
         },
     };
 }
+
+function marginFixture() {
+    const f = fixture();
+    const sent = [];
+
+    f.layoutManager.monitors = [{}];
+    f.manager.remoteDingActions = {
+        activate_action(name, geometry) {
+            assert.equal(name, 'updateGridWindows');
+            sent.push(geometry);
+        },
+    };
+
+    return {
+        ...f, sent,
+        update(geometry, signal) {
+            f.manager._getDesktopGeometry = () => geometry;
+            f.manager._updateDesktopGeometry(signal);
+        },
+    };
+}
+
+test('both margin signals restart the same debounce', () => {
+    const f = marginFixture();
+
+    f.update('initial');
+    f.update('left margin', 'workareas-changed');
+    const first = f.manager._desktopMarginUpdateId;
+
+    f.update('both margins', 'updated-usable-area');
+    assert.ok(!f.sources.has(first));
+
+    f.update('right margin', 'workareas-changed');
+    assert.equal(f.sources.size, 1);
+    assert.deepEqual(f.sent, ['initial']);
+
+    f.runSource(f.manager._desktopMarginUpdateId);
+    assert.deepEqual(f.sent, ['initial', 'right margin']);
+    assert.equal(f.sources.size, 0);
+});
+
+test('an immediate geometry request supersedes the margin update', () => {
+    const f = marginFixture();
+
+    f.update('pending margins', 'updated-usable-area');
+    assert.equal(f.sources.size, 1);
+    f.update('new monitor geometry');
+    assert.deepEqual(f.sent, ['new monitor geometry']);
+    assert.equal(f.sources.size, 0);
+});
+
+test('disabling Shell integration cancels a pending margin update', () => {
+    const f = marginFixture();
+
+    f.update('pending margins', 'workareas-changed');
+    assert.equal(f.sources.size, 1);
+
+    f.manager.disable();
+    assert.equal(f.sources.size, 0);
+    assert.deepEqual(f.sent, []);
+});
 
 async function startActiveManager() {
     const f = fixture();
@@ -177,7 +242,7 @@ for (const startingUp of [true, false]) {
         assert.equal(f.manager.visibleArea, null);
         assert.equal(f.manager.windowTypeManager, null);
         f.manager.disable();
-        assert.equal(f.events.length, 3);
+        assert.equal(f.events.length, 2);
         await f.finishCleanup();
         assert.equal(f.manager.killingProcess, false);
         assert.deepEqual(f.errors, [], 'no late activation attempt');
@@ -251,7 +316,7 @@ test('completed activation disconnects startup and releases managers before re-e
     const shortcuts = f.manager.ShortcutManager;
     const area = f.manager.visibleArea;
     f.manager.disable();
-    assert.equal(f.events.length, 4);
+    assert.equal(f.events.length, 3);
     assert.equal(f.manager.ShortcutManager, null);
     f.manager.disable();
     f.manager.enable();

@@ -15,7 +15,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 06:42-0500\n"
+"POT-Creation-Date: 2026-11-23 07:57-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -76,242 +76,242 @@ msgstr "Шорти Редагування тільки при розширенн
 msgid "Help translate in your web browser"
 msgstr "Допомога перекладу в веб-переглядачі"
 
-#: app/adwPreferencesWindow.js:632 app/adwPreferencesWindow.js:633
+#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
 msgid "Desktop"
 msgstr "Робочий стіл"
 
-#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
+#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
 msgid "Files"
 msgstr "Файли"
 
-#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:693
 msgid "Tweaks"
 msgstr "Налаштування"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
+#: app/adwPreferencesWindow.js:656 app/adwPreferencesWindow.js:657
 msgid "More"
 msgstr "Детальніше"
 
-#: app/adwPreferencesWindow.js:662
+#: app/adwPreferencesWindow.js:668
 msgid "Desktop Settings"
 msgstr "Налаштування робочого столу"
 
-#: app/adwPreferencesWindow.js:663
+#: app/adwPreferencesWindow.js:669
 msgid "Settings for the Desktop Program"
 msgstr "Налаштування робочого столу"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:669
+#: app/adwPreferencesWindow.js:675
 msgid "Desktop Folder"
 msgstr "Настільний склад"
 
-#: app/adwPreferencesWindow.js:670
+#: app/adwPreferencesWindow.js:676
 msgid "Current Desktop: "
 msgstr "Робочий стіл: "
 
-#: app/adwPreferencesWindow.js:680
+#: app/adwPreferencesWindow.js:686
 msgid "Files Settings"
 msgstr "Налаштування файлів"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:681
+#: app/adwPreferencesWindow.js:687
 msgid "Settings shared with Gnome Files"
 msgstr "Налаштування спільного з файлами Gnome"
 
-#: app/adwPreferencesWindow.js:688
+#: app/adwPreferencesWindow.js:694
 msgid "Miscellaneous Tweaks"
 msgstr "Різні налаштування"
 
-#: app/adwPreferencesWindow.js:712
+#: app/adwPreferencesWindow.js:718
 msgid "Size for the desktop icons"
 msgstr "Розмір піктограм на стільниці"
 
-#: app/adwPreferencesWindow.js:714
+#: app/adwPreferencesWindow.js:720
 msgid "Tiny"
 msgstr "Дуже малий"
 
-#: app/adwPreferencesWindow.js:715
+#: app/adwPreferencesWindow.js:721
 msgid "Small"
 msgstr "Малий"
 
-#: app/adwPreferencesWindow.js:716
+#: app/adwPreferencesWindow.js:722
 msgid "Standard"
 msgstr "Стандартний"
 
-#: app/adwPreferencesWindow.js:717
+#: app/adwPreferencesWindow.js:723
 msgid "Large"
 msgstr "Великий"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:729
 msgid "New icons alignment"
 msgstr "Вирівнювання для нових піктограм"
 
-#: app/adwPreferencesWindow.js:725
+#: app/adwPreferencesWindow.js:731
 msgid "Top left corner"
 msgstr "Верхній лівий кут"
 
-#: app/adwPreferencesWindow.js:726
+#: app/adwPreferencesWindow.js:732
 msgid "Top right corner"
 msgstr "Верхній правий кут"
 
-#: app/adwPreferencesWindow.js:727
+#: app/adwPreferencesWindow.js:733
 msgid "Bottom left corner"
 msgstr "Нижній лівий кут"
 
-#: app/adwPreferencesWindow.js:728
+#: app/adwPreferencesWindow.js:734
 msgid "Bottom right corner"
 msgstr "Нижній правий кут"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:740
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "Додайте нові іконки до вторинних моніторів спочатку, якщо це можливо"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:738
+#: app/adwPreferencesWindow.js:744
 msgid "Snap icons to grid"
 msgstr "Snap ікони в сітку"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:750
 msgid "Show desktop widgets"
 msgstr "Віджети стільниці"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:749
+#: app/adwPreferencesWindow.js:755
 msgid "New Desktop Folder"
 msgstr "Нові настільні папки"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:756
 msgid "Set a new folder for the desktop"
 msgstr "Встановіть нову папку для робочого столу"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:751 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
 msgid "Choose"
 msgstr "Обрати"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:762
 msgid "Set Desktop back to ~/"
 msgstr "Налаштування робочого столу до ~ /"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:758
+#: app/adwPreferencesWindow.js:764
 msgid "Restore Default Desktop Folder"
 msgstr "Відновити за замовчуванням Desktop Folder"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:760
+#: app/adwPreferencesWindow.js:766
 msgid "Restore"
 msgstr "Відновити"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:769
+#: app/adwPreferencesWindow.js:775
 msgid "Highlight the drop grid"
 msgstr "Виділіть падіння сітки"
 
-#: app/adwPreferencesWindow.js:779
+#: app/adwPreferencesWindow.js:785
 #: schemas/org.gnome.shell.extensions.dding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:781
+#: app/adwPreferencesWindow.js:787
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:797
+#: app/adwPreferencesWindow.js:803
 msgid "Add information emblems for links, encryption"
 msgstr "Додавання інформаційних емблем для посилань, шифрування"
 
-#: app/adwPreferencesWindow.js:801
+#: app/adwPreferencesWindow.js:807
 msgid "Use dark text in icon labels"
 msgstr "Використати темний текст на підписах до піктограм"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:806
+#: app/adwPreferencesWindow.js:812
 msgid "Show the personal folder on the desktop"
 msgstr "Показати персональну папку на робочому столі"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:811
+#: app/adwPreferencesWindow.js:817
 msgid "Show the trash icon on the desktop"
 msgstr "Показати значок сміття на робочому столі"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:816
+#: app/adwPreferencesWindow.js:822
 msgid "Show external drives on the desktop"
 msgstr "Показати зовнішні диски на робочому столі"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:821
+#: app/adwPreferencesWindow.js:827
 msgid "Show network drives on the desktop"
 msgstr "Показати мережеві диски на робочому столі"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:826
+#: app/adwPreferencesWindow.js:832
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Додати нові диски на протилежну сторону робочого столу"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:831
+#: app/adwPreferencesWindow.js:837
 msgid "Action to Open Items"
 msgstr "Акція на відкриті товари"
 
-#: app/adwPreferencesWindow.js:833
+#: app/adwPreferencesWindow.js:839
 msgid "Single click"
 msgstr "Одинарний клік"
 
-#: app/adwPreferencesWindow.js:834
+#: app/adwPreferencesWindow.js:840
 msgid "Double click"
 msgstr "Подвійний клік"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:845
 msgid "Show image thumbnails"
 msgstr "Показати мініатюру зображення"
 
-#: app/adwPreferencesWindow.js:841
+#: app/adwPreferencesWindow.js:847
 msgid "Always"
 msgstr "Завжди"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:842
+#: app/adwPreferencesWindow.js:848
 msgid "On this computer only"
 msgstr "На цьому комп'ютері тільки"
 
-#: app/adwPreferencesWindow.js:843
+#: app/adwPreferencesWindow.js:849
 msgid "Never"
 msgstr "Ніколи"
 
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:854
 msgid "Show a context menu item to delete permanently"
 msgstr "Додати пункт \"Вилучити остаточно\" у контекстне меню"
 
-#: app/adwPreferencesWindow.js:853
+#: app/adwPreferencesWindow.js:859
 msgid "Show hidden files"
 msgstr "Показувати приховані файли"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:858
+#: app/adwPreferencesWindow.js:864
 msgid "Open folders on drag hover"
 msgstr "Відкрийте папки на перетягування"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:862
+#: app/adwPreferencesWindow.js:868
 msgid "About..."
 msgstr "Про..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:875
+#: app/adwPreferencesWindow.js:881
 msgid "Translation"
 msgstr "Переклад"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:876
+#: app/adwPreferencesWindow.js:882
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -319,17 +319,17 @@ msgstr ""
 "редагував на Weblate."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:887
 msgid "Edit Translations"
 msgstr "Редагування перекладів"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:888
 msgid "Verify, add or correct translation in your web browser"
 msgstr "Перевірити, додати або виправити переклад у вашому браузері"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:883
+#: app/adwPreferencesWindow.js:889
 msgid "Translate"
 msgstr "Переклад"
 
@@ -452,7 +452,7 @@ msgstr ""
 
 #: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
 #: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:979 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
+#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
 #: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
 #: data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
@@ -476,7 +476,7 @@ msgstr "Назва теки"
 msgid "File name"
 msgstr "Назва файлу"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:977
+#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
 #: app/fileItemMenu.js:1026
 msgid "OK"
 msgstr "Ок"
@@ -891,21 +891,21 @@ msgstr ""
 msgid "Clear current selection before new search"
 msgstr "Очистити поточний вибір перед новим пошуком"
 
-#: app/desktopManager.js:981
+#: app/desktopManager.js:983
 msgid "Find Files on Desktop"
 msgstr "Пошук файлів на стільниці"
 
-#: app/desktopManager.js:1296 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Створити теку"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1323
+#: app/desktopManager.js:1325
 msgid "Folder Creation Failed"
 msgstr "Складання папки"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1324
+#: app/desktopManager.js:1326
 msgid "Could not create folder"
 msgstr "Не вдалося створити папку"
 
@@ -1362,7 +1362,7 @@ msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ не може відкрити файли цього типу!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1090
+#: app/preferences.js:1106
 msgid "Console"
 msgstr "Консоль"
 

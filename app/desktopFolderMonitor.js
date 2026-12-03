@@ -300,7 +300,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
     async _updateFileList() {
         if (this._readingDesktopFiles) {
-            // just notify that the files changed while being read from disk.
+            // Keep changes that arrive during a read or redraw pending.
             this._desktopFilesChanged = true;
 
             if (this._desktopEnumerateCancellable && !this._forceDraw) {
@@ -312,13 +312,15 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         }
 
         this._readingDesktopFiles = true;
-        this._forceDraw = false;
-        this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
-        let fileList;
-        // Retry quickly after changes, but back off while reads keep failing.
-        let retryDelay = 500;
 
         try {
+            this._forceDraw = false;
+            this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
+            let fileList;
+            // Retry quickly after changes, but back off while reads keep
+            // failing.
+            let retryDelay = 500;
+
             while (true) {
                 this._desktopFilesChanged = false;
                 try {
@@ -370,10 +372,14 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             await this.desktopManager.refreshDesktop();
         } finally {
             // Always release the reader, otherwise every later change would
-            // be ignored. A forced exit keeps it held as before.
+            // be ignored. A forced exit keeps it held, so nothing reads the
+            // folder after monitoring stopped.
             if (!this._forcedExit)
                 this._readingDesktopFiles = false;
         }
+
+        if (this._desktopFilesChanged && !this._forcedExit)
+            await this._updateFileList();
     }
 
     _destroyDiscardedFileItems(fileList) {

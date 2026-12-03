@@ -34,8 +34,9 @@ import * as WindowTypeManager from './windowTypeManager.js';
 import * as GnomeShellOverride from './gnomeShellOverride.js';
 import * as VisibleArea from './visibleArea.js';
 import * as FileUtils from './utils/fileUtils.js';
-// Import the shortcut table directly: dependencies/localFiles.js re-exports
+// Import these modules directly: dependencies/localFiles.js re-exports
 // every app module and would load Gtk/Adw/WebKit into GNOME Shell.
+import * as Enums from './app/enums.js';
 import {GlobalShortcuts} from './app/shortcuts.js';
 
 const GnomeShellVersion = parseInt(Config.PACKAGE_VERSION.split('.')[0]);
@@ -119,8 +120,10 @@ const DingManager = class {
     _init() {
         this.launchDesktop = 0;
         this.waylandClient = null;
+        this._desktopMarginUpdateId = 0;
         this.DesktopIconsUsableArea = null;
-        this.scaleFactorId = 0;
+        this._layoutMode = 1;
+        this._layoutModeCancellable = null;
         this.dingExtensionServiceImplementation = null;
         this.dingExtensionServiceInterface = null;
 
@@ -209,7 +212,7 @@ const DingManager = class {
     /**
      * The true code that configures everything and launches the desktop program
      */
-    _activateDelayedLaunch() {
+    async _activateDelayedLaunch() {
         if (this.killingProcess) {
             // Wait for the old process cleanup without spinning the main
             // loop; disable() invalidates the token.
@@ -231,6 +234,16 @@ const DingManager = class {
             this.startupPreparedId = null;
         }
 
+        try {
+            if (Main.layoutManager.monitors?.length)
+                this._layoutMode = await this._getCurrentLayoutMode();
+        } catch (error) {
+            if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return;
+
+            console.error(error, 'Failed to read Mutter layout mode');
+        }
+
         this.windowTypeManager.enable();
 
         /*
@@ -240,7 +253,17 @@ const DingManager = class {
         this.monitorsChangedId =
             Main.layoutManager.connect(
                 'monitors-changed',
-                this._updateDesktopGeometry.bind(this)
+                async () => {
+                    try {
+                        this._layoutMode = await this._getCurrentLayoutMode();
+                    } catch (error) {
+                        if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                            return;
+
+                        console.error(error, 'Failed to read Mutter layout mode');
+                    }
+                    this._updateDesktopGeometry();
+                }
             );
 
         /*
@@ -250,7 +273,7 @@ const DingManager = class {
         this.workareasChangedId =
             global.display.connect(
                 'workareas-changed',
-                this._updateDesktopGeometry.bind(this)
+                this._updateDesktopGeometry.bind(this, 'workareas-changed')
             );
 
         /*
@@ -260,17 +283,7 @@ const DingManager = class {
         this.visibleAreaId =
             this.visibleArea.connect(
                 'updated-usable-area',
-                this._updateDesktopGeometry.bind(this)
-            );
-
-        /*
-         * Detect changes in the shell scale factor so desktop geometry is
-         * refreshed whenever GNOME Shell changes scaling.
-         */
-        this.scaleFactorId =
-            St.ThemeContext.get_for_stage(global.stage).connect(
-                'notify::scale-factor',
-                () => this._updateDesktopGeometry()
+                this._updateDesktopGeometry.bind(this, 'updated-usable-area')
             );
 
         this.dbusConnectionId = this._acquireDBusName();
@@ -307,7 +320,7 @@ const DingManager = class {
                 appPath,
                 null,
                 Gio.DBusSignalFlags.NONE,
-                this._updateDesktopGeometry.bind(this)
+                this._updateDesktopGeometry.bind(this, null)
             );
 
         if (!this.ShortcutManager)
@@ -331,6 +344,9 @@ const DingManager = class {
      * This will hapen on log out.
      */
     disable() {
+        this._layoutModeCancellable?.cancel();
+        this._layoutModeCancellable = null;
+
         this.DesktopIconsUsableArea = null;
         this._startupKillWaitToken = null;
         // Stop the old-process cleanup, and settle its pending waits so
@@ -358,11 +374,6 @@ const DingManager = class {
             this.visibleArea?.disconnect(this.visibleAreaId);
             this.visibleAreaId = 0;
         }
-        if (this.scaleFactorId) {
-            St.ThemeContext.get_for_stage(global.stage)
-            .disconnect(this.scaleFactorId);
-            this.scaleFactorId = 0;
-        }
         if (this.dbusConnectionId)
             this._stopDbusService();
 
@@ -377,9 +388,10 @@ const DingManager = class {
             this.remoteGeometryUpdateRequestedId = 0;
         }
 
+        this._cancelDesktopMarginUpdate();
+
         this.ShortcutManager?.disable();
         this.ShortcutManager = null;
-        this.visibleArea?.disable();
         this.visibleArea = null;
         this.windowTypeManager?.disable();
         this.windowTypeManager = null;
@@ -597,16 +609,65 @@ const DingManager = class {
 
     /**
      * Sends updated geometry data to the DING desktop program over DBus
+     *
+     * @param {string|null} [marginSignal] Source of a margin notification.
      */
-    _updateDesktopGeometry() {
-        if (this.remoteDingActions &&
-            (Main.layoutManager.monitors.length !== 0)
-        ) {
+    _updateDesktopGeometry(marginSignal = null) {
+        this._cancelDesktopMarginUpdate();
+
+        if (!this.remoteDingActions || !Main.layoutManager.monitors.length)
+            return;
+
+        if (!marginSignal) {
             this.remoteDingActions.activate_action(
-                'updateGridWindows',
-                this._getDesktopGeometry()
+                'updateGridWindows', this._getDesktopGeometry()
             );
+            return;
         }
+
+        // Both margin signals feed the same timer. Read geometry after the
+        // notifications settle so DING receives the latest work area.
+        this._desktopMarginUpdateId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT, Enums.DESKTOP_MARGIN_COALESCE_MS, () => {
+                this._desktopMarginUpdateId = 0;
+                this._updateDesktopGeometry();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+    }
+
+    _cancelDesktopMarginUpdate() {
+        if (this._desktopMarginUpdateId) {
+            GLib.source_remove(this._desktopMarginUpdateId);
+            this._desktopMarginUpdateId = 0;
+        }
+    }
+
+    async _getCurrentLayoutMode() {
+        const displayConfig = 'org.gnome.Mutter.DisplayConfig';
+
+        this._layoutModeCancellable?.cancel();
+        const cancellable = new Gio.Cancellable();
+        this._layoutModeCancellable = cancellable;
+
+        const defaultTimeout = -1;
+
+        const state = await Gio.DBus.session.call(
+            displayConfig,
+            '/org/gnome/Mutter/DisplayConfig',
+            displayConfig,
+            'GetCurrentState',
+            null,
+            null,
+            Gio.DBusCallFlags.NONE,
+            defaultTimeout,
+            cancellable
+        );
+
+        cancellable.set_error_if_cancelled();
+
+        return state.get_child_value(3)
+            .lookup_value('layout-mode', null)?.get_uint32() ?? 1;
     }
 
     /**
@@ -615,6 +676,7 @@ const DingManager = class {
     _getDesktopGeometry() {
         let desktopList = [];
         let ws = global.workspace_manager.get_workspace_by_index(0);
+        const mutterLayoutMode = this._layoutMode ?? 1;
         const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
         // Keep Mutter's logical grouping and physical specifications intact.
         // Monitor numbers only join this snapshot to the geometry below;
@@ -643,6 +705,9 @@ const DingManager = class {
                 'width': area.width,
                 'height': area.height,
                 'zoom': area.scale,
+                mutterLayoutMode,
+                // For backward compatibility, send scaleFactor for older
+                // DING versions.
                 scaleFactor,
                 'marginTop': area.marginTop,
                 'marginBottom': area.marginBottom,

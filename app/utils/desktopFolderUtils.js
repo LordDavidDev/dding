@@ -221,7 +221,8 @@ const DesktopFolderUtils = class {
         if (!isFolder)
             return;
 
-        if (newFolder.get_path() === this._desktopDir.get_path())
+        // Preferences can miss folder changes while its window is closed.
+        if (newFolder.equal(this.getDesktopDir()))
             return;
 
         await this._writeXdgUserDirsDesktopFile(newFolder.get_path());

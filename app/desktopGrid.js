@@ -21,6 +21,21 @@ import {_} from '../dependencies/gettext.js';
 
 export {DesktopGrid};
 
+const DesktopActorLayer = GObject.registerClass(
+class DesktopActorLayer extends Gtk.Fixed {
+    setDrawingSuppressed(suppressed) {
+        this._drawingSuppressed = suppressed;
+        this.queue_draw();
+    }
+
+    vfunc_snapshot(snapshot) {
+        // Let GTK snapshot the live children without drawing them on screen.
+        const target = this._drawingSuppressed ? new Gtk.Snapshot() : snapshot;
+
+        super.vfunc_snapshot(target);
+    }
+});
+
 const DisplayGrid = class {
     constructor(params) {
         const {
@@ -129,7 +144,7 @@ const DisplayGrid = class {
         );
 
         // New: one fixed root that contains both layers
-        this._rootFixed = new Gtk.Fixed();
+        this._rootFixed = new DesktopActorLayer();
         this._rootFixed.set_size_request(this._windowWidth, this._windowHeight);
 
         this._container = new Gtk.Fixed();
@@ -273,10 +288,9 @@ const DisplayGrid = class {
         this._y = this._desktopDescription.y;
         this._monitor = this._desktopDescription.monitorIndex;
 
-        // GNOME Shell reports logical coordinates when the scale factor is 1.
-        // In that case, DING should not divide the geometry by zoom again.
+        // Mutter layout mode 1 reports dimensions already divided by zoom.
         const coordinatesAreLogical =
-            this._desktopDescription.scaleFactor === 1;
+            this._desktopDescription.mutterLayoutMode === 1;
 
         this._sizer = coordinatesAreLogical ? 1 : this._desktopDescription.zoom;
 
@@ -948,13 +962,45 @@ class GridOverlay extends Gtk.Widget {
     constructor(grid) {
         super({can_target: false});
         this._grid = grid;
+
+        this.connect('unmap', () => {
+            this._snapshotReadyPromiseResolve?.(false);
+        });
+    }
+
+    waitForNextSnapshot() {
+        if (!this.get_mapped())
+            return Promise.resolve(false);
+
+        if (this._snapshotReadyPromiseResolve)
+            return this._snapshotReadyPromise;
+
+        // A covered window may miss the frame. Let the relayout continue.
+        const timeout = GLib.timeout_source_new(250);
+
+        this._snapshotReadyPromise = new Promise(resolve => {
+            this._snapshotReadyPromiseResolve = resolve;
+        }).finally(() => {
+            this._snapshotReadyPromiseResolve = null;
+            timeout.destroy();
+        });
+
+        timeout.set_callback(() => {
+            this._snapshotReadyPromiseResolve?.(false);
+            return GLib.SOURCE_REMOVE;
+        });
+
+        timeout.attach(null);
+
+        this.queue_draw();
+        return this._snapshotReadyPromise;
     }
 
     vfunc_snapshot(snapshot) {
-        const w = this.get_width();
-        const h = this.get_height();
+        const width = this.get_width();
+        const height = this.get_height();
 
-        if (w <= 0 || h <= 0)
+        if (width <= 0 || height <= 0)
             return;
 
         this._grid._doDrawOnGrid(snapshot);
@@ -966,6 +1012,8 @@ class GridOverlay extends Gtk.Widget {
             new Gdk.RGBA({red: 0, green: 0, blue: 0, alpha: 0.001}),
             rect
         );
+
+        this._snapshotReadyPromiseResolve?.(true);
     }
 });
 
@@ -2498,6 +2546,80 @@ const WidgetGrid = class extends ControlGrid {
     }
 };
 
+const DesktopRelayoutOverlay = GObject.registerClass(
+class DesktopRelayoutOverlay extends Gtk.Widget {
+    constructor(startingItems, originX, originY) {
+        super({can_target: false, hexpand: true, vexpand: true});
+        this._originX = originX;
+        this._originY = originY;
+        this._glideProgress = 0;
+        this._itemsToDraw = startingItems;
+        this._lastDrawnItems = startingItems;
+        this._lastDrawnGlideProgress = 0;
+    }
+
+    setItemsToDraw(items) {
+        this._itemsToDraw = items;
+        this.queue_draw();
+    }
+
+    setGlideProgress(progress) {
+        this._glideProgress = progress;
+        this.queue_draw();
+    }
+
+    captureDrawnSnapshots(layer) {
+        const snapshots = new Map();
+
+        for (const {id, node, from, to} of this._lastDrawnItems[layer]) {
+            const position = this._getItemPosition(
+                from, to, this._lastDrawnGlideProgress
+            );
+
+            snapshots.set(id, {node, bounds: {...from, ...position}});
+        }
+
+        return snapshots;
+    }
+
+    _getItemPosition(from, to, progress) {
+        if (progress === 0)
+            return from;
+
+        return {
+            x: from.x + (to.x - from.x) * progress,
+            y: from.y + (to.y - from.y) * progress,
+        };
+    }
+
+    vfunc_snapshot(snapshot) {
+        this._drawItems(snapshot, this._itemsToDraw.widgets);
+        this._drawItems(snapshot, this._itemsToDraw.icons);
+
+        // Progress can advance before GTK draws the next frame.
+        this._lastDrawnItems = this._itemsToDraw;
+        this._lastDrawnGlideProgress = this._glideProgress;
+    }
+
+    _drawItems(snapshot, items) {
+        for (const {node, from, to} of items) {
+            const {x, y} = this._getItemPosition(
+                from, to, this._glideProgress
+            );
+
+            const offset = new Graphene.Point({
+                x: x - this._originX,
+                y: y - this._originY,
+            });
+
+            snapshot.save();
+            snapshot.translate(offset);
+            snapshot.append_node(node);
+            snapshot.restore();
+        }
+    }
+});
+
 const DesktopGrid = class extends WidgetGrid {
     constructor(params) {
         super(params);
@@ -2505,21 +2627,373 @@ const DesktopGrid = class extends WidgetGrid {
         this._oldMargins = null;
         this._animationInProgress = false;
         this._freezeDesktop = false;
-        this._pendingMargins = null;
-        this._newMargins = null;
         this._tweenDelta = null;
-        this._reverse = 0.33; // single tuning knob for spring snappiness
-        // in ms
-        this._duration =  Math.max(350, this.Enums.TRANSITIONDURATION ?? 0);
         this._setupAnimations();
     }
 
     destroy() {
-        if (this._relayoutCoalesceSource) {
-            GLib.source_remove(this._relayoutCoalesceSource);
-            this._relayoutCoalesceSource = 0;
-        }
+        this.finishRelayoutGlide();
+        this._cancelPendingWindowRelayout();
+        this._stopDesktopFade();
         super.destroy();
+    }
+
+    resizeWindow() {
+        this._cancelPendingWindowRelayout();
+        super.resizeWindow();
+    }
+
+    _setWidgetContainerLayer(onTop) {
+        if (onTop !== this.isWidgetContainerOnTop())
+            this.finishRelayoutGlide();
+
+        super._setWidgetContainerLayer(onTop);
+    }
+
+    showStartingSnapshots(snapshots) {
+        if (!this._overlay.get_mapped() || this.isWidgetContainerOnTop())
+            return;
+
+        const overlay = new DesktopRelayoutOverlay(
+            snapshots, this._x, this._y
+        );
+
+        this._relayoutOverlay = overlay;
+        this._rootFixed.setDrawingSuppressed(true);
+
+        this._container.set_can_target(false);
+
+        overlay.connect('unmap', () => {
+            if (this._relayoutOverlay === overlay)
+                this.finishRelayoutGlide();
+        });
+        this._overlay.add_overlay(overlay);
+        this._overlay.set_clip_overlay(overlay, true);
+    }
+
+    startRelayoutGlide(transitions) {
+        const overlay = this._relayoutOverlay;
+
+        if (!overlay)
+            return;
+
+        const anyItemMoves = transitions.icons.some(({moves}) => moves) ||
+            transitions.widgets.some(({moves}) => moves);
+
+        if (!anyItemMoves || !overlay.get_mapped()) {
+            this.finishRelayoutGlide();
+            return;
+        }
+
+        const icons = this._collectGlideItems(transitions.icons);
+        const widgets = this._collectGlideItems(transitions.widgets);
+
+        if (!icons || !widgets) {
+            this.finishRelayoutGlide();
+            return;
+        }
+
+        overlay.setItemsToDraw({icons, widgets});
+
+        const target = Adw.CallbackAnimationTarget.new(
+            progress => overlay.setGlideProgress(progress)
+        );
+
+        const animation = new Adw.TimedAnimation({
+            widget: overlay,
+            value_from: 0,
+            value_to: 1,
+            duration: 350,
+            easing: Adw.Easing.EASE_OUT_CUBIC,
+            target,
+        });
+
+        this._relayoutGlide = animation;
+        animation.connect('done', () => {
+            if (this._relayoutGlide === animation)
+                this.finishRelayoutGlide();
+        });
+        animation.play();
+    }
+
+    _collectGlideItems(transitions) {
+        const items = [];
+
+        for (const {id, actor, from, to, node} of transitions) {
+            if (!actor.get_mapped())
+                return null;
+
+            // A newly visible item stays at its destination for the glide.
+            const renderNode = node ?? this._captureRenderNode(actor, to);
+
+            if (!renderNode)
+                return null;
+
+            items.push({id, node: renderNode, from, to});
+        }
+
+        return items;
+    }
+
+    finishRelayoutGlide() {
+        const overlay = this._relayoutOverlay;
+
+        if (!overlay)
+            return;
+
+        this._relayoutOverlay = null;
+        this._relayoutGlide?.pause();
+        this._relayoutGlide = null;
+        this._rootFixed.setDrawingSuppressed(false);
+        this._container.set_can_target(!this.isWidgetContainerOnTop());
+        this._clearOverlay(overlay);
+    }
+
+    finishWindowRelayoutAnimation() {
+        if (!this._freezeDesktop)
+            return;
+
+        this._cancelPendingWindowRelayout();
+        this._offsetAnim.pause();
+        this._springAnimation.pause();
+        this._displayLive();
+    }
+
+    fadeOutForMonitorChange() {
+        return this._fadeDesktopOpacityTo(
+            0, this.Enums.DESKTOP_FADE_OUT_DURATION_MS
+        );
+    }
+
+    hideDesktopWhilePlacingItems() {
+        // Icons need their first snapshot even while the desktop is hidden.
+        this._rootFixed.setDrawingSuppressed(true);
+    }
+
+    fadeInDesktop() {
+        this._rootFixed.opacity = 0;
+        this._rootFixed.setDrawingSuppressed(false);
+        this._fadeDesktopOpacityTo(1, this.Enums.DESKTOP_FADE_IN_DURATION_MS);
+    }
+
+    restoreLiveDesktop() {
+        this._stopDesktopFade();
+        this._rootFixed.opacity = 1;
+        this._rootFixed.setDrawingSuppressed(false);
+    }
+
+    _stopDesktopFade() {
+        this._desktopFade?.pause();
+        this._desktopFade = null;
+    }
+
+    _fadeDesktopOpacityTo(opacity, duration) {
+        this._stopDesktopFade();
+
+        if (!this._overlay.get_mapped()) {
+            this._rootFixed.opacity = opacity;
+            return Promise.resolve();
+        }
+
+        const animation = new Adw.TimedAnimation({
+            widget: this._overlay,
+            value_from: this._rootFixed.opacity,
+            value_to: opacity,
+            duration,
+            easing: Adw.Easing.EASE_IN_OUT_SINE,
+            target: Adw.CallbackAnimationTarget.new(value => {
+                this._rootFixed.opacity = value;
+            }),
+        });
+
+        this._desktopFade = animation;
+        return new Promise(resolve => {
+            animation.connect('done', () => {
+                if (this._desktopFade === animation)
+                    this._desktopFade = null;
+                resolve();
+            });
+            animation.play();
+        });
+    }
+
+    captureStartingSnapshots() {
+        this._desktopFade?.skip();
+        const options = {includeRenderNodes: true};
+
+        return {
+            desktop: this,
+            icons: this._captureIconSnapshots(options),
+            widgets: this._captureEmbeddedWidgetSnapshots(options),
+        };
+    }
+
+    async captureEndingPositions() {
+        const noPositions = {
+            desktop: this,
+            icons: new Map(),
+            widgets: new Map(),
+        };
+
+        const hasItems = this._fileItems.size > 0 ||
+            this._getEmbeddedWidgetActors().size > 0;
+
+        if (!hasItems)
+            return noPositions;
+
+        const snapshotReady = await this._drawArea.waitForNextSnapshot();
+
+        if (!snapshotReady)
+            return noPositions;
+
+        const icons = this._captureIconSnapshots();
+        const widgets = this._captureEmbeddedWidgetSnapshots();
+
+        if (!icons || !widgets)
+            return noPositions;
+
+        return {desktop: this, icons, widgets};
+    }
+
+    _captureIconSnapshots({includeRenderNodes = false} = {}) {
+        return this._captureLayerSnapshots(
+            'icons', this._getIconActors(), includeRenderNodes
+        );
+    }
+
+    _getIconActors() {
+        const actors = new Map();
+
+        if (!this._fileItems.size)
+            return actors;
+
+        const urisByActor = new Map(
+            Array.from(this._fileItems.keys(), ({uri, container}) => [
+                container, uri,
+            ])
+        );
+
+        // Capture icons back to front in GTK child order. Raising a
+        // free-position icon changes that order without changing _fileItems.
+        for (let actor = this._container.get_first_child(); actor;
+            actor = actor.get_next_sibling()) {
+            const uri = urisByActor.get(actor);
+
+            if (uri)
+                actors.set(uri, actor);
+        }
+
+        return actors;
+    }
+
+    _captureEmbeddedWidgetSnapshots({includeRenderNodes = false} = {}) {
+        return this._captureLayerSnapshots(
+            'widgets', this._getEmbeddedWidgetActors(), includeRenderNodes
+        );
+    }
+
+    _captureLayerSnapshots(layer, actorsById, includeRenderNodes) {
+        const snapshots = new Map();
+
+        if (!actorsById.size)
+            return snapshots;
+
+        // The starting capture reuses the overlay's last drawn positions.
+        // Ending positions come from the live GTK allocation.
+        const overlaySnapshots = includeRenderNodes
+            ? this._relayoutOverlay?.captureDrawnSnapshots(layer)
+            : null;
+
+        for (const [id, actor] of actorsById) {
+            if (overlaySnapshots?.has(id))
+                continue;
+
+            const snapshot = this._captureActorSnapshot(
+                actor, includeRenderNodes
+            );
+
+            if (!snapshot) {
+                // Every mapped actor needs a destination when both layers
+                // are hidden. Fall back to the live layers if one is missing.
+                if (!includeRenderNodes && actor.get_mapped())
+                    return null;
+
+                continue;
+            }
+
+            snapshots.set(id, includeRenderNodes
+                ? snapshot
+                : {bounds: snapshot.bounds, actor});
+        }
+
+        // Keep the outgoing overlay entries in their last drawn order.
+        if (overlaySnapshots) {
+            for (const [id, snapshot] of overlaySnapshots)
+                snapshots.set(id, snapshot);
+        }
+
+        return snapshots;
+    }
+
+    _getEmbeddedWidgetActors() {
+        const actors = new Map();
+
+        if (!this.Prefs.showDesktopWidgets || this.isWidgetContainerOnTop())
+            return actors;
+
+        // In the normal desktop layer, pinned widgets use their own windows.
+        // Walk GTK children back to front to preserve widget stacking.
+        for (let actor = this._widgetContainer.get_first_child(); actor;
+            actor = actor.get_next_sibling()) {
+            // Exclude widget chrome and other add widget buttons.
+            if (actor.widgetInstanceId && actor.get_name() === 'ding-widget')
+                actors.set(actor.widgetInstanceId, actor);
+        }
+
+        return actors;
+    }
+
+    _captureActorSnapshot(actor, includeRenderNodes) {
+        if (!actor.get_mapped())
+            return null;
+
+        const [found, rectangle] = actor.compute_bounds(this._overlay);
+
+        if (!found || rectangle.get_width() <= 0 ||
+            rectangle.get_height() <= 0)
+            return null;
+
+        const bounds = {
+            x: rectangle.get_x() + this._x,
+            y: rectangle.get_y() + this._y,
+            width: rectangle.get_width(),
+            height: rectangle.get_height(),
+        };
+
+        const node = includeRenderNodes
+            ? this._captureRenderNode(actor, bounds)
+            : null;
+
+        if (includeRenderNodes && !node)
+            return null;
+
+        return {bounds, node};
+    }
+
+    _captureWidgetImage(widget) {
+        const paintable = Gtk.WidgetPaintable.new(widget);
+        const image = paintable.get_current_image();
+
+        paintable.set_widget(null);
+        return image;
+    }
+
+    _captureRenderNode(actor, bounds) {
+        const image = this._captureWidgetImage(actor);
+        const snapshot = new Gtk.Snapshot();
+
+        image.snapshot(snapshot, bounds.width, bounds.height);
+        return snapshot.to_node();
     }
 
     _setupAnimations() {
@@ -2561,10 +3035,7 @@ const DesktopGrid = class extends WidgetGrid {
                     }
                 } catch (e) {
                     logError(e);
-                    const widgetPaintable = Gtk.WidgetPaintable.new(widget);
-                    const gdkpic = widgetPaintable.get_current_image();
-                    widgetPaintable.set_widget(null);
-                    resolve(gdkpic);
+                    resolve(this._captureWidgetImage(widget));
                     return GLib.SOURCE_REMOVE;
                 }
 
@@ -2586,29 +3057,29 @@ const DesktopGrid = class extends WidgetGrid {
     }
 
     async displaySnapshot() {
-        if (this._freezeDesktop)
+        this._desktopFade?.skip();
+        if (this._freezeDesktop || !this._overlay.get_mapped())
             return;
 
-        this._freezeDesktop = true;
         const snapshot = await this._captureSnapshotPaintable(this._window);
 
         // Nothing to animate from; the relayout then shows live content.
-        if (!snapshot || this._destroying) {
-            this._freezeDesktop = false;
+        if (!snapshot || this._destroying)
             return;
-        }
 
-        this._resetAll();
+        this._freezeDesktop = true;
+        this._resetSnapshotTransform();
         this._snapshotPic.set_paintable(snapshot);
 
         this._oldMargins = this._getCurrentMargins();
+        this._snapshotDesktopDescription = this._desktopDescription;
 
         this._overlay.add_overlay(this._snapshotPic);
 
         this._snapshotPic.opacity = 1;
         this._overlay.queue_draw();
-        this._rootFixed.opacity = 0;
-        this._rootFixed.queue_draw();
+        // Newly built icons still need their first GTK snapshot to settle.
+        this._rootFixed.setDrawingSuppressed(true);
     }
 
     _getCurrentMargins() {
@@ -2633,28 +3104,20 @@ const DesktopGrid = class extends WidgetGrid {
         return contentRectangle;
     }
 
-    _setLiveOffset(dx, dy) {
+    _setSnapshotOffset(dx, dy) {
         this._snapshotPic.tx = Math.round(dx);
         this._snapshotPic.ty = Math.round(dy);
     }
 
-    _setLiveTransform(scale, pivotx, pivoty) {
+    _setSnapshotScale(scale, pivotx, pivoty) {
         this._snapshotPic.scale = Number(scale);
         this._snapshotPic.pivot_x = Math.round(pivotx);
         this._snapshotPic.pivot_y = Math.round(pivoty);
     }
 
-    _resetLiveTransform() {
-        this._setLiveTransform(1.0, 0, 0);
-    }
-
-    _resetLiveOffset() {
-        this._setLiveOffset(0, 0);
-    }
-
-    _resetAll() {
-        this._resetLiveOffset();
-        this._resetLiveTransform();
+    _resetSnapshotTransform() {
+        this._setSnapshotOffset(0, 0);
+        this._setSnapshotScale(1.0, 0, 0);
     }
 
     _clearOverlay(widget) {
@@ -2664,12 +3127,14 @@ const DesktopGrid = class extends WidgetGrid {
 
     _displayLive() {
         this._rootFixed.opacity = 1.0;
+        this._rootFixed.setDrawingSuppressed(false);
         this._snapshotPic.opacity = 0;
-        this._rootFixed.queue_draw();
-        this._resetAll();
+        this._resetSnapshotTransform();
         this._clearOverlay(this._snapshotPic);
+        this._snapshotPic.set_paintable(null);
         this._animationInProgress = false;
         this._freezeDesktop = false;
+        this._snapshotDesktopDescription = null;
     }
 
     _computeTweenDelta(Old, New) {
@@ -2681,65 +3146,87 @@ const DesktopGrid = class extends WidgetGrid {
             // If the content rectangles are the same shape, we can just tween
             // the top left corner of the content rectangle as the anchor
             // for pixel perfect alignment of the content rectangle.
-            const anchor = 'topleft';
             const dx = Old.left - New.left;
             const dy = Old.top - New.top;
             const pivotx = Old.contentRectangle.x;
             const pivoty = Old.contentRectangle.y;
 
-            return {sameShape, anchor, dx, dy, pivotx, pivoty};
+            return {sameShape, dx, dy, pivotx, pivoty};
         }
 
-        // If the content rectangles are not the same shape, or if the
-        // or both axis changed size, then we cannot just tween the
-        // top left corner of the content rectangle as the anchor.
-        // Instead, we need to tween the center, to account for the
-        // difference in aspect ratio.
+        // If either axis changes size, tween the center to account for the
+        // change in the content rectangle's dimensions.
         const ocx = Old.contentRectangle.x + Old.contentRectangle.width  / 2;
         const ocy = Old.contentRectangle.y + Old.contentRectangle.height / 2;
         const ncx = New.contentRectangle.x + New.contentRectangle.width  / 2;
         const ncy = New.contentRectangle.y + New.contentRectangle.height / 2;
-        const anchor = 'center';
         const dx = ocx - ncx;
         const dy = ocy - ncy;
         const pivotx = ncx;
         const pivoty = ncy;
 
-        return {sameShape, anchor, dx, dy, pivotx, pivoty};
+        return {sameShape, dx, dy, pivotx, pivoty};
     }
 
-    requestAnimatedRelayout() {
-        if (this._relayoutCoalesceSource) {
-            GLib.source_remove(this._relayoutCoalesceSource);
-            this._relayoutCoalesceSource = 0;
-        }
+    requestAnimatedRelayout(iconSizeChanged = false) {
+        if (!this._freezeDesktop)
+            return;
 
-        // coalesce multiple relayouts within this time
-        const relayoutBurstMs = 100;
+        this._cancelPendingWindowRelayout();
 
-        this._pendingMargins = this._getCurrentMargins();
+        // Allow a mode switch to finish before the bounce. Other relayouts
+        // keep the short wait that coalesces requests in the same burst.
+        const resolutionChange = !iconSizeChanged && this.animationsEnabled &&
+            this._snapshotResolutionChanged();
+
+        const delay = resolutionChange
+            ? this.Enums.DESKTOP_RESOLUTION_BOUNCE_DELAY_MS : 100;
+
+        const targetMargins = this._getCurrentMargins();
 
         this._relayoutCoalesceSource = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT, relayoutBurstMs, () => {
-                this._playReprofileTransition(this._pendingMargins);
+            GLib.PRIORITY_DEFAULT, delay, () => {
                 this._relayoutCoalesceSource = 0;
-                this._pendingMargins = null;
+                this._playReprofileTransition(targetMargins, iconSizeChanged);
                 return GLib.SOURCE_REMOVE;
             }
         );
     }
 
+    _cancelPendingWindowRelayout() {
+        if (this._relayoutCoalesceSource) {
+            GLib.source_remove(this._relayoutCoalesceSource);
+            this._relayoutCoalesceSource = 0;
+        }
+    }
+
+    _snapshotResolutionChanged() {
+        const previous = this._snapshotDesktopDescription;
+        const current = this._desktopDescription;
+
+        return previous && previous.zoom === current.zoom &&
+            previous.scaleFactor === current.scaleFactor &&
+            (previous.width !== current.width ||
+                previous.height !== current.height);
+    }
+
     _setupSpringAnimation() {
-        const dampingRatio = 0.58; // < 1 => underdamped (dip then settle)
-        const stiffness   = 250 + Math.round((1 - this._reverse) * 350);
-        const mass        = 1.0;
+        const softness = this.Enums.DESKTOP_BOUNCE_SOFTNESS;
+
+        // Below 1, the spring overshoots before settling.
+        const dampingRatio = 0.70;
+        // Higher stiffness pulls the snapshot back to normal scale faster.
+        const stiffness = 250 + Math.round((1 - softness) * 350);
+        // Higher mass adds inertia and slows the bounce.
+        const mass = 1.0;
 
         const springParams =
             Adw.SpringParams.new(dampingRatio, mass, stiffness);
 
         const springTarget = Adw.CallbackAnimationTarget.new(v => {
             const s = Number(v); // animates around 1.0 due to initial_velocity
-            this._setLiveTransform(
+
+            this._setSnapshotScale(
                 s, this._tweenDelta.pivotx, this._tweenDelta.pivoty
             );
         });
@@ -2749,7 +3236,7 @@ const DesktopGrid = class extends WidgetGrid {
             value_from: 1.0,
             value_to:   1.0,
             spring_params: springParams,
-            initial_velocity: -3.0, // negative => dip “away”, then return
+            initial_velocity: -2.4, // Negative velocity makes it dip first.
             epsilon: 0.001,
             clamp: false,
             target: springTarget,
@@ -2759,38 +3246,33 @@ const DesktopGrid = class extends WidgetGrid {
     _setupOffsetAnimation() {
         const target = Adw.CallbackAnimationTarget.new(value => {
             const t = Number(value); // 0.0 to 1.0
-            const x = Math.round(-this._tweenDelta.dx * t);
-            const y = Math.round(-this._tweenDelta.dy * t);
-            this._setLiveOffset(x, y);
-            this._snapshotPic.opacity = 1 - t;
 
-            // Fade in the NEW live layers only near the end
-            if (t > 0.8)
-                this._rootFixed.opacity = t;
+            this._setSnapshotOffset(
+                -this._tweenDelta.dx * t, -this._tweenDelta.dy * t
+            );
+
+            // Fade in the live layers as the old snapshot fades out.
+            this._snapshotPic.opacity = 1 - t;
+            this._rootFixed.opacity = t;
         });
 
         this._offsetAnim = new Adw.TimedAnimation({
             widget: this._overlay,
             value_from: 0.0,
             value_to: 1.0,
-            duration: this._duration,
-            easing: Adw.Easing.EASE_OUT_CUBIC,
+            duration: this.Enums.DESKTOP_BOUNCE_DURATION_MS,
+            easing: Adw.Easing.EASE_IN_OUT_SINE,
             target,
         });
 
         this._offsetAnim.connect('done', () => {
-            this._setLiveOffset(-this._tweenDelta.dx, -this._tweenDelta.dy);
-            // Ensure we end exactly at identity scale
-            if (this._moveAway) {
-                this._setLiveTransform(
-                    1.0, this._tweenDelta.pivotx, this._tweenDelta.pivoty
-                );
-            }
+            // Stop the spring before restoring the scene at its normal scale.
+            this._springAnimation.pause();
             this._displayLive();
         });
     }
 
-    _playReprofileTransition(pendingMargins = null) {
+    _playReprofileTransition(targetMargins, iconSizeChanged) {
         if (!this.animationsEnabled || !this._freezeDesktop) {
             this._displayLive();
             return;
@@ -2802,31 +3284,38 @@ const DesktopGrid = class extends WidgetGrid {
         }
 
         this._animationInProgress = true;
-        this._newMargins = pendingMargins ?? this._getCurrentMargins();
+        const tween = this._computeTweenDelta(this._oldMargins, targetMargins);
+        this._tweenDelta = tween;
 
-        this._tweenDelta =
-            this._computeTweenDelta(this._oldMargins, this._newMargins);
+        const moves = tween.dx !== 0 || tween.dy !== 0;
+        const playsSpring = iconSizeChanged || !tween.sameShape;
 
-        const noshift = this._tweenDelta.dx === 0 && this._tweenDelta.dy === 0;
-        this._moveAway = !this._tweenDelta.sameShape;
-        if (noshift && !this._moveAway) {
+        if (!moves && !playsSpring) {
             // No visible change, so just end the animation
             this._displayLive();
             return;
         }
+
+        if (iconSizeChanged && tween.sameShape) {
+            const {x, y, width, height} = targetMargins.contentRectangle;
+
+            tween.pivotx = x + width / 2;
+            tween.pivoty = y + height / 2;
+        }
+
+        this._rootFixed.opacity = 0;
+        this._rootFixed.setDrawingSuppressed(false);
+
         // Initialize transform for the OLD snapshot we are animating
         // - translation starts at the old position
         // - scale is 1.0 (no depth change yet)
-        // - pivot is from tweenDelta (center for shape change, topleft otherwise)
-        this._setLiveOffset(0, 0);
-        this._setLiveTransform(1.0,
-            this._tweenDelta.pivotx,
-            this._tweenDelta.pivoty
-        );
+        // - pivot is the center for size changes, otherwise the top left
+        this._setSnapshotOffset(0, 0);
+        this._setSnapshotScale(1.0, tween.pivotx, tween.pivoty);
 
-        this._offsetAnim.play();
-        if (this._moveAway)
+        if (playsSpring)
             this._springAnimation.play();
+        this._offsetAnim.play();
     }
 
     get animationsEnabled() {

@@ -91,15 +91,6 @@ const Preferences = class {
                 new Gio.Settings({settings_schema: compressionSchema});
         }
 
-        // Mutter Settings
-        const schemaMutter =
-            schemaSource.lookup(this._Enums.SCHEMA_MUTTER, true);
-
-        if (schemaMutter) {
-            this.mutterSettings =
-                new Gio.Settings({settings_schema: schemaMutter});
-        }
-
         // Depreciated Gnome Default Terminal Settings
         const schemaTerminalSettings =
             schemaSource.lookup(this._Enums.TERMINAL_SCHEMA, true);
@@ -231,7 +222,6 @@ const Preferences = class {
             : true;
 
         this.darkmode = this._adwStyleManager.get_dark();
-        this._premultiplied = this._getPreMultiplied();
 
         // Gtk Theme and animation Changes
         this._gtkSettings =
@@ -255,6 +245,15 @@ const Preferences = class {
         this.IconSize = this._Enums.ICON_SIZE[iconSize];
         this.DesiredWidth = this._Enums.ICON_WIDTH[iconSize];
         this.DesiredHeight = this._Enums.ICON_HEIGHT[iconSize];
+    }
+
+    _classifyIconSizeChange(previous, current) {
+        const supportedSizes = Object.values(this._Enums.ICON_SIZE);
+        if (!supportedSizes.includes(previous) || !supportedSizes.includes(current))
+            throw new Error('Invalid icon size in settings change');
+        if (previous === current)
+            return null;
+        return current > previous ? 'increased' : 'decreased';
     }
 
     // Monitoring
@@ -363,8 +362,15 @@ const Preferences = class {
             }
 
             if (key === 'icon-size') {
+                const previousIconSize = this.IconSize;
+                const iconSize = this._Enums.ICON_SIZE[
+                    this.desktopSettings.get_string('icon-size')
+                ];
+                const direction = this._classifyIconSizeChange(previousIconSize, iconSize);
+                if (!direction)
+                    return;
                 this._updateIconSize();
-                this._desktopManager.onIconSizeChanged()
+                this._desktopManager.onIconSizeChanged(direction)
                 .catch(e => {
                     console.log('Exception while updating desktop after ' +
                         `icon size changed: ${e.message}\n${e.stack}`);
@@ -548,12 +554,6 @@ const Preferences = class {
         this.schemaTerminalSettings?.connect('changed', () => {
             this._updateTerminalSettings()
             .catch(e => logError(e));
-        });
-
-        // Mutter settings
-        this.mutterSettings?.connect('changed', () => {
-            this._premultiplied = this._getPreMultiplied();
-            this._desktopManager.onMutterSettingsChanged();
         });
 
         if (this.accentColorsAvailable)
@@ -920,39 +920,6 @@ const Preferences = class {
         this._terminal = this._terminalGioDesktopAppInfoList[0];
     }
 
-    _getPreMultiplied() {
-        const scalingEnabled = 'scale-monitor-framebuffer';
-
-        try {
-            return this.mutterSettings
-                .get_strv('experimental-features')
-                .includes(scalingEnabled);
-        } catch (e) {}
-
-        return false;
-    }
-
-    _setPreMultiplied(premultiplied) {
-        const scalingEnabled = 'scale-monitor-framebuffer';
-
-        try {
-            const featurearray =
-                this.mutterSettings.get_strv('experimental-features');
-
-            if (premultiplied && !featurearray.includes(scalingEnabled))
-                featurearray.push(scalingEnabled);
-
-            if (!premultiplied && featurearray.includes(scalingEnabled)) {
-                const index = featurearray.indexOf(scalingEnabled);
-                featurearray.splice(index, 1);
-            }
-
-            this.mutterSettings.set_strv('experimental-features', featurearray);
-        } catch (e) {
-            console.log('Error setting premultiplied:', e);
-        }
-    }
-
     /*
      * Load widget layout/config state from widgets.json into _widgetState.
      */
@@ -1058,10 +1025,6 @@ const Preferences = class {
         this.desktopSettings.set_strv('unstackedtypes', array);
     }
 
-    set fractionalScaling(boolean) {
-        this._setPreMultiplied(boolean);
-    }
-
     set widgetState(state = null) {
         if (!state)
             return;
@@ -1119,10 +1082,6 @@ const Preferences = class {
 
     get showDropPlace() {
         return this._showDropPlace && !this.freePositionIcons;
-    }
-
-    get fractionalScaling() {
-        return this._premultiplied;
     }
 
     get widgetState() {

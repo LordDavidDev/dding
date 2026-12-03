@@ -141,7 +141,6 @@ export const SCHEMA_NAUTILUS = 'org.gnome.nautilus.preferences';
 export const SCHEMA_NAUTILUS_COMPRESSION = 'org.gnome.nautilus.compression';
 export const SCHEMA_GTK = 'org.gtk.gtk4.Settings.FileChooser';
 export const SCHEMA = 'org.gnome.shell.extensions.dding';
-export const SCHEMA_MUTTER = 'org.gnome.mutter';
 export const SCHEMA_GNOME_SETTINGS = 'org.gnome.desktop.interface';
 export const DCONF_TERMINAL_EXEC_KEY = 'exec';
 export const DESKTOPFILE_TERMINAL_EXEC_KEY = 'Exec';
@@ -195,7 +194,14 @@ export const IgnoreKeys = [
     'KEY_Meta_R', 'KEY_Alt_L', 'KEY_Alt_R', 'KEY_Super_L',
     'KEY_Super_R', 'KEY_ISO_Level3_Shift', 'KEY_ISO_Level5_Shift',
 ];
-export const TRANSITIONDURATION = 500; // in ms
+export const DESKTOP_BOUNCE_DURATION_MS = 600;
+// From 0 (snappiest) to 1 (softest). Higher values lower spring stiffness.
+export const DESKTOP_BOUNCE_SOFTNESS = 0.915;
+// Give the monitor time to show a picture again after switching modes.
+export const DESKTOP_RESOLUTION_BOUNCE_DELAY_MS = 3000;
+export const DESKTOP_FADE_IN_DURATION_MS = 400;
+export const DESKTOP_FADE_OUT_DURATION_MS = 160;
+export const DESKTOP_MARGIN_COALESCE_MS = 450;
 
 export const WidgetManagerDebugFlags = Object.freeze({
     NONE:            0,
