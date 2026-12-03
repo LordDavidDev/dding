@@ -702,6 +702,8 @@ const readItem = {
 };
 const readManager = {
     Prefs: {keepStacked: false},
+    // Drawing waits for the first paint of icons shown on a mapped grid.
+    _desktops: [{isItemDisplayed: () => true}],
     layoutManager: {
         selectLayoutAdaptations: request => ({
             ...request, operationFlags: request.operationFlags ?? {},
@@ -1468,7 +1470,7 @@ const widgetsAttached = new Promise(resolve => {
 });
 await applyCombinedLayout.call({
     _desktops: [],
-    _performSanityChecks() {},
+    async _performSanityChecks() {},
     layoutManager: {
         selectLayoutAdaptations: request => request,
         createWidgetAffinePlacements() {

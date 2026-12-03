@@ -339,7 +339,8 @@ try {
     children.close(null);
     directory.delete(null);
 }
-// Widget and layout shutdown remain synchronous, best-effort requests.
+// Shutdown requests the saves without blocking; the application is held
+// until they settle.
 const [, desktopManagerBytes] = Gio.File.new_for_path(
     'app/desktopManager.js').load_contents(null);
 const desktopManagerSource = new TextDecoder().decode(desktopManagerBytes);
@@ -352,11 +353,12 @@ const terminateProgram = new Function(`return ({${
 const pendingShutdownSave = deferred();
 const shutdownOrder = [];
 let saveRequested = false;
+let shutdownHeldUntil = null;
 terminateProgram.call({
     layoutManager: {
         stopLayoutManager() {
             shutdownOrder.push('layout');
-            LayoutManager.prototype.stopLayoutManager.call(this);
+            return LayoutManager.prototype.stopLayoutManager.call(this);
         },
         _savePendingProfiles() {
             saveRequested = true;
@@ -371,15 +373,27 @@ terminateProgram.call({
     dragManager: {destroy() {}},
     dropOperations: {destroy() {}},
     desktopMonitor: {stopMonitoring() {}},
+    Prefs: {},
+    _holdUntilLayoutSaved: saved => {
+        shutdownHeldUntil = saved;
+    },
     _displayList: [],
     _stopWidgetDisplay: () => shutdownOrder.push('widgets'),
 });
 assert(saveRequested, 'Layout shutdown did not request save');
 assert(shutdownOrder.join(',') === 'layout,widgets,windows',
     'Shutdown order changed or waited for the pending save');
+let shutdownReleased = false;
+shutdownHeldUntil.then(() => {
+    shutdownReleased = true;
+});
+await Promise.resolve();
+await Promise.resolve();
+assert(!shutdownReleased, 'Shutdown released before the pending save');
 pendingShutdownSave.resolve();
 await pendingShutdownSave.promise;
-await Promise.resolve();
+await shutdownHeldUntil;
+assert(shutdownReleased, 'Shutdown hold did not settle after the save');
 print('Async loading, merging, pending writes, failures and Gio I/O passed');
 
 // Edits made while a position snapshot is writing remain queued.

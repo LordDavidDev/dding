@@ -217,3 +217,19 @@ test('successful pending recovery resolves the shared drain after an earlier fai
     assert.equal(manager._lastAppliedGeometry.value, 'B');
     assert.equal(manager._geometryNeedsRecovery, false);
 });
+
+test('updates without monitors keep the current geometry and membership', async () => {
+    const {manager, applied} = fixture();
+    let configured = 0;
+    manager._desktopManager.layoutManager.updateMonitorConfiguration = () => {
+        configured++;
+    };
+    const members = {0: [{connector: 'DP-1'}]};
+    await manager.updateGridWindows(snapshot([{monitorIndex: 0, width: 1920}], members));
+    const geometry = manager._lastAppliedGeometry;
+    await manager.updateGridWindows(snapshot([]));
+    assert.equal(applied.length, 1);
+    assert.equal(configured, 1);
+    assert.equal(manager._lastAppliedGeometry, geometry);
+    assert.equal(manager.monitorMembers, members);
+});

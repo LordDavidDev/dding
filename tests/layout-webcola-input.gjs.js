@@ -446,9 +446,11 @@ const marginRequest = {
         changes: {profileChanged: false},
     },
 };
+// Positions are local to the usable area, so a matching saved area is
+// restored exactly instead of being remapped through normalized coordinates.
 assert(stageFlags(exactProfile, {freePositionIcons: false}, marginRequest).join() ===
-    'false,true,false,false',
-'Same-size origin change should request affine translation only');
+    'true,false,false,false',
+'Same-size origin change should restore the matching saved area exactly');
 const changedArea = JSON.parse(JSON.stringify(exactProfile));
 changedArea.monitors.m0.usableWidth += 60;
 assert(stageFlags(changedArea, {freePositionIcons: false}, marginRequest).join() ===

@@ -10,6 +10,7 @@ function fixture(startingUp = false) {
     const sources = new Map();
     const signals = new Map();
     const events = [];
+    const errors = [];
     const clients = [];
     let launchCalls = 0;
     let resolveCleanup;
@@ -62,9 +63,10 @@ function fixture(startingUp = false) {
         setRemoteActionGroup() {}
     }
     const source = fs.readFileSync(path.join(__dirname, '..', 'dingManager.js'), 'utf8');
+    const constants = source.slice(source.indexOf('const RESTRICTED_DBUS_METHODS'), source.indexOf('export {DingManager};'));
     const code = source.slice(source.indexOf('const DingManager = class'), source.indexOf('var LaunchSubprocess'));
     const layoutManager = {_startingUp: startingUp, connect, disconnect};
-    const Manager = vm.runInNewContext(`${code}\nDingManager`, {
+    const Manager = vm.runInNewContext(`${constants}\n${code}\nDingManager`, {
         LaunchSubprocess: class {
             constructor() {
                 clients.push(this);
@@ -72,6 +74,7 @@ function fixture(startingUp = false) {
                 this.sentSignals = [];
                 this.cancellable = {cancel: () => this.cancelCount++};
                 this.subprocess = {
+                    get_identifier: () => '4242',
                     send_signal: signal => this.sentSignals.push(signal),
                     get_if_exited: () => true,
                     get_exit_status: () => 0,
@@ -127,7 +130,7 @@ function fixture(startingUp = false) {
         WindowTypeManager: {WindowTypeManager: Resource},
         VisibleArea: {VisibleArea: Resource},
         ShortcutManager: Resource,
-        console: {log() {}, error() {}},
+        console: {log() {}, error: (...args) => errors.push(args)},
     });
     const manager = new Manager({getSettings: () => ({}), metadata: {}, path: ''});
     manager._doKillAllOldDesktopProcesses = () => cleanup;
@@ -137,7 +140,7 @@ function fixture(startingUp = false) {
     };
     manager._acquireDBusName = () => 0;
     return {
-        manager, sources, signals, events, layoutManager, clients,
+        manager, sources, signals, events, errors, layoutManager, clients,
         finishCleanup, runSource,
         get launchCalls() {
             return launchCalls;
@@ -149,8 +152,9 @@ async function startActiveManager() {
     const f = fixture();
     delete f.manager._launchDesktop;
     f.manager.enable();
+    // Cleanup completion activates the manager without a GLib source.
     await f.finishCleanup();
-    f.runSource(f.manager.startupProcessKillWaitId);
+    assert.equal(f.clients.length, 1);
     return f;
 }
 
@@ -164,15 +168,19 @@ for (const startingUp of [true, false]) {
         const f = fixture(startingUp);
         f.manager.enable();
         assert.equal(f.manager.ShortcutManager, null);
-        assert.equal(f.sources.size + f.signals.size, 1);
+        // The startup wait is a signal; the cleanup wait is a promise.
+        assert.equal(f.sources.size + f.signals.size, startingUp ? 1 : 0);
+        assert.equal(f.manager._startupKillWaitToken !== null, !startingUp);
         f.manager.disable();
         assert.equal(f.sources.size + f.signals.size, 0);
+        assert.equal(f.manager._startupKillWaitToken, null);
         assert.equal(f.manager.visibleArea, null);
         assert.equal(f.manager.windowTypeManager, null);
         f.manager.disable();
         assert.equal(f.events.length, 3);
         await f.finishCleanup();
         assert.equal(f.manager.killingProcess, false);
+        assert.deepEqual(f.errors, [], 'no late activation attempt');
         assert.equal(f.sources.size + f.signals.size, 0);
         assert.equal(f.launchCalls, 0);
         assert.equal(f.manager.ShortcutManager, null);
@@ -186,17 +194,15 @@ for (const startingUp of [true, false]) {
         if (startingUp)
             f.signals.get(startupId)();
 
-        const idleId = f.manager.startupProcessKillWaitId;
-        f.runSource(idleId);
-        assert.ok(f.sources.has(idleId), 'keep waiting while cleanup is pending');
+        assert.ok(f.manager._startupKillWaitToken, 'keep waiting while cleanup is pending');
+        assert.equal(f.sources.size, 0, 'wait without polling a GLib source');
         assert.equal(f.launchCalls, 0);
         assert.equal(f.manager.windowTypeManager.enableCount, undefined);
         assert.equal(f.manager.ShortcutManager, null);
 
         await f.finishCleanup();
-        f.runSource(idleId);
         assert.equal(f.sources.size, 0);
-        assert.equal(f.manager.startupProcessKillWaitId, 0);
+        assert.equal(f.manager._startupKillWaitToken, null);
         assert.ok(!f.signals.has(startupId));
         assert.equal(f.launchCalls, 1);
         assert.equal(f.manager.windowTypeManager.enableCount, 1);
@@ -210,9 +216,11 @@ test('disable after startup completes while cleanup is pending prevents late act
     const f = fixture(true);
     f.manager.enable();
     f.signals.get(f.manager.startupPreparedId)();
-    assert.equal(f.sources.size, 1);
+    assert.ok(f.manager._startupKillWaitToken);
+    assert.equal(f.sources.size, 0);
     f.manager.disable();
     await f.finishCleanup();
+    assert.deepEqual(f.errors, [], 'no late activation attempt');
     assert.equal(f.sources.size + f.signals.size, 0);
     assert.equal(f.launchCalls, 0);
     assert.equal(f.manager.ShortcutManager, null);

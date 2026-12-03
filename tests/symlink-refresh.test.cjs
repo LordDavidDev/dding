@@ -30,6 +30,10 @@ const Gio = {
     IOErrorEnum: {NOT_FOUND: 'not-found'},
 };
 const GLib = {PRIORITY_DEFAULT: 0};
+// Symlink targets are resolved against the folder containing the link.
+const linkParent = {
+    resolve_relative_path: () => ({monitor: () => monitor}),
+};
 const SymLinkIcon = vm.runInNewContext(`${source}\nSymLinkIcon`, {
     Gio,
     GLib,
@@ -54,7 +58,7 @@ function fixture() {
         get_attribute_boolean: () => true,
         get_symlink_target: () => '/missing-target',
     };
-    const file = {query_info_async() {}};
+    const file = {get_parent: () => linkParent, query_info_async() {}};
     const icon = new SymLinkIcon(BaseIcon, {}, file, fileInfo, 0, null);
     icon.followedQueryError = missingFile();
     return {file, icon};
@@ -95,4 +99,24 @@ test('unexpected symlink query failures are preserved', async () => {
         error => error === failure
     );
     assert.equal(queriedLink, false);
+});
+
+test('a relative symlink target is monitored next to the link', () => {
+    const fileInfo = {
+        get_attribute_boolean: () => true,
+        get_symlink_target: () => 'notes.txt',
+    };
+    const resolved = [];
+    const file = {
+        get_parent: () => ({
+            resolve_relative_path: target => {
+                resolved.push(target);
+                return {monitor: () => monitor};
+            },
+        }),
+    };
+
+    new SymLinkIcon(BaseIcon, {}, file, fileInfo, 0, null);
+
+    assert.deepEqual(resolved, ['notes.txt']);
 });
