@@ -32,13 +32,15 @@ const DEFAULT_QUERY_ATTRIBUTES = [
  * @param cancellable
  * @param priority
  * @param queryAttributes
+ * @param queryFlags Gio.FileQueryInfoFlags for the children info
  */
 export async function enumerateDir(dir, cancellable = null, priority = GLib.PRIORITY_DEFAULT,
-    queryAttributes = DEFAULT_QUERY_ATTRIBUTES) {
+    queryAttributes = DEFAULT_QUERY_ATTRIBUTES,
+    queryFlags = Gio.FileQueryInfoFlags.NONE) {
     let childrenEnumerator;
     try {
         childrenEnumerator = await dir.enumerate_children_async(queryAttributes,
-            Gio.FileQueryInfoFlags.NONE, priority, cancellable);
+            queryFlags, priority, cancellable);
 
         const children = [];
         while (true) {
@@ -95,7 +97,19 @@ export async function enumerateDirOrEmpty(
  */
 export async function recursivelyDeleteDir(dir, deleteParent, cancellable = null,
     priority = GLib.PRIORITY_DEFAULT) {
-    const children = await enumerateDir(dir, cancellable, priority);
+    // Never descend into the target of a symbolic link: only unlink it
+    const dirInfo = await dir.query_info_async(
+        Gio.FILE_ATTRIBUTE_STANDARD_TYPE, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+        priority, cancellable);
+    if (dirInfo.get_file_type() === Gio.FileType.SYMBOLIC_LINK) {
+        if (deleteParent)
+            await dir.delete_async(priority, cancellable);
+        return;
+    }
+
+    // Children symlinks must be reported as links, not as their targets
+    const children = await enumerateDir(dir, cancellable, priority,
+        DEFAULT_QUERY_ATTRIBUTES, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
     for (let info of children)
         // eslint-disable-next-line no-await-in-loop
         await deleteFile(dir.get_child(info.get_name()), info, cancellable, priority);
@@ -115,8 +129,9 @@ export async function recursivelyDeleteDir(dir, deleteParent, cancellable = null
 export async function deleteFile(file, info = null, cancellable = null,
     priority = GLib.PRIORITY_DEFAULT) {
     if (!info) {
+        // A symbolic link is unlinked, never followed
         info = await file.query_info_async(
-            Gio.FILE_ATTRIBUTE_STANDARD_TYPE, Gio.FileQueryInfoFlags.NONE,
+            Gio.FILE_ATTRIBUTE_STANDARD_TYPE, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
             priority, cancellable);
     }
 

@@ -10,7 +10,12 @@ GLibUnix = await import('gi://GLibUnix').then(module => module.default).catch(_e
     console.log('GLibUnix not found.');
 });
 
-GLibUnix.signalAdd = GLibUnix.signal_add ?? GLibUnix.signal_add_full;
+if (GLibUnix) {
+    GLibUnix.signalAdd = GLibUnix.signal_add ?? GLibUnix.signal_add_full;
+} else if (GLib.unix_signal_add) {
+    // Older GLib without the GLibUnix namespace
+    GLibUnix = {signalAdd: GLib.unix_signal_add};
+}
 
 import GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
 const GnomeAutoar = await import('gi://GnomeAutoar')

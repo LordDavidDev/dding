@@ -651,10 +651,24 @@ class ManageWindow {
         if (windowStack.length === 0)
             return;
 
-        const topWindow = windowStack[windowStack.length - 1];
+        // Raise over foreign windows (and lower ranked DING windows) only.
+        // Other DING windows kept on top would raise themselves back, and
+        // the windows would restack each other forever.
+        const ownRank = this.keepOnTopRank;
+        const windowsAbove =
+            windowStack.slice(windowStack.indexOf(this._window) + 1);
 
-        if (topWindow !== this._window)
+        if (windowsAbove.some(window =>
+            (window.customJS_ding?.keepOnTopRank ?? -1) < ownRank))
             this._window.raise();
+    }
+
+    // -1 if this window is not kept on top; widgets rank above desktops
+    get keepOnTopRank() {
+        if (!this._restackedTopID)
+            return -1;
+
+        return this.windowInstanceId ? 1 : 0;
     }
 
 
@@ -692,8 +706,12 @@ class ManageWindow {
     }
 
     _makeWindowTypeDesktop() {
-        if (this._window.get_window_type() === Meta.WindowType.DESKTOP)
+        if (this._window.get_window_type() === Meta.WindowType.DESKTOP) {
+            // Controllers were reloaded (e.g. after unlock), which dropped
+            // the fullscreen guard: attach it again.
+            this._keepWindowUnFullScreen();
             return;
+        }
 
         if (typeof this._window.set_type === 'function') {
             this._window.set_type(Meta.WindowType.DESKTOP);
@@ -739,8 +757,11 @@ class ManageWindow {
     }
 
     _makeWindowTypeDock() {
-        if (this._window.get_window_type() === Meta.WindowType.DOCK)
+        if (this._window.get_window_type() === Meta.WindowType.DOCK) {
+            // Controllers were reloaded, which dropped the fullscreen guard
+            this._keepWindowUnFullScreen();
             return;
+        }
 
         if (typeof this._window.set_type === 'function') {
             this._window.set_type(Meta.WindowType.DOCK);
@@ -1123,7 +1144,9 @@ class HandleDragActors {
         if (sourceAppPath && (this.isControl || this.isShift)) {
             this.remoteDingActions.activate_action('createDesktopShortcut',
                 new GLib.Variant('a{sv}', {
-                    uri: GLib.Variant.new_string(`file://${sourceAppPath}`),
+                    uri: GLib.Variant.new_string(
+                        GLib.filename_to_uri(sourceAppPath, null)
+                    ),
                     X: new GLib.Variant('i', parseInt(x)),
                     Y: new GLib.Variant('i', parseInt(y)),
                 })

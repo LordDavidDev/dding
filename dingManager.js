@@ -34,14 +34,17 @@ import * as WindowTypeManager from './windowTypeManager.js';
 import * as GnomeShellOverride from './gnomeShellOverride.js';
 import * as VisibleArea from './visibleArea.js';
 import * as FileUtils from './utils/fileUtils.js';
-import {GlobalShortcuts} from './dependencies/localFiles.js';
+// Import the shortcut table directly: dependencies/localFiles.js re-exports
+// every app module and would load Gtk/Adw/WebKit into GNOME Shell.
+import {GlobalShortcuts} from './app/shortcuts.js';
 
 const GnomeShellVersion = parseInt(Config.PACKAGE_VERSION.split('.')[0]);
 
-Gio._promisify(
-    Gio.DataInputStream.prototype, 'read_line_async', 'read_line_finish_utf8'
-);
+// Same finish function GNOME Shell already uses for this prototype;
+// readOutput() accepts both byte and string lines.
+Gio._promisify(Gio.DataInputStream.prototype, 'read_line_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
+Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
 const fileProto = imports.system.version >= 17200
     ? Gio.File.prototype : Gio._LocalFilePrototype;
@@ -50,6 +53,7 @@ Gio._promisify(fileProto, 'enumerate_children_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'close_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
 Gio._promisify(fileProto, 'load_bytes_async');
+Gio._promisify(fileProto, 'query_info_async');
 
 const appID = 'com.desktop.ding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
@@ -74,6 +78,28 @@ const ifaceXml = `
     </method>
   </interface>
 </node>`;
+
+// Methods only the desktop process spawned by this extension may call.
+const RESTRICTED_DBUS_METHODS = new Set([
+    'getShellGlobalCoordinates',
+    'showShellBackgroundMenu',
+    'setWidgetLayerRaised',
+]);
+
+// Relaunch delay for a desktop process that keeps dying within a second of
+// starting: doubles from the minimum up to the maximum. A process that ran
+// for at least RESET_US is relaunched at once, as before, and resets it.
+const RELAUNCH_BACKOFF_MIN_MS = 1000;
+const RELAUNCH_BACKOFF_MAX_MS = 60000;
+const RELAUNCH_BACKOFF_RESET_US = 1000000;
+
+// Time an old desktop process gets to exit before it is sent SIGKILL.
+const OLD_PROCESS_KILL_GRACE_MS = 3000;
+const OLD_PROCESS_POLL_MS = 100;
+
+// PIDs of desktop processes already sent SIGTERM on disable. Kept at module
+// level so the next enable lets them finish their graceful shutdown.
+const terminatingDesktopPids = new Set();
 
 export {DingManager};
 
@@ -117,6 +143,17 @@ const DingManager = class {
          * any old DING instance before launching a new one.
          */
         this.killingProcess = false;
+        this._killingPromise = null;
+        this._startupKillWaitToken = null;
+        // Pending old-process waits: timeout source id -> promise resolver
+        this._killWaitSources = new Map();
+        // Set by disable() to stop the old-process cleanup
+        this._killAborted = false;
+
+        this._relaunchBackoff = RELAUNCH_BACKOFF_MIN_MS;
+        this._outputReadCancellables = new Set();
+        this._dbusCallerPid = 0;
+        this._dbusCallerSenders = new Set();
     }
 
 
@@ -136,7 +173,7 @@ const DingManager = class {
 
         if (!this.killingProcess) {
             this.killingProcess = true;
-            this._doKillAllOldDesktopProcesses()
+            this._killingPromise = this._doKillAllOldDesktopProcesses()
             .catch(e => console.error(e))
             .finally(() => (this.killingProcess = false));
         }
@@ -174,18 +211,17 @@ const DingManager = class {
      */
     _activateDelayedLaunch() {
         if (this.killingProcess) {
-            this.startupProcessKillWaitId =
-                GLib.idle_add(
-                    GLib.PRIORITY_DEFAULT,
-                    () => {
-                        if (this.killingProcess)
-                            return GLib.SOURCE_CONTINUE;
+            // Wait for the old process cleanup without spinning the main
+            // loop; disable() invalidates the token.
+            const waitToken = {};
+            this._startupKillWaitToken = waitToken;
+            this._killingPromise.then(() => {
+                if (this._startupKillWaitToken !== waitToken)
+                    return;
 
-                        this.startupProcessKillWaitId = 0;
-                        this._activateDelayedLaunch();
-                        return GLib.SOURCE_REMOVE;
-                    }
-                );
+                this._startupKillWaitToken = null;
+                this._activateDelayedLaunch();
+            }).catch(e => console.error(e));
 
             return;
         }
@@ -296,10 +332,15 @@ const DingManager = class {
      */
     disable() {
         this.DesktopIconsUsableArea = null;
-        if (this.startupProcessKillWaitId) {
-            GLib.source_remove(this.startupProcessKillWaitId);
-            this.startupProcessKillWaitId = 0;
+        this._startupKillWaitToken = null;
+        // Stop the old-process cleanup, and settle its pending waits so
+        // it can finish instead of hanging
+        this._killAborted = true;
+        for (const [sourceId, resolve] of this._killWaitSources) {
+            GLib.source_remove(sourceId);
+            resolve();
         }
+        this._killWaitSources.clear();
         if (this.startupPreparedId) {
             Main.layoutManager.disconnect(this.startupPreparedId);
             this.startupPreparedId = 0;
@@ -388,7 +429,7 @@ const DingManager = class {
         this.dingExtensionServiceInterface =
             Gio.DBusExportedObject.wrapJSObject(
                 ifaceXml,
-                this.dingExtensionServiceImplementation
+                this._makeCheckedDBusHandlers()
             );
 
         this.dingExtensionServiceImplementation._impl =
@@ -398,6 +439,117 @@ const DingManager = class {
             connection,
             `${appPath}extension`
         );
+    }
+
+    /**
+     * Builds the async D-Bus handlers, so that every call can be checked
+     * against its sender before reaching DingExtensionService.
+     */
+    _makeCheckedDBusHandlers() {
+        const handlers = {};
+
+        for (const [, methodName] of ifaceXml.matchAll(/<method name="(\w+)"/g)) {
+            handlers[`${methodName}Async`] = (params, invocation) =>
+                this._handleDBusMethodCall(methodName, params, invocation);
+        }
+
+        return handlers;
+    }
+
+    async _handleDBusMethodCall(methodName, params, invocation) {
+        if (RESTRICTED_DBUS_METHODS.has(methodName) &&
+            !await this._isDesktopProcessCaller(invocation.get_sender())
+        ) {
+            invocation.return_dbus_error(
+                'org.freedesktop.DBus.Error.AccessDenied',
+                `${methodName} is only available to the desktop process`
+            );
+            return;
+        }
+
+        const service = this.dingExtensionServiceImplementation;
+        if (!service) {
+            invocation.return_dbus_error(
+                'org.freedesktop.DBus.Error.Failed',
+                'The desktop icons extension service has stopped'
+            );
+            return;
+        }
+
+        // Same return value packing as Gio.DBusExportedObject's sync handlers
+        let ret;
+        try {
+            ret = service[methodName](...params);
+
+            if (ret === undefined) {
+                ret = new GLib.Variant('()', []);
+            } else if (!(ret instanceof GLib.Variant)) {
+                const outArgs = invocation.get_method_info().out_args;
+                const outSignature =
+                    `(${outArgs.map(arg => arg.signature).join('')})`;
+
+                ret = new GLib.Variant(
+                    outSignature,
+                    outArgs.length === 1 ? [ret] : ret
+                );
+            }
+        } catch (e) {
+            // Like the sync handlers, answer with an error instead of
+            // leaving the caller waiting for its timeout.
+            console.error(e, `D-Bus method ${methodName} failed`);
+            invocation.return_dbus_error(
+                `org.gnome.gjs.JSError.${e?.name ?? 'Error'}`,
+                `${e?.message ?? e}`
+            );
+            return;
+        }
+
+        invocation.return_value(ret);
+    }
+
+    /**
+     * Checks that a D-Bus sender is a connection of the desktop process
+     * spawned by this extension.
+     *
+     * @param {string} sender the unique bus name of the caller
+     */
+    async _isDesktopProcessCaller(sender) {
+        const pid = Number(this.waylandClient?.query_pid_of_program());
+
+        if (!sender || !pid)
+            return false;
+
+        if (this._dbusCallerPid !== pid) {
+            this._dbusCallerPid = pid;
+            this._dbusCallerSenders.clear();
+        }
+
+        if (this._dbusCallerSenders.has(sender))
+            return true;
+
+        try {
+            const reply = await Gio.DBus.session.call(
+                'org.freedesktop.DBus',
+                '/org/freedesktop/DBus',
+                'org.freedesktop.DBus',
+                'GetConnectionUnixProcessID',
+                new GLib.Variant('(s)', [sender]),
+                new GLib.VariantType('(u)'),
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null
+            );
+            const [callerPid] = reply.deepUnpack();
+
+            if (callerPid !== pid || this._dbusCallerPid !== pid)
+                return false;
+
+            this._dbusCallerSenders.add(sender);
+            return true;
+        } catch (e) {
+            console.warn(`Could not verify D-Bus caller ${sender}: ${e.message}`);
+            return false;
+        }
     }
 
     _stopDbusService() {
@@ -521,9 +673,19 @@ const DingManager = class {
 
         // kill the desktop program. It will be reloaded automatically.
         if (this.waylandClient && this.waylandClient.subprocess) {
+            const pid = this.waylandClient.subprocess.get_identifier();
+
             this.waylandClient.cancellable.cancel();
             this.waylandClient.subprocess.send_signal(15);
+
+            if (pid)
+                terminatingDesktopPids.add(pid);
         }
+
+        // Only stop draining the output pipes when the extension shuts down
+        for (const cancellable of this._outputReadCancellables)
+            cancellable.cancel();
+        this._outputReadCancellables.clear();
 
         this.waylandClient = null;
         this.windowTypeManager?.set_wayland_client(null);
@@ -539,45 +701,191 @@ const DingManager = class {
     async _doKillAllOldDesktopProcesses() {
         const procFolder = Gio.File.new_for_path('/proc');
         const processes = await FileUtils.enumerateDirOrEmpty(procFolder);
-        const thisPath = `gjs ${GLib.build_filenamev([
-            this.path,
-            'app',
-            'adw-ding.js',
-        ])}`;
+        const scriptPath =
+            GLib.build_filenamev([this.path, 'app', 'adw-ding.js']);
+        // Never kill the desktop process this instance has spawned
+        const ownPid = this.waylandClient?.subprocess?.get_identifier() ?? null;
+        // Only processes of the current user (system wide installs)
+        const ownUid = new Gio.Credentials().get_unix_user();
 
         const killPromises = processes.map(async info => {
             const filename = info.get_name();
 
-            const processPath =
-                GLib.build_filenamev(['/proc', filename, 'cmdline']);
-
-            const processUser = Gio.File.new_for_path(processPath);
+            if (!/^\d+$/.test(filename) || filename === ownPid)
+                return;
 
             try {
-                const [binaryData] = await processUser.load_bytes_async(null);
-                const readData = binaryData.get_data();
-                let contents = '';
-
-                for (let i = 0; i < readData.length; i++) {
-                    if (readData[i] < 32)
-                        contents += ' ';
-                    else
-                        contents += String.fromCharCode(readData[i]);
-                }
-
-                if (contents.startsWith(thisPath)) {
-                    let proc =
-                        new Gio.Subprocess({argv: ['/bin/kill', filename]});
-
-                    proc.init(null);
-                    console.log(`Killing old DING process ${filename}`);
-                    await proc.wait_async(null);
-                }
+                if (await this._isDesktopProcess(filename, scriptPath) &&
+                    await this._isProcessOwnedBy(filename, ownUid) &&
+                    !this._killAborted)
+                    await this._killOldDesktopProcess(filename, scriptPath);
             } catch (e) {
             }
         });
 
         await Promise.all(killPromises);
+    }
+
+    /**
+     * Checks whether a command line runs the desktop program of this
+     * extension: "gjs -m <path>", "gjs <path>" or an absolute gjs path.
+     *
+     * @param {string[]} args the NUL separated /proc command line
+     * @param {string} scriptPath the path of app/adw-ding.js
+     */
+    _isDingCommandLine(args, scriptPath) {
+        const interpreter = GLib.path_get_basename(args[0] || '.');
+
+        if (interpreter !== 'gjs' && interpreter !== 'gjs-console')
+            return false;
+
+        let i = 1;
+        while (args[i] === '-m' || args[i] === '--module')
+            i++;
+
+        return args[i] === scriptPath;
+    }
+
+    async _isDesktopProcess(pid, scriptPath) {
+        const cmdline = Gio.File.new_for_path(
+            GLib.build_filenamev(['/proc', pid, 'cmdline'])
+        );
+
+        try {
+            const [binaryData] = await cmdline.load_bytes_async(null);
+            const args = new TextDecoder()
+                .decode(binaryData.get_data() ?? new Uint8Array())
+                .split('\0');
+
+            return this._isDingCommandLine(args, scriptPath);
+        } catch (e) {
+            // The process is gone or its command line is not readable
+            return false;
+        }
+    }
+
+    async _isProcessOwnedBy(pid, uid) {
+        try {
+            const info = await Gio.File.new_for_path(
+                GLib.build_filenamev(['/proc', pid])
+            ).query_info_async(
+                Gio.FILE_ATTRIBUTE_UNIX_UID,
+                Gio.FileQueryInfoFlags.NONE,
+                GLib.PRIORITY_DEFAULT,
+                null
+            );
+
+            return info.get_attribute_uint32(Gio.FILE_ATTRIBUTE_UNIX_UID) === uid;
+        } catch (e) {
+            // The process is gone
+            return false;
+        }
+    }
+
+    async _killOldDesktopProcess(pid, scriptPath) {
+        // A process sent SIGTERM on disable is already shutting down
+        // gracefully; a second SIGTERM would cut that short.
+        if (!terminatingDesktopPids.has(pid)) {
+            console.log(`Killing old DING process ${pid}`);
+
+            // Stop if the signal could not be sent (gone, not ours...)
+            if (!await this._signalProcess(pid, 'TERM') || this._killAborted)
+                return;
+        }
+
+        for (let waited = 0;
+            waited < OLD_PROCESS_KILL_GRACE_MS;
+            waited += OLD_PROCESS_POLL_MS
+        ) {
+            // eslint-disable-next-line no-await-in-loop
+            await this._waitForOldProcess(OLD_PROCESS_POLL_MS);
+            if (this._killAborted)
+                return;
+
+            // eslint-disable-next-line no-await-in-loop
+            if (!await this._isDesktopProcess(pid, scriptPath)) {
+                terminatingDesktopPids.delete(pid);
+                return;
+            }
+
+            if (this._killAborted)
+                return;
+        }
+
+        console.log(`Old DING process ${pid} did not exit, sending SIGKILL`);
+        if (!await this._signalProcess(pid, 'KILL') || this._killAborted)
+            return;
+
+        for (let waited = 0;
+            waited < OLD_PROCESS_KILL_GRACE_MS;
+            waited += OLD_PROCESS_POLL_MS
+        ) {
+            // eslint-disable-next-line no-await-in-loop
+            await this._waitForOldProcess(OLD_PROCESS_POLL_MS);
+            if (this._killAborted)
+                return;
+
+            // eslint-disable-next-line no-await-in-loop
+            if (!await this._isDesktopProcess(pid, scriptPath))
+                break;
+
+            if (this._killAborted)
+                return;
+        }
+
+        terminatingDesktopPids.delete(pid);
+    }
+
+    /**
+     * Sends a signal with /bin/kill
+     *
+     * @param {string} pid the process id
+     * @param {string} signal the signal name
+     * @returns {Promise<boolean>} whether the signal was sent
+     */
+    async _signalProcess(pid, signal) {
+        const proc =
+            new Gio.Subprocess({argv: ['/bin/kill', '-s', signal, pid]});
+
+        proc.init(null);
+        await proc.wait_async(null);
+
+        return proc.get_successful();
+    }
+
+    _waitForOldProcess(ms) {
+        if (this._killAborted)
+            return Promise.resolve();
+
+        return new Promise(resolve => {
+            const sourceId = GLib.timeout_add(GLib.PRIORITY_LOW, ms, () => {
+                this._killWaitSources.delete(sourceId);
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            });
+
+            this._killWaitSources.set(sourceId, resolve);
+        });
+    }
+
+    /**
+     * Returns the relaunch delay after the desktop process exited, backing
+     * off while it keeps dying shortly after start.
+     *
+     * @param {number} runTime how long the process ran, in microseconds
+     */
+    _nextRelaunchDelay(runTime) {
+        if (runTime >= RELAUNCH_BACKOFF_RESET_US) {
+            // It ran fine for a while: reset the backoff and reload ASAP
+            this._relaunchBackoff = RELAUNCH_BACKOFF_MIN_MS;
+            return 1;
+        }
+
+        const delay = this._relaunchBackoff;
+        this._relaunchBackoff =
+            Math.min(delay * 2, RELAUNCH_BACKOFF_MAX_MS);
+
+        return delay;
     }
 
     /**
@@ -629,7 +937,11 @@ const DingManager = class {
         argv.push('-U');
         argv.push(`${this.uuid}`);
 
-        const client = new LaunchSubprocess(0, 'Adw-DING');
+        const client = new LaunchSubprocess(
+            0,
+            'Adw-DING',
+            this._outputReadCancellables
+        );
         this.waylandClient = client;
         client.set_cwd(GLib.get_home_dir());
         this.windowTypeManager.set_wayland_client(client);
@@ -644,35 +956,24 @@ const DingManager = class {
             if (this.waylandClient !== client)
                 return;
 
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                 console.error(
                     e, `Error while trying to launch DING process: ${e.message}`
                 );
-                this._doRelaunch(1000, client);
+                this._doRelaunch(this._nextRelaunchDelay(0), client);
             }
 
             return;
         }
 
         /*
-        If the desktop process dies, wait 100ms and relaunch it, unless the
-        exit status is different than zero, in which case it will wait one
-        second. This is done this way to avoid relaunching the desktop
-        too fast if it has a bug that makes it fail continuously,
+        If the desktop process dies after running for a while, relaunch it
+        ASAP. If it keeps dying shortly after start, back off: wait one
+        second, then double the wait up to a minute. This avoids relaunching
+        the desktop too fast if it has a bug that makes it fail continuously,
         avoiding filling the journal too fast.
         */
         const delta = GLib.get_monotonic_time() - launchTime;
-        let reloadTime;
-
-        if (delta < 1000000) {
-            // If the process is dying over and over again, ensure that it isn't
-            // respawn faster than once per second
-            reloadTime = 1000;
-        } else {
-            // but if the process just died after having run for at least
-            // one second, reload it ASAP
-            reloadTime = 1;
-        }
 
         if (this.waylandClient !== client ||
             subprocess !== client.subprocess
@@ -683,7 +984,7 @@ const DingManager = class {
         if (subprocess.get_if_exited())
             subprocess.get_exit_status();
 
-        this._doRelaunch(reloadTime, client);
+        this._doRelaunch(this._nextRelaunchDelay(delta), client);
     }
 };
 
@@ -698,8 +999,11 @@ const DingManager = class {
  * @param {string} process_id An string id for the debug output
  */
 var LaunchSubprocess = class {
-    constructor(flags, processId) {
+    constructor(flags, processId, outputReaders = null) {
         this._processID = processId;
+        // Set of cancellables of output pipes still being drained; the
+        // owner cancels them when it shuts down.
+        this._outputReaders = outputReaders;
 
         this._launcher =
             new Gio.SubprocessLauncher({
@@ -786,12 +1090,17 @@ var LaunchSubprocess = class {
         global.log(). This allows to have any error from the desktop app in the
         same journal like other extensions. Every line from the desktop program
         is prepended with the "process_id" parameter sent in the constructor.
+        The pipe is drained until EOF, even after the desktop program exits,
+        as programs launched from the desktop inherit it as stdout/stderr.
          */
         const dataInputStream =
             Gio.DataInputStream.new(this.subprocess.get_stdout_pipe());
+        const outputCancellable = new Gio.Cancellable();
 
-        this.readOutput(dataInputStream, cancellable)
-        .catch(e => console.error(e));
+        this._outputReaders?.add(outputCancellable);
+        this.readOutput(dataInputStream, outputCancellable)
+        .catch(e => console.error(e))
+        .finally(() => this._outputReaders?.delete(outputCancellable));
 
         try {
             this.process_running = true;
@@ -812,26 +1121,41 @@ var LaunchSubprocess = class {
 
     async readOutput(dataInputStream, cancellable) {
         let textDecoder = new TextDecoder();
-        try {
-            const [output, length] =
-                await dataInputStream.read_line_async(
+
+        // Read line by line until EOF (a null line) or until cancelled
+        while (true) {
+            let output;
+
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                [output] = await dataInputStream.read_line_async(
                     GLib.PRIORITY_DEFAULT,
                     cancellable
                 );
+            } catch (e) {
+                if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    return;
 
-            if (length) {
-                console.log(
-                    `${this._processID}: ${textDecoder.decode(output)}`
-                );
+                console.error(e, `${this._processID}_Error`);
+
+                // A line that is not valid text is skipped; any other read
+                // error is not recoverable.
+                if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.INVALID_DATA))
+                    continue;
+
+                return;
             }
-        } catch (e) {
-            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+
+            if (output === null || output === undefined)
                 return;
 
-            console.error(e, `${this._processID}_Error`);
-        }
+            // Depending on the finish function, the line is bytes or a string
+            const line = typeof output === 'string'
+                ? output : textDecoder.decode(output);
 
-        await this.readOutput(dataInputStream, cancellable);
+            if (line.length)
+                console.log(`${this._processID}: ${line}`);
+        }
     }
 
     _movePidToDingScope(pid) {
@@ -867,21 +1191,26 @@ var LaunchSubprocess = class {
             [],
         ]);
 
-        try {
-            bus.call_sync(
-                'org.freedesktop.systemd1',
-                '/org/freedesktop/systemd1',
-                'org.freedesktop.systemd1.Manager',
-                'StartTransientUnit',
-                params,
-                null,
-                Gio.DBusCallFlags.NONE,
-                -1,
-                null
-            );
-        } catch (e) {
-            console.error(`Failed to move ${appID} to its own slice & scope:`, e);
-        }
+        // Asynchronous, so that GNOME Shell never blocks on systemd. The
+        // request is still sent right after the spawn, as before.
+        bus.call(
+            'org.freedesktop.systemd1',
+            '/org/freedesktop/systemd1',
+            'org.freedesktop.systemd1.Manager',
+            'StartTransientUnit',
+            params,
+            null,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            null,
+            (connection, result) => {
+                try {
+                    connection.call_finish(result);
+                } catch (e) {
+                    console.error(`Failed to move ${appID} to its own slice & scope:`, e);
+                }
+            }
+        );
     }
 
     /**
@@ -954,6 +1283,10 @@ var DingExtensionService = class {
     }
 
     showShellBackgroundMenu() {
+        // Never pop up a menu and grab over the lock screen
+        if (Main.sessionMode.isLocked)
+            return;
+
         const [X, Y] = global.get_pointer().slice(0, 2);
         const rect = new Mtk.Rectangle({x: X, y: Y, width: 1, height: 1});
         const monitorIndex = global.display.get_monitor_index_for_rect(rect);
@@ -977,7 +1310,10 @@ var DingExtensionService = class {
         let droptarget = null;
         let actor = null;
 
-        if (!dropX || !dropY)
+        // Missing coordinates, or the caller's [0, 0] default, mean "at the
+        // pointer". A single 0 coordinate is a valid monitor edge position.
+        if (!Number.isFinite(dropX) || !Number.isFinite(dropY) ||
+            (dropX === 0 && dropY === 0))
             [dropX, dropY] = global.get_pointer().slice(0, 2);
 
         actor =
@@ -1071,16 +1407,13 @@ var DingExtensionService = class {
 var SynthesizeHover = class {
     constructor() {
         this._hoveredActor = null;
+        this._hoveredActorDestroyID = 0;
         this._hoverTimeoutID = 0;
     }
 
     disable() {
         this._cancelCurrentTimer();
-
-        if (this._hoveredActor)
-            this._hoveredActor.set_hover(false);
-
-        this._hoveredActor = null;
+        this._clearHoveredActor();
     }
 
     hoverOver(newactor) {
@@ -1091,13 +1424,38 @@ var SynthesizeHover = class {
             return;
         }
 
-        if (this._hoveredActor)
-            this._hoveredActor.set_hover(false);
-
+        this._clearHoveredActor();
         this._cancelCurrentTimer();
+
+        // Only St widgets can be hovered
+        if (!(newactor instanceof St.Widget))
+            return;
+
         this._hoveredActor = newactor;
+        // The dock may destroy its items at any time; forget them then
+        this._hoveredActorDestroyID = newactor.connect('destroy', () => {
+            this._hoveredActorDestroyID = 0;
+            this._hoveredActor = null;
+            this._cancelCurrentTimer();
+        });
         this._hoveredActor.sync_hover();
         this._setNewHoverTimer();
+    }
+
+    _clearHoveredActor() {
+        const actor = this._hoveredActor;
+
+        this._hoveredActor = null;
+
+        if (!actor)
+            return;
+
+        if (this._hoveredActorDestroyID) {
+            actor.disconnect(this._hoveredActorDestroyID);
+            this._hoveredActorDestroyID = 0;
+        }
+
+        actor.set_hover(false);
     }
 
     _resetHoverTimer() {
@@ -1118,11 +1476,8 @@ var SynthesizeHover = class {
                 GLib.PRIORITY_DEFAULT,
                 500,
                 () => {
-                    if (this._hoveredActor)
-                        this._hoveredActor.set_hover(false);
-
-                    this._hoveredActor = null;
                     this._hoverTimeoutID = 0;
+                    this._clearHoveredActor();
 
                     return false;
                 }
