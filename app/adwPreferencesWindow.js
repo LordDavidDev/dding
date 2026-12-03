@@ -380,7 +380,11 @@ const aboutApp = class AboutDialog {
         aboutDialog.set_website('https://github.com/LordDavidDev/dding');
 
         aboutDialog.set_release_notes(
-            `<p>* DDING 1.0 for Gnome 50, 51</p>
+            `<p>* DDING 1.1 for Gnome 50, 51</p>
+<ul><li>Includes the upstream changes through Adw. Desktop Icons 100.32 and later: icon and widget glides on margin changes, desktop fades, Mutter layout mode and layout pruning.</li>
+<li>Files whose names are not valid UTF-8 are shown and can be opened, renamed and moved. WebKit is only loaded when desktop widgets are on. Startup no longer waits on D-Bus or starts file-roller, and the GNOME Shell service only answers DDING itself.</li>
+<li>Updated dialogs, stricter launcher permission checks, a fuller widget backend fingerprint, translations for all new strings, and GitHub releases with a ZIP and a small widget download.</li></ul>
+            <p>* DDING 1.0 for Gnome 50, 51</p>
 <ul><li>Hard fork of Adw. Desktop Icons 100.31 as DDING, David's Desktop Icons NG, with its own extension, settings and application IDs.</li>
 <li>Fixes about sixty bugs: a single badly named file no longer blanks the desktop, drops on the Trash and launchers work, copy and move decide by the destination disk, failed archive extraction can no longer delete through symlinks, GNOME Shell no longer loads GTK and WebKit, and many lifecycle, D-Bus and widget fixes.</li></ul>
             <p>* Adw version 100.32 for Gnome 50, 51</p>
