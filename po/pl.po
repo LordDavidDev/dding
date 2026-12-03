@@ -20,7 +20,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-03 02:25+0100\n"
 "PO-Revision-Date: 2026-11-19 23:06+0000\n"
 "Last-Translator: Adam Lewicki <xtremo3@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/gtk4-desktop-"
@@ -59,7 +59,8 @@ msgstr "Zastosuj zmiany CSS teraz"
 msgid "Reload the CSS to apply changes immediately"
 msgstr "Przeładuj arkusz CSS, aby natychmiast zastosować zmiany"
 
-#: app/adwPreferencesWindow.js:248 data/io.github.lorddaviddev.dding.desktop.in:29
+#: app/adwPreferencesWindow.js:248
+#: data/io.github.lorddaviddev.dding.desktop.in:29
 msgid "Shortcuts"
 msgstr "Skróty klawiszowe"
 
@@ -75,223 +76,220 @@ msgstr "Edytuj skróty klawiszowe programu"
 msgid "Shortcuts Editable only when Extension Enabled..."
 msgstr "Możliwa zmiana skrótów klawiszowych tylko po włączeniu rozszerzenia..."
 
-#: app/adwPreferencesWindow.js:376
-msgid "Help translate in your web browser"
-msgstr "Pomóż w tłumaczeniu w swojej przeglądarce internetowej"
-
-#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
+#: app/adwPreferencesWindow.js:643 app/adwPreferencesWindow.js:644
 msgid "Desktop"
 msgstr "Pulpit"
 
-#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
+#: app/adwPreferencesWindow.js:649 app/adwPreferencesWindow.js:650
+#: app/preferences.js:1080
 msgid "Files"
 msgstr "Pliki"
 
-#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:655 app/adwPreferencesWindow.js:656
+#: app/adwPreferencesWindow.js:699
 msgid "Tweaks"
 msgstr "Poprawki"
 
-#: app/adwPreferencesWindow.js:656 app/adwPreferencesWindow.js:657
+#: app/adwPreferencesWindow.js:661 app/adwPreferencesWindow.js:662
 msgid "More"
 msgstr "Więcej"
 
-#: app/adwPreferencesWindow.js:668
+#: app/adwPreferencesWindow.js:673
 msgid "Desktop Settings"
 msgstr "Ustawienia pulpitu"
 
-#: app/adwPreferencesWindow.js:669
+#: app/adwPreferencesWindow.js:674
 msgid "Settings for the Desktop Program"
 msgstr "Ustawienia programu pulpitu"
 
-#: app/adwPreferencesWindow.js:675
+#: app/adwPreferencesWindow.js:680
 msgid "Desktop Folder"
 msgstr "Katalog pulpitu"
 
-#: app/adwPreferencesWindow.js:676
+#: app/adwPreferencesWindow.js:681
 msgid "Current Desktop: "
 msgstr "Aktualny pulpit: "
 
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:692
 msgid "Files Settings"
 msgstr "Ustawienia plików"
 
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:693
 msgid "Settings shared with Gnome Files"
 msgstr "Ustawienia udostępnione plikom GNOME"
 
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:700
 msgid "Miscellaneous Tweaks"
 msgstr "Różne usprawnienia"
 
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:724
 msgid "Size for the desktop icons"
 msgstr "Rozmiar ikon na pulpicie"
 
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:726
 msgid "Tiny"
 msgstr "Malutki"
 
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:727
 msgid "Small"
 msgstr "Mały"
 
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:728
 msgid "Standard"
 msgstr "Standardowy"
 
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:729
 msgid "Large"
 msgstr "Duży"
 
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:735
 msgid "New icons alignment"
 msgstr "Wyrównanie nowych ikon"
 
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:737
 msgid "Top left corner"
 msgstr "Górny lewy róg"
 
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:738
 msgid "Top right corner"
 msgstr "Do prawego górnego rogu"
 
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:739
 msgid "Bottom left corner"
 msgstr "Do lewego dolnego rogu"
 
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:740
 msgid "Bottom right corner"
 msgstr "Do prawego dolnego rogu"
 
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:746
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "Najpierw dodaj nowe ikony do monitorów dodatkowych, jeśli są dostępne"
 
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:750
 msgid "Snap icons to grid"
 msgstr "Przyciągaj ikony do siatki"
 
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:756
 msgid "Show desktop widgets"
 msgstr "Widżety pulpitu"
 
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:761
 msgid "New Desktop Folder"
 msgstr "Nowy katalog pulpitu"
 
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:762
 msgid "Set a new folder for the desktop"
 msgstr "Ustaw nowy katalog pulpitu"
 
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:763 app/utils/desktopFolderUtils.js:90
 msgid "Choose"
 msgstr "Wybierz"
 
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:768
 msgid "Set Desktop back to ~/"
 msgstr "Ustaw ponownie katalog pulpitu na ~/"
 
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:770
 msgid "Restore Default Desktop Folder"
 msgstr "Przywróć domyślny katalog pulpitu"
 
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:772
 msgid "Restore"
 msgstr "Przywróć"
 
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:781
 msgid "Highlight the drop grid"
 msgstr "Podświetl siatkę upuszczeń"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:791
 #: schemas/org.gnome.shell.extensions.dding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr "Utrzymuj przypięte widżety poniżej okien programów"
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:793
 msgid "Interactive pinned widgets without covering applications."
 msgstr "Interaktywne przypięte widżety bez zakrywania aplikacji."
 
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:813
 msgid "Add information emblems for links, encryption"
 msgstr "Dodaj emblematy informacyjne dla odnośników, szyfrowania"
 
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:817
 msgid "Use dark text in icon labels"
 msgstr "Używaj ciemnego tekstu w etykietach ikon"
 
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:822
 msgid "Show the personal folder on the desktop"
 msgstr "Pokaż Katalog domowy na pulpicie"
 
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:827
 msgid "Show the trash icon on the desktop"
 msgstr "Pokaż Kosz na pulpicie"
 
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:832
 msgid "Show external drives on the desktop"
 msgstr "Pokaż napędy zewnętrzne na pulpicie"
 
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:837
 msgid "Show network drives on the desktop"
 msgstr "Pokaż napędy sieciowe na pulpicie"
 
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:842
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "Dodaj nowe dyski po przeciwnej stronie pulpitu"
 
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:849
 msgid "Action to Open Items"
 msgstr "Działanie otwierania elementów"
 
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:851
 msgid "Single click"
 msgstr "Pojedyncze kliknięcie"
 
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:852
 msgid "Double click"
 msgstr "Podwójne kliknięcie"
 
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:857
 msgid "Show image thumbnails"
 msgstr "Pokaż podglądy obrazów"
 
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:859
 msgid "Always"
 msgstr "Zawsze"
 
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:860
 msgid "On this computer only"
 msgstr "Tylko na tym komputerze"
 
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:861
 msgid "Never"
 msgstr "Nigdy"
 
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:866
 msgid "Show a context menu item to delete permanently"
 msgstr "Pokaż w menu kontekstowym element usuń trwale"
 
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:872
 msgid "Show hidden files"
 msgstr "Pokaż ukryte pliki"
 
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:878
 msgid "Open folders on drag hover"
 msgstr "Otwórz katalogi po najechaniu kursorem"
 
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:883
 msgid "About..."
 msgstr "O programie"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:896
 msgid "Translation"
 msgstr "Tłumaczenie"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:897
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -299,17 +297,17 @@ msgstr ""
 "edytowany na Weblate."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:902
 msgid "Edit Translations"
 msgstr "Edytuj tłumaczenia"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:903
 msgid "Verify, add or correct translation in your web browser"
 msgstr ""
 "Weryfikacja, dodawanie lub poprawne tłumaczenie w przeglądarce internetowej"
 
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:904
 msgid "Translate"
 msgstr "Tłumacz"
 
@@ -325,97 +323,127 @@ msgstr "Otwórz element"
 msgid "Open Folder"
 msgstr "Otwórz katalog"
 
-#: app/appChooser.js:104 data/ui/ding-app-chooser.ui:6
+#: app/appChooser.js:104 data/ui/ding-app-chooser.ui:5
 msgid "Open File"
 msgstr "Otwórz plik"
 
-#: app/appChooser.js:175
+#: app/appChooser.js:200
 msgid "Error changing default application"
 msgstr "Błąd podczas zmiany domyślnego programu"
 
-#: app/appChooser.js:178
+#: app/appChooser.js:203
 msgid "Error while setting {foo} as default application for {mimetype}"
 msgstr "Błąd podczas ustawiania {foo} jako domyślnego programu dla {mimetype}"
 
-#: app/appImageFileItem.js:63
+#: app/appImageFileItem.js:67
 msgid "Invalid Permissions on AppImage File"
 msgstr "Nieprawidłowe uprawnienia pliku AppImage"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:64
+#: app/appImageFileItem.js:68
 msgid "This AppImage File has incorrect Permissions."
 msgstr "Ten plik AppImage ma nieprawidłowe uprawnienia."
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:65 app/desktopFileIcon.js:167
+#: app/appImageFileItem.js:69 app/desktopFileIcon.js:187
 msgid "Right Click to edit Properties, then:"
 msgstr ""
 "Kliknij prawym przyciskiem myszy, aby edytować właściwości, a następnie:"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:67 app/desktopFileIcon.js:169
+#: app/appImageFileItem.js:71 app/desktopFileIcon.js:189
 msgid "Set Permissions, in"
 msgstr "Ustaw uprawnienia"
 
-# MT: LibreTranslate
-#: app/appImageFileItem.js:68 app/desktopFileIcon.js:170
+# MT: machine translation, please review
+#: app/appImageFileItem.js:72 app/desktopFileIcon.js:190
 msgid "Others Access"
-msgstr "Inne Dostęp"
+msgstr "Dostęp dla innych"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:69 app/desktopFileIcon.js:171
+#: app/appImageFileItem.js:73 app/desktopFileIcon.js:191
 msgid "Read Only"
 msgstr "Tylko do odczytu"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:70 app/desktopFileIcon.js:172
+#: app/appImageFileItem.js:74 app/desktopFileIcon.js:192
 msgid "or"
 msgstr "lub"
 
-#: app/appImageFileItem.js:71 app/desktopFileIcon.js:173
-#: app/shortcutManager.js:58 app/shortcutManager.js:99
+#: app/appImageFileItem.js:75 app/desktopFileIcon.js:193
+#: app/shortcutManager.js:125 app/shortcutManager.js:166
 msgid "None"
 msgstr "Brak"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:72 app/desktopFileIcon.js:174
+#: app/appImageFileItem.js:76 app/desktopFileIcon.js:194
 msgid "Enable option"
 msgstr "Włącz opcję"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:73 app/desktopFileIcon.js:175
+#: app/appImageFileItem.js:77 app/desktopFileIcon.js:195
 msgid "Allow Executing File as a Program"
 msgstr "Pozwól na wykonanie pliku jako programu"
 
-#: app/appImageFileItem.js:85
+# MT: machine translation, please review
+#: app/appImageFileItem.js:78 app/desktopFileIcon.js:196
+msgid "Group Access"
+msgstr "Dostęp dla grupy"
+
+# MT: machine translation, please review
+#: app/appImageFileItem.js:93
+msgid "Invalid Owner of AppImage File"
+msgstr "Nieprawidłowy właściciel pliku AppImage"
+
+# MT: machine translation, please review
+#: app/appImageFileItem.js:95
+msgid "This AppImage File is owned by another user. It can not be launched."
+msgstr ""
+"Ten plik AppImage należy do innego użytkownika. Nie można go uruchomić."
+
+#: app/appImageFileItem.js:102
 msgid "Untrusted AppImage File"
 msgstr "Niezaufany plik AppImage"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:87
+#: app/appImageFileItem.js:104
 msgid "This AppImage file is not trusted, it can not be launched."
 msgstr "Ta aplikacja Plik nie jest zaufany, nie można go uruchomić."
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:88 app/desktopFileIcon.js:190
+#: app/appImageFileItem.js:105 app/desktopFileIcon.js:223
 msgid "To enable launching, right-click, then:"
 msgstr "Aby włączyć start, kliknij prawym przyciskiem myszy, a następnie:"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:89 app/desktopFileIcon.js:191
+#: app/appImageFileItem.js:106 app/desktopFileIcon.js:224
 msgid "enable"
 msgstr "włącz"
 
-#: app/appImageFileItem.js:90 app/desktopFileIcon.js:192
-#: app/fileItemMenu.js:326 app/fileItemMenu.js:340
+#: app/appImageFileItem.js:107 app/desktopFileIcon.js:225
+#: app/fileItemMenu.js:337 app/fileItemMenu.js:351
 msgid "Allow Launching"
 msgstr "Zezwól na uruchamianie"
 
-#: app/appImageFileItem.js:201 app/appImageFileItem.js:231
+#: app/appImageFileItem.js:124 app/appImageFileItem.js:252
+#: app/appImageFileItem.js:282
 msgid "AppImage Launch Failed"
 msgstr "Błąd uruchamiania pakietu AppImage"
 
-#: app/appImageFileItem.js:203
+# MT: machine translation, please review
+#: app/appImageFileItem.js:126
+msgid ""
+"The name of this AppImage is not valid UTF-8, so it can only be launched "
+"with an AppImage launcher.\n"
+"\n"
+"Rename the file to launch it."
+msgstr ""
+"Nazwa tego pliku AppImage nie jest prawidłowym UTF-8, więc można go "
+"uruchomić tylko za pomocą programu uruchamiającego AppImage.\n"
+"\n"
+"Zmień nazwę pliku, aby go uruchomić."
+
+#: app/appImageFileItem.js:254
 msgid ""
 "This AppImage may need to be launched without sandboxing on this system.\n"
 "\n"
@@ -426,37 +454,36 @@ msgstr ""
 "\n"
 "Uruchomić z <b>--no-sandbox</b>?"
 
-#: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
-#: data/ui/ding-widget-chooser.ui:34
+#: app/appImageFileItem.js:257 app/autoAr.js:313 app/autoAr.js:652
+#: app/desktopDropOperations.js:274 app/desktopManager.js:1368
+#: app/fileItemMenu.js:993 app/showErrorPopup.js:53 app/showErrorPopup.js:70
+#: app/widgetManager.js:3667 data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "Anuluj"
 
-#: app/appImageFileItem.js:207
+#: app/appImageFileItem.js:258
 msgid "Launch with lesser protections"
 msgstr "Uruchom z obniżoną ochroną"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:232
+#: app/appImageFileItem.js:283
 msgid "This AppImage could not be launched."
 msgstr "Ten pakiet AppImage nie mógł zostać uruchomiony."
 
-#: app/askRenamePopup.js:61
+#: app/askRenamePopup.js:63
 msgid "Folder name"
 msgstr "Nazwa katalogu"
 
-#: app/askRenamePopup.js:61
+#: app/askRenamePopup.js:63
 msgid "File name"
 msgstr "Nazwa pliku"
 
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
-#: app/fileItemMenu.js:1026
+#: app/askRenamePopup.js:79 app/autoAr.js:321 app/desktopManager.js:1373
+#: app/fileItemMenu.js:993
 msgid "OK"
 msgstr "OK"
 
-#: app/askRenamePopup.js:75
+#: app/askRenamePopup.js:79
 msgid "Rename"
 msgstr "Zmień nazwę"
 
@@ -472,154 +499,162 @@ msgstr ""
 "Aby móc pracować ze skompresowanymi plikami, zainstaluj file-roller i/lub "
 "gir-1.2-gnomeAutoAr"
 
-#: app/autoAr.js:207
+#: app/autoAr.js:215
 msgid "Extracting files"
 msgstr "Rozpakowywanie plików"
 
-#: app/autoAr.js:234
+#: app/autoAr.js:242
 msgid "Compressing files"
 msgstr "Kompresowanie plików"
 
-#: app/autoAr.js:325 app/autoAr.js:622
+#: app/autoAr.js:333 app/autoAr.js:632
 msgid "Enter a password here"
 msgstr "Wprowadź tutaj hasło"
 
-#: app/autoAr.js:368
+#: app/autoAr.js:376
 msgid "Removing partial file '${outputFile}'"
 msgstr "Usuwanie częściowego pliku '${outputFile}'"
 
-#: app/autoAr.js:387
+#: app/autoAr.js:395
 msgid "Creating destination folder"
 msgstr "Tworzenie katalogu docelowego"
 
-#: app/autoAr.js:419
+#: app/autoAr.js:427
 msgid "Extracting files into '${outputPath}'"
 msgstr "Wyodrębnianie plików do '${outputPath}'"
 
-#: app/autoAr.js:449
+#: app/autoAr.js:457
 msgid "Extraction completed"
 msgstr "Rozpakowywanie zostało ukończone"
 
-#: app/autoAr.js:450
+#: app/autoAr.js:458
 msgid "Extracting '${fullPathFile}' has been completed."
 msgstr "Rozpakowywanie '${fullPathFile}' zostało zakończone."
 
-#: app/autoAr.js:456
+#: app/autoAr.js:464
 msgid "Extraction cancelled"
 msgstr "Rozpakowywanie zostało anulowane"
 
-#: app/autoAr.js:457
+#: app/autoAr.js:465
 msgid "Extracting '${fullPathFile}' has been cancelled by the user."
 msgstr "Rozpakowywanie '${fullPathFile}' zostało anulowane przez użytkownika."
 
-#: app/autoAr.js:467
+#: app/autoAr.js:475
 msgid "Passphrase required for ${filename}"
 msgstr "Wymagane hasło dla ${filename}"
 
-#: app/autoAr.js:470
+#: app/autoAr.js:478
 msgid "Error during extraction"
 msgstr "Wystąpił błąd podczas rozpakowywania"
 
-#: app/autoAr.js:497
+#: app/autoAr.js:507
 msgid "Compressing files into '${outputFile}'"
 msgstr "Kompresowanie plików do '${outputFile}'"
 
-#: app/autoAr.js:510
+#: app/autoAr.js:520
 msgid "Compression completed"
 msgstr "Ukończono kompresję"
 
-#: app/autoAr.js:511
+#: app/autoAr.js:521
 msgid "Compressing files into '${outputFile}' has been completed."
 msgstr "Kompresowanie plików do '${outputFile}' zostało zakończone."
 
-#: app/autoAr.js:515 app/autoAr.js:522
+#: app/autoAr.js:525 app/autoAr.js:532
 msgid "Cancelled compression"
 msgstr "Kompresowanie zostało anulowane"
 
-#: app/autoAr.js:516
+#: app/autoAr.js:526
 msgid "The output file '${outputFile}' already exists."
 msgstr "Plik wyjściowy '${outputFile}' już istnieje."
 
-#: app/autoAr.js:523
+#: app/autoAr.js:533
 msgid "Compressing files into '${outputFile}' has been cancelled by the user."
 msgstr ""
 "Kompresja plików do '${outputFile}' została anulowana przez użytkownika."
 
-#: app/autoAr.js:526
+#: app/autoAr.js:536
 msgid "Error during compression"
 msgstr "Wystąpił błąd podczas kompresji"
 
-#: app/autoAr.js:561
+#: app/autoAr.js:571
 msgid "Create archive"
 msgstr "Utwórz archiwum"
 
-#: app/autoAr.js:585
+#: app/autoAr.js:595
 msgid "Archive name"
 msgstr "Nazwa archiwum"
 
-#: app/autoAr.js:618
+#: app/autoAr.js:628
 msgid "Password"
 msgstr "Hasło"
 
-#: app/autoAr.js:631
+#: app/autoAr.js:645
 msgid "Create"
 msgstr "Stwórz"
 
-#: app/autoAr.js:722
+#: app/autoAr.js:763
 msgid "Compatible with all operating systems."
 msgstr "Kompatybilny ze wszystkimi systemami operacyjnymi."
 
-#: app/autoAr.js:728
+#: app/autoAr.js:769
 msgid "Password protected .zip, must be installed on Windows and Mac."
 msgstr ""
 "Chroniony hasłem plik .zip, musi być zainstalowany na systemach Windows i "
 "Mac."
 
-#: app/autoAr.js:734
+#: app/autoAr.js:775
 msgid "Smaller archives but Linux and Mac only."
 msgstr "Mniejsze archiwa, ale tylko dla Linux i Mac."
 
-#: app/autoAr.js:740
+#: app/autoAr.js:781
 msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr "Mniejsze archiwa, ale muszą być zainstalowane na Windows i Mac."
 
-#: app/desktopDropOperations.js:206
+#: app/desktopDropOperations.js:232
 msgid "Copy/Move Failed"
 msgstr "Błąd kopiowania/przenoszenia"
 
-#: app/desktopDropOperations.js:207
+#: app/desktopDropOperations.js:233
 msgid "{0} Does not exist"
 msgstr "{0} nie istnieje"
 
-#: app/desktopDropOperations.js:246
+#: app/desktopDropOperations.js:273
 msgid "Choose Action for Files"
 msgstr "Wybierz działanie dla plików"
 
-#: app/desktopDropOperations.js:247
+#: app/desktopDropOperations.js:274
 msgid "Move"
 msgstr "Przenieś"
 
-#: app/desktopDropOperations.js:247 app/fileItemMenu.js:250
+#: app/desktopDropOperations.js:274 app/fileItemMenu.js:260
 msgid "Copy"
 msgstr "Skopiuj"
 
-#: app/desktopDropOperations.js:247
+#: app/desktopDropOperations.js:274
 msgid "Link"
 msgstr "Odnośnik"
 
-#: app/desktopDropOperations.js:346
+#: app/desktopDropOperations.js:386 app/desktopDropOperations.js:405
 msgid "Making SymLink Failed"
 msgstr "Tworzenie dowiązania symbolicznego nie powiodło się"
 
-#: app/desktopDropOperations.js:347
+# MT: machine translation, please review
+#: app/desktopDropOperations.js:388
+msgid ""
+"Could not create a symbolic link to a file whose name is not valid UTF-8"
+msgstr ""
+"Nie można utworzyć dowiązania symbolicznego do pliku, którego nazwa nie jest "
+"prawidłowym UTF-8"
+
+#: app/desktopDropOperations.js:406
 msgid "Could not create symbolic link"
 msgstr "Nie można utworzyć dowiązania symbolicznego"
 
-#: app/desktopFileIcon.js:139
+#: app/desktopFileIcon.js:145
 msgid "The Displayed Desktop is writable by others"
 msgstr "Możliwa edycja tego pulpitu przez wszystkich"
 
-#: app/desktopFileIcon.js:142
+#: app/desktopFileIcon.js:148
 msgid ""
 ".deskop files cannot be launched from this Desktop as the Desktop Folder is "
 "writable by other users.\n"
@@ -633,11 +668,23 @@ msgstr ""
 "Sprawdź uprawnienia tego katalogu pulpitu i upewnij się, że inni nie mają "
 "dostępu do zapisu."
 
-#: app/desktopFileIcon.js:152
+#: app/desktopFileIcon.js:158 app/desktopFileIcon.js:170
 msgid "Broken Desktop File"
 msgstr "Uszkodzony plik pulpitu"
 
-#: app/desktopFileIcon.js:155
+# MT: machine translation, please review
+#: app/desktopFileIcon.js:161
+msgid ""
+"The name of this .desktop file is not valid UTF-8, so it can not be read.\n"
+"\n"
+"Rename the file to launch it."
+msgstr ""
+"Nazwa tego pliku .desktop nie jest prawidłowym UTF-8, więc nie można go "
+"odczytać.\n"
+"\n"
+"Zmień nazwę pliku, aby go uruchomić."
+
+#: app/desktopFileIcon.js:173
 msgid ""
 "This .desktop file has errors or points to a program without permissions. It "
 "can not be executed.\n"
@@ -649,108 +696,101 @@ msgstr ""
 "\n"
 "Edytuj plik, aby ustawić poprawny program wykonywalny."
 
-#: app/desktopFileIcon.js:165
+#: app/desktopFileIcon.js:185
 msgid "Invalid Permissions on Desktop File"
 msgstr "Nieprawidłowe uprawnienia do pliku pulpitu"
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:166
+#: app/desktopFileIcon.js:186
 msgid "This Desktop File has incorrect Permissions."
 msgstr "Ten plik pulpitu ma nieprawidłowe uprawnienia."
 
-#: app/desktopFileIcon.js:187
+# MT: machine translation, please review
+#: app/desktopFileIcon.js:211
+msgid "Invalid Owner of Desktop File"
+msgstr "Nieprawidłowy właściciel pliku pulpitu"
+
+# MT: machine translation, please review
+#: app/desktopFileIcon.js:213
+msgid "This Desktop File is owned by another user. It can not be launched."
+msgstr "Ten plik pulpitu należy do innego użytkownika. Nie można go uruchomić."
+
+#: app/desktopFileIcon.js:220
 msgid "Untrusted Desktop File"
 msgstr "Niezaufany plik pulpitu"
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:189
+#: app/desktopFileIcon.js:222
 msgid "This Desktop file is not trusted, it can not be launched."
 msgstr "Ten plik pulpitu nie jest zaufany, nie może być uruchomiony."
 
-#: app/desktopFileIcon.js:218 app/gnomeShellDragDrop.js:410
+#: app/desktopFileIcon.js:251 app/gnomeShellDragDrop.js:451
 msgid "Could not open File"
 msgstr "Nie można otworzyć pliku"
 
-#: app/desktopFileIcon.js:220
+#: app/desktopFileIcon.js:253
 msgid "{appName} can not open files of this Type!"
 msgstr "${appName} nie może otwierać plików tego typu!"
 
-#: app/desktopFolderMonitor.js:102 app/desktopFolderMonitor.js:108
+#: app/desktopFolderMonitor.js:103 app/desktopFolderMonitor.js:109
 msgid "Desktop Folder Change Failed"
 msgstr "Błąd zmiany katalogu pulpitu"
 
-#: app/desktopFolderMonitor.js:103
+#: app/desktopFolderMonitor.js:104
 msgid "The new Desktop Folder is a Symbolic Link"
 msgstr "Nowy katalog Pulpit jest dowiązaniem symbolicznym"
 
-#: app/desktopFolderMonitor.js:110
+#: app/desktopFolderMonitor.js:111
 msgid "The new Desktop Folder does not exist or is not a Folder!"
 msgstr ""
 "Nowy katalog pulpitu nie istnieje!Nowy katalog Pulpit nie istnieje lub nie "
 "jest katalogiem!"
 
-#: app/desktopFolderMonitor.js:121
+#: app/desktopFolderMonitor.js:122
 msgid "Desktop Folder Changed"
 msgstr "Zmieniono katalog pulpitu"
 
-#: app/desktopFolderMonitor.js:122
+#: app/desktopFolderMonitor.js:123
 msgid "Switching to new Desktop..."
 msgstr "Przełączanie na nowy pulpit..."
 
-#: app/desktopGrid.js:66 data/io.github.lorddaviddev.dding.desktop.in:3
+#: app/desktopGrid.js:81 data/io.github.lorddaviddev.dding.desktop.in:3
 #: data/io.github.lorddaviddev.dding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Ikony pulpitu"
 
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2147
 msgid "Back to Desktop"
 msgstr "Wróć do Pulpit"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2148 app/widgetManager.js:1945
 msgid "Toggle Widget Grid"
 msgstr "Przełącz siatkę widżetów"
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2149
 msgid "Add Widget..."
 msgstr "Dodaj widżet..."
 
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "Skalowanie bufora ramki monitora jest wyłączone"
+# MT: machine translation, please review
+#: app/desktopManager.js:296
+msgid "Fractional scaling is unavailable"
+msgstr "Skalowanie ułamkowe jest niedostępne"
 
-#: app/desktopManager.js:254
+# MT: machine translation, please review
+#: app/desktopManager.js:297
 msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
-"Wiele monitorów z różnymi ustawieniami powiększenia, zalecane skalowanie "
-"bufora ramek na monitor.\n"
-"\n"
-"Proszę włączyć w ustawieniach Dconf programu Mutter"
+"GNOME używa fizycznego układu monitorów, co ogranicza skalowanie ekranu do "
+"kroków co 100%."
 
-#: app/desktopManager.js:265
-msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
-msgstr ""
-"Wykryto wiele monitorów z różnymi ustawieniami powiększenia\n"
-"\n"
-"Włączyć skalowanie bufora ramek na monitor w ustawieniach Dconf programu "
-"Mutter?"
-
-#: app/desktopManager.js:268 data/io.github.lorddaviddev.dding.desktop.in:25
-msgid "Enable"
-msgstr "Włącz"
-
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:307 app/desktopManager.js:319
 msgid "Can Not Show the Desktop"
 msgstr "Nie można pokazać pulpitu"
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:309
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -761,7 +801,7 @@ msgstr ""
 "Ustaw Katalog Pulpit na właściwy katalog"
 
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:321
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -771,27 +811,27 @@ msgstr ""
 "\n"
 "Sprawdź instalację programu xdg-utils i ustaw właściwy Katalog Pulpit"
 
-#: app/desktopManager.js:315
+#: app/desktopManager.js:334
 msgid "GNOME Files not found"
 msgstr "Nie odnaleziono Pliki GNOME"
 
-#: app/desktopManager.js:316
+#: app/desktopManager.js:335
 msgid "The GNOME Files application is required by DDING."
 msgstr "Program Pliki GNOME jest wymagany przez DDING."
 
-#: app/desktopManager.js:323
+#: app/desktopManager.js:343
 msgid "There is no default File Manager"
 msgstr "Nie ma ustawionego domyślnego menedżera plików"
 
-#: app/desktopManager.js:324
+#: app/desktopManager.js:344
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "Nie ma programu obsługującego typ MIME „inode/directory”"
 
-#: app/desktopManager.js:331
+#: app/desktopManager.js:352
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Pliki GNOME nie jest zarejestrowany jako menedżer plików"
 
-#: app/desktopManager.js:332
+#: app/desktopManager.js:353
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -801,474 +841,491 @@ msgstr ""
 "Sprawdź instalację xdg-utils\n"
 "Sprawdź instalację pliku .desktop Pliki GNOME"
 
-#: app/desktopManager.js:458
+#: app/desktopManager.js:534
 msgid "Clear current selection before new search"
 msgstr "Usuń bieżący wybór przed nowym wyszukiwaniem"
 
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1386
 msgid "Find Files on Desktop"
 msgstr "Znajdź pliki na pulpicie"
 
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1741 app/desktopMenu.js:1023 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "Nowy katalog"
 
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1768
 msgid "Folder Creation Failed"
 msgstr "Utworzenie katalogu nie powiodło się"
 
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1769
 msgid "Could not create folder"
 msgstr "Nie można utworzyć katalogu"
 
-#: app/desktopMenu.js:542
+#: app/desktopMenu.js:543
 msgid "Unable to open Desktop in Gnome Files"
 msgstr "Nie można otworzyć pulpitu w Pliki GNOME"
 
-#: app/desktopMenu.js:561
+#: app/desktopMenu.js:562
 msgid "Preferences Window is Open"
 msgstr "Okno preferencji jest otwarte"
 
-#: app/desktopMenu.js:562
+#: app/desktopMenu.js:563
 msgid "This Window is open. Please switch to the active window."
 msgstr "To okno jest otwarte. Proszę przejść do aktywnego okna."
 
-#: app/desktopMenu.js:574 app/desktopMenu.js:1071
+#: app/desktopMenu.js:575 app/desktopMenu.js:1078
 msgid "Settings"
 msgstr "Ustawienia"
 
-#: app/desktopMenu.js:860
+#: app/desktopMenu.js:858
 msgid "Template Creation Error"
 msgstr "Błąd tworzenia szablonu"
 
-#: app/desktopMenu.js:861
+#: app/desktopMenu.js:859
 msgid "Could not create document"
 msgstr "Nie można utworzyć dokumentu"
 
-#: app/desktopMenu.js:977
+#: app/desktopMenu.js:984
 msgid "Name"
 msgstr "Nazwa"
 
-#: app/desktopMenu.js:979
+#: app/desktopMenu.js:986
 msgid "Name Z-A"
 msgstr "Nazwa od Z do A"
 
-#: app/desktopMenu.js:981
+#: app/desktopMenu.js:988
 msgid "Modified Time"
 msgstr "Czas modyfikacji"
 
-#: app/desktopMenu.js:983
+#: app/desktopMenu.js:990
 msgid "Type"
 msgstr "Rodzaj"
 
-#: app/desktopMenu.js:985
+#: app/desktopMenu.js:992
 msgid "Size"
 msgstr "Rozmiar"
 
-#: app/desktopMenu.js:990
+#: app/desktopMenu.js:997
 msgid "Keep Arranged…"
 msgstr "Zachowaj porządek…"
 
-#: app/desktopMenu.js:995
+#: app/desktopMenu.js:1002
 msgid "Keep Stacked by Type…"
 msgstr "Zachowaj grupowanie według typu…"
 
-#: app/desktopMenu.js:997
+#: app/desktopMenu.js:1004
 msgid "Sort Home/Drives/Trash…"
 msgstr "Sortuj Katalog domowy/Napędy/Kosz…"
 
-#: app/desktopMenu.js:1002
+#: app/desktopMenu.js:1009
 msgid "Change Desktop"
 msgstr "Zmień pulpit"
 
-#: app/desktopMenu.js:1007
+#: app/desktopMenu.js:1014
 msgid "Restore Default Desktop"
 msgstr "Przywróć domyślny pulpit"
 
-#: app/desktopMenu.js:1011
+#: app/desktopMenu.js:1018
 msgid "Desktop Icon Settings"
 msgstr "Ustawienia ikon pulpitu"
 
-#: app/desktopMenu.js:1013
+#: app/desktopMenu.js:1020
 msgid "Show Shortcuts"
 msgstr "Pokaż skróty klawiszowe"
 
-#: app/desktopMenu.js:1021 app/shortcuts.js:72
+#: app/desktopMenu.js:1028 app/shortcuts.js:72
 msgid "New Document"
 msgstr "Nowy dokument"
 
-#: app/desktopMenu.js:1026 app/shortcuts.js:11
+#: app/desktopMenu.js:1033 app/shortcuts.js:11
 msgid "Paste"
 msgstr "Wklej"
 
-#: app/desktopMenu.js:1028
+#: app/desktopMenu.js:1035
 msgid "Paste as Link"
 msgstr "Wklej odnośnik"
 
-#: app/desktopMenu.js:1030 app/shortcuts.js:12
+#: app/desktopMenu.js:1037 app/shortcuts.js:12
 msgid "Undo"
 msgstr "Cofnij"
 
-#: app/desktopMenu.js:1032 app/shortcuts.js:13
+#: app/desktopMenu.js:1039 app/shortcuts.js:13
 msgid "Redo"
 msgstr "Ponów"
 
-#: app/desktopMenu.js:1038 app/shortcuts.js:14
+#: app/desktopMenu.js:1045 app/shortcuts.js:14
 msgid "Select All"
 msgstr "Zaznacz wszystko"
 
-#: app/desktopMenu.js:1045
+#: app/desktopMenu.js:1052
 msgid "Arrange Icons"
 msgstr "Rozmieść ikony"
 
-#: app/desktopMenu.js:1049
+#: app/desktopMenu.js:1056
 msgid "Arrange By…"
 msgstr "Sortuj według…"
 
-#: app/desktopMenu.js:1057
+#: app/desktopMenu.js:1064
 msgid "Show Desktop In {0}"
 msgstr "Pokaż pulpit w {0}"
 
-#: app/desktopMenu.js:1062
+#: app/desktopMenu.js:1069
 msgid "Open In {0}"
 msgstr "Otwórz w {0}"
 
-#: app/desktopMenu.js:1079
+#: app/desktopMenu.js:1086
 msgid "Remember Layout (Test)"
 msgstr "Zapamiętaj układ (test)"
 
-#: app/desktopMenu.js:1081
+#: app/desktopMenu.js:1088
 msgid "Restore Layout (Test)"
 msgstr "Przywróć układ (test)"
 
-#: app/desktopMenu.js:1088
+#: app/desktopMenu.js:1095
 msgid "Edit Widgets…"
 msgstr "Edytuj widżety…"
 
-#: app/desktopMenu.js:1095
+#: app/desktopMenu.js:1102
 msgid "Shell Menu…"
 msgstr "Menu powłoki…"
 
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:132
 msgid "Folder"
 msgstr "Katalog"
 
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:133
 msgid "File"
 msgstr "Plik"
 
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:396
 msgid "Opening File Failed"
 msgstr "Otwarcie pliku się nie powiodło"
 
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:402
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr "Nie ma zainstalowanego programu do otwierania plików \"{fo}\"."
 
-#: app/fileItemMenu.js:106
+#: app/fileItemMenu.js:112
 msgid "New Folder with {0} item"
 msgid_plural "New Folder with {0} items"
 msgstr[0] "Nowy katalog zawierający {0} element"
 msgstr[1] "Nowy katalog zawierający {0} elementy"
 msgstr[2] "Nowy katalog zawierający {0} elementów"
 
-#: app/fileItemMenu.js:116
+#: app/fileItemMenu.js:122
 msgid "Open All..."
 msgstr "Otwórz wiele..."
 
-#: app/fileItemMenu.js:124
+#: app/fileItemMenu.js:130
 msgid "Launch"
 msgstr "Uruchom"
 
-#: app/fileItemMenu.js:137
+#: app/fileItemMenu.js:143
 msgid "Open with {foo}"
 msgstr "Otwórz za pomocą {foo}"
 
-#: app/fileItemMenu.js:140
+#: app/fileItemMenu.js:146
 msgid "Open"
 msgstr "Otwórz"
 
-#: app/fileItemMenu.js:158 app/fileItemMenu.js:162
+#: app/fileItemMenu.js:164 app/fileItemMenu.js:168
 msgid "Extract Here"
 msgstr "Rozpakuj tutaj"
 
-#: app/fileItemMenu.js:164
+#: app/fileItemMenu.js:170
 msgid "Extract To..."
 msgstr "Rozpakuj do…"
 
-#: app/fileItemMenu.js:173
+#: app/fileItemMenu.js:179
 msgid "Open in New Window"
 msgstr "Otwórz w nowym oknie"
 
-#: app/fileItemMenu.js:180 app/fileItemMenu.js:187
+#: app/fileItemMenu.js:186 app/fileItemMenu.js:193
 msgid "Open With..."
 msgstr "Otwórz za pomocą..."
 
-#: app/fileItemMenu.js:186
+#: app/fileItemMenu.js:192
 msgid "Open All With Other Application..."
 msgstr "Otwórz za pomocą innego programu..."
 
-#: app/fileItemMenu.js:194
+#: app/fileItemMenu.js:203
 msgid "Launch using Integrated Graphics Card"
 msgstr "Uruchom za pomocą zintegrowanej karty graficznej"
 
-#: app/fileItemMenu.js:216
+# MT: machine translation, please review
+#: app/fileItemMenu.js:204
+msgid "Launch using Discrete Graphics Card"
+msgstr "Uruchom za pomocą dedykowanej karty graficznej"
+
+#: app/fileItemMenu.js:226
 msgid "Stack This Type"
 msgstr "Grupuj ten typ"
 
-#: app/fileItemMenu.js:217
+#: app/fileItemMenu.js:227
 msgid "Unstack This Type"
 msgstr "Nie grupuj tego typu"
 
-#: app/fileItemMenu.js:241
+#: app/fileItemMenu.js:251
 msgid "Run as a Program"
 msgstr "Uruchom jako program"
 
-#: app/fileItemMenu.js:244
+#: app/fileItemMenu.js:254
 msgid "Scripts"
 msgstr "Skrypty"
 
-#: app/fileItemMenu.js:249
+#: app/fileItemMenu.js:259
 msgid "Cut"
 msgstr "Wytnij"
 
-#: app/fileItemMenu.js:254
+#: app/fileItemMenu.js:264
 msgid "Move to..."
 msgstr "Przenieś do..."
 
-#: app/fileItemMenu.js:255
+#: app/fileItemMenu.js:265
 msgid "Copy to..."
 msgstr "Kopiuj do..."
 
-#: app/fileItemMenu.js:259
+#: app/fileItemMenu.js:269
 msgid "Rename…"
 msgstr "Zmień nazwę…"
 
-#: app/fileItemMenu.js:264
+#: app/fileItemMenu.js:274
 msgid "Create Link..."
 msgstr "Utwórz odnośnik..."
 
-#: app/fileItemMenu.js:271
+#: app/fileItemMenu.js:281
 msgid "Compress {0} folder"
 msgid_plural "Compress {0} folders"
 msgstr[0] "Skompresuj {0} katalog"
 msgstr[1] "Skompresuj {0} katalogi"
 msgstr[2] "Skompresuj {0} katalogów"
 
-#: app/fileItemMenu.js:279
+#: app/fileItemMenu.js:289
 msgid "Compress {0} file"
 msgid_plural "Compress {0} files"
 msgstr[0] "Kompresuj {0} plik"
 msgstr[1] "Kompresuj {0} pliki"
 msgstr[2] "Kompresuj {0} plików"
 
-#: app/fileItemMenu.js:286
+#: app/fileItemMenu.js:296
 msgid "Email to..."
 msgstr "Prześlij poprzez e-mail do..."
 
-#: app/fileItemMenu.js:296
+#: app/fileItemMenu.js:306
 msgid "Send to Mobile Device"
 msgstr "Wyślij do urządzenia mobilnego"
 
-#: app/fileItemMenu.js:304
+#: app/fileItemMenu.js:314
 msgid "Move to Trash"
 msgstr "Przenieś do kosza"
 
-#: app/fileItemMenu.js:312
+#: app/fileItemMenu.js:322
 msgid "Delete permanently"
 msgstr "Usuń trwale"
 
-#: app/fileItemMenu.js:325 app/fileItemMenu.js:339
+#: app/fileItemMenu.js:336 app/fileItemMenu.js:350
 msgid "Don't Allow Launching"
 msgstr "Nie zezwalaj na uruchamianie"
 
-#: app/fileItemMenu.js:349
+#: app/fileItemMenu.js:360
 msgid "Empty Trash"
 msgstr "Opróżnij kosz"
 
-#: app/fileItemMenu.js:355
+#: app/fileItemMenu.js:366
 msgid "Eject"
 msgstr "Wysuń"
 
-#: app/fileItemMenu.js:358
+#: app/fileItemMenu.js:369
 msgid "Unmount"
 msgstr "Odmontuj"
 
-#: app/fileItemMenu.js:364
+#: app/fileItemMenu.js:375
 msgid "Common Properties"
 msgstr "Wspólne właściwości"
 
-#: app/fileItemMenu.js:365
+#: app/fileItemMenu.js:376
 msgid "Properties"
 msgstr "Właściwości"
 
-#: app/fileItemMenu.js:372
+#: app/fileItemMenu.js:383
 msgid "Show All in {0}"
 msgstr "Pokaż wszystko w {0}"
 
-#: app/fileItemMenu.js:373
+#: app/fileItemMenu.js:384
 msgid "Show in {0}"
 msgstr "Pokaż w {0}"
 
-#: app/fileItemMenu.js:384
+#: app/fileItemMenu.js:395
 msgid "Open in {0}"
 msgstr "Otwórz w {0}"
 
-#: app/fileItemMenu.js:550
+#: app/fileItemMenu.js:561
 msgid "Open Item"
 msgstr "Otwórz element"
 
-#: app/fileItemMenu.js:878
+#: app/fileItemMenu.js:899
 msgid "Extraction Cancelled"
 msgstr "Rozpakowywanie anulowane"
 
-#: app/fileItemMenu.js:879
+#: app/fileItemMenu.js:900
 msgid "Unable to extract File, no destination folder"
 msgstr "Nie można rozpakować archiwum, nie ma katalogu docelowego"
 
-#: app/fileItemMenu.js:935 app/fileItemMenu.js:964
+#: app/fileItemMenu.js:940
 msgid "Select Destination"
 msgstr "Wybierz miejsce docelowe"
 
-#: app/fileItemMenu.js:938 app/fileItemMenu.js:966
+#: app/fileItemMenu.js:943
 msgid "Select"
 msgstr "Wybierz"
 
-#: app/fileItemMenu.js:1022
-msgid "Can not email a Directory"
-msgstr "Nie można wysłać Katalogu"
-
-#: app/fileItemMenu.js:1024
-msgid "Selection includes a Directory, compress to a .zip file first?"
-msgstr "Wybór obejmuje katalog. Skompresować go najpierw do pliku .zip?"
-
-#: app/fileItemMenu.js:1050 app/fileItemMenu.js:1081 app/fileItemMenu.js:1098
-#: app/fileItemMenu.js:1117
+#: app/fileItemMenu.js:974 app/fileItemMenu.js:1026 app/fileItemMenu.js:1067
+#: app/fileItemMenu.js:1085 app/fileItemMenu.js:1104
 msgid "Mail Error"
 msgstr "Błąd e-mail"
 
-#: app/fileItemMenu.js:1052
+#: app/fileItemMenu.js:989
+msgid "Can not email a Directory"
+msgstr "Nie można wysłać Katalogu"
+
+#: app/fileItemMenu.js:991
+msgid "Selection includes a Directory, compress to a .zip file first?"
+msgstr "Wybór obejmuje katalog. Skompresować go najpierw do pliku .zip?"
+
+#: app/fileItemMenu.js:1028
 msgid "Unable to find zip command, please install the program"
 msgstr "Nie można znaleźć polecenia zip. Zainstaluj program"
 
 #. Translators - basename for a zipped archive created for mailing
-#: app/fileItemMenu.js:1058
+#: app/fileItemMenu.js:1034
 msgid "Archive.zip"
 msgstr "Archiwum.zip"
 
-#: app/fileItemMenu.js:1082
+#: app/fileItemMenu.js:1068
 msgid "There was an error in creating a zip archive"
 msgstr "Pojawiły się błędy w tworzeniu archiwum zip"
 
-#: app/fileItemMenu.js:1100
+#: app/fileItemMenu.js:1087
 msgid "Unable to find xdg-email, please install the program"
 msgstr "Nie można znaleźć xdg-email. Zainstaluj program"
 
-#: app/fileItemMenu.js:1118
+#: app/fileItemMenu.js:1105
 msgid "There was an error in emailing Files"
 msgstr "Wystąpił błąd podczas wysyłania plików e-mailem"
 
-#: app/fileItemMenu.js:1228
+#: app/fileItemMenu.js:1215
 msgid "Can Not open the Working Directory"
 msgstr "Nie można otworzyć działającego katalogu"
 
-#: app/fileItemMenu.js:1279
+#: app/fileItemMenu.js:1269
 msgid "Unable to Open in Gnome Console"
 msgstr "Nie można otworzyć w Konsola GNOME"
 
-#: app/fileItemMenu.js:1281
+#: app/fileItemMenu.js:1271
 msgid "Please Install Gnome Console or other Terminal Program"
 msgstr "Zainstaluj Konsola GNOME lub inny terminal"
 
-#: app/fileItemMenu.js:1289
+#: app/fileItemMenu.js:1279
 msgid "Unable to Open {0}"
 msgstr "Nie udało się otworzyć {0}"
 
-#: app/fileItemMenu.js:1291
+#: app/fileItemMenu.js:1281
 msgid "Please Install {0}"
 msgstr "Proszę zainstalować {0}"
 
-#: app/fileItemMenu.js:1341
+#: app/fileItemMenu.js:1331
 msgid "Copy Cancelled"
 msgstr "Kopiowanie anulowane"
 
-#: app/fileItemMenu.js:1342
+#: app/fileItemMenu.js:1332
 msgid "Unable to copy Files, no destination folder"
 msgstr "Nie można skopiować plików, nie ma katalogu docelowego"
 
-#: app/fileItemMenu.js:1365
+#: app/fileItemMenu.js:1355
 msgid "Move Cancelled"
 msgstr "Przenoszenie anulowane"
 
-#: app/fileItemMenu.js:1366
+#: app/fileItemMenu.js:1356
 msgid "Unable to move Files, no destination folder"
 msgstr "Nie można przenieść plików, nie ma katalogu docelowego"
 
-#: app/gnomeShellDragDrop.js:411
+# MT: machine translation, please review
+#: app/fileItemMenu.js:1438
+msgid "Could not run the script"
+msgstr "Nie można uruchomić skryptu"
+
+# MT: machine translation, please review
+#: app/fileItemMenu.js:1466
+msgid "A selected file name is not valid UTF-8. Rename the file first."
+msgstr ""
+"Nazwa zaznaczonego pliku nie jest prawidłowym UTF-8. Najpierw zmień nazwę "
+"pliku."
+
+#: app/gnomeShellDragDrop.js:452
 msgid "$appName$ can not open files of this Type!"
 msgstr "$appName$ nie może otwierać plików tego typu!"
 
-#: app/preferences.js:1106
+#: app/preferences.js:1075
 msgid "Console"
 msgstr "Konsola"
 
-#: app/shortcutManager.js:98
+#: app/shortcutManager.js:165
 msgid "Default Shortcut:"
 msgstr "Domyślny skrót:"
 
-#: app/shortcutManager.js:122
+#: app/shortcutManager.js:189
 msgid "Type new..."
 msgstr "Wpisz nowy..."
 
-#: app/shortcutManager.js:138
+#: app/shortcutManager.js:205
 msgid "Modifier + Key (e.g. Ctrl + Alt + D)"
 msgstr "Wyzwalacz + klawisz (np. Ctrl + Alt + D)"
 
-#: app/shortcutManager.js:143
+#: app/shortcutManager.js:210
 msgid "Reset to Default"
 msgstr "Przywróć domyślne"
 
-#: app/shortcutManager.js:147
+#: app/shortcutManager.js:214
 msgid "No Accelerator"
 msgstr "Brak wyzwalacza"
 
-#: app/shortcutManager.js:256
+#: app/shortcutManager.js:306
 msgid "System Shortcuts"
 msgstr "Systemowe skróty klawiszowe"
 
-#: app/shortcutManager.js:257
+#: app/shortcutManager.js:307
 msgid "Common System Defined Keyboard Shortcuts"
 msgstr "Wspólne, zdefiniowane przez system skróty klawiszowe"
 
-#: app/shortcutManager.js:315
+#: app/shortcutManager.js:365
 msgid "Local Shortcuts"
 msgstr "Lokalne skróty klawiszowe"
 
-#: app/shortcutManager.js:316
+#: app/shortcutManager.js:366
 msgid "Application Keyboard Shortcuts"
 msgstr "Skróty klawiszowe aplikacji"
 
-#: app/shortcutManager.js:377
+#: app/shortcutManager.js:427
 msgid "Global Shortcuts"
 msgstr "Globalne skróty klawiszowe"
 
-#: app/shortcutManager.js:378
+#: app/shortcutManager.js:428
 msgid "System Keyboard Shortcuts"
 msgstr "Systemowe skróty klawiszowe"
 
-#: app/shortcutManager.js:694
+#: app/shortcutManager.js:721
 msgid "Keyboard Shortcuts"
 msgstr "Skróty klawiszowe"
 
-#: app/shortcutManager.js:706
+#: app/shortcutManager.js:733
 msgid "Reset Shortcuts"
 msgstr "Resetuj skróty klawiszowe"
 
-#: app/shortcutManager.js:707
+#: app/shortcutManager.js:734
 msgid "Reset all shortcuts to Defaults"
 msgstr "Zresetuj wszystkie skróty klawiszowe do domyślnych"
 
-#: app/shortcutManager.js:710
+#: app/shortcutManager.js:737
 msgid "Reset All..."
 msgstr "Resetuj wszystko..."
 
@@ -1360,7 +1417,7 @@ msgstr "Przełącz warstwę widżetów"
 msgid "Toggle Pinned Widgets Below Applications"
 msgstr "Przełącz przypięte widżety poniżej aplikacji"
 
-#: app/shortcuts.js:45 app/widgetManager.js:1847
+#: app/shortcuts.js:45 app/widgetManager.js:1881
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
 msgstr "Dodaj widżet"
@@ -1417,7 +1474,7 @@ msgstr "Pokaż lub ukryj ikony na pulpicie"
 msgid "Open Folder in New Window"
 msgstr "Otwórz katalog w nowym oknie"
 
-#: app/showErrorPopup.js:50
+#: app/showErrorPopup.js:54
 msgid "More Information"
 msgstr "Więcej informacji"
 
@@ -1449,67 +1506,67 @@ msgstr ""
 msgid "Drive"
 msgstr "Napęd"
 
-#: app/widgetManager.js:2576
+#: app/widgetManager.js:2757
 msgid "Widget preferences"
 msgstr "Preferencje widżetów"
 
-#: app/widgetManager.js:2588 app/widgetManager.js:2597
+#: app/widgetManager.js:2769 app/widgetManager.js:2778
 msgid "Unpin widget"
 msgstr "Odepnij widżet"
 
-#: app/widgetManager.js:2588 app/widgetManager.js:2597
+#: app/widgetManager.js:2769 app/widgetManager.js:2778
 msgid "Pin widget"
 msgstr "Przypnij widżet"
 
-#: app/widgetManager.js:2606
+#: app/widgetManager.js:2787
 msgid "Reposition widget"
 msgstr "Zmień położenie widżetu"
 
-#: app/widgetManager.js:3222
+#: app/widgetManager.js:3401
 msgid "HTML widget"
 msgstr "Widżet HTML"
 
-#: app/widgetManager.js:3224
+#: app/widgetManager.js:3403
 msgid "GTK widget"
 msgstr "Widżet GTK"
 
-#: app/widgetManager.js:3230
+#: app/widgetManager.js:3409
 msgid "User Installed"
 msgstr "Zainstalowane przez użytkownika"
 
-#: app/widgetManager.js:3230
+#: app/widgetManager.js:3409
 msgid "System Installed"
 msgstr "Systemowe"
 
-#: app/widgetManager.js:3252
+#: app/widgetManager.js:3431
 msgid "Download Latest Widgets from Repository?"
 msgstr "Pobrać najnowszy widżet z repozytorium?"
 
-#: app/widgetManager.js:3254
+#: app/widgetManager.js:3433
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr "Spowoduje to nadpisanie wszystkich widżetów w Twoim lokalnym folderze."
 
-#: app/widgetManager.js:3353
+#: app/widgetManager.js:3543
 msgid "Widgets updated"
 msgstr "Zaktualizowano widżety"
 
-#: app/widgetManager.js:3354
+#: app/widgetManager.js:3544
 msgid "The latest widgets were downloaded and installed."
 msgstr "Najnowsze widżety zostały pobrane i zainstalowane."
 
-#: app/widgetManager.js:3362
+#: app/widgetManager.js:3552
 msgid "Widgets download failed"
 msgstr "Błąd podczas pobierania widżetów"
 
-#: app/widgetManager.js:3468
+#: app/widgetManager.js:3666
 msgid "Allow"
 msgstr "Zezwól"
 
-#: app/widgetManager.js:3533
+#: app/widgetManager.js:3731
 msgid "Strict"
 msgstr "Ścisłe"
 
-#: app/widgetManager.js:3535
+#: app/widgetManager.js:3733
 msgid ""
 "The widget runs in a tightly sandboxed web environment.\n"
 "\n"
@@ -1527,11 +1584,11 @@ msgstr ""
 "\n"
 "To jest najbezpieczniejsza opcja i zalecana do większości widżetów."
 
-#: app/widgetManager.js:3546
+#: app/widgetManager.js:3744
 msgid "Relaxed"
 msgstr "Zrelaksowany"
 
-#: app/widgetManager.js:3548
+#: app/widgetManager.js:3746
 msgid ""
 "The widget is allowed broader web capabilities.\n"
 "\n"
@@ -1550,11 +1607,11 @@ msgstr ""
 "\n"
 "Używaj tej opcji tylko w przypadku widżetów, którym ufasz."
 
-#: app/widgetManager.js:3558
+#: app/widgetManager.js:3756
 msgid "Development"
 msgstr "Rozwój"
 
-#: app/widgetManager.js:3560
+#: app/widgetManager.js:3758
 msgid ""
 "The widget runs with development-friendly web access.\n"
 "\n"
@@ -1572,11 +1629,11 @@ msgstr ""
 "\n"
 "Ten tryb jest przeznaczony wyłącznie do programowania i debugowania."
 
-#: app/widgetManager.js:3569
+#: app/widgetManager.js:3767
 msgid "Default"
 msgstr "Domyślnie"
 
-#: app/widgetManager.js:3571
+#: app/widgetManager.js:3769
 msgid ""
 "The widget runs with a predefined web security policy.\n"
 "\n"
@@ -1586,12 +1643,12 @@ msgstr ""
 "\n"
 "Dostęp do sieci i możliwości są ograniczone zgodnie z aktywną polityką."
 
-#: app/widgetManager.js:3579
+#: app/widgetManager.js:3777
 msgid "Allow web content for {widgetId}?"
 msgstr "Zezwolić na treści internetowe dla {widgetId}?"
 
 #. eslint-disable-next-line prefer-template
-#: app/widgetManager.js:3592
+#: app/widgetManager.js:3790
 msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
@@ -1599,7 +1656,7 @@ msgstr ""
 "Dodawany widżet może ładować zawartość internetową z Internetu.\n"
 "\n"
 
-#: app/widgetManager.js:3593
+#: app/widgetManager.js:3791
 msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
@@ -1607,7 +1664,7 @@ msgstr ""
 "Ta treść podlega polityce bezpieczeństwa widgetów:\n"
 "\n"
 
-#: app/widgetManager.js:3629
+#: app/widgetManager.js:3831
 msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
@@ -1615,7 +1672,7 @@ msgstr ""
 "Ten widżet, {widgetId}, uruchamia proces w tle na Twoim komputerze.\n"
 "\n"
 
-#: app/widgetManager.js:3631
+#: app/widgetManager.js:3833
 msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
@@ -1623,7 +1680,7 @@ msgstr ""
 "Backend działa z normalnymi uprawnieniami użytkownika, tak jak każda inna "
 "uruchamiana aplikacja.\n"
 
-#: app/widgetManager.js:3632
+#: app/widgetManager.js:3834
 msgid ""
 "It can access your files, system resources, and the network according to "
 "your user account permissions.\n"
@@ -1633,27 +1690,27 @@ msgstr ""
 "uprawnieniami konta użytkownika.\n"
 "\n"
 
-#: app/widgetManager.js:3635
+#: app/widgetManager.js:3837
 msgid "Command:"
 msgstr "Polecenie:"
 
-#: app/widgetManager.js:3643
+#: app/widgetManager.js:3845
 msgid "Only allow this for widgets you implicitly trust."
 msgstr "Zezwalaj na to tylko w przypadku widżetów, którym pośrednio ufasz."
 
-#: app/widgetManager.js:3647
+#: app/widgetManager.js:3850
 msgid "Allow widget backend?"
 msgstr "Zezwolić na backend widżetów?"
 
-#: app/widgetWebContext.js:297
+#: app/widgetWebContext.js:345
 msgid "Widget Preferences"
 msgstr "Preferencje widżetów"
 
-#: app/widgetWebContext.js:869
+#: app/widgetWebContext.js:998
 msgid "Open link in browser?"
 msgstr "Otworzyć link w przeglądarce?"
 
-#: app/widgetWebContext.js:870
+#: app/widgetWebContext.js:999
 msgid ""
 "The widget wants to open this link in your browser:\n"
 "\n"
@@ -1661,40 +1718,40 @@ msgstr ""
 "Widżet chce otworzyć odnośnik w Twojej przeglądarce:\n"
 "\n"
 
-#: app/utils/dbusUtils.js:67
+#: app/utils/dbusUtils.js:81
 msgid "\"${programName}\" is not available"
 msgstr "\"${programName}\" nie jest dostępny"
 
-#: app/utils/dbusUtils.js:70
+#: app/utils/dbusUtils.js:84
 msgid ""
 "Install \"${programName}\" to enable Desktop Icons to perform these actions."
 msgstr ""
 "Zainstaluj \"${programName}\", aby włączyć ikony pulpitu i korzystać z "
 "funkcji."
 
-#: app/utils/desktopFolderUtils.js:84
+#: app/utils/desktopFolderUtils.js:89
 msgid "Choose Desktop Folder"
 msgstr "Wybierz katalog pulpitu"
 
-#: app/utils/desktopIconsUtil.js:251
+#: app/utils/desktopIconsUtil.js:233
 msgid "Command not found"
 msgstr "Nie odnaleziono polecenia"
 
-#: data/ui/ding-app-chooser.ui:47
-msgid "Choose an app to open the selected files."
-msgstr "Wybierz program, aby otworzyć wybrane pliki."
-
-#: data/ui/ding-app-chooser.ui:81
-msgid "Always use for this file type"
-msgstr "Zawsze używaj dla tego typu plików"
-
-#: data/ui/ding-app-chooser.ui:104
+#: data/ui/ding-app-chooser.ui:17
 msgid "_Cancel"
 msgstr "_Anuluj"
 
-#: data/ui/ding-app-chooser.ui:110
+#: data/ui/ding-app-chooser.ui:24
 msgid "_Open"
 msgstr "_Otwórz"
+
+#: data/ui/ding-app-chooser.ui:80
+msgid "Choose an app to open the selected files."
+msgstr "Wybierz program, aby otworzyć wybrane pliki."
+
+#: data/ui/ding-app-chooser.ui:114
+msgid "Always use for this file type"
+msgstr "Zawsze używaj dla tego typu plików"
 
 #: data/ui/ding-widget-chooser.ui:42
 msgid "Add"
@@ -1715,6 +1772,10 @@ msgstr "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts
 #: data/io.github.lorddaviddev.dding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "Pokaż<>Ukryj"
+
+#: data/io.github.lorddaviddev.dding.desktop.in:25
+msgid "Enable"
+msgstr "Włącz"
 
 #: data/io.github.lorddaviddev.dding.desktop.in:33
 msgid "Preferences"
@@ -1918,6 +1979,3 @@ msgstr "Skróty programów użytkownika"
 #: schemas/org.gnome.shell.extensions.dding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
 msgstr "Nadpisanie domyślnych skrótów programów ustawionych przez użytkownika"
-
-#~ msgid "User"
-#~ msgstr "Użytkownik"

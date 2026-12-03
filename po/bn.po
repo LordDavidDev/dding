@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: dding\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 07:57-0500\n"
+"POT-Creation-Date: 2026-12-03 02:25+0100\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
@@ -48,7 +48,8 @@ msgid "Reload the CSS to apply changes immediately"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:248 data/io.github.lorddaviddev.dding.desktop.in:29
+#: app/adwPreferencesWindow.js:248
+#: data/io.github.lorddaviddev.dding.desktop.in:29
 msgid "Shortcuts"
 msgstr "শর্ট- কাট"
 
@@ -68,272 +69,268 @@ msgid "Shortcuts Editable only when Extension Enabled..."
 msgstr "শর্ট- কাট শুধুমাত্র সম্পাদনযোগ্য যখন এক্সটেনশন সক্রিয় করা হয়..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:376
-msgid "Help translate in your web browser"
-msgstr "ওয়েব ব্রাউজারের মধ্যে অনুবাদ করুন"
-
-# MT: LibreTranslate
-#: app/adwPreferencesWindow.js:638 app/adwPreferencesWindow.js:639
+#: app/adwPreferencesWindow.js:643 app/adwPreferencesWindow.js:644
 msgid "Desktop"
 msgstr "ডেস্কটপ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:644 app/adwPreferencesWindow.js:645
+#: app/adwPreferencesWindow.js:649 app/adwPreferencesWindow.js:650
+#: app/preferences.js:1080
 msgid "Files"
 msgstr "ফাইল"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:650 app/adwPreferencesWindow.js:651
-#: app/adwPreferencesWindow.js:693
+#: app/adwPreferencesWindow.js:655 app/adwPreferencesWindow.js:656
+#: app/adwPreferencesWindow.js:699
 msgid "Tweaks"
 msgstr "ভুল"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:656 app/adwPreferencesWindow.js:657
+#: app/adwPreferencesWindow.js:661 app/adwPreferencesWindow.js:662
 msgid "More"
 msgstr "মডেল"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:668
+#: app/adwPreferencesWindow.js:673
 msgid "Desktop Settings"
 msgstr "ডেস্কটপের বৈশিষ্ট্য"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:669
+#: app/adwPreferencesWindow.js:674
 msgid "Settings for the Desktop Program"
 msgstr "ডেস্কটপের প্রোগ্রাম সংক্রান্ত বৈশিষ্ট্য"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:675
+#: app/adwPreferencesWindow.js:680
 msgid "Desktop Folder"
 msgstr "ডেস্কটপ ফোল্ডার"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:676
+#: app/adwPreferencesWindow.js:681
 msgid "Current Desktop: "
 msgstr "বর্তমান ডেস্কটপ:"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:686
+#: app/adwPreferencesWindow.js:692
 msgid "Files Settings"
 msgstr "ফাইল সংক্রান্ত বৈশিষ্ট্য"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:687
+#: app/adwPreferencesWindow.js:693
 msgid "Settings shared with Gnome Files"
 msgstr "Gnome ফাইলের যৌথরূপে ব্যবহৃত বৈশিষ্ট্য"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:694
+#: app/adwPreferencesWindow.js:700
 msgid "Miscellaneous Tweaks"
 msgstr "বিবিধ ভুল"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:718
+#: app/adwPreferencesWindow.js:724
 msgid "Size for the desktop icons"
 msgstr "ডেস্কটপের আইকনের মাপ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:720
+#: app/adwPreferencesWindow.js:726
 msgid "Tiny"
 msgstr "ক্ষুদ্র"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:721
+#: app/adwPreferencesWindow.js:727
 msgid "Small"
 msgstr "ক্ষুদ্র"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:722
+#: app/adwPreferencesWindow.js:728
 msgid "Standard"
 msgstr "আদর্শ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:723
+#: app/adwPreferencesWindow.js:729
 msgid "Large"
 msgstr "বড়"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:729
+#: app/adwPreferencesWindow.js:735
 msgid "New icons alignment"
 msgstr "নতুন আইকনের প্রস্থ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:731
+#: app/adwPreferencesWindow.js:737
 msgid "Top left corner"
 msgstr "উপরে বাঁদিকের কোণায়"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:732
+#: app/adwPreferencesWindow.js:738
 msgid "Top right corner"
 msgstr "উপরে ডানদিকের কোণায়"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:733
+#: app/adwPreferencesWindow.js:739
 msgid "Bottom left corner"
 msgstr "নীচে বাঁদিকের কোণায়"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:734
+#: app/adwPreferencesWindow.js:740
 msgid "Bottom right corner"
 msgstr "নীচে ডানদিকের কোণায়"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:740
+#: app/adwPreferencesWindow.js:746
 msgid "Add new icons to Secondary Monitors first, if available"
 msgstr "উপলব্ধ হলে, দ্বিতীয় মনিটরের মধ্যে নতুন আইকন যোগ করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:744
+#: app/adwPreferencesWindow.js:750
 msgid "Snap icons to grid"
 msgstr "গ্রীডের জন্য আইকনের সংখ্যা"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:750
+#: app/adwPreferencesWindow.js:756
 msgid "Show desktop widgets"
 msgstr "ডেস্কটপের উইজেট"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:755
+#: app/adwPreferencesWindow.js:761
 msgid "New Desktop Folder"
 msgstr "নতুন ডেস্কটপ ফোল্ডার"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:756
+#: app/adwPreferencesWindow.js:762
 msgid "Set a new folder for the desktop"
 msgstr "ডেস্কটপের জন্য নতুন ফোল্ডার নির্মাণ করুন"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:757 app/utils/desktopFolderUtils.js:85
+#: app/adwPreferencesWindow.js:763 app/utils/desktopFolderUtils.js:90
 msgid "Choose"
 msgstr "নির্বাচন করুন"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:762
+#: app/adwPreferencesWindow.js:768
 msgid "Set Desktop back to ~/"
 msgstr "ডেস্কটপের মধ্যে পুনরায় নির্ধারণ করুন"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:764
+#: app/adwPreferencesWindow.js:770
 msgid "Restore Default Desktop Folder"
 msgstr "ডিফল্ট ডেস্কটপের বৈশিষ্ট্য পুনরায় স্থাপন করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:766
+#: app/adwPreferencesWindow.js:772
 msgid "Restore"
 msgstr "পুনুদ্ধার করুন"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:775
+#: app/adwPreferencesWindow.js:781
 msgid "Highlight the drop grid"
 msgstr "মূল অংশ হাইলাইট করা হবে"
 
-#: app/adwPreferencesWindow.js:785
+#: app/adwPreferencesWindow.js:791
 #: schemas/org.gnome.shell.extensions.dding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
-#: app/adwPreferencesWindow.js:787
+#: app/adwPreferencesWindow.js:793
 msgid "Interactive pinned widgets without covering applications."
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:803
+#: app/adwPreferencesWindow.js:813
 msgid "Add information emblems for links, encryption"
 msgstr "লিংক, এনক্রিপশনের জন্য প্রোফাইল সংক্রান্ত তথ্য যোগ করুন"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:807
+#: app/adwPreferencesWindow.js:817
 msgid "Use dark text in icon labels"
 msgstr "আইকনের মধ্যে গাঢ় টেক্সট ব্যবহার করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:812
+#: app/adwPreferencesWindow.js:822
 msgid "Show the personal folder on the desktop"
 msgstr "ডেস্কটপের মধ্যে ব্যক্তিগত ফোল্ডার প্রদর্শন করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:817
+#: app/adwPreferencesWindow.js:827
 msgid "Show the trash icon on the desktop"
 msgstr "আবর্জনার বাক্সের আইকন ডেস্কটপে প্রদর্শন করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:822
+#: app/adwPreferencesWindow.js:832
 msgid "Show external drives on the desktop"
 msgstr "ডেস্কটপের মধ্যে বহিস্থিত ড্রাইভ প্রদর্শন করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:827
+#: app/adwPreferencesWindow.js:837
 msgid "Show network drives on the desktop"
 msgstr "ডেস্কটপে নেটওয়ার্ক ড্রাইভ প্রদর্শন করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:832
+#: app/adwPreferencesWindow.js:842
 msgid "Add new drives to the opposite side of the desktop"
 msgstr "ডেস্কটপে নতুন ড্রাইভ যোগ করুন"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:837
+#: app/adwPreferencesWindow.js:849
 msgid "Action to Open Items"
 msgstr "যে কোনো বস্তু খোলা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:839
+#: app/adwPreferencesWindow.js:851
 msgid "Single click"
 msgstr "একটি ক্লিক"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:840
+#: app/adwPreferencesWindow.js:852
 msgid "Double click"
 msgstr "দুইবার ক্লিক"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:845
+#: app/adwPreferencesWindow.js:857
 msgid "Show image thumbnails"
 msgstr "ছবির থাম্ব-নেইল প্রদর্শন করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:847
+#: app/adwPreferencesWindow.js:859
 msgid "Always"
 msgstr "সর্বদা"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:848
+#: app/adwPreferencesWindow.js:860
 msgid "On this computer only"
 msgstr "এই কম্পিউটারের মধ্যে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:849
+#: app/adwPreferencesWindow.js:861
 msgid "Never"
 msgstr "কখনো নয়"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:854
+#: app/adwPreferencesWindow.js:866
 msgid "Show a context menu item to delete permanently"
 msgstr "মেনুর বস্তুটি মুছে ফেলা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:859
+#: app/adwPreferencesWindow.js:872
 msgid "Show hidden files"
 msgstr "আড়াল করা ফাইল প্রদর্শন করা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:864
+#: app/adwPreferencesWindow.js:878
 msgid "Open folders on drag hover"
 msgstr "ঊর্ধ্বস্থ উইন্ডোর মধ্যে খোলা হবে"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:868
+#: app/adwPreferencesWindow.js:883
 msgid "About..."
 msgstr "কোন ব্যাপারে..."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:881
+#: app/adwPreferencesWindow.js:896
 msgid "Translation"
 msgstr "অনুবাদ"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:882
+#: app/adwPreferencesWindow.js:897
 msgid ""
 "Machine translated using LibreTranslate. User verified and edited on Weblate."
 msgstr ""
@@ -341,17 +338,17 @@ msgstr ""
 "ওয়েবলেটে সম্পাদনা করেছেন।."
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:887
+#: app/adwPreferencesWindow.js:902
 msgid "Edit Translations"
 msgstr "অনুবাদ সম্পাদন করো"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:888
+#: app/adwPreferencesWindow.js:903
 msgid "Verify, add or correct translation in your web browser"
 msgstr "আপনার ওয়েব ব্রাউজারের মধ্যে সঠিক অনুবাদ অথবা সঠিক অনুবাদ যোগ করুন"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:889
+#: app/adwPreferencesWindow.js:904
 msgid "Translate"
 msgstr "অনুবাদ"
 
@@ -372,101 +369,130 @@ msgid "Open Folder"
 msgstr "ফোল্ডার খুলুন"
 
 # MT: LibreTranslate
-#: app/appChooser.js:104 data/ui/ding-app-chooser.ui:6
+#: app/appChooser.js:104 data/ui/ding-app-chooser.ui:5
 msgid "Open File"
 msgstr "ফাইল খুলুন"
 
 # MT: LibreTranslate
-#: app/appChooser.js:175
+#: app/appChooser.js:200
 msgid "Error changing default application"
 msgstr "ডিফল্ট অ্যাপ্লিকেশন আরম্ভ করতে সমস্যা"
 
-#: app/appChooser.js:178
+#: app/appChooser.js:203
 msgid "Error while setting {foo} as default application for {mimetype}"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:63
+#: app/appImageFileItem.js:67
 msgid "Invalid Permissions on AppImage File"
 msgstr "ফাইলের মধ্যে অবৈধ অনুমতি"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:64
+#: app/appImageFileItem.js:68
 msgid "This AppImage File has incorrect Permissions."
 msgstr "এই আই- আর- সি- কিউ অবৈধ অনুমতি আছে ।."
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:65 app/desktopFileIcon.js:167
+#: app/appImageFileItem.js:69 app/desktopFileIcon.js:187
 msgid "Right Click to edit Properties, then:"
 msgstr "বৈশিষ্ট্যাবলী সম্পাদন করার জন্য ডানদিকের ক্লিক করুন:"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:67 app/desktopFileIcon.js:169
+#: app/appImageFileItem.js:71 app/desktopFileIcon.js:189
 msgid "Set Permissions, in"
 msgstr "অনুমতি নির্ধারণ করুন"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:68 app/desktopFileIcon.js:170
+#: app/appImageFileItem.js:72 app/desktopFileIcon.js:190
 msgid "Others Access"
 msgstr "অন্যান্য ব্যবহার"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:69 app/desktopFileIcon.js:171
+#: app/appImageFileItem.js:73 app/desktopFileIcon.js:191
 msgid "Read Only"
 msgstr "শুধুমাত্র পাঠযোগ্য"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:70 app/desktopFileIcon.js:172
+#: app/appImageFileItem.js:74 app/desktopFileIcon.js:192
 msgid "or"
 msgstr "অথবা"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:71 app/desktopFileIcon.js:173
-#: app/shortcutManager.js:58 app/shortcutManager.js:99
+#: app/appImageFileItem.js:75 app/desktopFileIcon.js:193
+#: app/shortcutManager.js:125 app/shortcutManager.js:166
 msgid "None"
 msgstr "শূণ্য"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:72 app/desktopFileIcon.js:174
+#: app/appImageFileItem.js:76 app/desktopFileIcon.js:194
 msgid "Enable option"
 msgstr "বিকল্প সক্রিয় করুন"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:73 app/desktopFileIcon.js:175
+#: app/appImageFileItem.js:77 app/desktopFileIcon.js:195
 msgid "Allow Executing File as a Program"
 msgstr "প্রোগ্রাম রূপে Execut ফাইল সঞ্চালনের অনুমতি প্রদান করা হচ্ছে"
 
+# MT: machine translation, please review
+#: app/appImageFileItem.js:78 app/desktopFileIcon.js:196
+msgid "Group Access"
+msgstr "দলের ব্যবহার"
+
+# MT: machine translation, please review
+#: app/appImageFileItem.js:93
+msgid "Invalid Owner of AppImage File"
+msgstr "AppImage ফাইলের অবৈধ মালিক"
+
+# MT: machine translation, please review
+#: app/appImageFileItem.js:95
+msgid "This AppImage File is owned by another user. It can not be launched."
+msgstr "এই AppImage ফাইলটির মালিক অন্য একজন ব্যবহারকারী। এটি চালু করা যাবে না।"
+
 # MT: LibreTranslate
-#: app/appImageFileItem.js:85
+#: app/appImageFileItem.js:102
 msgid "Untrusted AppImage File"
 msgstr "আই. এস. টি. চিত্র ফাইল"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:87
+#: app/appImageFileItem.js:104
 msgid "This AppImage file is not trusted, it can not be launched."
 msgstr "এপিপি ছবি বিশ্বস্ত নয়, এটি চালু করা যাবে না।."
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:88 app/desktopFileIcon.js:190
+#: app/appImageFileItem.js:105 app/desktopFileIcon.js:223
 msgid "To enable launching, right-click, then:"
 msgstr "আরম্ভের সময় ডানদিকের ক্লিক সক্রিয় করা হবে:"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:89 app/desktopFileIcon.js:191
+#: app/appImageFileItem.js:106 app/desktopFileIcon.js:224
 msgid "enable"
 msgstr "সক্রিয় করুন"
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:90 app/desktopFileIcon.js:192
-#: app/fileItemMenu.js:326 app/fileItemMenu.js:340
+#: app/appImageFileItem.js:107 app/desktopFileIcon.js:225
+#: app/fileItemMenu.js:337 app/fileItemMenu.js:351
 msgid "Allow Launching"
 msgstr "আরম্ভ করার অনুমতি প্রদান করা হবে"
 
-#: app/appImageFileItem.js:201 app/appImageFileItem.js:231
+#: app/appImageFileItem.js:124 app/appImageFileItem.js:252
+#: app/appImageFileItem.js:282
 msgid "AppImage Launch Failed"
 msgstr ""
 
-#: app/appImageFileItem.js:203
+# MT: machine translation, please review
+#: app/appImageFileItem.js:126
+msgid ""
+"The name of this AppImage is not valid UTF-8, so it can only be launched "
+"with an AppImage launcher.\n"
+"\n"
+"Rename the file to launch it."
+msgstr ""
+"এই AppImage-এর নাম বৈধ UTF-8 নয়, তাই এটি কেবল একটি AppImage লঞ্চার দিয়ে চালু "
+"করা যাবে।\n"
+"\n"
+"এটি চালু করতে ফাইলটির নাম পরিবর্তন করুন।"
+
+#: app/appImageFileItem.js:254
 msgid ""
 "This AppImage may need to be launched without sandboxing on this system.\n"
 "\n"
@@ -474,42 +500,41 @@ msgid ""
 msgstr ""
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:206 app/autoAr.js:305 app/autoAr.js:634
-#: app/desktopDropOperations.js:247 app/desktopManager.js:267
-#: app/desktopManager.js:981 app/fileItemMenu.js:973 app/fileItemMenu.js:1026
-#: app/showErrorPopup.js:49 app/showErrorPopup.js:66 app/widgetManager.js:3469
-#: data/ui/ding-widget-chooser.ui:34
+#: app/appImageFileItem.js:257 app/autoAr.js:313 app/autoAr.js:652
+#: app/desktopDropOperations.js:274 app/desktopManager.js:1368
+#: app/fileItemMenu.js:993 app/showErrorPopup.js:53 app/showErrorPopup.js:70
+#: app/widgetManager.js:3667 data/ui/ding-widget-chooser.ui:34
 msgid "Cancel"
 msgstr "বাতিল"
 
-#: app/appImageFileItem.js:207
+#: app/appImageFileItem.js:258
 msgid "Launch with lesser protections"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/appImageFileItem.js:232
+#: app/appImageFileItem.js:283
 #, fuzzy
 msgid "This AppImage could not be launched."
 msgstr "এপিপি ছবি বিশ্বস্ত নয়, এটি চালু করা যাবে না।."
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:61
+#: app/askRenamePopup.js:63
 msgid "Folder name"
 msgstr "ফোল্ডারের নাম"
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:61
+#: app/askRenamePopup.js:63
 msgid "File name"
 msgstr "ফাইমের নাম"
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:75 app/autoAr.js:313 app/desktopManager.js:979
-#: app/fileItemMenu.js:1026
+#: app/askRenamePopup.js:79 app/autoAr.js:321 app/desktopManager.js:1373
+#: app/fileItemMenu.js:993
 msgid "OK"
 msgstr "ঠিক আছে"
 
 # MT: LibreTranslate
-#: app/askRenamePopup.js:75
+#: app/askRenamePopup.js:79
 msgid "Rename"
 msgstr "পুনরায় নামকরণ"
 
@@ -527,189 +552,195 @@ msgstr ""
 "যৌথরূপে ব্যবহৃত ফাইল ইনস্টল করার জন্য, file-roller-র মধ্যে ইনস্টল ও Groice-2.2 অটো-ও"
 
 # MT: LibreTranslate
-#: app/autoAr.js:207
+#: app/autoAr.js:215
 msgid "Extracting files"
 msgstr "ফাইল সম্প্রসারণ করা হচ্ছে"
 
 # MT: LibreTranslate
-#: app/autoAr.js:234
+#: app/autoAr.js:242
 msgid "Compressing files"
 msgstr "ফাইল সংকুচন করা হচ্ছে"
 
 # MT: LibreTranslate
-#: app/autoAr.js:325 app/autoAr.js:622
+#: app/autoAr.js:333 app/autoAr.js:632
 msgid "Enter a password here"
 msgstr "পাসওয়ার্ড লিখুন"
 
 # MT: LibreTranslate
-#: app/autoAr.js:368
+#: app/autoAr.js:376
 msgid "Removing partial file '${outputFile}'"
 msgstr "আংশিক ফাইল মুছে ফেলা হচ্ছে '${outputFile}'"
 
 # MT: LibreTranslate
-#: app/autoAr.js:387
+#: app/autoAr.js:395
 msgid "Creating destination folder"
 msgstr "গন্তব্য ফোল্ডার তৈরি করা হচ্ছে"
 
 # MT: LibreTranslate
-#: app/autoAr.js:419
+#: app/autoAr.js:427
 msgid "Extracting files into '${outputPath}'"
 msgstr "স্থানীয় অবস্থানে ফাইল এক্সট্র্যাক্ট করা হচ্ছে '${outputPath}'"
 
 # MT: LibreTranslate
-#: app/autoAr.js:449
+#: app/autoAr.js:457
 msgid "Extraction completed"
 msgstr "এক্সট্র্যাক্ট করা হয়েছে"
 
 # MT: LibreTranslate
-#: app/autoAr.js:450
+#: app/autoAr.js:458
 msgid "Extracting '${fullPathFile}' has been completed."
 msgstr "এক্সট্র্যাক্ট করা '${fullPathFile}' সম্পন্ন করা হয়েছে ।."
 
 # MT: LibreTranslate
-#: app/autoAr.js:456
+#: app/autoAr.js:464
 msgid "Extraction cancelled"
 msgstr "সম্প্রসারণ বাতিল করা হয়েছে"
 
 # MT: LibreTranslate
-#: app/autoAr.js:457
+#: app/autoAr.js:465
 msgid "Extracting '${fullPathFile}' has been cancelled by the user."
 msgstr "'${fullPathFile}' ব্যবহারকারী দ্বারা বাতিল করা হয়েছে।."
 
 # MT: LibreTranslate
-#: app/autoAr.js:467
+#: app/autoAr.js:475
 msgid "Passphrase required for ${filename}"
 msgstr "${filename}-র জন্য পরিচয়-পংক্তি আবশ্যক"
 
 # MT: LibreTranslate
-#: app/autoAr.js:470
+#: app/autoAr.js:478
 msgid "Error during extraction"
 msgstr "এক্সট্র্যাক্ট করতে সমস্যা"
 
 # MT: LibreTranslate
-#: app/autoAr.js:497
+#: app/autoAr.js:507
 msgid "Compressing files into '${outputFile}'"
 msgstr "আর্কাইভে ফাইল সংকুচন করুন '${outputFile}'"
 
 # MT: LibreTranslate
-#: app/autoAr.js:510
+#: app/autoAr.js:520
 msgid "Compression completed"
 msgstr "কম্প্রেশন করা হয়েছে"
 
 # MT: LibreTranslate
-#: app/autoAr.js:511
+#: app/autoAr.js:521
 msgid "Compressing files into '${outputFile}' has been completed."
 msgstr "'${outputFile}' - এ সংকুচন করা ফাইল সমাপ্ত হয়েছে."
 
 # MT: LibreTranslate
-#: app/autoAr.js:515 app/autoAr.js:522
+#: app/autoAr.js:525 app/autoAr.js:532
 msgid "Cancelled compression"
 msgstr "কম্প্রেশন বাতিল করা হয়েছে"
 
 # MT: LibreTranslate
-#: app/autoAr.js:516
+#: app/autoAr.js:526
 msgid "The output file '${outputFile}' already exists."
 msgstr "আউটপুট ফাইল '${outputFile}' ইতিমধ্যেই বিদ্যমান ।."
 
 # MT: LibreTranslate
-#: app/autoAr.js:523
+#: app/autoAr.js:533
 msgid "Compressing files into '${outputFile}' has been cancelled by the user."
 msgstr ""
 "'${outputFile}' ব্যবহারকারীর মধ্যে সংকোচন করা হচ্ছে ব্যবহারকারী দ্বারা বাতিল করা "
 "হয়েছে।."
 
 # MT: LibreTranslate
-#: app/autoAr.js:526
+#: app/autoAr.js:536
 msgid "Error during compression"
 msgstr "কম্প্রেশন-এ সমস্যা"
 
 # MT: LibreTranslate
-#: app/autoAr.js:561
+#: app/autoAr.js:571
 msgid "Create archive"
 msgstr "আর্কাইভ তৈরি করো"
 
 # MT: LibreTranslate
-#: app/autoAr.js:585
+#: app/autoAr.js:595
 msgid "Archive name"
 msgstr "আর্কাইভের নাম"
 
 # MT: LibreTranslate
-#: app/autoAr.js:618
+#: app/autoAr.js:628
 msgid "Password"
 msgstr "পাসওয়ার্ড"
 
 # MT: LibreTranslate
-#: app/autoAr.js:631
+#: app/autoAr.js:645
 msgid "Create"
 msgstr "তৈরি করুন (_r)"
 
 # MT: LibreTranslate
-#: app/autoAr.js:722
+#: app/autoAr.js:763
 msgid "Compatible with all operating systems."
 msgstr "সর্বধরনের সিস্টেমের সাথে সুসংগত (FAT)।."
 
 # MT: LibreTranslate
-#: app/autoAr.js:728
+#: app/autoAr.js:769
 msgid "Password protected .zip, must be installed on Windows and Mac."
 msgstr "পাসওয়ার্ড সুরক্ষিত, Windows এবং Mac'র মধ্যে ইনস্টল করা আবশ্যক।."
 
 # MT: LibreTranslate
-#: app/autoAr.js:734
+#: app/autoAr.js:775
 msgid "Smaller archives but Linux and Mac only."
 msgstr "আর্কাইভ ছোট কিন্তু লিনাক্স এবং ম্যাক।."
 
 # MT: LibreTranslate
-#: app/autoAr.js:740
+#: app/autoAr.js:781
 msgid "Smaller archives but must be installed on Windows and Mac."
 msgstr "আর্কাইভ ছোট/ বড় মাপের কিন্তু Windows ও Mac-র মধ্যে ইনস্টল করা আবশ্যক।."
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:206
+#: app/desktopDropOperations.js:232
 msgid "Copy/Move Failed"
 msgstr "ফাইল কপি করতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:207
+#: app/desktopDropOperations.js:233
 msgid "{0} Does not exist"
 msgstr "{0} অনুপস্থিত"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:246
+#: app/desktopDropOperations.js:273
 msgid "Choose Action for Files"
 msgstr "কর্ম নির্বাচন করুন"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:247
+#: app/desktopDropOperations.js:274
 msgid "Move"
 msgstr "সরাও"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:247 app/fileItemMenu.js:250
+#: app/desktopDropOperations.js:274 app/fileItemMenu.js:260
 msgid "Copy"
 msgstr "কপি করুন"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:247
+#: app/desktopDropOperations.js:274
 msgid "Link"
 msgstr "লিংক"
 
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:346
+#: app/desktopDropOperations.js:386 app/desktopDropOperations.js:405
 msgid "Making SymLink Failed"
 msgstr "Sym লিঙ্ক নির্মাণ করতে ব্যর্থ"
 
+# MT: machine translation, please review
+#: app/desktopDropOperations.js:388
+msgid ""
+"Could not create a symbolic link to a file whose name is not valid UTF-8"
+msgstr "যে ফাইলের নাম বৈধ UTF-8 নয় তার জন্য সিম্বলিক লিঙ্ক নির্মাণ করতে ব্যর্থ"
+
 # MT: LibreTranslate
-#: app/desktopDropOperations.js:347
+#: app/desktopDropOperations.js:406
 msgid "Could not create symbolic link"
 msgstr "সিম্বলিক লিঙ্ক নির্মাণ করতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:139
+#: app/desktopFileIcon.js:145
 msgid "The Displayed Desktop is writable by others"
 msgstr "প্রদর্শিত ডেস্কটপ দ্বারা পরিবর্তনযোগ্য"
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:142
+#: app/desktopFileIcon.js:148
 msgid ""
 ".deskop files cannot be launched from this Desktop as the Desktop Folder is "
 "writable by other users.\n"
@@ -723,12 +754,23 @@ msgstr ""
 "লিখনযোগ্য নয়।."
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:152
+#: app/desktopFileIcon.js:158 app/desktopFileIcon.js:170
 msgid "Broken Desktop File"
 msgstr "ক্ষতিগ্রস্ত ডেস্কটপ ফাইল"
 
+# MT: machine translation, please review
+#: app/desktopFileIcon.js:161
+msgid ""
+"The name of this .desktop file is not valid UTF-8, so it can not be read.\n"
+"\n"
+"Rename the file to launch it."
+msgstr ""
+"এই .desktop ফাইলের নাম বৈধ UTF-8 নয়, তাই এটি পড়া যাবে না।\n"
+"\n"
+"এটি চালু করতে ফাইলটির নাম পরিবর্তন করুন।"
+
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:155
+#: app/desktopFileIcon.js:173
 msgid ""
 "This .desktop file has errors or points to a program without permissions. It "
 "can not be executed.\n"
@@ -740,121 +782,112 @@ msgstr ""
 "এক্সিকিউটেবল প্রোগ্রাম সঞ্চালনের জন্য মান নির্ধারণ করুন ।."
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:165
+#: app/desktopFileIcon.js:185
 msgid "Invalid Permissions on Desktop File"
 msgstr "ডেস্কটপ ফাইলের মধ্যে অবৈধ অনুমতি"
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:166
+#: app/desktopFileIcon.js:186
 msgid "This Desktop File has incorrect Permissions."
 msgstr "ডেস্কটপ ফাইলের অনুমতি সঠিক নয়।."
 
+# MT: machine translation, please review
+#: app/desktopFileIcon.js:211
+msgid "Invalid Owner of Desktop File"
+msgstr "ডেস্কটপ ফাইলের অবৈধ মালিক"
+
+# MT: machine translation, please review
+#: app/desktopFileIcon.js:213
+msgid "This Desktop File is owned by another user. It can not be launched."
+msgstr "এই ডেস্কটপ ফাইলটির মালিক অন্য একজন ব্যবহারকারী। এটি চালু করা যাবে না।"
+
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:187
+#: app/desktopFileIcon.js:220
 msgid "Untrusted Desktop File"
 msgstr "ডেস্কটপ ফাইলের মধ্যে ক্ষতিগ্রস্ত ফাইল"
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:189
+#: app/desktopFileIcon.js:222
 msgid "This Desktop file is not trusted, it can not be launched."
 msgstr "এই ডেস্কটপ ফাইল বিশ্বস্ত নয়, এটি চালু করা যাবে না।."
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:218 app/gnomeShellDragDrop.js:410
+#: app/desktopFileIcon.js:251 app/gnomeShellDragDrop.js:451
 msgid "Could not open File"
 msgstr "লিংক খোলা যায়নি ফাইল"
 
 # MT: LibreTranslate
-#: app/desktopFileIcon.js:220
+#: app/desktopFileIcon.js:253
 msgid "{appName} can not open files of this Type!"
 msgstr "{appName} এই ধরনের ফাইল খোলা যাচ্ছে না!"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:102 app/desktopFolderMonitor.js:108
+#: app/desktopFolderMonitor.js:103 app/desktopFolderMonitor.js:109
 msgid "Desktop Folder Change Failed"
 msgstr "ডেস্কটপ ফোল্ডার পরিবর্তন করতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:103
+#: app/desktopFolderMonitor.js:104
 msgid "The new Desktop Folder is a Symbolic Link"
 msgstr "নতুন ডেস্কটপ ফোল্ডার একটি প্রতীকী লিঙ্ক"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:110
+#: app/desktopFolderMonitor.js:111
 msgid "The new Desktop Folder does not exist or is not a Folder!"
 msgstr "নতুন ডেস্কটপ ফোল্ডার অনুপস্থিত অথবা ফোল্ডার নয়!"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:121
+#: app/desktopFolderMonitor.js:122
 msgid "Desktop Folder Changed"
 msgstr "ডেস্কটপ ফোল্ডার পরিবর্তিত হয়েছে"
 
 # MT: LibreTranslate
-#: app/desktopFolderMonitor.js:122
+#: app/desktopFolderMonitor.js:123
 msgid "Switching to new Desktop..."
 msgstr "নতুন ডেস্কটপে পরিবর্তন করুন..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/io.github.lorddaviddev.dding.desktop.in:3
+#: app/desktopGrid.js:81 data/io.github.lorddaviddev.dding.desktop.in:3
 #: data/io.github.lorddaviddev.dding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "ডেস্কটপ আইকন"
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:2097
+#: app/desktopGrid.js:2147
 #, fuzzy
 msgid "Back to Desktop"
 msgstr "ডেস্কটপ আপডেট করুন"
 
-#: app/desktopGrid.js:2098 app/widgetManager.js:1911
+#: app/desktopGrid.js:2148 app/widgetManager.js:1945
 msgid "Toggle Widget Grid"
 msgstr ""
 
-#: app/desktopGrid.js:2099
+#: app/desktopGrid.js:2149
 msgid "Add Widget..."
 msgstr "উইজেট যোগ করুন"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:253
-msgid "Monitor Frame Buffer Scaling is not enabled"
-msgstr "ফ্রেম বাফার মাপ নির্ধারণ সক্রিয় নয়"
+# MT: machine translation, please review
+#: app/desktopManager.js:296
+msgid "Fractional scaling is unavailable"
+msgstr "ভগ্নাংশ স্কেলিং উপলব্ধ নয়"
 
-# MT: LibreTranslate
-#: app/desktopManager.js:254
+# MT: machine translation, please review
+#: app/desktopManager.js:297
 msgid ""
-"Multiple monitors with different zoom settings, recommend per monitor "
-"framebuffer scaling.\n"
-"\n"
-"Please enable in Mutter Dconf Settings"
+"GNOME is using physical monitor layout, which limits display scaling to "
+"steps of 100%."
 msgstr ""
-"বিভিন্ন মনিটরের মাপ নির্ধারণের জন্য একাধিক মনিটর নির্ধারণের মান নির্ধারণ করে।\n"
-"\n"
-"দয়া করে conf সেটিংস সক্রিয় করুন"
+"GNOME ফিজিক্যাল মনিটর লেআউট ব্যবহার করছে, যার ফলে ডিসপ্লে স্কেলিং কেবল 100% ধাপে "
+"সীমাবদ্ধ থাকে।"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:265
-msgid ""
-"Multiple monitors with different zoom settings.\n"
-"\n"
-"Enable per monitor framebuffer scaling in Mutter Dconf Settings?"
-msgstr ""
-"ভিন্ন প্রদর্শন ক্ষেত্রে একাধিক মনিটরের বৈশিষ্ট্যের সাহায্যে প্রদর্শন করা হবে।\n"
-"\n"
-"প্রতি মনিটরের মধ্যে Dconf সেটিংসে ফ্রেমবুফার সক্রিয় করা হবে কি?"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:268 data/io.github.lorddaviddev.dding.desktop.in:25
-msgid "Enable"
-msgstr "সক্রিয় করুন"
-
-# MT: LibreTranslate
-#: app/desktopManager.js:292 app/desktopManager.js:302
+#: app/desktopManager.js:307 app/desktopManager.js:319
 msgid "Can Not Show the Desktop"
 msgstr "ডেস্কটপ প্রদর্শন করা হবে না"
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:294
+#: app/desktopManager.js:309
 msgid ""
 "The Desktop folder {desktop} is a Symbolic Link\n"
 "\n"
@@ -866,7 +899,7 @@ msgstr ""
 
 # MT: LibreTranslate
 #. TRANSLATORS: {desktop} folder path automatically inserted
-#: app/desktopManager.js:304
+#: app/desktopManager.js:321
 msgid ""
 "The Desktop folder {desktop} does not exist, or is not a Directory\n"
 "\n"
@@ -877,32 +910,32 @@ msgstr ""
 "আপনার xdg ইনস্টলেশন চেক করুন এবং সঠিক ডেস্কটপ সেট করুন"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:315
+#: app/desktopManager.js:334
 msgid "GNOME Files not found"
 msgstr "গুহ্নোম ফাইল পাওয়া যায়নি"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:316
+#: app/desktopManager.js:335
 msgid "The GNOME Files application is required by DDING."
 msgstr "গুহ্নোম Gtk4 ডেস্কটপ আইকন দ্বারা চিহ্নিত ফাইল আবশ্যক।."
 
 # MT: LibreTranslate
-#: app/desktopManager.js:323
+#: app/desktopManager.js:343
 msgid "There is no default File Manager"
 msgstr "ডিফল্ট ফাইল পরিচালন ব্যবস্থা অনুপস্থিত"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:324
+#: app/desktopManager.js:344
 msgid "There is no application that handles mimetype \"inode/directory\""
 msgstr "কোনো অ্যাপ্লিকেশন দ্বারা \"Edectory\" প্রয়োগ করা হয় না"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:331
+#: app/desktopManager.js:352
 msgid "Gnome Files is not registered as a File Manager"
 msgstr "Gnome ফাইলগুলি ফাইল ব্যবস্থাপক হিসেবে নিবন্ধিত নয়"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:332
+#: app/desktopManager.js:353
 msgid ""
 "The Gnome Files application is not programmed to open Folders!\n"
 "Check your xdg-utils installation\n"
@@ -913,585 +946,600 @@ msgstr ""
 "Gnome .desktop ফাইল পরীক্ষা করুন ফাইল ইনস্টলেশন"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:458
+#: app/desktopManager.js:534
 msgid "Clear current selection before new search"
 msgstr "নতুন অনুসন্ধানের জন্য চিহ্নিত পংক্তি মুছে ফেলুন"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:983
+#: app/desktopManager.js:1386
 msgid "Find Files on Desktop"
 msgstr "ডেস্কটপে অনুসন্ধান করুন"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1298 app/desktopMenu.js:1016 app/shortcuts.js:10
+#: app/desktopManager.js:1741 app/desktopMenu.js:1023 app/shortcuts.js:10
 msgid "New Folder"
 msgstr "নতুন ফোল্ডার"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1325
+#: app/desktopManager.js:1768
 msgid "Folder Creation Failed"
 msgstr "ফোল্ডার তৈরি করতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:1326
+#: app/desktopManager.js:1769
 msgid "Could not create folder"
 msgstr "ফোল্ডার নির্মাণ করতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:542
+#: app/desktopMenu.js:543
 msgid "Unable to open Desktop in Gnome Files"
 msgstr "Gnome ডেস্কটপে ডেস্কটপ প্রদর্শন করতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:561
+#: app/desktopMenu.js:562
 msgid "Preferences Window is Open"
 msgstr "উইন্ডো সংক্রান্ত পছন্দ"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:562
+#: app/desktopMenu.js:563
 msgid "This Window is open. Please switch to the active window."
 msgstr "এই উইন্ডোটি খোলা রয়েছে। অনুগ্রহ করে উইন্ডো সক্রিয় করুন ।."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:574 app/desktopMenu.js:1071
+#: app/desktopMenu.js:575 app/desktopMenu.js:1078
 msgid "Settings"
 msgstr "বৈশিষ্ট্য"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:860
+#: app/desktopMenu.js:858
 msgid "Template Creation Error"
 msgstr "টেমপ্লেট তৈরি করতে ত্রুটি"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:861
+#: app/desktopMenu.js:859
 msgid "Could not create document"
 msgstr "ডকুমেন্ট নির্মাণ করতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:977
+#: app/desktopMenu.js:984
 msgid "Name"
 msgstr "নাম"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:979
+#: app/desktopMenu.js:986
 msgid "Name Z-A"
 msgstr "নাম"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:981
+#: app/desktopMenu.js:988
 msgid "Modified Time"
 msgstr "পরিবর্তনের সময়"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:983
+#: app/desktopMenu.js:990
 msgid "Type"
 msgstr "ধরন"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:985
+#: app/desktopMenu.js:992
 msgid "Size"
 msgstr "মাপ"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:990
+#: app/desktopMenu.js:997
 msgid "Keep Arranged…"
 msgstr "সাজানো.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:995
+#: app/desktopMenu.js:1002
 msgid "Keep Stacked by Type…"
 msgstr "ধরন দ্বারা স্ট্যাক করা.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:997
+#: app/desktopMenu.js:1004
 msgid "Sort Home/Drives/Trash…"
 msgstr "হোম/ড্রাইভার মুছে ফেলুন.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1002
+#: app/desktopMenu.js:1009
 msgid "Change Desktop"
 msgstr "ডেস্কটপ পরিবর্তন করুন"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1007
+#: app/desktopMenu.js:1014
 msgid "Restore Default Desktop"
 msgstr "ডিফল্ট ডেস্কটপ পুনরায় স্থাপন করুন"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1011
+#: app/desktopMenu.js:1018
 msgid "Desktop Icon Settings"
 msgstr "ডেস্কটপের আইকনের বৈশিষ্ট্য"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1013
+#: app/desktopMenu.js:1020
 msgid "Show Shortcuts"
 msgstr "শর্ট- কাট প্রদর্শন"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1021 app/shortcuts.js:72
+#: app/desktopMenu.js:1028 app/shortcuts.js:72
 msgid "New Document"
 msgstr "নতুন ডকুমেন্ট"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1026 app/shortcuts.js:11
+#: app/desktopMenu.js:1033 app/shortcuts.js:11
 msgid "Paste"
 msgstr "পেস্ট করুন"
 
-#: app/desktopMenu.js:1028
+#: app/desktopMenu.js:1035
 msgid "Paste as Link"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1030 app/shortcuts.js:12
+#: app/desktopMenu.js:1037 app/shortcuts.js:12
 msgid "Undo"
 msgstr "পূর্বাবস্থা"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1032 app/shortcuts.js:13
+#: app/desktopMenu.js:1039 app/shortcuts.js:13
 msgid "Redo"
 msgstr "পুনরাবৃত্তি"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1038 app/shortcuts.js:14
+#: app/desktopMenu.js:1045 app/shortcuts.js:14
 msgid "Select All"
 msgstr "সমগ্র নির্বাচন"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1045
+#: app/desktopMenu.js:1052
 msgid "Arrange Icons"
 msgstr "আইকন ক্রমবিন্যাস"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1049
+#: app/desktopMenu.js:1056
 msgid "Arrange By…"
 msgstr "সাজান.."
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1057
+#: app/desktopMenu.js:1064
 msgid "Show Desktop In {0}"
 msgstr "ডেস্কটপে ডেস্কটপ প্রদর্শন করা হবে {0}"
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1062
+#: app/desktopMenu.js:1069
 msgid "Open In {0}"
 msgstr "{0} দিয়ে খোলো"
 
-#: app/desktopMenu.js:1079
+#: app/desktopMenu.js:1086
 msgid "Remember Layout (Test)"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1081
+#: app/desktopMenu.js:1088
 #, fuzzy
 msgid "Restore Layout (Test)"
 msgstr "ডিফল্ট ডেস্কটপ পুনরায় স্থাপন করুন"
 
-#: app/desktopMenu.js:1088
+#: app/desktopMenu.js:1095
 msgid "Edit Widgets…"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/desktopMenu.js:1095
+#: app/desktopMenu.js:1102
 msgid "Shell Menu…"
 msgstr "শেল মেনু.."
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:113
+#: app/fileItemIcon.js:132
 msgid "Folder"
 msgstr "ফোল্ডার"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:114
+#: app/fileItemIcon.js:133
 msgid "File"
 msgstr "ফাইল"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:337
+#: app/fileItemIcon.js:396
 msgid "Opening File Failed"
 msgstr "ফাইল খুলতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/fileItemIcon.js:343
+#: app/fileItemIcon.js:402
 msgid "There is no application installed to open \"{fo}\" files."
 msgstr ""
 "ইনস্টল করার জন্য কোনো অ্যাপ্লিকেশন ইনস্টল করা হয়নি \"{fo}\" ফাইল খোলার জন্য [FP0] "
 "ব্যবহার করুন ।."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:106
+#: app/fileItemMenu.js:112
 msgid "New Folder with {0} item"
 msgid_plural "New Folder with {0} items"
 msgstr[0] "{0} দ্বারা নতুন ফোল্ডার বস্তু"
 msgstr[1] "{0}টি আইটেম সহ নতুন ফোল্ডার৷"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:116
+#: app/fileItemMenu.js:122
 msgid "Open All..."
 msgstr "সব খোলা হবে..."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:124
+#: app/fileItemMenu.js:130
 msgid "Launch"
 msgstr "আরম্ভ করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:137
+#: app/fileItemMenu.js:143
 msgid "Open with {foo}"
 msgstr "{foo} সহযোগে খুলুন [F]"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:140
+#: app/fileItemMenu.js:146
 msgid "Open"
 msgstr "খুলুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:158 app/fileItemMenu.js:162
+#: app/fileItemMenu.js:164 app/fileItemMenu.js:168
 msgid "Extract Here"
 msgstr "বর্তমান অবস্থানে এক্সট্র্যাক্ট করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:164
+#: app/fileItemMenu.js:170
 msgid "Extract To..."
 msgstr "এক্সট্র্যাক্ট করার অবস্থান..."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:173
+#: app/fileItemMenu.js:179
 msgid "Open in New Window"
 msgstr "নতুন উইন্ডোতে খুলুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:180 app/fileItemMenu.js:187
+#: app/fileItemMenu.js:186 app/fileItemMenu.js:193
 msgid "Open With..."
 msgstr "খুলতে ব্যবহার করো..."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:186
+#: app/fileItemMenu.js:192
 msgid "Open All With Other Application..."
 msgstr "ভিন্ন অ্যাপলিকেশন সহযোগে খুলুন..."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:194
+#: app/fileItemMenu.js:203
 msgid "Launch using Integrated Graphics Card"
 msgstr "সমন্বিত গ্রাফিক্স ব্যবহার করে আরম্ভ করুন"
 
+# MT: machine translation, please review
+#: app/fileItemMenu.js:204
+msgid "Launch using Discrete Graphics Card"
+msgstr "পৃথক গ্রাফিক্স কার্ড ব্যবহার করে চালু করুন"
+
 # MT: LibreTranslate
-#: app/fileItemMenu.js:216
+#: app/fileItemMenu.js:226
 msgid "Stack This Type"
 msgstr "স্ট্যাক-এর ধরন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:217
+#: app/fileItemMenu.js:227
 msgid "Unstack This Type"
 msgstr "এই ধরনটি লক করা হবে"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:241
+#: app/fileItemMenu.js:251
 msgid "Run as a Program"
 msgstr "প্রোগ্রাম রূপে চালানো হবে"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:244
+#: app/fileItemMenu.js:254
 msgid "Scripts"
 msgstr "স্ক্রিপ্ট"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:249
+#: app/fileItemMenu.js:259
 msgid "Cut"
 msgstr "কাট করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:254
+#: app/fileItemMenu.js:264
 msgid "Move to..."
 msgstr "চিহ্নিত অবস্থানে স্থানান্তর করুন."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:255
+#: app/fileItemMenu.js:265
 msgid "Copy to..."
 msgstr "চিহ্নিত স্থানে কপি করুন..."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:259
+#: app/fileItemMenu.js:269
 msgid "Rename…"
 msgstr "নাম পরিবর্তন.."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:264
+#: app/fileItemMenu.js:274
 msgid "Create Link..."
 msgstr "লিঙ্ক তৈরি করো..."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:271
+#: app/fileItemMenu.js:281
 msgid "Compress {0} folder"
 msgid_plural "Compress {0} folders"
 msgstr[0] "out {0}"
 msgstr[1] "{0}টি ফোল্ডার কম্প্রেস করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:279
+#: app/fileItemMenu.js:289
 msgid "Compress {0} file"
 msgid_plural "Compress {0} files"
 msgstr[0] "সংকুচন করুন {0}"
 msgstr[1] "{0}টি ফাইল কম্প্রেস করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:286
+#: app/fileItemMenu.js:296
 msgid "Email to..."
 msgstr "ই- মেইল..."
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:296
+#: app/fileItemMenu.js:306
 msgid "Send to Mobile Device"
 msgstr "মোবাইল ডিভাইস পাঠানো হবে"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:304
+#: app/fileItemMenu.js:314
 msgid "Move to Trash"
 msgstr "চিহ্নিত অবস্থানে স্থানান্তর করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:312
+#: app/fileItemMenu.js:322
 msgid "Delete permanently"
 msgstr "স্থায়ীরূপে মুছে ফেলুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:325 app/fileItemMenu.js:339
+#: app/fileItemMenu.js:336 app/fileItemMenu.js:350
 msgid "Don't Allow Launching"
 msgstr "আরম্ভ করার অনুমতি প্রদান করা হবে না"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:349
+#: app/fileItemMenu.js:360
 msgid "Empty Trash"
 msgstr "আবর্জনার বাক্স ফাঁকা করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:355
+#: app/fileItemMenu.js:366
 msgid "Eject"
 msgstr "বহিষ্কার"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:358
+#: app/fileItemMenu.js:369
 msgid "Unmount"
 msgstr "আন-মাউন্ট করা হবে"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:364
+#: app/fileItemMenu.js:375
 msgid "Common Properties"
 msgstr "সাধারণ বৈশিষ্ট্য"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:365
+#: app/fileItemMenu.js:376
 msgid "Properties"
 msgstr "বৈশিষ্ট্য"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:372
+#: app/fileItemMenu.js:383
 msgid "Show All in {0}"
 msgstr "{0}"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:373
+#: app/fileItemMenu.js:384
 msgid "Show in {0}"
 msgstr "{0} প্রদর্শন করো"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:384
+#: app/fileItemMenu.js:395
 msgid "Open in {0}"
 msgstr "{0} - এ খোলো"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:550
+#: app/fileItemMenu.js:561
 msgid "Open Item"
 msgstr "ফাইল খুলুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:878
+#: app/fileItemMenu.js:899
 msgid "Extraction Cancelled"
 msgstr "সম্প্রসারণ বাতিল করা হয়েছে"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:879
+#: app/fileItemMenu.js:900
 msgid "Unable to extract File, no destination folder"
 msgstr "প্রাপ্ত করতে ব্যর্থ গন্তব্য ফাইল"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:935 app/fileItemMenu.js:964
+#: app/fileItemMenu.js:940
 msgid "Select Destination"
 msgstr "একটি অ্যাপ্লিকেশন বেছে নিন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:938 app/fileItemMenu.js:966
+#: app/fileItemMenu.js:943
 msgid "Select"
 msgstr "নির্বাচন করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1022
-msgid "Can not email a Directory"
-msgstr "একটি ডিরেক্টরির উপর অন্য ডিরেক্টরি সরিয়ে ফেলা যাবে না"
-
-# MT: LibreTranslate
-#: app/fileItemMenu.js:1024
-msgid "Selection includes a Directory, compress to a .zip file first?"
-msgstr "নির্বাচনের মধ্যে একটি ডিরেক্টরি উপস্থিত রয়েছে, প্রথমে ফাইল খোলা হবে কি?"
-
-# MT: LibreTranslate
-#: app/fileItemMenu.js:1050 app/fileItemMenu.js:1081 app/fileItemMenu.js:1098
-#: app/fileItemMenu.js:1117
+#: app/fileItemMenu.js:974 app/fileItemMenu.js:1026 app/fileItemMenu.js:1067
+#: app/fileItemMenu.js:1085 app/fileItemMenu.js:1104
 msgid "Mail Error"
 msgstr "মেইল সংক্রান্ত ত্রুটি"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1052
+#: app/fileItemMenu.js:989
+msgid "Can not email a Directory"
+msgstr "একটি ডিরেক্টরির উপর অন্য ডিরেক্টরি সরিয়ে ফেলা যাবে না"
+
+# MT: LibreTranslate
+#: app/fileItemMenu.js:991
+msgid "Selection includes a Directory, compress to a .zip file first?"
+msgstr "নির্বাচনের মধ্যে একটি ডিরেক্টরি উপস্থিত রয়েছে, প্রথমে ফাইল খোলা হবে কি?"
+
+# MT: LibreTranslate
+#: app/fileItemMenu.js:1028
 msgid "Unable to find zip command, please install the program"
 msgstr "জিপ কমান্ড পাওয়া যায়নি, অনুগ্রহ করে প্রোগ্রাম ইনস্টল করুন"
 
 # MT: LibreTranslate
 #. Translators - basename for a zipped archive created for mailing
-#: app/fileItemMenu.js:1058
+#: app/fileItemMenu.js:1034
 msgid "Archive.zip"
 msgstr "আর্কাইভ।"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1082
+#: app/fileItemMenu.js:1068
 msgid "There was an error in creating a zip archive"
 msgstr "আর্কাইভ নির্মাণ করতে সমস্যা"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1100
+#: app/fileItemMenu.js:1087
 msgid "Unable to find xdg-email, please install the program"
 msgstr "Xdg-পং প্রোগ্রাম পাওয়া যায়নি, অনুগ্রহ করে প্রোগ্রামটি ইনস্টল করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1118
+#: app/fileItemMenu.js:1105
 msgid "There was an error in emailing Files"
 msgstr "ই-মেইল ফাইলে ত্রুটি দেখা দিয়েছে"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1228
+#: app/fileItemMenu.js:1215
 msgid "Can Not open the Working Directory"
 msgstr "ডিরেক্টরি খোলা সম্ভব হয়নি"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1279
+#: app/fileItemMenu.js:1269
 msgid "Unable to Open in Gnome Console"
 msgstr "Gnome কনসোল খুলতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1281
+#: app/fileItemMenu.js:1271
 msgid "Please Install Gnome Console or other Terminal Program"
 msgstr "অনুগ্রহ করে জিনোম কনসোল অথবা অন্যান্য টার্মিনাল প্রোগ্রাম ইনস্টল করুন"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1289
+#: app/fileItemMenu.js:1279
 msgid "Unable to Open {0}"
 msgstr "{0} খোলা যায়নি [H0]"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1291
+#: app/fileItemMenu.js:1281
 msgid "Please Install {0}"
 msgstr "দয়া করে {0}"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1341
+#: app/fileItemMenu.js:1331
 msgid "Copy Cancelled"
 msgstr "বাতিল করা হয়েছে"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1342
+#: app/fileItemMenu.js:1332
 msgid "Unable to copy Files, no destination folder"
 msgstr "উদ্দিষ্ট ফোল্ডার কপি করতে ব্যর্থ"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1365
+#: app/fileItemMenu.js:1355
 msgid "Move Cancelled"
 msgstr "বাতিল করা হয়েছে"
 
 # MT: LibreTranslate
-#: app/fileItemMenu.js:1366
+#: app/fileItemMenu.js:1356
 msgid "Unable to move Files, no destination folder"
 msgstr "গন্তব্য ফোল্ডার স্থানান্তর করতে অক্ষম"
 
+# MT: machine translation, please review
+#: app/fileItemMenu.js:1438
+msgid "Could not run the script"
+msgstr "স্ক্রিপ্ট চালানো যায়নি"
+
+# MT: machine translation, please review
+#: app/fileItemMenu.js:1466
+msgid "A selected file name is not valid UTF-8. Rename the file first."
+msgstr "নির্বাচিত একটি ফাইলের নাম বৈধ UTF-8 নয়। আগে ফাইলটির নাম পরিবর্তন করুন।"
+
 # MT: LibreTranslate
-#: app/gnomeShellDragDrop.js:411
+#: app/gnomeShellDragDrop.js:452
 msgid "$appName$ can not open files of this Type!"
 msgstr "এই ধরনের $NAC ফাইল খুলতে পারবেন না!"
 
 # MT: LibreTranslate
-#: app/preferences.js:1106
+#: app/preferences.js:1075
 msgid "Console"
 msgstr "কনসোল"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:98
+#: app/shortcutManager.js:165
 msgid "Default Shortcut:"
 msgstr "ডিফল্ট শর্ট- কাট:"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:122
+#: app/shortcutManager.js:189
 msgid "Type new..."
 msgstr "নতুন ধরন..."
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:138
+#: app/shortcutManager.js:205
 msgid "Modifier + Key (e.g. Ctrl + Alt + D)"
 msgstr "পরিবর্তক + কী (যেমন Ctrl+I) Alt+ D"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:143
+#: app/shortcutManager.js:210
 msgid "Reset to Default"
 msgstr "ডিফল্ট মান পুনরায় স্থাপন করুন"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:147
+#: app/shortcutManager.js:214
 msgid "No Accelerator"
 msgstr "নিষ্ক্রিয়"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:256
+#: app/shortcutManager.js:306
 msgid "System Shortcuts"
 msgstr "সিস্টেম শর্টকাট"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:257
+#: app/shortcutManager.js:307
 msgid "Common System Defined Keyboard Shortcuts"
 msgstr "সাধারণ সিস্টেম কি- বোর্ড শর্টকাট"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:315
+#: app/shortcutManager.js:365
 msgid "Local Shortcuts"
 msgstr "স্থানীয় শর্ট- কাট"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:316
+#: app/shortcutManager.js:366
 msgid "Application Keyboard Shortcuts"
 msgstr "অ্যাপ্লিকেশনের কি-বোর্ড শর্টকাট"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:377
+#: app/shortcutManager.js:427
 msgid "Global Shortcuts"
 msgstr "গ্লোবাল শর্টকাট"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:378
+#: app/shortcutManager.js:428
 msgid "System Keyboard Shortcuts"
 msgstr "কি-বোর্ড শর্ট-কাট"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:694
+#: app/shortcutManager.js:721
 msgid "Keyboard Shortcuts"
 msgstr "কি-বোর্ড শর্টকাট"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:706
+#: app/shortcutManager.js:733
 msgid "Reset Shortcuts"
 msgstr "শর্ট- কাট রিসেট করো"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:707
+#: app/shortcutManager.js:734
 msgid "Reset all shortcuts to Defaults"
 msgstr "সকল শর্ট- কাট ডিফল্ট মান পুনরায় স্থাপন করুন"
 
 # MT: LibreTranslate
-#: app/shortcutManager.js:710
+#: app/shortcutManager.js:737
 msgid "Reset All..."
 msgstr "সব রিসেট করো..."
 
@@ -1602,7 +1650,7 @@ msgstr ""
 msgid "Toggle Pinned Widgets Below Applications"
 msgstr ""
 
-#: app/shortcuts.js:45 app/widgetManager.js:1847
+#: app/shortcuts.js:45 app/widgetManager.js:1881
 #: data/ui/ding-widget-chooser.ui:10 data/ui/ding-widget-chooser.ui:23
 msgid "Add Widget"
 msgstr "উইজেট যোগ করুন"
@@ -1673,7 +1721,7 @@ msgid "Open Folder in New Window"
 msgstr "ফোল্ডার খুলুন"
 
 # MT: LibreTranslate
-#: app/showErrorPopup.js:50
+#: app/showErrorPopup.js:54
 msgid "More Information"
 msgstr "অতিরিক্ত তথ্য"
 
@@ -1710,69 +1758,69 @@ msgid "Drive"
 msgstr "ড্রাইভ"
 
 # MT: LibreTranslate
-#: app/widgetManager.js:2576
+#: app/widgetManager.js:2757
 msgid "Widget preferences"
 msgstr "সাইট বিষয়ক পছন্দ সমূহ"
 
-#: app/widgetManager.js:2588 app/widgetManager.js:2597
+#: app/widgetManager.js:2769 app/widgetManager.js:2778
 msgid "Unpin widget"
 msgstr ""
 
-#: app/widgetManager.js:2588 app/widgetManager.js:2597
+#: app/widgetManager.js:2769 app/widgetManager.js:2778
 msgid "Pin widget"
 msgstr ""
 
-#: app/widgetManager.js:2606
+#: app/widgetManager.js:2787
 msgid "Reposition widget"
 msgstr ""
 
-#: app/widgetManager.js:3222
+#: app/widgetManager.js:3401
 msgid "HTML widget"
 msgstr ""
 
-#: app/widgetManager.js:3224
+#: app/widgetManager.js:3403
 msgid "GTK widget"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3230
+#: app/widgetManager.js:3409
 #, fuzzy
 msgid "User Installed"
 msgstr "দয়া করে {0}"
 
-#: app/widgetManager.js:3230
+#: app/widgetManager.js:3409
 msgid "System Installed"
 msgstr ""
 
-#: app/widgetManager.js:3252
+#: app/widgetManager.js:3431
 msgid "Download Latest Widgets from Repository?"
 msgstr ""
 
-#: app/widgetManager.js:3254
+#: app/widgetManager.js:3433
 msgid "This will overwrite all widgets in your local widgets folder."
 msgstr ""
 
-#: app/widgetManager.js:3353
+#: app/widgetManager.js:3543
 msgid "Widgets updated"
 msgstr "সেতু হালনাগাদকৃত"
 
-#: app/widgetManager.js:3354
+#: app/widgetManager.js:3544
 msgid "The latest widgets were downloaded and installed."
 msgstr ""
 
-#: app/widgetManager.js:3362
+#: app/widgetManager.js:3552
 msgid "Widgets download failed"
 msgstr ""
 
-#: app/widgetManager.js:3468
+#: app/widgetManager.js:3666
 msgid "Allow"
 msgstr "অনুমতি দিন"
 
-#: app/widgetManager.js:3533
+#: app/widgetManager.js:3731
 msgid "Strict"
 msgstr "কড়া"
 
-#: app/widgetManager.js:3535
+#: app/widgetManager.js:3733
 msgid ""
 "The widget runs in a tightly sandboxed web environment.\n"
 "\n"
@@ -1783,11 +1831,11 @@ msgid ""
 "This is the safest option and is recommended for most widgets."
 msgstr ""
 
-#: app/widgetManager.js:3546
+#: app/widgetManager.js:3744
 msgid "Relaxed"
 msgstr ""
 
-#: app/widgetManager.js:3548
+#: app/widgetManager.js:3746
 msgid ""
 "The widget is allowed broader web capabilities.\n"
 "\n"
@@ -1798,11 +1846,11 @@ msgid ""
 "Use this only for widgets you trust."
 msgstr ""
 
-#: app/widgetManager.js:3558
+#: app/widgetManager.js:3756
 msgid "Development"
 msgstr "Development"
 
-#: app/widgetManager.js:3560
+#: app/widgetManager.js:3758
 msgid ""
 "The widget runs with development-friendly web access.\n"
 "\n"
@@ -1813,120 +1861,120 @@ msgid ""
 msgstr ""
 
 # MT: LibreTranslate
-#: app/widgetManager.js:3569
+#: app/widgetManager.js:3767
 msgid "Default"
 msgstr "পূর্বনির্ধারিত"
 
-#: app/widgetManager.js:3571
+#: app/widgetManager.js:3769
 msgid ""
 "The widget runs with a predefined web security policy.\n"
 "\n"
 "Web access and capabilities are restricted according to the active policy."
 msgstr ""
 
-#: app/widgetManager.js:3579
+#: app/widgetManager.js:3777
 msgid "Allow web content for {widgetId}?"
 msgstr ""
 
 #. eslint-disable-next-line prefer-template
-#: app/widgetManager.js:3592
+#: app/widgetManager.js:3790
 msgid ""
 "The widget you are adding may load web content from the internet.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3593
+#: app/widgetManager.js:3791
 msgid ""
 "This content is subject to the widget security policy:\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3629
+#: app/widgetManager.js:3831
 msgid ""
 "This widget, {widgetId} runs a background process on your computer.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3631
+#: app/widgetManager.js:3833
 msgid ""
 "The backend runs with your normal user permissions, just like any other "
 "application you start.\n"
 msgstr ""
 
-#: app/widgetManager.js:3632
+#: app/widgetManager.js:3834
 msgid ""
 "It can access your files, system resources, and the network according to "
 "your user account permissions.\n"
 "\n"
 msgstr ""
 
-#: app/widgetManager.js:3635
+#: app/widgetManager.js:3837
 msgid "Command:"
 msgstr "কমান্ড"
 
-#: app/widgetManager.js:3643
+#: app/widgetManager.js:3845
 msgid "Only allow this for widgets you implicitly trust."
 msgstr ""
 
-#: app/widgetManager.js:3647
+#: app/widgetManager.js:3850
 msgid "Allow widget backend?"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/widgetWebContext.js:297
+#: app/widgetWebContext.js:345
 msgid "Widget Preferences"
 msgstr "সাইট বিষয়ক পছন্দ সমূহ"
 
-#: app/widgetWebContext.js:869
+#: app/widgetWebContext.js:998
 msgid "Open link in browser?"
 msgstr "ব্রাউজারে চালু করুন"
 
-#: app/widgetWebContext.js:870
+#: app/widgetWebContext.js:999
 msgid ""
 "The widget wants to open this link in your browser:\n"
 "\n"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/utils/dbusUtils.js:67
+#: app/utils/dbusUtils.js:81
 msgid "\"${programName}\" is not available"
 msgstr "\"${programName}\" পাওয়া যাচ্ছে না"
 
 # MT: LibreTranslate
-#: app/utils/dbusUtils.js:70
+#: app/utils/dbusUtils.js:84
 msgid ""
 "Install \"${programName}\" to enable Desktop Icons to perform these actions."
 msgstr "out \"${programName}\""
 
 # MT: LibreTranslate
-#: app/utils/desktopFolderUtils.js:84
+#: app/utils/desktopFolderUtils.js:89
 msgid "Choose Desktop Folder"
 msgstr "ডেস্কটপ ফোল্ডার নির্বাচন করুন"
 
 # MT: LibreTranslate
-#: app/utils/desktopIconsUtil.js:251
+#: app/utils/desktopIconsUtil.js:233
 msgid "Command not found"
 msgstr "কমান্ড পাওয়া যায়নি"
 
 # MT: LibreTranslate
-#: data/ui/ding-app-chooser.ui:47
-msgid "Choose an app to open the selected files."
-msgstr "নির্বাচিত ফাইলগুলির জন্য একটি অ্যাপ্লিকেশন নির্বাচন করুন।."
-
-# MT: LibreTranslate
-#: data/ui/ding-app-chooser.ui:81
-msgid "Always use for this file type"
-msgstr "এই ফাইলের জন্য সর্বদা ব্যবহার করা হবে"
-
-# MT: LibreTranslate
-#: data/ui/ding-app-chooser.ui:104
+#: data/ui/ding-app-chooser.ui:17
 msgid "_Cancel"
 msgstr "বাতিল (_C)"
 
 # MT: LibreTranslate
-#: data/ui/ding-app-chooser.ui:110
+#: data/ui/ding-app-chooser.ui:24
 msgid "_Open"
 msgstr "খুলুন (_O)"
+
+# MT: LibreTranslate
+#: data/ui/ding-app-chooser.ui:80
+msgid "Choose an app to open the selected files."
+msgstr "নির্বাচিত ফাইলগুলির জন্য একটি অ্যাপ্লিকেশন নির্বাচন করুন।."
+
+# MT: LibreTranslate
+#: data/ui/ding-app-chooser.ui:114
+msgid "Always use for this file type"
+msgstr "এই ফাইলের জন্য সর্বদা ব্যবহার করা হবে"
 
 #: data/ui/ding-widget-chooser.ui:42
 msgid "Add"
@@ -1950,6 +1998,11 @@ msgstr "ডেস্কটপ;আইকন;সম্প্রদায়;মন
 #: data/io.github.lorddaviddev.dding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "লুকিয়ে রাখুন"
+
+# MT: LibreTranslate
+#: data/io.github.lorddaviddev.dding.desktop.in:25
+msgid "Enable"
+msgstr "সক্রিয় করুন"
 
 # MT: LibreTranslate
 #: data/io.github.lorddaviddev.dding.desktop.in:33
@@ -2185,6 +2238,3 @@ msgstr "ব্যবহারকারীদের অ্যাপ্লিক�
 #: schemas/org.gnome.shell.extensions.dding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
 msgstr "ব্যবহারকারীর দ্বারা ডিফল্ট অ্যাপ্লিকেশন শর্ট- কাট ব্যবহার করা হবে"
-
-#~ msgid "User"
-#~ msgstr "ব্যবহারকারী"
