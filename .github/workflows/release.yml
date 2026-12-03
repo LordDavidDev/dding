@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install build tools
+        run: |
+          pacman -Syu --noconfirm --needed git meson ninja gettext glib2 gtk4 \
+            desktop-file-utils zip github-cli
+      - uses: actions/checkout@v4
+      - name: Build the extension ZIP
+        run: ./scripts/export-zip.sh
+      - name: Package the widgets
+        # "Download Latest Widgets" fetches this small archive instead of the
+        # whole repository.
+        run: tar -czf dist/widgets.tar.gz widgets
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --title "DDING ${GITHUB_REF_NAME#v}" --generate-notes

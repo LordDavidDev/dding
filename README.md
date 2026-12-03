@@ -1,5 +1,7 @@
 # DDING — David's Desktop Icons NG
 
+[![CI](https://github.com/LordDavidDev/dding/actions/workflows/ci.yml/badge.svg)](https://github.com/LordDavidDev/dding/actions/workflows/ci.yml)
+
 <p style="text-align: center;">
     <img src="media/Screenshot7.png" width="800px"/>
 </p>
@@ -21,7 +23,7 @@ DDING is a hard fork of [Gtk4 Desktop Icons NG (Adw-DING)](https://gitlab.com/sm
   - GNOME Shell no longer loads GTK4, libadwaita and WebKit through the extension.
   - Keep-stacked mode, unplugged monitors, slow thumbnails, keyboard shortcuts in text fields, the graphics-card launch option, D-Bus availability, shutdown saves and many smaller lifecycle problems are fixed.
   - Desktop widgets: backend consent is tied to a fingerprint of the backend, writes to backends no longer block, and bridge messages are checked against the sending view.
-- **Widgets** downloaded with "Download Latest" come from this repository.
+- **Widgets** downloaded with "Download Latest" come from the latest release of this repository.
 
 ## Install
 
@@ -38,6 +40,18 @@ Disable any other desktop icons extension, log out and back in, then enable DDIN
 ```bash
 gnome-extensions enable dding@lorddaviddev.github.io
 ```
+
+Each [release](https://github.com/LordDavidDev/dding/releases) also has a ready-made extension ZIP. Unzip it into `~/.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io` and run `glib-compile-schemas schemas/` in that folder.
+
+### Updating
+
+DDING is not on extensions.gnome.org, so it does not update itself. From your clone, run:
+
+```bash
+./scripts/update.sh
+```
+
+It pulls the latest version and reinstalls it; the new version loads after you log out and back in.
 
 ### Moving over from Gtk4 Desktop Icons NG
 

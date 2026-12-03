@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install GJS, GNOME libraries and Node.js
+        run: |
+          pacman -Syu --noconfirm --needed git nodejs npm gjs gtk4 libadwaita \
+            gnome-desktop-4 libsoup3 evolution-data-server libical \
+            gnome-autoar xorg-server-xvfb xorg-xauth
+      - uses: actions/checkout@v4
+      - name: Install development dependencies
+        run: npm ci
+      - name: Lint
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git ls-files -z '*.js' \
+            | grep -z -v -E '^(dependencies/webcola.js|tests/|widgets/|Test Widgets/|Widget Helpers/|scripts/)' \
+            | xargs -0 npx eslint
+      - name: Test
+        run: xvfb-run -a npm test
+
+  build:
+    name: Build extension
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install build tools
+        run: |
+          pacman -Syu --noconfirm --needed git meson ninja gettext glib2 gtk4 \
+            desktop-file-utils zip
+      - uses: actions/checkout@v4
+      - name: Build the extension ZIP
+        run: ./scripts/export-zip.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dding-extension
+          path: dist/*.zip

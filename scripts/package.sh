@@ -2,7 +2,7 @@
 set -euo pipefail
 
 RAW_VERSION="${VERSION:-100.23}"
-VERSION="$(printf '%s' "$RAW_VERSION" | sed -E 's|^refs/tags/||; s|^[Gg]tk4-||')"
+VERSION="$(printf '%s' "$RAW_VERSION" | sed -E 's|^refs/tags/||; s|^[Gg]tk4-||; s|^v||')"
 COMMIT_SHA="${COMMIT_SHA:-$(git rev-parse HEAD)}"
 DIST_DIR="${DIST_DIR:-$PWD/dist}"
 

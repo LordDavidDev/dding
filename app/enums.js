@@ -160,7 +160,7 @@ export const XDG_TERMINAL_DIR = 'xdg-terminal-exec';
 export const SYSTEM_DATA_DIRS = ['/usr/local/share', '/usr/share'];
 export const XDG_TERMINAL_EXEC = 'xdg-terminal-exec';
 export const WIDGETS_DOWNLOAD_URL =
-    'https://codeload.github.com/LordDavidDev/dding/tar.gz/refs/heads/main';
+    'https://github.com/LordDavidDev/dding/releases/latest/download/widgets.tar.gz';
 export const GRID_ELEMENT_SPACING = 2;
 export const GRID_PADDING = 0;
 export const WIDGET_GRID_SIZE = 10;
