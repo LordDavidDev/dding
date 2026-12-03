@@ -179,6 +179,39 @@ const DBusInterfaces = {
     </interface>
   </node>`,
 
+    // org.freedesktop.DBus, the bus daemon (only the members used here).
+    // Buses that do not support ActivatableServicesChanged never emit it.
+    'org.freedesktop.DBus': `<node>
+    <interface name="org.freedesktop.DBus">
+      <method name="ListNames">
+        <arg direction="out" type="as"/>
+      </method>
+      <method name="ListActivatableNames">
+        <arg direction="out" type="as"/>
+      </method>
+      <method name="NameHasOwner">
+        <arg direction="in" type="s"/>
+        <arg direction="out" type="b"/>
+      </method>
+      <method name="GetNameOwner">
+        <arg direction="in" type="s"/>
+        <arg direction="out" type="s"/>
+      </method>
+      <signal name="NameOwnerChanged">
+        <arg type="s"/>
+        <arg type="s"/>
+        <arg type="s"/>
+      </signal>
+      <signal name="NameLost">
+        <arg type="s"/>
+      </signal>
+      <signal name="NameAcquired">
+        <arg type="s"/>
+      </signal>
+      <signal name="ActivatableServicesChanged"/>
+    </interface>
+  </node>`,
+
     // org.freedesktop.DBus.Introspectable
     'org.freedesktop.DBus.Introspectable': `<node>
     <interface name="org.freedesktop.DBus.Introspectable">

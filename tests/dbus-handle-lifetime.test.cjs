@@ -54,7 +54,7 @@ function fixture() {
         },
     };
     const fileOperations = {proxy: {}};
-    const manager = new Manager(fileOperations, {}, {...preview}, {connect() {}}, {
+    const manager = new Manager(fileOperations, {}, {...preview}, {connect() {}, connectToProxy() {}}, {
         getDialogParentWindow: () => ({get_surface: () => surface}),
         connect: (name, cb) => {
             shutdown[name] = cb;

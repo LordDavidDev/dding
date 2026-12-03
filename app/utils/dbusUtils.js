@@ -23,6 +23,17 @@ import {_} from '../../dependencies/gettext.js';
 
 const Signals = imports.signals;
 
+// Common archive types File-Roller extracts, with its libarchive backend or
+// with the usual command line tools. Offered while it hasn't yet answered
+// which types it supports.
+const FALLBACK_DECOMPRESSIBLE_TYPES = [
+    'application/zip',
+    'application/x-tar',
+    'application/x-compressed-tar',
+    'application/x-bzip-compressed-tar',
+    'application/x-xz-compressed-tar',
+];
+
 export {DBusUtils};
 class ProxyManager {
     /*
@@ -47,8 +58,7 @@ class ProxyManager {
         inSystemBus,
         programNeeded,
         makeAsync = true,
-        nocomplaint = false,
-        autoStartAtConstruction = false
+        nocomplaint = false
     ) {
         this._dbusManager = dbusManager;
         this._serviceName = serviceName;
@@ -57,10 +67,8 @@ class ProxyManager {
         this._inSystemBus = inSystemBus;
         this._nocomplaint = nocomplaint;
         // Creating a proxy does not start its service; method calls still do.
-        // Services whose cached properties are read must be started.
-        this._proxyFlags = autoStartAtConstruction
-            ? Gio.DBusProxyFlags.NONE
-            : Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION;
+        // Cached properties are only loaded from an already running service.
+        this._proxyFlags = Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION;
         this._signals = {};
         this._signalsIDs = {};
         this._connectSignals = {};
@@ -348,78 +356,91 @@ class DBusManager {
         this._pendingSystemSignal = false;
         this._signalTimerID = 0;
         this._availabilityUpdate = 0;
+        this._dbusLocalProxy = null;
+        this._dbusSystemProxy = null;
+        this._notifyProxy = null;
+        // Notifications asked for before their proxy is ready
+        this._pendingNotifications = [];
 
+        // org.freedesktop.DBus is a stable, well-known interface, so it is
+        // not introspected. Nothing here blocks: the buses and proxies are
+        // all obtained asynchronously.
         const interfaceXML =
             this.getInterface(
                 'org.freedesktop.DBus',
                 '/org/freedesktop/DBus',
                 'org.freedesktop.DBus',
-                true, // system bus
-                true
-            ); // use DBus Introspection
+                false,
+                false
+            ); // get interface from local code
 
-        const dbusSystemProxy = Gio.DBusProxy.makeProxyWrapper(interfaceXML);
-
-        this._dbusSystemProxy =
-            new dbusSystemProxy(
-                Gio.DBus.system,
-                'org.freedesktop.DBus',
-                '/org/freedesktop/DBus',
-                null
-            );
-
-        let ASCinSystemBus =
-            interfaceXML.includes('ActivatableServicesChanged');
-
-        // Don't presume that both system and local have the same
-        // interface (just in case)
-        const localInterfaceXML = this.getInterface(
-            'org.freedesktop.DBus',
-            '/org/freedesktop/DBus',
-            'org.freedesktop.DBus',
-            false, // local bus
-            true); // use DBus Introspection
-
-        const dbusLocalProxy = Gio.DBusProxy.makeProxyWrapper(localInterfaceXML);
-
-        this._dbusLocalProxy = new dbusLocalProxy(
-            Gio.DBus.session,
-            'org.freedesktop.DBus',
-            '/org/freedesktop/DBus',
-            null
-        );
-
-        const ASCinLocalBus = localInterfaceXML.includes('ActivatableServicesChanged');
+        const dbusProxy = Gio.DBusProxy.makeProxyWrapper(interfaceXML);
 
         // Proxy managers are created after this; they are told when the
-        // first, asynchronous, availability check has finished.
-        this._refreshAvailabilities();
+        // first, asynchronous, availability check has finished. That check
+        // starts once the signals of both buses are connected, so no change
+        // made after it can be missed.
+        Promise.all([
+            this._makeBusProxy(dbusProxy, Gio.BusType.SESSION, true),
+            this._makeBusProxy(dbusProxy, Gio.BusType.SYSTEM, false),
+        ])
+        .then(() => this._refreshAvailabilities())
+        .catch(e => console.error(e));
 
-        this._dbusLocalProxy.connectSignal('NameOwnerChanged', () => {
-            this._emitChangedSignal(true);
-        });
+        this._makeNotifyProxy();
+    }
 
-        if (ASCinLocalBus) {
-            this._dbusLocalProxy.connectSignal(
-                'ActivatableServicesChanged',
-                () => {
-                    this._emitChangedSignal(true);
+    _makeBusProxy(dbusProxy, busType, localDBus) {
+        return new Promise(resolve => {
+            const onError = e => {
+                console.log(
+                    `Error connecting to the ${localDBus ? 'session' : 'system'}` +
+                    ` bus daemon: ${e.message}`
+                );
+                resolve(null);
+            };
+
+            Gio.bus_get(busType, null, (_source, result) => {
+                try {
+                    new dbusProxy(
+                        Gio.bus_get_finish(result),
+                        'org.freedesktop.DBus',
+                        '/org/freedesktop/DBus',
+                        (proxy, error) => {
+                            if (error) {
+                                onError(error);
+                                return;
+                            }
+
+                            proxy.connectSignal('NameOwnerChanged', () => {
+                                this._emitChangedSignal(localDBus);
+                            });
+
+                            proxy.connectSignal(
+                                'ActivatableServicesChanged',
+                                () => {
+                                    this._emitChangedSignal(localDBus);
+                                }
+                            );
+
+                            if (localDBus)
+                                this._dbusLocalProxy = proxy;
+                            else
+                                this._dbusSystemProxy = proxy;
+
+                            resolve(proxy);
+                        },
+                        null,
+                        Gio.DBusProxyFlags.DO_NOT_LOAD_PROPERTIES
+                    );
+                } catch (e) {
+                    onError(e);
                 }
-            );
-        }
-        this._dbusSystemProxy.connectSignal('NameOwnerChanged', () => {
-            this._emitChangedSignal(false);
+            });
         });
+    }
 
-        if (ASCinSystemBus) {
-            this._dbusSystemProxy.connectSignal(
-                'ActivatableServicesChanged',
-                () => {
-                    this._emitChangedSignal(false);
-                }
-            );
-        }
-
+    _makeNotifyProxy() {
         const notifyInterfaceXML = this.getInterface(
             'org.freedesktop.Notifications',
             '/org/freedesktop/Notifications',
@@ -427,14 +448,42 @@ class DBusManager {
             false, // local bus
             false); // get interface from local code
 
-        const notifyProxy = Gio.DBusProxy.makeProxyWrapper(notifyInterfaceXML);
-        this._notifyProxy =
+        const onReady = (proxy, error) => {
+            const pending = this._pendingNotifications;
+
+            // GJS calls back again with the error if this callback throws
+            if (!pending) {
+                console.error(error);
+                return;
+            }
+
+            this._pendingNotifications = null;
+
+            if (error) {
+                console.log(
+                    `Error creating the notifications proxy: ${error.message}`
+                );
+            } else {
+                this._notifyProxy = proxy;
+            }
+
+            for (const [header, text] of pending)
+                this.doNotify(header, text);
+        };
+
+        try {
+            const notifyProxy =
+                Gio.DBusProxy.makeProxyWrapper(notifyInterfaceXML);
+
             new notifyProxy(
                 Gio.DBus.session,
                 'org.freedesktop.Notifications',
                 '/org/freedesktop/Notifications',
-                null
+                onReady
             );
+        } catch (e) {
+            onReady(null, e);
+        }
     }
 
     _emitChangedSignal(localDBus) {
@@ -534,6 +583,10 @@ class DBusManager {
     }
 
     _listBusNames(proxy, method) {
+        // The bus daemon of this bus could not be reached
+        if (!proxy)
+            return Promise.resolve(null);
+
         return new Promise(resolve => {
             try {
                 proxy[method]((result, error) => {
@@ -680,6 +733,17 @@ class DBusManager {
     }
 
     doNotify(header, text) {
+        // The proxy is created asynchronously; send these once it is ready
+        if (this._pendingNotifications) {
+            this._pendingNotifications.push([header, text]);
+            return;
+        }
+
+        if (!this._notifyProxy) {
+            console.log(`${header}: ${text}`);
+            return;
+        }
+
         /*
             The freedesktop specificaton specifies these common icons by name
             be available in compatible themes, including displayImange and
@@ -730,39 +794,77 @@ class DbusOperationsManager {
         this._monitorExtractionSupportedTypes();
     }
 
+    /*
+    The types File-Roller can extract are asked for the first time a menu
+    needs them, which starts File-Roller, and then cached. When File-Roller is
+    already running, they are asked for in the background without starting
+    it. Until the answer arrives, common archive types are assumed.
+    */
     _monitorExtractionSupportedTypes() {
-        this.decompressibleTypes = [];
+        this._decompressibleTypes = null;
+        // The File-Roller proxy being asked, if any
+        this._extractionTypesRequest = null;
 
         this.archiveConnectionId =
             this.gnomeArchiveManager.connect(
                 'changed-status',
-                (_actor, available) => {
-                    if (available) {
-                        // wait a second to ensure that everything has settled
-                        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-                            try {
-                                this._getExtractionSupportedTypes();
-                            } catch (e) {}
-                            return false;
-                        });
-                    } else {
-                        this.decompressibleTypes = [];
-                    }
+                () => {
+                    // File-Roller was installed, removed or replaced
+                    this._decompressibleTypes = null;
+                    this._extractionTypesRequest = null;
+                    this._prefetchExtractionSupportedTypes();
                 }
             );
 
-        if (this.gnomeArchiveManager.isAvailable)
-            this._getExtractionSupportedTypes();
+        // File-Roller has been started, by this program or by another one
+        this.gnomeArchiveManager.connectToProxy(
+            'notify::g-name-owner',
+            () => this._prefetchExtractionSupportedTypes()
+        );
+
+        this._prefetchExtractionSupportedTypes();
     }
 
-    _getExtractionSupportedTypes() {
-        this.decompressibleTypes = [];
-        const archiveProxy = this.gnomeArchiveManager.proxy;
+    get decompressibleTypes() {
+        if (this._decompressibleTypes)
+            return this._decompressibleTypes;
+
+        if (!this.gnomeArchiveManager.isAvailable)
+            return [];
+
+        // Needed now: ask, starting File-Roller if it isn't running
+        this._getExtractionSupportedTypes(true);
+
+        return this._decompressibleTypes ?? FALLBACK_DECOMPRESSIBLE_TYPES;
+    }
+
+    _prefetchExtractionSupportedTypes() {
+        if (!this._decompressibleTypes)
+            this._getExtractionSupportedTypes(false);
+    }
+
+    _getExtractionSupportedTypes(autoStart) {
+        const archiveProxy = this.gnomeArchiveManager.proxyNoCheck;
+
+        if (!archiveProxy || this._extractionTypesRequest === archiveProxy)
+            return;
+
+        // Without autoStart, only ask an already running File-Roller
+        if (!autoStart && !archiveProxy.g_name_owner)
+            return;
+
+        this._extractionTypesRequest = archiveProxy;
 
         try {
-            archiveProxy?.GetSupportedTypesRemote(
+            archiveProxy.GetSupportedTypesRemote(
                 'extract',
                 (result, error) => {
+                    // Superseded by a newer File-Roller proxy
+                    if (this._extractionTypesRequest !== archiveProxy)
+                        return;
+
+                    this._extractionTypesRequest = null;
+
                     if (error) {
                         console.log(
                             'Can not get the extractable types:' +
@@ -771,15 +873,20 @@ class DbusOperationsManager {
                         );
                         return;
                     }
+
+                    const types = [];
                     for (let key of result.values()) {
-                        for (let type of key.values()) {
-                            this.decompressibleTypes
-                                .push(Object.values(type)[0]);
-                        }
+                        for (let type of key.values())
+                            types.push(Object.values(type)[0]);
                     }
-                }
+                    this._decompressibleTypes = types;
+                },
+                autoStart
+                    ? Gio.DBusCallFlags.NONE
+                    : Gio.DBusCallFlags.NO_AUTO_START
             );
         } catch (e) {
+            this._extractionTypesRequest = null;
             console.log(e.message, e.stack);
         }
     }
@@ -1399,8 +1506,7 @@ const DBusUtils = class {
             makeAsync
         );
 
-        // The cached GPUs property is read directly, so start the service.
-        const autoStartAtConstruction = true;
+        // Only its cached properties are read, so it is never started.
         this.SwitcherooControl = new ProxyManager(
             this.dbusManagerObject,
             'net.hadess.SwitcherooControl',
@@ -1408,9 +1514,7 @@ const DBusUtils = class {
             'net.hadess.SwitcherooControl',
             insSytembus,
             'Switcheroo control',
-            makeAsync,
-            false,
-            autoStartAtConstruction
+            makeAsync
         );
 
         this.RemoteFileOperations = new RemoteFileOperationsManager(
@@ -1459,12 +1563,15 @@ const DBusUtils = class {
     }
 
     get discreteGpuAvailable() {
-        if (!this.SwitcherooControl?.isAvailable)
+        // Like GNOME Shell, use switcheroo-control only when it is already
+        // running; then the proxy has its properties, kept up to date.
+        const switcheroo = this.SwitcherooControl?.proxyNoCheck;
+        if (!switcheroo?.g_name_owner)
             return false;
 
         // Offer another graphics card only on dual GPU machines; keep the
         // previous behaviour when switcheroo does not report HasDualGpu.
-        const hasDualGpu = this.SwitcherooControl.proxyNoCheck?.HasDualGpu;
+        const hasDualGpu = switcheroo.HasDualGpu;
         return hasDualGpu ?? true;
     }
 

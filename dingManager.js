@@ -35,7 +35,7 @@ import * as GnomeShellOverride from './gnomeShellOverride.js';
 import * as VisibleArea from './visibleArea.js';
 import * as FileUtils from './utils/fileUtils.js';
 // Import these modules directly: dependencies/localFiles.js re-exports
-// every app module and would load Gtk/Adw/WebKit into GNOME Shell.
+// every app module and would load Gtk and Adw into GNOME Shell.
 import * as Enums from './app/enums.js';
 import {GlobalShortcuts} from './app/shortcuts.js';
 
@@ -80,12 +80,10 @@ const ifaceXml = `
   </interface>
 </node>`;
 
-// Methods only the desktop process spawned by this extension may call.
-const RESTRICTED_DBUS_METHODS = new Set([
-    'getShellGlobalCoordinates',
-    'showShellBackgroundMenu',
-    'setWidgetLayerRaised',
-]);
+// Only the desktop process spawned by this extension may call the D-Bus
+// methods, and the desktop program's manual test mode (started by hand
+// without -E), which owns this well-known name.
+const testAppID = `${appID}test`;
 
 // Relaunch delay for a desktop process that keeps dying within a second of
 // starting: doubles from the minimum up to the maximum. A process that ran
@@ -469,8 +467,10 @@ const DingManager = class {
     }
 
     async _handleDBusMethodCall(methodName, params, invocation) {
-        if (RESTRICTED_DBUS_METHODS.has(methodName) &&
-            !await this._isDesktopProcessCaller(invocation.get_sender())
+        const sender = invocation.get_sender();
+
+        if (!await this._isDesktopProcessCaller(sender) &&
+            !await this._isTestAppCaller(sender)
         ) {
             invocation.return_dbus_error(
                 'org.freedesktop.DBus.Error.AccessDenied',
@@ -560,6 +560,38 @@ const DingManager = class {
             return true;
         } catch (e) {
             console.warn(`Could not verify D-Bus caller ${sender}: ${e.message}`);
+            return false;
+        }
+    }
+
+    /**
+     * Checks that a D-Bus sender currently owns the name of the desktop
+     * program's manual test mode.
+     *
+     * @param {string} sender the unique bus name of the caller
+     */
+    async _isTestAppCaller(sender) {
+        if (!sender)
+            return false;
+
+        try {
+            const reply = await Gio.DBus.session.call(
+                'org.freedesktop.DBus',
+                '/org/freedesktop/DBus',
+                'org.freedesktop.DBus',
+                'GetNameOwner',
+                new GLib.Variant('(s)', [testAppID]),
+                new GLib.VariantType('(s)'),
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null
+            );
+            const [owner] = reply.deepUnpack();
+
+            return owner === sender;
+        } catch (e) {
+            // Usually NameHasNoOwner: the test mode is not running. Not
+            // logged, so that other clients cannot fill the journal.
             return false;
         }
     }
