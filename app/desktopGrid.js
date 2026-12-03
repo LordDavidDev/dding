@@ -909,14 +909,6 @@ const DisplayGrid = class {
             .getGridGeometry(this._desktopIndex);
     }
 
-    get _maxColumns() {
-        return this._gridGeometry.columnCount;
-    }
-
-    get _maxRows() {
-        return this._gridGeometry.rowCount;
-    }
-
     get _elementWidth() {
         return this._gridGeometry.cellWidth;
     }
@@ -1017,14 +1009,6 @@ const DrawGrid =  class extends DisplayGrid {
 
     updateOverlay() {
         this._drawArea.queue_draw();
-    }
-
-    _overlayHasContent() {
-        const hasRubberBand =
-            this._dragManager.rubberBand &&
-            this._dragManager.selectionRectangle;
-        const hasDropRects = (this._selectedList?.length ?? 0) > 0;
-        return hasRubberBand || hasDropRects;
     }
 
     _doDrawOnGrid(snapshot) {

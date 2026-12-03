@@ -100,9 +100,6 @@ const VolumeIcon = class extends FileItemIcon {
                 cancellable
             );
         } catch (e) {
-            // I cannot find the exact Gio Enum, Gio.MountOperationResult
-            // does not work. Shortcut :)
-            // logError(e, `Mount failed: ${e.domain} ${e.code}`);
             if (!this._isCancellationError(e) &&
                 !e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.FAILED_HANDLED)) {
                 console.error(
@@ -137,9 +134,6 @@ const VolumeIcon = class extends FileItemIcon {
                 cancellable
             );
         } catch (e) {
-            // I cannot find the exact Gio Enum, Gio.MountOperationResult
-            // does not work. Shortcut :)
-            // logError(e, `Mount failed: ${e.domain} ${e.code}`);
             if (!this._isCancellationError(e) &&
                 !e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.FAILED_HANDLED)) {
                 console.error(

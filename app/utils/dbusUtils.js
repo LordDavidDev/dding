@@ -139,26 +139,6 @@ class ProxyManager {
             this._signalsIDs[signal] = this._proxy.connect(signal, cb);
     }
 
-    disconnectFromProxy(signal) {
-        if (signal in this._signalsIDs) {
-            if (this._proxy)
-                this._proxy.disconnect(this._signalsIDs[signal]);
-
-            delete this._signalsIDs[signal];
-            delete this._signals[signal];
-        }
-    }
-
-    disconnectSignalFromProxy(signal) {
-        if (signal in this._connectSignalsIDs) {
-            if (this._proxy)
-                this._proxy.disconnectSignal(this._connectSignalsIDs[signal]);
-
-            delete this._connectSignalsIDs[signal];
-            delete this._connectSignals[signal];
-        }
-    }
-
     makeNewProxySync() {
         const interfaceXML =
             this._dbusManager
@@ -828,29 +808,6 @@ class DbusOperationsManager {
 
                 if (error)
                     console.log(`Error showing properties: ${error.message}`);
-            }
-        );
-    }
-
-    // Currently unused; retained for FileManager1 interface completeness.
-    ShowFolderRemote(folderToShow, timestamp, callback = null) {
-        if (!this.freeDesktopFileManager.proxy) {
-            this._sendNoProxyError(callback);
-
-            return;
-        }
-
-        const uris = [folderToShow];
-
-        this.freeDesktopFileManager.proxy.ShowFoldersRemote(
-            uris,
-            this._getStartupId(uris, timestamp),
-            (result, error) => {
-                if (callback)
-                    callback(result, error);
-
-                if (error)
-                    console.log(`Error showing folder: ${error.message}`);
             }
         );
     }
@@ -1539,11 +1496,6 @@ Signals.addSignalMethods(DBusUtils.prototype);
 class ExtensionControl {
     constructor(RemoteExtensionManager) {
         this.RemoteExtensionManager = RemoteExtensionManager;
-    }
-
-    async getState() {
-        const x = await this._getShellDevicePointer();
-        return x ? x[0].slice(2) : null;
     }
 
     // Asynchronous calls do not block the desktop while the shell works.

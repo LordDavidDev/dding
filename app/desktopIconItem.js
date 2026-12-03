@@ -605,15 +605,6 @@ const DesktopIconItem = class {
             return false;
     }
 
-    _updateDragStatus(context, time) {
-        if (this.DesktopIconsUtil
-            .getModifiersInDnD(context, Gdk.ModifierType.CONTROL_MASK)
-        )
-            Gdk.drag_status(context, Gdk.DragAction.COPY, time);
-        else
-            Gdk.drag_status(context, Gdk.DragAction.MOVE, time);
-    }
-
     setHighLighted() {
         if (!this.container || !this._iconContainer || !this._labelContainer)
             return;

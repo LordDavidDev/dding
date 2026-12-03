@@ -201,23 +201,6 @@ const DesktopIconsUtil = class {
 
     /**
      *
-     * @param {string} commandLine command to execute
-     * @param {Array} environ child's environment, or <code>null</code>
-     * to inherit parent's
-     * @param {Function?} onChildExit callback for child exit
-     */
-    spawnCommandLine(commandLine, environ = null, onChildExit = null) {
-        try {
-            const [, argv] = GLib.shell_parse_argv(commandLine);
-            return this.trySpawn(null, argv, environ, true, onChildExit);
-        } catch (e) {
-            console.error(e, `${commandLine} failed with ${e}`);
-            return null;
-        }
-    }
-
-    /**
-     *
      * @param {string} workdir working directory path
      * @param  {Array(String)} argv child's argument vector
      * @param {Array} environ child's environment, or <code>null</code> to
@@ -280,18 +263,6 @@ const DesktopIconsUtil = class {
         return pid;
     }
 
-
-    /**
-     *
-     * @param {float} x first x coordinate
-     * @param {float} y first y coordinate
-     * @param {float} x2 second x coordinate
-     * @param {float} y2 second y coordinate
-     * @returns {float} Distance between points
-     */
-    distanceBetweenPoints(x, y, x2, y2) {
-        return Math.pow(x - x2, 2) + Math.pow(y - y2, 2);
-    }
 
 
     /**
@@ -795,27 +766,6 @@ const DesktopIconsUtil = class {
 
     /**
      *
-     * @param {string} content text of the user-dirs.dirs file
-     * @returns {string} path of Desktop Directory
-     */
-    parseUserDirsFile(content) {
-        if (!content)
-            return null;
-
-        const lineArray = content.trim().split('\n');
-
-        const desktopline =
-            lineArray.filter(l => l.startsWith('XDG_DESKTOP_DIR='))[0];
-
-        let xdgDesktopPath = desktopline.split('=')[1].trim();
-        xdgDesktopPath = xdgDesktopPath.replace(/^"|"$/g, '');
-        xdgDesktopPath = xdgDesktopPath.replace('$HOME', GLib.get_home_dir());
-
-        return xdgDesktopPath;
-    }
-
-    /**
-     *
      * @param {string} text text to write in the file
      * @param {string} destinationDir path
      * @param {string} filename name of file
@@ -1022,23 +972,6 @@ const DesktopIconsUtil = class {
         });
     }
 
-
-    /**
-     * Coordiantes are the same
-     *
-     * @param {Array(integer)} coordA coordinates
-     * @param {Array(integer)} coordB coordinates
-     * @returns {boolean} true or false
-     */
-    coordinatesEqual(coordA, coordB) {
-        if (coordA === coordB)
-            return true;
-
-        if (coordA && coordB)
-            return (coordA[0] === coordB[0]) && (coordA[1] === coordB[1]);
-
-        return false;
-    }
 
     checkAppOpensFileType(
         gioDesktopAppInfo,

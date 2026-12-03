@@ -87,14 +87,6 @@ const HtmlWidgetHost = class {
         return this._webViewReadyPromise();
     }
 
-    updateFrame(frameRect) {
-        this._frameRect = frameRect;
-        this._frame.set_size_request(
-            frameRect.width,
-            frameRect.height
-        );
-    }
-
     setKeyboardFocusable(focusable) {
         this._keyboardFocusable = !!focusable;
         this._applyKeyboardFocusPolicy();

@@ -775,33 +775,6 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         super.destroy();
     }
 
-    async _readBackendStderr(inst) {
-        if (!this._backendErr)
-            return;
-
-        while (!this._destroyed && this._backendErr) {
-            try {
-                // eslint-disable-next-line no-await-in-loop
-                const [bytes] = await this._backendErr.read_line_async(
-                    GLib.PRIORITY_DEFAULT,
-                    null
-                );
-
-                if (!bytes)
-                    break;
-
-                const line = this._decoder.decode(bytes);
-                console.error(
-                    'BACKEND STDERR:',
-                    inst?.instanceId ?? '<unknown>',
-                    line.trim()
-                );
-            } catch (_e) {
-                break;
-            }
-        }
-    }
-
     // The backend counts as exited only when the process really exits.
     async _waitBackend(inst, proc) {
         if (!proc)

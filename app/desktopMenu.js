@@ -575,9 +575,6 @@ const DesktopActions = class {
         this.preferencesWindow.set_title(_('Settings'));
         // Do not make modal or skip-taskbar as we have a .desktop icon
         // showing up in the dock for the window to assist navigation.
-        // const modal = true;
-        // this._DesktopIconsUtil.windowHidePagerTaskbarModal(
-        //     this.preferencesWindow, modal);
         this.preferencesWindow.show();
     }
 
@@ -1094,12 +1091,6 @@ const DesktopBackgroundMenu = class {
         const backgroundMenu = Gio.Menu.new();
         backgroundMenu.append(
             _('Shell Menu…'), 'app.displayShellBackgroundMenu');
-
-        // Following deprectiated, Shell Menu has these options anyway
-        // this.backgroundMenu.append(
-        //       _('Change Background…'), 'app.changeBackGround');
-        // this.backgroundMenu.append(
-        //      _('Display Settings'), 'app.changeDisplaySettings');
 
         this.desktopBackgroundGioMenu.append_section(null, backgroundMenu);
     }

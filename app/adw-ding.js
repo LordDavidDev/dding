@@ -309,17 +309,6 @@ const adWDingApp = GObject.registerClass(
             this.desktops = [];
             this.desktopVariants = [];
             this.Data = {};
-
-            // Code for checking Dbus actions and remote controlling the app
-            // via DBus - see commented code in commanline invocation.
-            //
-            // const dbusID = this.asDesktop ? appID : testAppID;
-            // const dbusPath = `${dbusID}.actions`.split('.').join('/');
-            // this.remoteDingActions = Gio.DBusActionGroup.get(
-            //     Gio.DBus.session,
-            //     dbusID,
-            //     dbusPath
-            // );
         }
 
         _initializeOptions() {
@@ -409,14 +398,8 @@ const adWDingApp = GObject.registerClass(
                         'x:y:w:h:z:t:b:l:r:i -string with monitor dimensions',
                 },
             ];
-
-            // This does not work in GJS - constructor cannot be called -
-            // therefore alternative implementation for the following
-            //
-            // this.optionsContext =
-            //      new GLib.OptionContext('Adw Desktop Icons Application');
-            //
-            // this.optionsContext.add_main_entries(options, getTextDomain);
+            // GLib.OptionContext cannot be constructed in GJS, so the options
+            // above are parsed by hand.
         }
 
         _parseDesktopData(data) {

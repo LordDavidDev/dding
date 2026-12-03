@@ -127,17 +127,6 @@ const WidgetRegistry = class  {
         return desc ? this._cloneDescriptor(desc) : null;
     }
 
-    /*
-     * Get widget kind ('html' | 'gtk')
-     *
-     * @param {string} id Widget identifier
-     * @returns {Promise<'html'|'gtk'>}
-     */
-    async getKind(id) {
-        const desc = await this.getDescriptor(id);
-        return desc?.kind === 'gtk' ? 'gtk' : 'html';
-    }
-
     /**
      * For HTML widgets, return the entry file (always index.html).
      *

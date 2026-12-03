@@ -767,22 +767,6 @@ const FileItemIcon = class extends DesktopIconItem {
             await this._reloadIcon(cancellable);
     }
 
-    async isFileEncrypted() {
-        await this._setEncryptionStatus().catch(e => {
-            if (!this._isCancellationError(e)) {
-                console.error(
-                    e,
-                    `Exception while checking encryption status for ${
-                        this._getVisibleName()
-                            ? this._getVisibleName()
-                            : 'file'
-                    }: ${e.message}`
-                );
-            }
-        });
-        return this._isEncrypted;
-    }
-
     async setMetadataTrusted(value, updateIcon = true) {
         if (this._setMetadataTrustedCancellable)
             this._setMetadataTrustedCancellable.cancel();
@@ -840,10 +824,6 @@ const FileItemIcon = class extends DesktopIconItem {
 
     get file() {
         return this._file;
-    }
-
-    get fileContainsText() {
-        return this._attributeContentType === 'text/plain';
     }
 
     get fileName() {

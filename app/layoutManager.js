@@ -1705,82 +1705,6 @@ export class LayoutManager {
         fileList.sort(byKindByName);
     }
 
-    _sortFilesByOriginalPosition(fileList, startCorner) {
-        const cornerInversion = startCorner;
-
-        if (!cornerInversion[0] && !cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-                if (firstFile.X < secondFile.X)
-                    return -1;
-
-                if (firstFile.X > secondFile.X)
-                    return 1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return -1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return 1;
-
-                return 0;
-            });
-        }
-
-        if (cornerInversion[0] && cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-                if (firstFile.X < secondFile.X)
-                    return 1;
-
-                if (firstFile.X > secondFile.X)
-                    return -1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return 1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return -1;
-
-                return 0;
-            });
-        }
-
-        if (cornerInversion[0] && !cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-                if (firstFile.X < secondFile.X)
-                    return 1;
-
-                if (firstFile.X > secondFile.X)
-                    return -1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return -1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return 1;
-
-                return 0;
-            });
-        }
-
-        if (!cornerInversion[0] && cornerInversion[1]) {
-            fileList.sort((firstFile, secondFile) => {
-                if (firstFile.X < secondFile.X)
-                    return -1;
-
-                if (firstFile.X > secondFile.X)
-                    return 1;
-
-                if (firstFile.Y < secondFile.Y)
-                    return 1;
-
-                if (firstFile.Y > secondFile.Y)
-                    return -1;
-
-                return 0;
-            });
-        }
-    }
-
     _sortFilesByModifiedTime(fileList) {
         fileList.sort((firstFile, secondFile) =>
             firstFile._modifiedTime - secondFile._modifiedTime
@@ -2443,51 +2367,6 @@ export class LayoutManager {
                 desktop.coordinatesLocalToGlobal(newlocalX, newlocalY);
             fileItem.temporarySavedPosition = [newGlobalX, newGlobalY];
         });
-    }
-
-    _remapIconsToGridCells(fileList, desktops) {
-        fileList.forEach(fileItem => {
-            if (fileItem.savedCoordinates === null)
-                return;
-
-            if (fileItem._monitorIndex == null)
-                return;
-
-            const column = fileItem.column;
-            const row = fileItem.row;
-
-            if (column == null || row == null)
-                return;
-
-            const index = fileItem._monitorIndex;
-            const [desktop] = desktops.filter(d => {
-                return d.monitorIndex === index;
-            });
-
-            if (!desktop)
-                return;
-
-            const [newGlobalX, newGlobalY] =
-                this._getGlobalPositionForGridCell(desktop, column, row);
-
-            fileItem.temporarySavedPosition = [newGlobalX + 2, newGlobalY + 2];
-        });
-    }
-
-    _getGlobalPositionForGridCell(desktop, column, row) {
-        const {columnCount, rowCount} = this.getGridGeometry(desktop.index);
-
-        // Preserve the strict bounds check and window-origin fallback.
-        // Equality and negative indices retain the original cell arithmetic.
-        if (column > columnCount || row > rowCount) {
-            const {x, y} = desktop.windowGlobalRectangle;
-            return [x, y];
-        }
-
-        const [localX, localY] = this.getCellLocalPosition(
-            desktop.index, column, row
-        );
-        return desktop.coordinatesLocalToGlobal(localX, localY);
     }
 
     // WebCoLa input preparation

@@ -629,7 +629,6 @@ const WindowManager = class {
 
             await Promise.race([mapPromises, timeoutPromise]);
         } catch (e) {
-            // logError(e);
             // if the windows fail to map, we should still proceed
             // and poke the desktop windows later.
             this.show();

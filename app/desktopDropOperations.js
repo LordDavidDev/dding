@@ -538,10 +538,6 @@ const DesktopDropOperations = class {
         return info?.get_attribute_string('id::filesystem') ?? null;
     }
 
-    _desktopFsId() {
-        return this._getFsId(this._desktopDir);
-    }
-
     // Getters
 
     get positionsForNewFiles() {

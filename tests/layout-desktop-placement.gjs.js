@@ -146,31 +146,6 @@ if (stageEvents.length)
     throw new Error('Ordinary placement selected additional work');
 print('Preset stages execute in order without changing the triggering request');
 
-// Cell recomputation preserves bounds, remainder pixels and window fallback.
-const cellManager = Object.create(LayoutManager.prototype);
-cellManager._gridGeometries = new Map([[0, {
-    width: 301, height: 203, columnCount: 3, rowCount: 2,
-}]]);
-const cellSurface = {
-    index: 0, windowGlobalRectangle: {x: -500, y: 200},
-    coordinatesLocalToGlobal: (x, y) => [x - 480, y + 230],
-};
-for (const column of [-1, 0, 2, 3, 4]) {
-    for (const row of [-1, 0, 1, 2, 3]) {
-        const expected = column > 3 || row > 2
-            ? [-500, 200]
-            : [Math.floor(301 * column / 3) - 480,
-                Math.floor(203 * row / 2) + 230];
-        const actual = cellManager._getGlobalPositionForGridCell(
-            cellSurface, column, row
-        );
-
-        if (JSON.stringify(actual) !== JSON.stringify(expected))
-            throw new Error('Cell recomputation changed bounds or origin');
-    }
-}
-print('Cell recomputation bounds, remainder pixels and fallback passed');
-
 // Correspondence follows physical membership across resolution and numbering.
 const correspondenceManager = Object.create(LayoutManager.prototype);
 const physicalMember = connector => ({
@@ -202,8 +177,6 @@ const correspondenceContext = {
 const transformedIndices = [];
 correspondenceManager._sortFilesByCurrentPosition = () => {};
 correspondenceManager._recomputeWindowPositions = files =>
-    transformedIndices.push(files.map(file => file._monitorIndex));
-correspondenceManager._remapIconsToGridCells = files =>
     transformedIndices.push(files.map(file => file._monitorIndex));
 for (const scenario of ['renumbered', 'removed', 'ambiguous']) {
     const currentMonitors = [

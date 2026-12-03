@@ -1346,36 +1346,6 @@ const WidgetManager = class {
         }
     }
 
-    hasContentManagedChrome(instanceId) {
-        const inst = this._instances.get(instanceId);
-        if (!inst)
-            return false;
-
-        const chrome = inst.chrome && typeof inst.chrome === 'object'
-            ? inst.chrome
-            : {};
-
-        return chrome.showCloseButton === false ||
-            chrome.showPrefsButton === false ||
-            chrome.showMoveButton === false ||
-            chrome.showPinButton === false;
-    }
-
-    hasContentManagedPinnedMove(instanceId) {
-        const inst = this._instances.get(instanceId);
-        if (!inst)
-            return false;
-
-        const chrome = inst.chrome && typeof inst.chrome === 'object'
-            ? inst.chrome
-            : {};
-
-        // showMoveButton=false means the widget owns pinned move UI. In that
-        // mode the host suppresses overlay drag and expects widget content to
-        // call beginPinnedWindowMove() from its own control or drag surface.
-        return chrome.showMoveButton === false;
-    }
-
     /**
      * Notify Preferences that widget settings or instance membership changed.
      * Triggers async write to $XDG_DATA_HOME/<app-id>/widgets.json
@@ -2956,12 +2926,6 @@ const WidgetManager = class {
 
         this._raiseAddButton(surface);
         this._raiseGridToggleButton(surface);
-    }
-
-    _getWidgetKind(_widgetId) {
-        // Stub for future GTK widgets. For now, everything is HTML.
-        //
-        return 'html';
     }
 
     _updateWidgetLayerChange(monitorIndex, onTop) {

@@ -317,7 +317,7 @@ const ThumbnailLoader = class {
                 );
             }
 
-            return await this._createFallBackThumbnailAsync(file, cancellable);
+            return this._createFallBackThumbnailAsync(file, cancellable);
         }
     }
 

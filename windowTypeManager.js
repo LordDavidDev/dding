@@ -821,22 +821,6 @@ class ManageWindow {
         this.refreshProperties(force);
     }
 
-    toggleRaisedAsDock() {
-        this.setRaisedAsDock(!this._raiseDesktopAsDock);
-    }
-
-    get raisedAsDock() {
-        return this._raiseDesktopAsDock;
-    }
-
-    get hideFromWindowList() {
-        return this._hideFromWindowList;
-    }
-
-    get keepAtBottom() {
-        return this._keepAtBottom;
-    }
-
     get desktopWindow() {
         return this._desktopWindow;
     }
@@ -1069,23 +1053,6 @@ var WindowTypeManager = class {
                 continue;
 
             managedWindow.customJS_ding.setRaisedAsDock(raised);
-        }
-    }
-
-    toggleWindowsRaisedAsDock(window = null) {
-        if (window?.customJS_ding) {
-            window.customJS_ding.toggleRaisedAsDock();
-            return;
-        }
-
-        for (let managedWindow of this._windowList) {
-            if (!managedWindow.customJS_ding)
-                continue;
-
-            this.setWindowsRaisedAsDock(
-                !managedWindow.customJS_ding.raisedAsDock
-            );
-            return;
         }
     }
 };

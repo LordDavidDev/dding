@@ -718,15 +718,16 @@ const WebWidgetContext = class {
         });
     }
 
-    async _getSenderWebView(inst, binding) {
+    // Resolves to the WebView that may send messages for this binding.
+    _getSenderWebView(inst, binding) {
         if (binding.mode === 'prefs') {
             if (!this._prefsHost || this._prefsInstanceId !== inst.instanceId)
                 return null;
 
-            return await this._prefsHost.getWebViewAsync();
+            return this._prefsHost.getWebViewAsync();
         }
 
-        return await inst.host?.getWebViewAsync?.();
+        return inst.host?.getWebViewAsync?.();
     }
 
     async _dispatchWidgetMessage(manager, payload, binding) {

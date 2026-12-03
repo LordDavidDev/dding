@@ -495,22 +495,6 @@ const ShortcutManager = class {
         // extension from settings
     }
 
-    // this function is not used, but is another way of setting action
-    // descriptions.
-    _setStateHints() {
-        for (const [actionName, {Hint}] of
-            Object.entries(this._localShortcuts)
-        ) {
-            const action = this._mainApp.lookup_action(actionName);
-
-            if (action) {
-                action.set_state_hint(
-                    GLib.Variant.new_string(Hint)
-                );
-            }
-        }
-    }
-
     _monitorUserShortcuts() {
         this._userShortcutMonitor = this._desktopSettings.connect(
             'changed',

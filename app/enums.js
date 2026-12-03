@@ -52,20 +52,6 @@ export const UndoStatus = {
     REDO: 2,
 };
 
-export const FileExistOperation = {
-    ASK: 0,
-    OVERWRITE: 1,
-    RENAME: 2,
-    SKIP: 3,
-};
-
-export const WhatToDoWithExecutable = {
-    EXECUTE: 0,
-    EXECUTE_IN_TERMINAL: 1,
-    DISPLAY: 2,
-    CANCEL: 3,
-};
-
 export const SortOrder = {
     ORDER: 'arrangeorder',
     NAME: 1,
@@ -158,11 +144,9 @@ export const SCHEMA = 'org.gnome.shell.extensions.dding';
 export const SCHEMA_MUTTER = 'org.gnome.mutter';
 export const SCHEMA_GNOME_SETTINGS = 'org.gnome.desktop.interface';
 export const DCONF_TERMINAL_EXEC_KEY = 'exec';
-export const DCONF_TERMINAL_EXEC_STRING = 'exec-arg';
 export const DESKTOPFILE_TERMINAL_EXEC_KEY = 'Exec';
 export const DESKTOPFILE_TERMINAL_EXEC_SWITCH = 'X-ExecArg';
 export const NAUTILUS_SCRIPTS_DIR = '.local/share/nautilus/scripts';
-export const THUMBNAILS_DIR = '.cache/thumbnails';
 export const DND_HOVER_TIMEOUT = 1500; // In milliseconds
 export const DND_SHELL_HOVER_POLL = 200; // In milliseconds
 export const DND_DATA_TRANSFER_TIMEOUT = 3000; // In milliseconds
@@ -219,11 +203,8 @@ export const WidgetManagerDebugFlags = Object.freeze({
     WIDGET_MESSAGES: 1 << 1,
 });
 
+// For debugging, combine flags, e.g. HOST_STATE | WIDGET_MESSAGES.
 export const WIDGET_MANAGER_DEBUG = WidgetManagerDebugFlags.NONE;
-// For debugging use
-// const WIDGET_MANAGER_DEBUG =
-//     WidgetManagerDebugFlags.HOST_STATE |
-//     WidgetManagerDebugFlags.WIDGET_MESSAGES;
 
 export const CspProfile = Object.freeze({
     STRICT: 0,

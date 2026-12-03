@@ -918,13 +918,6 @@ const Preferences = class {
             return;
 
         this._terminal = this._terminalGioDesktopAppInfoList[0];
-
-        this._terminalExecString =
-            this._terminal
-            ?.get_string(this._Enums.DESKTOPFILE_TERMINAL_EXEC_SWITCH);
-
-        if (!this._terminalExecString)
-            this._terminalExecString = '-e';
     }
 
     _getPreMultiplied() {
@@ -1002,12 +995,9 @@ const Preferences = class {
      * @param {object|null} state plain JSON-serializable object
      *                            (or null to just clear cache)
      */
-    async _saveWidgetState(state, cancellable = null) {
-        if (!this._desktopIconsUtil)
-            return;
-
-        if (!state)
-            return;
+    _saveWidgetState(state, cancellable = null) {
+        if (!this._desktopIconsUtil || !state)
+            return Promise.resolve();
 
         this._pendingWidgetStateSave = {state, cancellable};
 
@@ -1113,10 +1103,6 @@ const Preferences = class {
 
     get TerminalGioList() {
         return this._terminalGioDesktopAppInfoList;
-    }
-
-    get TerminalExecString() {
-        return this._terminalExecString;
     }
 
     get TerminalName() {
