@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Gio, GLib, Soup} from '../../dependencies/gi.js';
+import {Gio, GLib, Soup, loadSoup} from '../../dependencies/gi.js';
 import {Enums} from '../../dependencies/localFiles.js';
 
 /**
@@ -59,7 +59,8 @@ export function verifyHttpDownload(message, bytes) {
  * @returns {Promise<{message: object, bytes: GLib.Bytes}>}
  */
 export async function downloadBytes(url, timeoutMs = 30, cancellable = null) {
-    if (!Soup)
+    // Soup is imported on first use, not at startup.
+    if (!await loadSoup())
         throw new Error('Soup is unavailable');
 
     const session = new Soup.Session({

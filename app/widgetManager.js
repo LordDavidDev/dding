@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Adw, Gio, GLib, Gtk, Gdk} from '../dependencies/gi.js';
+import {Adw, Gio, GLib, Gtk, Gdk, loadWebKit} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 import {WidgetRegistry} from '../dependencies/localFiles.js';
 import {FileUtils} from '../dependencies/localFiles.js';
@@ -198,6 +198,10 @@ const WidgetManager = class {
     }
 
     async startWidgetDisplay(desktops, layoutRequest) {
+        // WebKit is imported when widgets are first shown, not at startup.
+        if (this._preferences.showDesktopWidgets)
+            await loadWebKit();
+
         await this.loadState(
             this._preferences.widgetState, layoutRequest.widgetPlacements
         );
@@ -2326,7 +2330,7 @@ const WidgetManager = class {
             if (inst.hasBackend && !removeInstance && !undecided &&
                 !inst._backendConsentPromptInProgress) {
                 // Consent is bound to the backend fingerprint; a changed
-                // command or entry file (or a consent saved without a
+                // command or backend code (or a consent saved without a
                 // fingerprint) asks again.
                 const fingerprint = await this._computeBackendFingerprint(inst);
 
@@ -2416,7 +2420,7 @@ const WidgetManager = class {
     /**
      * Called by the backend host before every spawn. Returns true only if
      * the user consented to the backend as it is now; asks again (once per
-     * changed fingerprint) when the command or entry file changed.
+     * changed fingerprint) when the command or backend code changed.
      *
      * @param {object} inst widget instance
      * @returns {Promise<boolean>}
@@ -3196,6 +3200,10 @@ const WidgetManager = class {
             console.error('openAddWidgetDialog: widgetRegistry missing');
             return null;
         }
+
+        // Widgets added from the picker need WebKit.
+        if (this._preferences.showDesktopWidgets)
+            await loadWebKit();
 
         this._widgetRegistry.reload();
 

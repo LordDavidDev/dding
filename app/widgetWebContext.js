@@ -15,34 +15,45 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {Gdk, Gio, GLib, Gtk, Soup, WebKit} from '../dependencies/gi.js';
+import {Gdk, Gio, GLib, Gtk, Soup, WebKit, loadWebKit} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 import {HtmlWidgetHost, WidgetApi} from '../dependencies/localFiles.js';
 
 export {WebWidgetContext};
 
-const ForbiddenActions = new Set([
-    WebKit?.ContextMenuAction?.OPEN_LINK_IN_NEW_WINDOW,
-    WebKit?.ContextMenuAction?.DOWNLOAD_LINK_TO_DISK,
-    WebKit?.ContextMenuAction?.OPEN_IMAGE_IN_NEW_WINDOW,
-    WebKit?.ContextMenuAction?.DOWNLOAD_IMAGE_TO_DISK,
-    WebKit?.ContextMenuAction?.OPEN_FRAME_IN_NEW_WINDOW,
-    WebKit?.ContextMenuAction?.GO_BACK,
-    WebKit?.ContextMenuAction?.GO_FORWARD,
-    WebKit?.ContextMenuAction?.STOP,
-    WebKit?.ContextMenuAction?.RELOAD,
-    WebKit?.ContextMenuAction?.OPEN_VIDEO_IN_NEW_WINDOW,
-    WebKit?.ContextMenuAction?.OPEN_AUDIO_IN_NEW_WINDOW,
-    WebKit?.ContextMenuAction?.INSPECT_ELEMENT,
-    WebKit?.ContextMenuAction?.TOGGLE_MEDIA_CONTROLS,
-    WebKit?.ContextMenuAction?.TOGGLE_MEDIA_LOOP,
-    WebKit?.ContextMenuAction?.ENTER_VIDEO_FULLSCREEN,
-    WebKit?.ContextMenuAction?.MEDIA_PLAY,
-    WebKit?.ContextMenuAction?.MEDIA_PAUSE,
-    WebKit?.ContextMenuAction?.MEDIA_MUTE,
-    WebKit?.ContextMenuAction?.DOWNLOAD_VIDEO_TO_DISK,
-    WebKit?.ContextMenuAction?.DOWNLOAD_AUDIO_TO_DISK,
-].filter(action => action !== undefined && action !== null));
+// Built on first use: WebKit is not loaded when this module is imported.
+let ForbiddenActions = null;
+
+function getForbiddenActions() {
+    const actions = WebKit?.ContextMenuAction;
+    if (!actions)
+        return new Set();
+
+    ForbiddenActions ??= new Set([
+        actions.OPEN_LINK_IN_NEW_WINDOW,
+        actions.DOWNLOAD_LINK_TO_DISK,
+        actions.OPEN_IMAGE_IN_NEW_WINDOW,
+        actions.DOWNLOAD_IMAGE_TO_DISK,
+        actions.OPEN_FRAME_IN_NEW_WINDOW,
+        actions.GO_BACK,
+        actions.GO_FORWARD,
+        actions.STOP,
+        actions.RELOAD,
+        actions.OPEN_VIDEO_IN_NEW_WINDOW,
+        actions.OPEN_AUDIO_IN_NEW_WINDOW,
+        actions.INSPECT_ELEMENT,
+        actions.TOGGLE_MEDIA_CONTROLS,
+        actions.TOGGLE_MEDIA_LOOP,
+        actions.ENTER_VIDEO_FULLSCREEN,
+        actions.MEDIA_PLAY,
+        actions.MEDIA_PAUSE,
+        actions.MEDIA_MUTE,
+        actions.DOWNLOAD_VIDEO_TO_DISK,
+        actions.DOWNLOAD_AUDIO_TO_DISK,
+    ].filter(action => action !== undefined && action !== null));
+
+    return ForbiddenActions;
+}
 
 const HOST_MESSAGE_WINDOW_MS = 3000;
 const HOST_MESSAGE_MAX_BURST = 120;
@@ -172,7 +183,11 @@ const WebWidgetContext = class {
      * @param {string} mode       - 'widget' or 'prefs'
      */
     async newViewForInstance(widgetId, instanceId, mode = 'widget') {
-        // Ensure runtime is set up before constructing a view.
+        // WebKit is imported on first use (normally already done when
+        // widget display started); then set up the shared runtime.
+        if (!WebKit && !await loadWebKit())
+            throw new Error('WebKit is unavailable');
+
         this._initWebKitRuntime();
 
         // Each view gets its own UserContentManager so the dingWidget
@@ -267,7 +282,7 @@ const WebWidgetContext = class {
         webView.connect(
             'context-menu',
             (_view, contextMenu, _event, _hitTestResult) => {
-                this._filterWidgetContextMenu(contextMenu, ForbiddenActions);
+                this._filterWidgetContextMenu(contextMenu, getForbiddenActions());
 
                 return false;
             }

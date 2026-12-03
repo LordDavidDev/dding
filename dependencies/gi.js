@@ -50,21 +50,95 @@ else if (Gio?.DesktopAppInfo)
 if (!DesktopAppInfo)
     console.error('DesktopAppInfo is not available on this system!');
 
-const WebKit = await import('gi://WebKit?version=6.0')
-    .then(m => m.default)
-    .catch(e => {
-        console.log(`WebKit GI not found; desktop widgets disabled\n${e}`);
-        return null;
-    });
+// WebKit, JavaScriptCore and Soup are large libraries, so they are only
+// imported when widgets or a download need them: call loadWebKit() or
+// loadSoup() and await it first. The WebKit and Soup bindings are live and
+// stay null until then. The capability below only checks the typelibs.
+const GIRepository = await import('gi://GIRepository?version=3.0')
+    .then(module => module.default)
+    .catch(_e => null);
 
-const Soup = await import('gi://Soup?version=3.0')
-    .then(m => m.default)
-    .catch(e => {
-        console.log(`Soup GI not found; desktop widgets disabled\n${e}`);
-        return null;
-    });
+let WebKit = null;
+let Soup = null;
+let webKitPromise = null;
+let soupPromise = null;
 
-const DesktopWidgetCapability = !!WebKit && !!Soup;
+/**
+ * Whether a typelib is installed, without loading it or its library.
+ *
+ * @param {string} namespace GI namespace
+ * @param {string} version GI version
+ * @returns {boolean}
+ */
+function hasTypelib(namespace, version) {
+    try {
+        if (GIRepository) {
+            return GIRepository.Repository.dup_default()
+                .enumerate_versions(namespace).includes(version);
+        }
+
+        // No GIRepository: look where this process found its own typelibs.
+        const [, maps] = GLib.file_get_contents('/proc/self/maps');
+        const dirs = new Set(
+            (GLib.getenv('GI_TYPELIB_PATH') ?? '').split(':').filter(d => d)
+        );
+        for (const line of new TextDecoder().decode(maps).split('\n')) {
+            const path = line.match(/\s(\/\S+)\/[^/\s]+\.typelib$/)?.[1];
+            if (path)
+                dirs.add(path);
+        }
+        return [...dirs].some(dir => GLib.file_test(
+            GLib.build_filenamev([dir, `${namespace}-${version}.typelib`]),
+            GLib.FileTest.EXISTS
+        ));
+    } catch (e) {
+        console.log(`Cannot look up the ${namespace} typelib\n${e}`);
+        return false;
+    }
+}
+
+const DesktopWidgetCapability =
+    hasTypelib('WebKit', '6.0') && hasTypelib('Soup', '3.0');
+
+/**
+ * Import Soup once; later calls share the first result.
+ *
+ * @returns {Promise<object|null>} Soup, or null if it is unavailable
+ */
+function loadSoup() {
+    soupPromise ??= import('gi://Soup?version=3.0')
+        .then(m => {
+            Soup = m.default;
+            return Soup;
+        })
+        .catch(e => {
+            console.log(`Soup GI not found; desktop widgets disabled\n${e}`);
+            return null;
+        });
+
+    return soupPromise;
+}
+
+/**
+ * Import WebKit (and Soup, which widget responses use) once; later calls
+ * share the first result.
+ *
+ * @returns {Promise<object|null>} WebKit, or null if either is unavailable
+ */
+function loadWebKit() {
+    webKitPromise ??= loadSoup()
+        .then(soup => soup ? import('gi://WebKit?version=6.0') : null)
+        .then(m => {
+            WebKit = m?.default ?? null;
+            return WebKit;
+        })
+        .catch(e => {
+            console.log(`WebKit GI not found; desktop widgets disabled\n${e}`);
+            return null;
+        });
+
+    return webKitPromise;
+}
 
 export {
     Adw,
@@ -85,6 +159,8 @@ export {
     Graphene,
     Gsk,
     Gtk,
+    loadSoup,
+    loadWebKit,
     Pango,
     Poppler,
     Soup,

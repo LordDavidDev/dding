@@ -25,6 +25,15 @@ import {Gio, GLib} from '../dependencies/gi.js';
 
 export {WidgetRegistry};
 
+// Files a backend can run or import. These, and any file with an executable
+// bit, are part of the backend fingerprint; data files are not.
+const BACKEND_CODE_EXTENSIONS = new Set([
+    'js', 'mjs', 'cjs', 'py', 'sh', 'bash', 'zsh', 'rb', 'pl', 'lua', 'php',
+    'ts',
+]);
+// Files are hashed in chunks of this size, so any size is fine.
+const FINGERPRINT_CHUNK_SIZE = 64 * 1024;
+
 function cloneJsonObject(value, fallback = {}) {
     if (value === null || value === undefined)
         return fallback;
@@ -556,15 +565,19 @@ const WidgetRegistry = class  {
      * SHA-256 fingerprint of a widget backend, stable across logins: the
      * manifest's backend command/args/cwd/env exactly as written in
      * widget.json (not the PATH-resolved interpreter, which changes with
-     * nvm/fnm etc.), plus the contents of the backend entry file only:
-     * argv[0] if it is inside the widget folder, otherwise the first argv
-     * entry naming a file inside the folder (e.g. "backend.py" for
-     * ["python3", "backend.py"]). Data files named later in argv are not
-     * hashed. Backend consent is bound to this value, so a changed command
-     * or entry file asks again.
-     *
-     * Limitation: modules/helpers the entry file imports are not hashed, so
-     * changing only those does not ask again.
+     * nvm/fnm etc.), plus the contents of the backend code:
+     *  - the entry file: argv[0] if it is inside the widget folder,
+     *    otherwise the first argv entry naming a file inside the folder
+     *    (e.g. "backend.py" for ["python3", "backend.py"]). Data files named
+     *    later in argv are not hashed;
+     *  - every regular file in the widget folder and its subfolders that has
+     *    a code extension (BACKEND_CODE_EXTENSIONS) or an executable bit, so
+     *    helper modules the entry file imports are covered. Symlinks are
+     *    skipped.
+     * Files are hashed by path relative to the widget folder, in sorted
+     * order; no absolute paths or timestamps are used, and data files the
+     * backend writes (json, txt, db...) are left out. Backend consent is
+     * bound to this value, so a changed command or backend code asks again.
      *
      * @param {object} desc widget descriptor
      * @returns {Promise<string|null>} null when no runnable backend resolves
@@ -597,6 +610,9 @@ const WidgetRegistry = class  {
             env: backend.env ?? null,
         })];
 
+        // Path relative to the widget folder -> SHA-256 of its contents.
+        const digests = new Map();
+
         for (const arg of spec.argv) {
             if (typeof arg !== 'string' || !arg.length)
                 continue;
@@ -615,13 +631,11 @@ const WidgetRegistry = class  {
                 if (info.get_file_type() !== Gio.FileType.REGULAR)
                     continue;
 
-                // eslint-disable-next-line no-await-in-loop
-                const [bytes] = await file.load_bytes_async(null);
-                const digest = GLib.compute_checksum_for_bytes(
-                    GLib.ChecksumType.SHA256,
-                    bytes
+                digests.set(
+                    filePath.slice(dirPrefix.length),
+                    // eslint-disable-next-line no-await-in-loop
+                    await this._hashFileContents(file)
                 );
-                parts.push(`${filePath.slice(dirPrefix.length)}\n${digest}`);
                 // Entry file found; later argv files may be backend data.
                 break;
             } catch (e) {
@@ -629,11 +643,154 @@ const WidgetRegistry = class  {
             }
         }
 
+        const codeFiles = new Map();
+        await this._collectBackendCodeFiles(
+            Gio.File.new_for_path(canonDir),
+            '',
+            codeFiles
+        );
+
+        for (const [relPath, file] of codeFiles) {
+            if (digests.has(relPath))
+                continue;
+
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                digests.set(relPath, await this._hashFileContents(file));
+            } catch (e) {
+                // Unreadable here; still record that the file exists.
+                digests.set(relPath, 'unreadable');
+            }
+        }
+
+        // Plain code unit order: the same in every locale.
+        for (const relPath of [...digests.keys()].sort())
+            parts.push(`${relPath}\n${digests.get(relPath)}`);
+
         return GLib.compute_checksum_for_string(
             GLib.ChecksumType.SHA256,
             parts.join('\n'),
             -1
         );
+    }
+
+    /**
+     * Collect the backend code files below a widget folder: regular files
+     * with a code extension or an executable bit. Subfolders are walked;
+     * symlinks (to files or folders) are skipped.
+     *
+     * @param {Gio.File} dir folder to walk
+     * @param {string} relDir its path relative to the widget folder
+     * @param {Map<string,Gio.File>} out relative path -> file
+     */
+    async _collectBackendCodeFiles(dir, relDir, out) {
+        let enumerator;
+        try {
+            enumerator = dir.enumerate_children(
+                'standard::name,standard::type,unix::mode',
+                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                null
+            );
+        } catch (e) {
+            return;
+        }
+
+        const subdirs = [];
+        try {
+            while (true) {
+                // eslint-disable-next-line no-await-in-loop
+                const infos = await this._nextFilesAsync(enumerator);
+                if (!infos.length)
+                    break;
+
+                for (const info of infos) {
+                    const name = info.get_name();
+                    const relPath = relDir ? `${relDir}/${name}` : name;
+                    const type = info.get_file_type();
+
+                    if (type === Gio.FileType.DIRECTORY)
+                        subdirs.push([dir.get_child(name), relPath]);
+                    else if (type === Gio.FileType.REGULAR &&
+                        this._isBackendCodeFile(info))
+                        out.set(relPath, dir.get_child(name));
+                }
+            }
+        } catch (e) {
+            console.error(
+                'WidgetRegistry: error listing backend files in',
+                dir.get_path?.(),
+                e
+            );
+        } finally {
+            try {
+                enumerator.close(null);
+            } catch (e) {}
+        }
+
+        for (const [subdir, relPath] of subdirs) {
+            // eslint-disable-next-line no-await-in-loop
+            await this._collectBackendCodeFiles(subdir, relPath, out);
+        }
+    }
+
+    _isBackendCodeFile(info) {
+        // Any executable bit (user, group or other).
+        if (info.get_attribute_uint32('unix::mode') & 0o111)
+            return true;
+
+        const name = info.get_name();
+        const dot = name.lastIndexOf('.');
+        return dot >= 0 &&
+            BACKEND_CODE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
+    }
+
+    /**
+     * SHA-256 of a file's contents, read in chunks rather than all at once.
+     *
+     * @param {Gio.File} file file to hash
+     * @returns {Promise<string>} hex digest
+     */
+    async _hashFileContents(file) {
+        const stream = await new Promise((resolve, reject) => {
+            file.read_async(GLib.PRIORITY_DEFAULT, null, (src, res) => {
+                try {
+                    resolve(src.read_finish(res));
+                } catch (e) {
+                    reject(e);
+                }
+            });
+        });
+
+        const checksum = new GLib.Checksum(GLib.ChecksumType.SHA256);
+        try {
+            while (true) {
+                // eslint-disable-next-line no-await-in-loop
+                const bytes = await new Promise((resolve, reject) => {
+                    stream.read_bytes_async(
+                        FINGERPRINT_CHUNK_SIZE,
+                        GLib.PRIORITY_DEFAULT,
+                        null,
+                        (src, res) => {
+                            try {
+                                resolve(src.read_bytes_finish(res));
+                            } catch (e) {
+                                reject(e);
+                            }
+                        }
+                    );
+                });
+                if (!bytes.get_size())
+                    break;
+
+                checksum.update(bytes.toArray());
+            }
+        } finally {
+            try {
+                stream.close(null);
+            } catch (e) {}
+        }
+
+        return checksum.get_string();
     }
 
     _normalizeBackendSpec(desc, inst) {
