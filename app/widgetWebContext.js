@@ -51,6 +51,26 @@ const HOST_URI_MAX_BURST = 150;
 const CONFIG_UPDATE_WINDOW_MS = 3000;
 const CONFIG_UPDATE_MAX_BURST = 12;
 
+// Message types understood by _dispatchWidgetMessage(). Anything else shares
+// one 'unknown' rate-limit bucket so widget-chosen strings never create new
+// guard entries.
+const KNOWN_WIDGET_MESSAGE_TYPES = new Set([
+    'updateConfig',
+    'getConfig',
+    'hostReady',
+    'openPreferences',
+    'setPinned',
+    'beginPinnedEdit',
+    'beginPinnedWindowMove',
+    'setDraggableRegions',
+    'createWidget',
+    'removeWidget',
+    'openExternalLink',
+    'closePreferences',
+    'backendRequest',
+    'backendSend',
+]);
+
 /**
  * WebWidgetContext
  *
@@ -79,6 +99,8 @@ const WebWidgetContext = class {
         this._networkSession = null;
         this._scriptHandlerId = 0;
         this._cspString = null;
+        this._widgetApiUserScript = null;
+        this._nextViewToken = 1;
 
         this._prefsWindow = null;
         this._prefsWebView = null;
@@ -123,6 +145,7 @@ const WebWidgetContext = class {
         }
 
         this._userContentManager = null;
+        this._widgetApiUserScript = null;
         this._webContext = null;
         this._networkSession = null;
         this._instanceRoots.clear();
@@ -146,19 +169,29 @@ const WebWidgetContext = class {
      *
      * @param {string} widgetId   - logical widget ID (e.g. 'weather')
      * @param {string} instanceId - UUID-like instance ID
-     * @param {Gio.File} rootDir  - widget bundle root directory
+     * @param {string} mode       - 'widget' or 'prefs'
      */
-    async newViewForInstance(widgetId, instanceId) {
+    async newViewForInstance(widgetId, instanceId, mode = 'widget') {
         // Ensure runtime is set up before constructing a view.
         this._initWebKitRuntime();
 
+        // Each view gets its own UserContentManager so the dingWidget
+        // message handler knows which view (instance + mode) sent a message,
+        // instead of trusting the instanceId claimed in the payload.
+        const binding = {
+            instanceId,
+            mode: mode === 'prefs' ? 'prefs' : 'widget',
+            viewToken: this._nextViewToken++,
+        };
+
         const webViewOptions = {
             web_context: this._webContext,
-            user_content_manager: this._userContentManager,
+            user_content_manager: this._createViewUserContentManager(binding),
             network_session: this._networkSession,
         };
 
         const webView = new WebKit.WebView(webViewOptions);
+        webView._dingViewToken = binding.viewToken;
 
         const rootDir = await this._getInstanceRoot(instanceId);
 
@@ -447,9 +480,12 @@ const WebWidgetContext = class {
             this._onDingWidgetUriRequest.bind(this)
         );
 
+        // Widget views use per-view content managers (see
+        // _createViewUserContentManager); messages reaching the shared
+        // manager carry no view identity and are dropped.
         this._scriptHandlerId = this._userContentManager.connect(
             'script-message-received::dingWidget',
-            this._onWidgetScriptMessage.bind(this)
+            (_manager, jsResult) => this._onWidgetScriptMessage(null, jsResult)
         );
 
         const whitelist = null;
@@ -464,6 +500,7 @@ const WebWidgetContext = class {
                 blacklist
             );
 
+            this._widgetApiUserScript = userScript;
             this._userContentManager.add_script(userScript);
         } catch (e) {
             console.error(
@@ -471,6 +508,42 @@ const WebWidgetContext = class {
                 e
             );
         }
+    }
+
+    _createViewUserContentManager(binding) {
+        const userContentManager = new WebKit.UserContentManager();
+
+        try {
+            userContentManager.register_script_message_handler(
+                'dingWidget',
+                null
+            );
+        } catch (e) {
+            console.error(
+                'WebWidgetContext: failed to register dingWidget handler:',
+                e
+            );
+        }
+
+        // The closure holds only plain identity data (no WebView reference),
+        // so it does not keep the view alive after it is disposed.
+        userContentManager.connect(
+            'script-message-received::dingWidget',
+            (_manager, jsResult) => this._onWidgetScriptMessage(binding, jsResult)
+        );
+
+        if (this._widgetApiUserScript) {
+            try {
+                userContentManager.add_script(this._widgetApiUserScript);
+            } catch (e) {
+                console.error(
+                    'WebWidgetContext: failed to install WIDGET_API user script:',
+                    e
+                );
+            }
+        }
+
+        return userContentManager;
     }
 
     _setCspString() {
@@ -485,11 +558,11 @@ const WebWidgetContext = class {
             cspString = WidgetApi.CSP_DEV;
             break;
         case this.Enums.CspProfile.RELAXED:
-            cspString = WidgetApi.RELAXED;
+            cspString = WidgetApi.CSP_RELAXED;
             break;
         default:
             console.warn('Unknown CSP profile, enforcing STRICT');
-            cspString = this.Enums.CspProfile.STRICT;
+            cspString = WidgetApi.CSP_STRICT;
         }
 
         this._cspString = cspString.replace(/\s+/g, ' ').trim();
@@ -534,7 +607,7 @@ const WebWidgetContext = class {
 
     // Script Handler
 
-    _onWidgetScriptMessage(_manager, jsResult) {
+    _onWidgetScriptMessage(binding, jsResult) {
         let jsValue;
 
         try {
@@ -616,24 +689,47 @@ const WebWidgetContext = class {
         if (!instanceId || typeof instanceId !== 'string')
             return;
 
+        // The sending view must be bound to the instance it claims to be.
+        if (!binding || binding.instanceId !== instanceId)
+            return;
+
         const manager = this._widgetManager;
         if (!manager)
             return;
 
+        // Only spend (and create) rate-limit entries for live instances.
+        if (!manager.getInstance(instanceId))
+            return;
+
+        const kind = KNOWN_WIDGET_MESSAGE_TYPES.has(type) ? type : 'unknown';
+
         if (!this._allowHostTraffic(
             this._hostMessageGuard,
             instanceId,
-            type || 'unknown',
+            kind,
             HOST_MESSAGE_WINDOW_MS,
             HOST_MESSAGE_MAX_BURST,
             'widget message burst'
         ))
             return;
 
-        this._dispatchWidgetMessage(manager, payload);
+        this._dispatchWidgetMessage(manager, payload, binding).catch(e => {
+            console.error('WebWidgetContext: widget message failed:', type, e);
+        });
     }
 
-    async _dispatchWidgetMessage(manager, payload) {
+    async _getSenderWebView(inst, binding) {
+        if (binding.mode === 'prefs') {
+            if (!this._prefsHost || this._prefsInstanceId !== inst.instanceId)
+                return null;
+
+            return await this._prefsHost.getWebViewAsync();
+        }
+
+        return await inst.host?.getWebViewAsync?.();
+    }
+
+    async _dispatchWidgetMessage(manager, payload, binding) {
         const {
             instanceId,
             type,
@@ -650,15 +746,23 @@ const WebWidgetContext = class {
         let webView;
 
         try {
-            webView = await inst.host.getWebViewAsync();
+            webView = await this._getSenderWebView(inst, binding);
         } catch (e) {
             return;
         }
+
+        // The view that sent this message must still be the live view for
+        // this instance/mode and must be showing this instance's bundle.
+        if (!webView || webView._dingViewToken !== binding.viewToken)
+            return;
 
         const uri = webView?.get_uri?.() ?? '';
 
         if (!uri.startsWith(`ding-widget://${instanceId}/`))
             return;
+
+        // Replies go back to the view that asked.
+        const routeMode = binding.mode;
 
         // Delegate semantics to WidgetManager, reusing its existing helpers.
         switch (type) {
@@ -679,7 +783,7 @@ const WebWidgetContext = class {
             break;
 
         case 'getConfig': {
-            this._doWidgetGetConfig(inst, mode, requestId);
+            this._doWidgetGetConfig(inst, routeMode, requestId);
             break;
         }
 
@@ -752,13 +856,16 @@ const WebWidgetContext = class {
                 initialPinned = false;
 
 
+            // Widget-requested copies do not inherit consent: the normal
+            // consent prompts apply, and WidgetManager caps how many
+            // instances a widget can create of itself.
             await manager.createInstanceForWidget(widgetId, {
                 monitorIndex,
                 x: sourceFrame ? sourceFrame.x + spawnOffsetPx : undefined,
                 y: sourceFrame ? sourceFrame.y + spawnOffsetPx : undefined,
                 initialPinned,
-                inheritConsentFromInstanceId: instanceId,
                 selectAfterCreate: true,
+                fromWidgetRequest: true,
             });
             break;
         }
@@ -787,11 +894,17 @@ const WebWidgetContext = class {
             const hasBackend = typeof inst.host?.backendRequest === 'function';
 
             if (!hasBackend) {
-                this._postNoBackendError(inst, payload);
+                this._postNoBackendError(inst, payload, routeMode);
                 break;
             }
 
-            await inst.host.backendRequest(inst, payload);
+            // Requests from the preferences page are answered there; the
+            // widget's own requests are answered by the widget host.
+            const replyTarget = routeMode === 'prefs' ? this._prefsHost : null;
+            if (routeMode === 'prefs' && !replyTarget)
+                break;
+
+            await inst.host.backendRequest(inst, payload, replyTarget);
             break;
         }
 
@@ -817,7 +930,7 @@ const WebWidgetContext = class {
     }
 
     // Script Helpers
-    _postNoBackendError(inst, payload) {
+    _postNoBackendError(inst, payload, mode = payload?.mode) {
         // Ensure the JSAPI Promise resolves/rejects; otherwise it hangs.
         const instanceId = inst?.instanceId ?? payload?.instanceId;
 
@@ -840,7 +953,7 @@ const WebWidgetContext = class {
             ok: false,
         }, 'out');
 
-        this._routeAndPost(payload?.mode, inst, reply);
+        this._routeAndPost(mode, inst, reply);
     }
 
     async _openExternalLinkForWidget(inst, payload) {
@@ -1275,6 +1388,9 @@ const WebWidgetContext = class {
             return this._instanceRoots.get(instanceId);
 
         const inst = this._widgetManager.getInstance(instanceId);
+        if (!inst)
+            return null;
+
         const widgetId = inst.widgetId;
         const registry = this._widgetManager._widgetRegistry;
         const desc = await registry.getDescriptor(widgetId)
@@ -1363,6 +1479,27 @@ const WebWidgetContext = class {
             return;
         }
 
+        const webView = request.get_web_view();
+
+        if (!webView?._dingWidgetRoot || webView._dingInstanceId !== instanceId) {
+            finishError(
+                Gio.IOErrorEnum.PERMISSION_DENIED,
+                'Widget root not bound to this view'
+            );
+            return;
+        }
+
+        // Rate-limit only after the view is known to own this instance, so
+        // one view cannot spend another instance's budget or create guard
+        // entries for arbitrary hosts.
+        if (!this._widgetManager?.getInstance?.(instanceId)) {
+            finishError(
+                Gio.IOErrorEnum.NOT_FOUND,
+                'Widget instance not found'
+            );
+            return;
+        }
+
         if (!this._allowHostTraffic(
             this._hostUriGuard,
             instanceId,
@@ -1372,16 +1509,6 @@ const WebWidgetContext = class {
             'widget resource request burst'
         )) {
             this._finishQuietUriRequest(request, uri);
-            return;
-        }
-
-        const webView = request.get_web_view();
-
-        if (!webView._dingWidgetRoot || webView._dingInstanceId !== instanceId) {
-            finishError(
-                Gio.IOErrorEnum.PERMISSION_DENIED,
-                'Widget root not bound to this view'
-            );
             return;
         }
 

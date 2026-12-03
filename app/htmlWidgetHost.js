@@ -52,7 +52,9 @@ const HtmlWidgetHost = class {
         this._tickId = 0;
         this._mappedNotifyId = 0;
         this._parentNotifyId = 0;
-        this._previousParent = null;
+        // undefined = never parented. The first parenting is the initial
+        // attach, not a reparent, so it must not trigger a reload.
+        this._previousParent = undefined;
         this._keyboardFocusable = this._mode === 'prefs';
 
         this._makeGtkWidget();
@@ -78,6 +80,9 @@ const HtmlWidgetHost = class {
     getWebViewAsync() {
         if (this._webView)
             return this._webView;
+
+        if (this._destroyed)
+            return null;
 
         return this._webViewReadyPromise();
     }
@@ -153,19 +158,32 @@ const HtmlWidgetHost = class {
             this._webView?.remove_tick_callback(this._tickId);
         this._tickId = 0;
 
-        this._frame.set_child(null);
-        this._webView.unparent();
-        this._webView.run_dispose();
+        // The WebView is created asynchronously; destroy() may run before it
+        // exists. _makeWebView() disposes a view that arrives too late.
+        this._frame?.set_child(null);
+        if (this._webView) {
+            this._webView.unparent();
+            this._webView.run_dispose();
+        }
         this._webView = null;
         this._frame = null;
         this._pendingHostStatePatches = [];
+        this._pendingPostMessages = [];
+
+        // Release anyone still waiting for the view.
+        this._webViewResolve?.(null);
+        this._webViewPromise = null;
+        this._webViewResolve = null;
     }
 
     setHostStatePatch(patch) {
         if (!patch || typeof patch !== 'object')
             return;
 
-        if (this._destroyed || !this._webView) {
+        if (this._destroyed)
+            return;
+
+        if (!this._webView) {
             this._pendingHostStatePatches.push(patch);
             return;
         }
@@ -176,7 +194,10 @@ const HtmlWidgetHost = class {
         if (!msg || typeof msg !== 'object')
             return;
 
-        if (this._destroyed || !this._webView) {
+        if (this._destroyed)
+            return;
+
+        if (!this._webView) {
             this._pendingPostMessages.push(msg);
             return;
         }
@@ -230,11 +251,19 @@ const HtmlWidgetHost = class {
     }
 
     async _makeWebView() {
-        this._webView =
+        const webView =
             await this._webContext.newViewForInstance(
                 this._widgetId,
-                this._instanceId
+                this._instanceId,
+                this._mode
             );
+
+        if (this._destroyed || !this._frame) {
+            webView.run_dispose();
+            return;
+        }
+
+        this._webView = webView;
         this._webView.set_overflow(Gtk.Overflow.HIDDEN);
         this._webView.set_name('ding-widget-webview');
         this._applyWidgetKeyboardFocus(this._webView);
@@ -281,16 +310,25 @@ const HtmlWidgetHost = class {
     // start orchestration
     // ─────────────────────────
     async _start() {
-        const [_, url] = await Promise.all([
+        // Wait for both steps even if one fails, so a late WebView is never
+        // left behind, and always release getWebViewAsync() waiters.
+        const [viewResult, urlResult] = await Promise.allSettled([
             this._makeWebView(),
             this._makeUrl(),
-        ]).catch(e => logError(e));
+        ]);
+
+        if (viewResult.status === 'rejected')
+            logError(viewResult.reason);
+        if (urlResult.status === 'rejected')
+            logError(urlResult.reason);
+
+        const url = urlResult.status === 'fulfilled' ? urlResult.value : null;
 
         this._webViewResolve?.(this._webView);
         this._webViewPromise = null;
         this._webViewResolve = null;
 
-        if (!this._webView)
+        if (!this._webView || this._destroyed)
             return;
 
         if (url)
@@ -314,6 +352,10 @@ const HtmlWidgetHost = class {
         this._previousParent = currentParent;
 
         if (!currentParent || currentParent === previousParent)
+            return;
+
+        // First attach: the view has not been rendered under another parent.
+        if (previousParent === undefined)
             return;
 
         this.reloadForReparent().catch(e => logError(e));

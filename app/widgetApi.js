@@ -398,6 +398,11 @@ export const WIDGET_API =
     // Host responds to getConfig by running:
     //   window.postMessage({ _dingInternal: true, requestId, config }, '*');
     window.addEventListener('message', function(event) {
+        // The host posts with window.postMessage() inside this page, so its
+        // messages come from this window; ignore messages from other frames.
+        if (event.source && event.source !== window)
+            return;
+
         var data = event.data;
         if (!data || data._dingInternal !== true)
             return;

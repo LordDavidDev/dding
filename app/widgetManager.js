@@ -69,6 +69,9 @@ function configJson(config) {
 
 const WIDGETS_STATE_SCHEMA_VERSION = 5;
 const ENTIRE_STRING_LENGTH = -1;
+// Most instances of one widget that widget pages may create of themselves
+// (createWidget bridge message). The picker is not limited.
+const MAX_WIDGET_REQUESTED_INSTANCES = 16;
 const appID = 'com.desktop.ding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
 
@@ -110,6 +113,11 @@ const WidgetManager = class {
         this._pendingPinnedWindowReloadId = 0;
         this._dbusScreenSaverActiveChangedId = 0;
         this._downloadCancellable = new Gio.Cancellable();
+        // Cancelled only when widget display stops; a consent dialog closed
+        // this way is left undecided rather than declined.
+        this._consentCancellable = new Gio.Cancellable();
+        // widgetIds with a widget-requested createWidget in progress
+        this._widgetRequestedCreates = new Set();
 
         // When true, suppress emitting stateChanged events
         this._suppressStateEvents = false;
@@ -159,6 +167,7 @@ const WidgetManager = class {
 
     stopWidgetDisplay() {
         this._downloadCancellable?.cancel();
+        this._consentCancellable?.cancel();
         this._cancelPendingPinnedWindowReload();
 
         for (const surface of this._surfaces.values())
@@ -167,8 +176,17 @@ const WidgetManager = class {
         this.clearFromGrids();
 
         for (const inst of this._instances.values()) {
-            if (inst.host && typeof inst.host.destroy === 'function')
-                inst.host.destroy();
+            // One failing host must not stop the remaining cleanup.
+            try {
+                if (inst.host && typeof inst.host.destroy === 'function')
+                    inst.host.destroy();
+            } catch (e) {
+                console.error(
+                    'WidgetManager: failed to destroy widget host',
+                    inst.instanceId,
+                    e
+                );
+            }
 
             inst.host = null;
             inst.actor = null;
@@ -322,6 +340,8 @@ const WidgetManager = class {
      *     initialPinned?: boolean,           // optional initial pinned mode
      *     inheritConsentFromInstanceId?: string, // optional source instance
      *     selectAfterCreate?: boolean,           // optional auto-select/focus
+     *     fromWidgetRequest?: boolean, // requested by a widget page: capped,
+     *                                  // one at a time per widget
      *   }
      *
      * Returns the created instance object or null.
@@ -333,6 +353,35 @@ const WidgetManager = class {
         if (!widgetId) {
             console.error('createInstanceForWidget: missing widgetId');
             return null;
+        }
+
+        if (opts.fromWidgetRequest === true) {
+            if (this._widgetRequestedCreates.has(widgetId))
+                return null;
+
+            const existing = [...this._instances.values()].filter(inst =>
+                inst.widgetId === widgetId &&
+                !inst._isAddButton && !inst._isGridToggleButton
+            ).length;
+
+            if (existing >= MAX_WIDGET_REQUESTED_INSTANCES) {
+                console.warn(
+                    `createInstanceForWidget: ${widgetId} already has ` +
+                    `${existing} instances; ignoring widget request`
+                );
+                return null;
+            }
+
+            this._widgetRequestedCreates.add(widgetId);
+            try {
+                return await this.createInstanceForWidget(widgetId, {
+                    ...opts,
+                    fromWidgetRequest: false,
+                    inheritConsentFromInstanceId: undefined,
+                });
+            } finally {
+                this._widgetRequestedCreates.delete(widgetId);
+            }
         }
 
         if (!this._widgetRegistry) {
@@ -418,8 +467,13 @@ const WidgetManager = class {
             if (source && source.widgetId === widgetId) {
                 if (source.webConsent === true)
                     instance.webConsent = true;
-                if (instance.hasBackend && source.backendConsent === true)
+                // The fingerprint travels with the consent, so it is still
+                // re-checked against the current backend before use.
+                if (instance.hasBackend && source.backendConsent === true) {
                     instance.backendConsent = true;
+                    instance.backendConsentFingerprint =
+                        source.backendConsentFingerprint ?? null;
+                }
             }
         }
 
@@ -917,6 +971,7 @@ const WidgetManager = class {
      *      hasBackend: boolean,
      *      webConsent: boolean|null,
      *      backendConsent: boolean|null,
+     *      backendConsentFingerprint: string|null, // backend consented to
      *     },
      *     ...
      *   ]
@@ -1056,6 +1111,8 @@ const WidgetManager = class {
                         instance.webConsent = instData.webConsent ?? null;
                         instance.backendConsent =
                             instData.backendConsent ?? null;
+                        instance.backendConsentFingerprint =
+                            instData.backendConsentFingerprint ?? null;
                         instance.pinned = !!instData.pinned;
                     } else {
                         instance = {
@@ -1072,6 +1129,8 @@ const WidgetManager = class {
                             hasBackend: resolvedHasBackend,
                             webConsent: instData.webConsent ?? null,
                             backendConsent: instData.backendConsent ?? null,
+                            backendConsentFingerprint:
+                                instData.backendConsentFingerprint ?? null,
                             pinned: !!instData.pinned,
                             widgetEditMode: false,
                         };
@@ -1550,6 +1609,7 @@ const WidgetManager = class {
                 hasBackend: !!inst.hasBackend,
                 webConsent: inst.webConsent ?? null,
                 backendConsent: inst.backendConsent ?? null,
+                backendConsentFingerprint: inst.backendConsentFingerprint ?? null,
                 pinned: !!inst.pinned,
             });
         }
@@ -2086,8 +2146,16 @@ const WidgetManager = class {
 
             this._pinnedWindowManager.destroyInstanceWindow(inst.instanceId);
 
-            if (inst.host && typeof inst.host.destroy === 'function')
-                inst.host.destroy();
+            try {
+                if (inst.host && typeof inst.host.destroy === 'function')
+                    inst.host.destroy();
+            } catch (e) {
+                console.error(
+                    'WidgetManager: failed to destroy widget host',
+                    inst.instanceId,
+                    e
+                );
+            }
 
             inst.actor = null;
             inst.host = null;
@@ -2230,6 +2298,7 @@ const WidgetManager = class {
                 mainApp: this._desktopManager.mainApp,
                 widgetRegistry: this._widgetRegistry,
                 webContext: webCtx,
+                ensureBackendConsent: target => this.ensureBackendConsent(target),
             });
 
             inst.host = host;
@@ -2263,30 +2332,60 @@ const WidgetManager = class {
         try {
             let updateState = false;
             let removeInstance = false;
+            // A dialog closed by cancellation (widget display turned off) is
+            // not an answer: keep the instance and do not persist anything.
+            let undecided = false;
 
             if (inst.webConsent !== true) {
-                updateState = true;
-
                 const ok = await this._askWebConsent(inst);
 
-                if (!ok)
-                    removeInstance = true;
-                else
-                    inst.webConsent = true;
+                if (ok === null) {
+                    undecided = true;
+                } else {
+                    updateState = true;
+
+                    if (!ok)
+                        removeInstance = true;
+                    else
+                        inst.webConsent = true;
+                }
             }
 
-            if (inst.hasBackend &&
-                inst.backendConsent !== true &&
-                !removeInstance
-            ) {
-                updateState = true;
+            // A runtime backend prompt (ensureBackendConsent) that is still
+            // open decides the backend; showing the widget must not wait.
+            if (inst.hasBackend && !removeInstance && !undecided &&
+                !inst._backendConsentPromptInProgress) {
+                // Consent is bound to the backend fingerprint; a changed
+                // command or entry file (or a consent saved without a
+                // fingerprint) asks again.
+                const fingerprint = await this._computeBackendFingerprint(inst);
 
-                const ok = await this._askBackendConsent(inst);
+                if (fingerprint &&
+                    !this._hasCurrentBackendConsent(inst, fingerprint) &&
+                    !this._hasDeclinedBackend(inst, fingerprint)) {
+                    // Instances the user already decided on (true or false)
+                    // keep their config when a changed backend is declined;
+                    // only a widget being added is removed on decline.
+                    const decidedBefore =
+                        typeof inst.backendConsent === 'boolean';
+                    const ok = await this._askBackendConsent(inst);
 
-                if (!ok)
-                    removeInstance = true;
-                else
-                    inst.backendConsent = true;
+                    if (ok === null) {
+                        undecided = true;
+                    } else {
+                        updateState = true;
+
+                        if (ok) {
+                            inst.backendConsent = true;
+                            inst.backendConsentFingerprint = fingerprint;
+                        } else if (decidedBefore) {
+                            inst.backendConsent = false;
+                            inst.backendConsentFingerprint = fingerprint;
+                        } else {
+                            removeInstance = true;
+                        }
+                    }
+                }
             }
 
             if (removeInstance)
@@ -2303,7 +2402,7 @@ const WidgetManager = class {
                 this._suppressStateEvents = previousSuppressionState;
             }
 
-            return !removeInstance;
+            return !removeInstance && !undecided;
         } catch (e) {
             console.error('WidgetManager: _checkConsentForInstance failed:', e);
             return false;
@@ -2312,25 +2411,133 @@ const WidgetManager = class {
         }
     }
 
+    async _computeBackendFingerprint(inst) {
+        try {
+            const desc = await this._widgetRegistry.getDescriptor(inst.widgetId);
+            if (!desc)
+                return null;
+
+            return await this._widgetRegistry.computeBackendFingerprint(desc);
+        } catch (e) {
+            console.error(
+                'WidgetManager: failed to fingerprint backend for',
+                inst?.widgetId,
+                e
+            );
+            return null;
+        }
+    }
+
+    _hasCurrentBackendConsent(inst, fingerprint) {
+        return inst.backendConsent === true &&
+            !!fingerprint &&
+            inst.backendConsentFingerprint === fingerprint;
+    }
+
+    // backendConsent === false records a decline of this exact backend
+    // (fingerprint); the widget runs without it and is not asked again
+    // until the backend changes.
+    _hasDeclinedBackend(inst, fingerprint) {
+        return inst.backendConsent === false &&
+            !!fingerprint &&
+            inst.backendConsentFingerprint === fingerprint;
+    }
+
+    /**
+     * Called by the backend host before every spawn. Returns true only if
+     * the user consented to the backend as it is now; asks again (once per
+     * changed fingerprint) when the command or entry file changed.
+     *
+     * @param {object} inst widget instance
+     * @returns {Promise<boolean>}
+     */
+    async ensureBackendConsent(inst) {
+        if (!inst || this._instances.get(inst.instanceId) !== inst)
+            return false;
+
+        const fingerprint = await this._computeBackendFingerprint(inst);
+        if (!fingerprint)
+            return false;
+
+        if (this._hasCurrentBackendConsent(inst, fingerprint))
+            return true;
+
+        // Already declined for this exact backend.
+        if (this._hasDeclinedBackend(inst, fingerprint))
+            return false;
+
+        // Separate from _consentInProgress so an open runtime prompt never
+        // blocks _checkConsentForInstance (e.g. on monitor replug).
+        if (inst._backendConsentPromptInProgress || inst._consentInProgress)
+            return false;
+
+        inst._backendConsentPromptInProgress = true;
+
+        try {
+            const ok = await this._askBackendConsent(inst);
+
+            if (ok === null || this._instances.get(inst.instanceId) !== inst)
+                return false;
+
+            // A decline keeps the instance and its config; it is recorded
+            // against this fingerprint so it is not asked again.
+            inst.backendConsent = ok;
+            inst.backendConsentFingerprint = fingerprint;
+
+            const previousSuppressionState = this._suppressStateEvents;
+            this._suppressStateEvents = false;
+            this._stateChanged();
+            this._suppressStateEvents = previousSuppressionState;
+
+            return ok;
+        } finally {
+            inst._backendConsentPromptInProgress = false;
+        }
+    }
+
     _removeActor(instanceId) {
         const inst = this._instances.get(instanceId);
         if (!inst)
             return;
 
-        const parent = inst.actor?.get_parent?.();
-        if (parent?.remove)
-            parent.remove(inst.actor);
+        // Each step is isolated so one failure does not leave the instance
+        // registered (and its WebView/backend alive).
+        try {
+            const parent = inst.actor?.get_parent?.();
+            if (parent?.remove)
+                parent.remove(inst.actor);
+        } catch (e) {
+            console.error('WidgetManager: failed to detach widget', instanceId, e);
+        }
 
-        this._pinnedWindowManager.destroyInstanceWindow(instanceId);
+        try {
+            this._pinnedWindowManager.destroyInstanceWindow(instanceId);
+        } catch (e) {
+            console.error(
+                'WidgetManager: failed to destroy pinned window', instanceId, e
+            );
+        }
 
-        if (inst.host && typeof inst.host.destroy === 'function')
-            inst.host.destroy();
+        try {
+            if (inst.host && typeof inst.host.destroy === 'function')
+                inst.host.destroy();
+        } catch (e) {
+            console.error('WidgetManager: failed to destroy widget host', instanceId, e);
+        }
 
-        if (this._webWidgetContext)
-            this._webWidgetContext.forgetInstance(instanceId);
+        try {
+            if (this._webWidgetContext)
+                this._webWidgetContext.forgetInstance(instanceId);
+        } catch (e) {
+            console.error('WidgetManager: failed to forget widget', instanceId, e);
+        }
 
-        if (typeof inst.actor?.destroy === 'function')
-            inst.actor.destroy();
+        try {
+            if (typeof inst.actor?.destroy === 'function')
+                inst.actor.destroy();
+        } catch (e) {
+            console.error('WidgetManager: failed to destroy widget actor', instanceId, e);
+        }
 
         this._instances.delete(instanceId);
         inst.actor = null;
@@ -3315,11 +3522,17 @@ const WidgetManager = class {
                 throw new Error('Downloaded archive did not contain a widgets folder');
 
             if (await FileUtils.queryExists(backupDir, cancellable)) {
-                await FileUtils.recursivelyDeleteDir(
-                    backupDir,
-                    true,
-                    cancellable
-                );
+                // A backup without a live folder is left over from a failed
+                // restore: put it back instead of deleting the only copy.
+                if (!await FileUtils.queryExists(liveDir, cancellable)) {
+                    await FileUtils.moveFile(backupDir, liveDir, cancellable);
+                } else {
+                    await FileUtils.recursivelyDeleteDir(
+                        backupDir,
+                        true,
+                        cancellable
+                    );
+                }
             }
 
             if (cancellable.is_cancelled())
@@ -3328,6 +3541,7 @@ const WidgetManager = class {
             if (await FileUtils.queryExists(liveDir))
                 await FileUtils.moveFile(liveDir, backupDir);
 
+            let restoreFailed = false;
             try {
                 await FileUtils.moveFile(sourceWidgetsDir, liveDir);
             } catch (moveError) {
@@ -3335,16 +3549,20 @@ const WidgetManager = class {
                     try {
                         await FileUtils.moveFile(backupDir, liveDir);
                     } catch (restoreError) {
+                        restoreFailed = true;
                         console.error(
-                            'downloadLatestWidgets: failed to restore widgets backup:',
+                            'downloadLatestWidgets: failed to restore widgets backup, ' +
+                            'keeping it at',
+                            backupDir.get_path(),
                             restoreError
                         );
                     }
                 }
                 throw moveError;
             } finally {
-                // `widgets.backup` is temporary rollback state and should never linger.
-                if (await FileUtils.queryExists(backupDir))
+                // `widgets.backup` is temporary rollback state; it is kept
+                // only when restoring it failed, so the old widgets survive.
+                if (!restoreFailed && await FileUtils.queryExists(backupDir))
                     await FileUtils.recursivelyDeleteDir(backupDir, true);
             }
 
@@ -3379,6 +3597,14 @@ const WidgetManager = class {
 
         this._downloadCancellable = new Gio.Cancellable();
         return this._downloadCancellable;
+    }
+
+    _getConsentCancellable() {
+        if (!this._consentCancellable?.is_cancelled?.())
+            return this._consentCancellable;
+
+        this._consentCancellable = new Gio.Cancellable();
+        return this._consentCancellable;
     }
 
     _addActions() {
@@ -3594,15 +3820,19 @@ const WidgetManager = class {
             `<span weight="ultrabold">${cspProfileName}</span>\n` +
             `${cspProfileSummary}`;
         const parentWindow = this.getSurfaceWindow(inst.monitorIndex);
-
+        const cancellable = this._getConsentCancellable();
 
         const answer = await this._asyncAskYesNo(
             heading,
             body,
             true,
             parentWindow,
-            this._getDownloadCancellable()
+            cancellable
         );
+
+        // Closed by cancellation: undecided (null), not declined.
+        if (cancellable.is_cancelled())
+            return null;
 
         return answer;
     }
@@ -3642,14 +3872,19 @@ const WidgetManager = class {
             : '') +
         _('Only allow this for widgets you implicitly trust.');
         const parentWindow = this.getSurfaceWindow(inst.monitorIndex);
+        const cancellable = this._getConsentCancellable();
 
         const answer = await this._asyncAskYesNo(
             _('Allow widget backend?'),
             body,
             true,
             parentWindow,
-            this._getDownloadCancellable()
+            cancellable
         );
+
+        // Closed by cancellation: undecided (null), not declined.
+        if (cancellable.is_cancelled())
+            return null;
 
         return answer;
     }

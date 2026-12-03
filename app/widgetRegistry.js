@@ -50,6 +50,9 @@ const WidgetRegistry = class  {
 
         this._loaded = false;
         this._loadingPromise = null;
+        // Bumped on every reload(); lets callers tell when widget files may
+        // have changed (e.g. after "Download Latest Widgets").
+        this._generation = 0;
 
         this._initPaths();
         this.preload();
@@ -167,7 +170,12 @@ const WidgetRegistry = class  {
         return null;
     }
 
+    get generation() {
+        return this._generation;
+    }
+
     reload() {
+        this._generation++;
         this._loaded = false;
         this._loadingPromise = null;
         this._widgets.clear();
@@ -553,6 +561,90 @@ const WidgetRegistry = class  {
 
     normalizeBackendSpec(desc, inst) {
         return this._normalizeBackendSpec(desc, inst);
+    }
+
+    /**
+     * SHA-256 fingerprint of a widget backend, stable across logins: the
+     * manifest's backend command/args/cwd/env exactly as written in
+     * widget.json (not the PATH-resolved interpreter, which changes with
+     * nvm/fnm etc.), plus the contents of the backend entry file only:
+     * argv[0] if it is inside the widget folder, otherwise the first argv
+     * entry naming a file inside the folder (e.g. "backend.py" for
+     * ["python3", "backend.py"]). Data files named later in argv are not
+     * hashed. Backend consent is bound to this value, so a changed command
+     * or entry file asks again.
+     *
+     * Limitation: modules/helpers the entry file imports are not hashed, so
+     * changing only those does not ask again.
+     *
+     * @param {object} desc widget descriptor
+     * @returns {Promise<string|null>} null when no runnable backend resolves
+     */
+    async computeBackendFingerprint(desc) {
+        // Instance-independent spec, only used to locate the entry file.
+        const spec = this._normalizeBackendSpec(desc, null);
+        if (!spec?.argv?.length)
+            return null;
+
+        const backend = desc.backend;
+        const dirPath = desc.dir?.get_path?.();
+        if (!dirPath)
+            return null;
+
+        const sep = GLib.DIR_SEPARATOR_S;
+        const canonDir = GLib.canonicalize_filename(dirPath, null);
+        const dirPrefix = canonDir.endsWith(sep) ? canonDir : `${canonDir}${sep}`;
+        const cwdPath = spec.cwd || dirPath;
+
+        // eslint-disable-next-line no-nested-ternary
+        const rawArgs = Array.isArray(backend.args)
+            ? backend.args
+            : Array.isArray(backend.argv) ? backend.argv : [];
+
+        const parts = [JSON.stringify({
+            command: backend.command ?? null,
+            args: rawArgs,
+            cwd: backend.cwd ?? null,
+            env: backend.env ?? null,
+        })];
+
+        for (const arg of spec.argv) {
+            if (typeof arg !== 'string' || !arg.length)
+                continue;
+
+            const filePath = GLib.canonicalize_filename(arg, cwdPath);
+            if (!filePath.startsWith(dirPrefix))
+                continue;
+
+            const file = Gio.File.new_for_path(filePath);
+            try {
+                const info = file.query_info(
+                    'standard::type',
+                    Gio.FileQueryInfoFlags.NONE,
+                    null
+                );
+                if (info.get_file_type() !== Gio.FileType.REGULAR)
+                    continue;
+
+                // eslint-disable-next-line no-await-in-loop
+                const [bytes] = await file.load_bytes_async(null);
+                const digest = GLib.compute_checksum_for_bytes(
+                    GLib.ChecksumType.SHA256,
+                    bytes
+                );
+                parts.push(`${filePath.slice(dirPrefix.length)}\n${digest}`);
+                // Entry file found; later argv files may be backend data.
+                break;
+            } catch (e) {
+                // Missing/unreadable arguments are just not files.
+            }
+        }
+
+        return GLib.compute_checksum_for_string(
+            GLib.ChecksumType.SHA256,
+            parts.join('\n'),
+            -1
+        );
     }
 
     _normalizeBackendSpec(desc, inst) {

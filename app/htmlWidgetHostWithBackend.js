@@ -20,6 +20,9 @@ import {HtmlWidgetHost} from '../dependencies/localFiles.js';
 
 export {HtmlWidgetHostWithBackend};
 
+// Upper bound on bytes queued for a backend that is not reading its stdin.
+const MAX_BACKEND_QUEUED_BYTES = 16 * 1024 * 1024;
+
 const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     constructor(params) {
         super(params);
@@ -27,12 +30,31 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         this._backendIn = null;
         this._backendOut = null;
         this._backendErr = null;
-        this._backendReading = false;
+        this._backendWriter = null;
+        // backend request id -> {requestId, target}
         this._backendPending = new Map();
+        this._nextBackendRequestId = 1;
         this._decoder = new TextDecoder('utf-8');
+        this._encoder = new TextEncoder();
         this._pendingBackendRequests = [];
         this._pendingBackendEvents = [];
         this._backendEnsurePromise = null;
+        // Optional async (inst) => boolean, re-checks backend consent
+        // against the current backend fingerprint before every spawn.
+        this._ensureBackendConsent = params.ensureBackendConsent ?? null;
+        // {fingerprint, generation} of a backend the user declined.
+        this._declinedBackend = null;
+    }
+
+    // True while the backend the user declined is still the current one, so
+    // repeated requests fail fast without a descriptor lookup or re-hashing.
+    // A registry reload (widget files may have changed) re-checks once.
+    _isDeclinedBackend(inst) {
+        const declined = this._declinedBackend;
+        return !!declined &&
+            inst.backendConsent === false &&
+            inst.backendConsentFingerprint === declined.fingerprint &&
+            this._widgetRegistry?.generation === declined.generation;
     }
 
     async _ensureBackend(inst) {
@@ -44,6 +66,15 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
         if (this._backendEnsurePromise)
             return this._backendEnsurePromise;
+
+        if (this._isDeclinedBackend(inst)) {
+            this._pendingBackendEvents.length = 0;
+            this._failPendingBackendRequests(inst, {
+                code: 'E_BACKEND_CONSENT',
+                message: 'Backend not allowed',
+            });
+            return false;
+        }
 
         const ensurePromise = this._startBackend(inst);
 
@@ -63,6 +94,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             return true;
         }
 
+        this._pendingBackendEvents.length = 0;
         this._failPendingBackendRequests(
             inst,
             result?.error ?? {
@@ -77,9 +109,8 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         if (!inst)
             return null;
 
-        if (inst.backendSpec)
-            return inst.backendSpec;
-
+        // Always resolve from the current manifest so the spawned command is
+        // the one whose fingerprint was consented to.
         if (!this._widgetRegistry)
             return null;
 
@@ -148,9 +179,15 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     }
 
     async _startBackend(inst) {
-        let spec = inst?.backendSpec;
-        if (!spec)
-            spec = await this._buildBackendSpec(inst);
+        const destroyedResult = {
+            ok: false,
+            error: {code: 'E_DESTROYED', message: 'Widget was removed'},
+        };
+
+        const spec = await this._buildBackendSpec(inst);
+
+        if (this._destroyed)
+            return destroyedResult;
 
         if (!spec?.argv?.length) {
             console.error(
@@ -163,6 +200,40 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             };
         }
 
+        if (this._ensureBackendConsent) {
+            // Captured before the check so a reload during it re-checks.
+            const generation = this._widgetRegistry?.generation;
+            let allowed = false;
+            try {
+                allowed = await this._ensureBackendConsent(inst);
+            } catch (e) {
+                console.error(
+                    'HtmlWidgetHostWithBackend: backend consent check failed:', e
+                );
+            }
+
+            if (this._destroyed)
+                return destroyedResult;
+
+            if (!allowed) {
+                if (inst.backendConsent === false) {
+                    this._declinedBackend = {
+                        fingerprint: inst.backendConsentFingerprint,
+                        generation,
+                    };
+                }
+
+                return {
+                    ok: false,
+                    error: {
+                        code: 'E_BACKEND_CONSENT',
+                        message: 'Backend not allowed',
+                    },
+                };
+            }
+        }
+
+        let proc = null;
         try {
             const launcher = new Gio.SubprocessLauncher({
                 flags: Gio.SubprocessFlags.STDIN_PIPE |
@@ -183,7 +254,8 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
             const argv = Array.isArray(spec.argv) ? [...spec.argv] : [];
 
-            this._backendProc = launcher.spawnv(argv);
+            proc = launcher.spawnv(argv);
+            this._backendProc = proc;
 
             try {
                 const backendPid = Number(this._backendProc.get_identifier());
@@ -206,26 +278,35 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                 );
             }
 
-            this._backendIn = new Gio.DataOutputStream({
-                base_stream: this._backendProc.get_stdin_pipe(),
-            });
+            // Writes go through an ordered async queue (see _sendBackend) so a
+            // backend that stops reading cannot block the desktop process.
+            this._backendIn = proc.get_stdin_pipe();
+            this._backendWriter = {
+                stream: this._backendIn,
+                queue: [],
+                queuedBytes: 0,
+                writing: false,
+                closed: false,
+            };
 
             this._backendOut = new Gio.DataInputStream({
-                base_stream: this._backendProc.get_stdout_pipe(),
+                base_stream: proc.get_stdout_pipe(),
             });
 
             this._backendErr = new Gio.DataInputStream({
-                base_stream: this._backendProc.get_stderr_pipe(),
+                base_stream: proc.get_stderr_pipe(),
             });
 
-            this._backendReading = true;
+            const streams = {open: 2};
 
             // Read stdout (protocol messages)
             this._readBackendStream(
                 inst,
+                proc,
                 this._backendOut,
                 msg => this._handleBackendMessage(inst, msg),
-                'stdout'
+                'stdout',
+                streams
             ).catch(e => {
                 console.error('BACKEND stdout loop error:', e?.message ?? e);
             });
@@ -233,6 +314,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             // Read stderr (debug/logs)
             this._readBackendStream(
                 inst,
+                proc,
                 this._backendErr,
                 line => {
                     try {
@@ -243,12 +325,13 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                         );
                     } catch (_e) {}
                 },
-                'stderr'
+                'stderr',
+                streams
             ).catch(e => {
                 console.error('BACKEND stderr loop error:', e?.message ?? e);
             });
 
-            this._waitBackend(inst);
+            this._waitBackend(inst, proc);
 
             this._sendBackend({
                 type: 'hello',
@@ -263,6 +346,11 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             console.error(
                 'HtmlWidgetHostWithBackend: failed to start backend:', e
             );
+
+            // Never leave a half-started backend running.
+            try {
+                proc?.force_exit();
+            } catch {}
 
             this._handleBackendExit(inst, {
                 code: 'E_BACKEND_START',
@@ -282,25 +370,99 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     // Backend expects newline-delimited JSON objects. Known outbound shapes:
     //  - hello:  {type, instanceId, widgetId, mode, config}
     //  - request {type, id, method, params}
+    // Returns false if the message could not be queued.
     _sendBackend(obj) {
-        if (!this._backendIn)
-            return;
+        const writer = this._backendWriter;
+        if (!writer || writer.closed)
+            return false;
 
+        let bytes;
         try {
-            this._backendIn.put_string(`${JSON.stringify(obj)}\n`, null);
-            this._backendIn.flush(null);
+            bytes = this._encoder.encode(`${JSON.stringify(obj)}\n`);
         } catch (e) {
             console.error(
                 'HtmlWidgetHostWithBackend: write backend failed:', e
             );
+            return false;
+        }
+
+        if (writer.queuedBytes + bytes.length > MAX_BACKEND_QUEUED_BYTES) {
+            console.warn(
+                'HtmlWidgetHostWithBackend: backend is not reading its input,',
+                'dropping message for',
+                this._instanceId
+            );
+            return false;
+        }
+
+        writer.queue.push(bytes);
+        writer.queuedBytes += bytes.length;
+        this._pumpBackendWriter(writer);
+        return true;
+    }
+
+    // Drains one backend's write queue in order using async writes.
+    async _pumpBackendWriter(writer) {
+        if (writer.writing)
+            return;
+
+        writer.writing = true;
+
+        try {
+            while (writer.queue.length && !writer.closed) {
+                const chunk = writer.queue[0];
+                let offset = 0;
+
+                while (offset < chunk.length) {
+                    // eslint-disable-next-line no-await-in-loop
+                    const written = await writer.stream.write_bytes_async(
+                        new GLib.Bytes(chunk.subarray(offset)),
+                        GLib.PRIORITY_DEFAULT,
+                        null
+                    );
+
+                    if (!(written > 0))
+                        throw new Error('Backend input closed');
+
+                    offset += written;
+                }
+
+                writer.queue.shift();
+                writer.queuedBytes -= chunk.length;
+            }
+        } catch (e) {
+            if (!writer.closed && !this._destroyed) {
+                console.error(
+                    'HtmlWidgetHostWithBackend: write backend failed:',
+                    e?.message ?? e
+                );
+            }
+
+            writer.closed = true;
+            writer.queue.length = 0;
+            writer.queuedBytes = 0;
+        } finally {
+            writer.writing = false;
         }
     }
 
-    async _readBackendStream(inst, stream, onLine, label) {
+    _closeBackendWriter() {
+        const writer = this._backendWriter;
+        this._backendWriter = null;
+
+        if (!writer)
+            return;
+
+        writer.closed = true;
+        writer.queue.length = 0;
+        writer.queuedBytes = 0;
+    }
+
+    async _readBackendStream(inst, proc, stream, onLine, label, streams) {
         if (!stream)
             return;
 
-        while (this._backendReading && stream) {
+        while (!this._destroyed) {
             let line;
 
             try {
@@ -315,9 +477,16 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
                 line = this._decoder.decode(bytes);
             } catch (e) {
-                console.error('BACKEND stream read error:', label, e?.message ?? e);
+                if (!this._destroyed) {
+                    console.error(
+                        'BACKEND stream read error:', label, e?.message ?? e
+                    );
+                }
                 break;
             }
+
+            if (this._destroyed)
+                break;
 
             try {
                 let payload = line;
@@ -335,12 +504,18 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             }
         }
 
-        if (this._backendReading) {
-            this._backendReading = false;
-            this._handleBackendExit(inst, {
-                code: 'E_BACKEND_EXIT',
-                message: 'Backend process exited',
-            });
+        // One closed pipe does not mean the backend exited; _waitBackend()
+        // reports the real exit. Once both pipes are closed a still-running
+        // backend can no longer talk to us, so make sure it terminates
+        // instead of orphaning it (its exit is then reported as usual).
+        streams.open--;
+        if (streams.open > 0 || this._destroyed)
+            return;
+
+        if (proc?.get_identifier?.()) {
+            try {
+                proc.force_exit();
+            } catch {}
         }
     }
 
@@ -349,7 +524,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             return;
 
         for (const entry of this._pendingBackendRequests)
-            this._dispatchBackendRequest(entry.payload);
+            this._dispatchBackendRequest(entry.payload, entry.target);
 
         this._pendingBackendRequests.length = 0;
     }
@@ -370,20 +545,19 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     }
 
     _handleBackendExit(inst, error) {
-        this._backendReading = false;
-
         const proc = this._backendProc;
         this._backendProc = null;
         this._backendIn = null;
         this._backendOut = null;
         this._backendErr = null;
+        this._closeBackendWriter();
 
         if (this._destroyed)
             return;
 
         this._logBackendExit(inst, proc, error);
         this._failInFlightBackendRequests(inst, error);
-        this._pendingBackendRequests.length = 0;
+        this._failPendingBackendRequests(inst, error);
         this._pendingBackendEvents.length = 0;
     }
 
@@ -393,14 +567,14 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             return;
         }
 
-        const requestIds = [];
+        const requests = [];
         for (const entry of this._pendingBackendRequests) {
             const requestId = entry.payload?.requestId;
             if (requestId)
-                requestIds.push(requestId);
+                requests.push({requestId, target: entry.target});
         }
 
-        this._failBackendRequestIds(inst, requestIds, error);
+        this._failBackendRequests(inst, requests, error);
         this._pendingBackendRequests.length = 0;
     }
 
@@ -410,13 +584,15 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             return;
         }
 
-        const requestIds = Array.from(this._backendPending.keys());
+        const requests = Array.from(this._backendPending.values());
         this._backendPending.clear();
-        this._failBackendRequestIds(inst, requestIds, error);
+        this._failBackendRequests(inst, requests, error);
     }
 
-    _failBackendRequestIds(inst, requestIds, error) {
-        if (!requestIds.length || this._destroyed)
+    // requests: [{requestId, target}], target = host that asked (or null
+    // for this widget host).
+    _failBackendRequests(inst, requests, error) {
+        if (!requests.length || this._destroyed)
             return;
 
         const instanceId = inst?.instanceId;
@@ -428,8 +604,8 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             message: 'Backend unavailable',
         };
 
-        for (const requestId of requestIds) {
-            this.postMessage({
+        for (const {requestId, target} of requests) {
+            (target ?? this).postMessage({
                 _dingInternal: true,
                 type: 'backendReply',
                 instanceId,
@@ -440,7 +616,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         }
     }
 
-    _dispatchBackendRequest(payload) {
+    _dispatchBackendRequest(payload, target = null) {
         if (!payload || !this._backendProc || this._destroyed)
             return;
 
@@ -448,14 +624,27 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         if (requestId === undefined || requestId === null)
             return;
 
-        this._backendPending.set(requestId, true);
+        // Page request ids are only unique per page (the widget and its
+        // preferences page both count from 1), so the backend sees a
+        // host-assigned id and the reply is mapped back to the asking page.
+        const backendId = this._nextBackendRequestId++;
+        const pending = {requestId, target: target ?? this};
+        this._backendPending.set(backendId, pending);
 
-        this._sendBackend({
+        const sent = this._sendBackend({
             type: 'request',
-            id: requestId,
+            id: backendId,
             method,
             params: params || {},
         });
+
+        if (!sent) {
+            this._backendPending.delete(backendId);
+            this._failBackendRequests({instanceId: this._instanceId}, [pending], {
+                code: 'E_BACKEND_BUSY',
+                message: 'Backend is not accepting requests',
+            });
+        }
     }
 
     // Inbound JSON objects are expected to be of type response, event or log.
@@ -470,14 +659,17 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
         switch (msg.type) {
         case 'response': {
-            const requestId = msg.id;
-            this._backendPending.delete(requestId);
+            const pending = this._backendPending.get(msg.id);
+            if (!pending)
+                break;
 
-            this.postMessage({
+            this._backendPending.delete(msg.id);
+
+            pending.target.postMessage({
                 _dingInternal: true,
                 type: 'backendReply',
                 instanceId: inst.instanceId,
-                requestId,
+                requestId: pending.requestId,
                 ok: !!msg.ok,
                 result: msg.result,
                 error: msg.error,
@@ -508,18 +700,21 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         }
     }
 
-    async backendRequest(inst, payload) {
+    // replyTarget: host whose page sent the request (preferences page), or
+    // null for this widget's own page.
+    async backendRequest(inst, payload, replyTarget = null) {
         if (!inst || !payload || this._destroyed)
             return;
 
         if (this._backendProc) {
-            this._dispatchBackendRequest(payload);
+            this._dispatchBackendRequest(payload, replyTarget);
             return;
         }
 
         this._pendingBackendRequests.push({
             instanceId: inst.instanceId,
             payload,
+            target: replyTarget,
         });
 
         await this._ensureBackend(inst);
@@ -544,7 +739,11 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             payload: data || {},
         });
 
-        this._ensureBackend(inst);
+        this._ensureBackend(inst).catch(e => {
+            console.error(
+                'HtmlWidgetHostWithBackend: failed to start backend:', e
+            );
+        });
     }
 
     destroy() {
@@ -554,8 +753,6 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             if (this._backendIn)
                 this._sendBackend({type: 'shutdown'});
         } catch {}
-
-        this._backendReading = false;
 
         try {
             this._backendProc?.send_signal?.(15);
@@ -569,6 +766,8 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         this._backendIn = null;
         this._backendOut = null;
         this._backendErr = null;
+        this._closeBackendWriter();
+        this._backendPending.clear();
         this._pendingBackendRequests.length = 0;
         this._pendingBackendEvents.length = 0;
         this._backendEnsurePromise = null;
@@ -603,8 +802,8 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         }
     }
 
-    async _waitBackend(inst) {
-        const proc = this._backendProc;
+    // The backend counts as exited only when the process really exits.
+    async _waitBackend(inst, proc) {
         if (!proc)
             return;
 
@@ -634,6 +833,13 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                 inst?.instanceId ?? '<unknown>',
                 e?.message ?? e
             );
+        }
+
+        if (!this._destroyed && proc === this._backendProc) {
+            this._handleBackendExit(inst, {
+                code: 'E_BACKEND_EXIT',
+                message: 'Backend process exited',
+            });
         }
     }
 
