@@ -925,26 +925,10 @@ const FileItemActions = class {
             this._desktopManager.dbusManager.doNotify(header, text);
     }
 
-    async _getSelectedFolderGio(dialogTitle = null, selectionText = null) {
-        let result;
-        try {
-            result =
-                await this._getSelectedFolderGioNewMethod(
-                    dialogTitle,
-                    selectionText
-                );
-        } catch (e) {
-            console.log('Reverting to old method of selecting');
-            result =
-                await this._getSelectedFolderGioOldMethod(
-                    dialogTitle,
-                    selectionText
-                );
-        }
-        return result;
-    }
-
-    _getSelectedFolderGioNewMethod(dialogTitle = null, selectionText = null) {
+    _getSelectedFolderGio(dialogTitle = null, selectionText = null) {
+        // Gtk.FileDialog uses the portal chooser, or a GTK chooser window
+        // that is not added to the application, so the text-entry accels
+        // can not fire in it and need no Off/On around it.
         return new Promise(resolve => {
             if (!dialogTitle)
                 dialogTitle =  _('Select Destination');
@@ -969,52 +953,6 @@ const FileItemActions = class {
                 else
                     resolve(false);
             });
-        });
-    }
-
-
-    _getSelectedFolderGioOldMethod(dialogTitle = null, selectionText = null) {
-        return new Promise(resolve => {
-            if (!dialogTitle)
-                dialogTitle =  _('Select Destination');
-            if (!selectionText)
-                selectionText = _('Select');
-            let returnValue = null;
-            const window = this._desktopManager.getDialogParentWindow();
-            const dialog = new Gtk.FileChooserDialog({title: dialogTitle});
-            dialog.set_action(Gtk.FileChooserAction.SELECT_FOLDER);
-            dialog.set_create_folders(true);
-            dialog.set_current_folder(this._desktopDir);
-            dialog.add_button(_('Cancel'), Gtk.ResponseType.CANCEL);
-            dialog.add_button(selectionText, Gtk.ResponseType.ACCEPT);
-            dialog.set_transient_for(window);
-            const modal = true;
-            dialog.set_modal(modal);
-            this._DesktopIconsUtil.windowHidePagerTaskbarModal(dialog, modal);
-            dialog.connect('close', () => {
-                dialog.response(Gtk.ResponseType.CANCEL);
-            });
-            dialog.connect(
-                'response',
-                (_actor, response) => {
-                    if (response === Gtk.ResponseType.ACCEPT) {
-                        const folder = dialog.get_file();
-                        if (folder)
-                            returnValue = folder;
-                        else
-                            returnValue = false;
-                    }
-                    this._mainApp
-                        .activate_action('textEntryAccelsTurnOn', null);
-                    dialog.destroy();
-                    resolve(returnValue);
-                }
-            );
-            // Turn Off only once the response handler that turns it back
-            // On is connected (Off/On calls are counted).
-            this._mainApp.activate_action('textEntryAccelsTurnOff', null);
-            dialog.show();
-            dialog.present_with_time(Gdk.CURRENT_TIME);
         });
     }
 

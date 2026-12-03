@@ -140,7 +140,9 @@ box.desktop-icon-container.keyboard-selected > #file-item.desktop-icons-selected
     box-shadow: none;
 }
 
-#DingAppChooser treeview {
+/* The app list is a tree view before GTK 4.24 and a list view since. */
+#DingAppChooser treeview,
+#DingAppChooser listview > row {
     min-height: 36px;
     -gtk-icon-size: 32px;
 }

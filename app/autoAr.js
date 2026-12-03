@@ -567,15 +567,15 @@ const CompressDialog = class {
 
         this._desktopManager = desktopManager;
         this._destinationFolder = destinationFolder;
-        this._dialog = new Gtk.Dialog({
+        this._dialog = new Gtk.Window({
             title: _('Create archive'),
             resizable: false,
             modal: true,
-            use_header_bar: true,
             default_width: 500,
             default_height: 210,
         });
-        const container = this._dialog.get_content_area();
+        const container = new Gtk.Box();
+        this._dialog.set_child(container);
         container.orientation = Gtk.Orientation.VERTICAL;
         container.margin_top = 30;
         container.margin_bottom = 30;
@@ -638,13 +638,47 @@ const CompressDialog = class {
         container.append(this._passLabel);
         container.append(this._passEntry);
 
-        this._okButton = this._dialog.add_button(_('Create'), Gtk.ResponseType.ACCEPT);
-        this._okButton.get_style_context().add_class('suggested-action');
+        // Header bar laid out like the one Gtk.Dialog built: Cancel at the
+        // start, Create at the end, no title buttons, both the same width.
+        const headerBar = new Gtk.HeaderBar({show_title_buttons: false});
+        this._okButton = new Gtk.Button({
+            label: _('Create'),
+            use_underline: true,
+            valign: Gtk.Align.CENTER,
+        });
+        this._okButton.add_css_class('suggested-action');
         this._okButton.set_receives_default(true);
-        this._cancelButton = this._dialog.add_button(_('Cancel'), Gtk.ResponseType.CANCEL);
+        this._cancelButton = new Gtk.Button({
+            label: _('Cancel'),
+            use_underline: true,
+            valign: Gtk.Align.CENTER,
+        });
         this._cancelButton.set_receives_default(true);
+        headerBar.pack_start(this._cancelButton);
+        headerBar.pack_end(this._okButton);
+        const buttonSizeGroup =
+            new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
+        buttonSizeGroup.add_widget(this._cancelButton);
+        buttonSizeGroup.add_widget(this._okButton);
+        this._dialog.set_titlebar(headerBar);
+
+        // Escape, Cancel and closing the window all close without creating
+        // the archive; the popover is unparented before the window goes.
+        const shortcutController = new Gtk.ShortcutController();
+        shortcutController.add_shortcut(new Gtk.Shortcut({
+            trigger: Gtk.ShortcutTrigger.parse_string('Escape'),
+            action: Gtk.NamedAction.new('window.close'),
+        }));
+        this._dialog.add_controller(shortcutController);
+        this._dialog.connect('close-request', () => {
+            this._extensionPopover.unparent();
+            return false;
+        });
+        this._cancelButton.connect('clicked', () => this._dialog.close());
+        this._okButton.connect('clicked', () => this._createArchive());
+
         this._fillComboBox();
-        this._dialog.show();
+        this._dialog.set_visible(true);
         this._updateStatus();
         this._extensionDropdown.connect('clicked', () => {
             this._extensionPopoverContainer.show();
@@ -658,43 +692,40 @@ const CompressDialog = class {
         this._passEntry.connect('changed', () => this._updateStatus());
         this._nameEntry.connect('activate', () => this._entryActivated());
         this._passEntry.connect('activate', () => this._entryActivated());
-        this._dialog.connect('response', (dialog, id) => {
-            if (id === Gtk.ResponseType.ACCEPT) {
-                const data =
-                    this._desktopManager
-                    .autoAr.getFormatAndFilterForExtension(
-                        this._compressOptions[this._selectedType]
-                        .extension
-                    );
+    }
 
-                const outputFile = GLib.build_filenamev([
-                    this._destinationFolder,
-                    this._nameEntry.get_text() + data.extension,
-                ]);
+    _createArchive() {
+        const data =
+            this._desktopManager
+            .autoAr.getFormatAndFilterForExtension(
+                this._compressOptions[this._selectedType]
+                .extension
+            );
 
-                const password = this._passEntry.get_text();
+        const outputFile = GLib.build_filenamev([
+            this._destinationFolder,
+            this._nameEntry.get_text() + data.extension,
+        ]);
 
-                this._desktopManager
-                .autoAr
-                .compressFiles(
-                    this._fileList,
-                    outputFile,
-                    data.format,
-                    data.filter,
-                    password
-                );
-            }
+        const password = this._passEntry.get_text();
 
-            this._dialog.close();
-            this._extensionPopover.unparent();
-            this._dialog.destroy();
-        });
+        this._desktopManager
+        .autoAr
+        .compressFiles(
+            this._fileList,
+            outputFile,
+            data.format,
+            data.filter,
+            password
+        );
+
+        this._dialog.close();
     }
 
     _entryActivated() {
         this._updateStatus();
         if (this._okButton.sensitive)
-            this._dialog.response(Gtk.ResponseType.ACCEPT);
+            this._createArchive();
     }
 
     _updateStatus() {

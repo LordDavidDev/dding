@@ -1,15 +1,48 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <requires lib="gtk" version="4.0"/>
-  <object class="GtkDialog" id="DingAppChooser">
-    <property name="use_header_bar">1</property>
+  <object class="GtkWindow" id="DingAppChooser">
     <property name="title" translatable="yes">Open File</property>
     <property name="focusable">False</property>
     <property name="destroy-with-parent">True</property>
     <property name="modal">True</property>
     <property name="default-width">420</property>
     <property name="default-height">560</property>
-    <child internal-child="content_area">
+    <property name="default-widget">ok_button</property>
+    <property name="titlebar">
+      <object class="GtkHeaderBar" id="header_bar">
+        <property name="show-title-buttons">False</property>
+        <child type="start">
+          <object class="GtkButton" id="cancel_button">
+            <property name="label" translatable="yes">_Cancel</property>
+            <property name="use-underline">True</property>
+            <property name="valign">center</property>
+          </object>
+        </child>
+        <child type="end">
+          <object class="GtkButton" id="ok_button">
+            <property name="label" translatable="yes">_Open</property>
+            <property name="use-underline">True</property>
+            <property name="sensitive">False</property>
+            <property name="valign">center</property>
+            <style>
+              <class name="suggested-action"/>
+            </style>
+          </object>
+        </child>
+      </object>
+    </property>
+    <child>
+      <object class="GtkShortcutController">
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">Escape</property>
+            <property name="action">action(window.close)</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <property name="child">
       <object class="GtkBox" id="content_area">
         <property name="orientation">vertical</property>
         <child>
@@ -98,23 +131,13 @@
           </object>
         </child>
       </object>
-    </child>
-    <child type="action">
-      <object class="GtkButton" id="cancel_button">
-        <property name="label" translatable="yes">_Cancel</property>
-        <property name="use-underline">True</property>
-      </object>
-    </child>
-    <child type="action">
-      <object class="GtkButton" id="ok_button">
-        <property name="label" translatable="yes">_Open</property>
-        <property name="use-underline">True</property>
-        <property name="sensitive">False</property>
-      </object>
-    </child>
-    <action-widgets>
-      <action-widget response="ok" default="true">ok_button</action-widget>
-      <action-widget response="cancel">cancel_button</action-widget>
-    </action-widgets>
+    </property>
+  </object>
+  <object class="GtkSizeGroup">
+    <property name="mode">horizontal</property>
+    <widgets>
+      <widget name="cancel_button"/>
+      <widget name="ok_button"/>
+    </widgets>
   </object>
 </interface>

@@ -552,10 +552,8 @@ const DesktopManager = class {
                                 this.searchString = null;
                                 this.keypressTimeoutID = null;
 
-                                if (this._findFileWindow) {
-                                    this._findFileWindow
-                                        .response(Gtk.ResponseType.OK);
-                                }
+                                if (this._findFileWindow)
+                                    this._finishFindFiles(false);
 
                                 return false;
                             });
@@ -1360,33 +1358,68 @@ const DesktopManager = class {
         }
 
         const activeWindow = this.getDialogParentWindow();
-        this._findFileWindow = new Gtk.Dialog({
-            use_header_bar: true,
+        const findFileWindow = new Gtk.Window({
             resizable: false,
         });
-        this._findFileButton =
-            this._findFileWindow.add_button(_('OK'), Gtk.ResponseType.OK);
+        // Header bar laid out like the one Gtk.Dialog built: Cancel at the
+        // start, OK at the end, no title buttons, both buttons the same width.
+        const headerBar = new Gtk.HeaderBar({show_title_buttons: false});
+        const cancelButton = new Gtk.Button({
+            label: _('Cancel'),
+            use_underline: true,
+            valign: Gtk.Align.CENTER,
+        });
+        this._findFileButton = new Gtk.Button({
+            label: _('OK'),
+            use_underline: true,
+            valign: Gtk.Align.CENTER,
+        });
         this._findFileButton.sensitive = false;
-        this._findFileWindow.add_button(_('Cancel'), Gtk.ResponseType.CANCEL);
-        this._findFileWindow.set_modal(true);
-        this._findFileWindow.set_title(_('Find Files on Desktop'));
+        headerBar.pack_start(cancelButton);
+        headerBar.pack_end(this._findFileButton);
+        const buttonSizeGroup =
+            new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
+        buttonSizeGroup.add_widget(cancelButton);
+        buttonSizeGroup.add_widget(this._findFileButton);
+        findFileWindow.set_titlebar(headerBar);
+        findFileWindow.set_modal(true);
+        findFileWindow.set_title(_('Find Files on Desktop'));
         const modal = true;
         this.DesktopIconsUtil
-        .windowHidePagerTaskbarModal(this._findFileWindow, modal);
-        this._findFileWindow.set_transient_for(activeWindow);
-        let contentArea = this._findFileWindow.get_content_area();
+        .windowHidePagerTaskbarModal(findFileWindow, modal);
+        findFileWindow.set_transient_for(activeWindow);
         this._findFileTextArea = new Gtk.Entry();
         this._findFileTextArea.set_margin_top(5);
         this._findFileTextArea.set_margin_bottom(5);
         this._findFileTextArea.set_margin_start(5);
         this._findFileTextArea.set_margin_end(5);
-        contentArea.append(this._findFileTextArea);
-        contentArea.set_homogeneous(true);
-        contentArea.set_baseline_position(Gtk.BaselinePosition.CENTER);
+        findFileWindow.set_child(this._findFileTextArea);
+
+        // Cancel and Escape clear the selection. OK, Enter and the search
+        // timeout keep it, and so does closing the window, as the delete
+        // response of the old Gtk.Dialog did.
+        cancelButton.connect('clicked', () => this._finishFindFiles(true));
+        this._findFileButton.connect(
+            'clicked',
+            () => this._finishFindFiles(false)
+        );
+        const shortcutController = new Gtk.ShortcutController();
+        shortcutController.add_shortcut(new Gtk.Shortcut({
+            trigger: Gtk.ShortcutTrigger.parse_string('Escape'),
+            action: Gtk.CallbackAction.new(() => {
+                this._finishFindFiles(true);
+                return true;
+            }),
+        }));
+        findFileWindow.add_controller(shortcutController);
+        findFileWindow.connect('close-request', () => {
+            this._finishFindFiles(false);
+            return true;
+        });
 
         this._findFileTextArea.connect('activate', () => {
             if (this._findFileButton.sensitive)
-                this._findFileWindow.response(Gtk.ResponseType.OK);
+                this._finishFindFiles(false);
         });
 
         this._findFileTextArea.connect('changed', () => {
@@ -1408,32 +1441,42 @@ const DesktopManager = class {
             this.searchEventTime = GLib.get_monotonic_time();
         });
 
-        this._findFileTextArea.grab_focus_without_selecting();
-
-        if (text) {
-            this._findFileTextArea.set_text(text);
-            this._findFileTextArea.set_position(text.length);
-        } else {
-            this._scanForFiles(null);
-        }
-
-        this._findFileWindow.set_visible(true);
-
+        // Turn Off only once the handlers that turn it back On are
+        // connected (Off/On calls are counted); _finishFindFiles() turns it
+        // back On exactly once for this window.
+        this._findFileWindow = findFileWindow;
         this.mainApp.activate_action('textEntryAccelsTurnOff', null);
 
-        this._findFileWindow.connect('close', () => {
-            this._findFileWindow.response(Gtk.ResponseType.CANCEL);
-        });
+        try {
+            this._findFileTextArea.grab_focus_without_selecting();
 
-        this._findFileWindow.connect('response', (actor, retval) => {
-            if (retval === Gtk.ResponseType.CANCEL)
-                this.unselectAll();
+            if (text) {
+                this._findFileTextArea.set_text(text);
+                this._findFileTextArea.set_position(text.length);
+            } else {
+                this._scanForFiles(null);
+            }
 
-            this.mainApp.activate_action('textEntryAccelsTurnOn', null);
-            this._displayList.forEach(f => (f.opacity = 1));
-            this._findFileWindow.destroy();
-            this._findFileWindow = null;
-        });
+            findFileWindow.set_visible(true);
+        } catch (e) {
+            this._finishFindFiles(false);
+            throw e;
+        }
+    }
+
+    _finishFindFiles(cancelled) {
+        const findFileWindow = this._findFileWindow;
+        if (!findFileWindow)
+            return;
+
+        this._findFileWindow = null;
+
+        if (cancelled)
+            this.unselectAll();
+
+        this.mainApp.activate_action('textEntryAccelsTurnOn', null);
+        this._displayList.forEach(f => (f.opacity = 1));
+        findFileWindow.destroy();
     }
 
     _scanForFiles(text, setselected) {

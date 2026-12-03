@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Gtk, Gdk, Gio, GLib, Adw} from '../dependencies/gi.js';
+import {Gtk, Gio, GLib, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
 export {AppChooserDialog};
@@ -103,7 +103,8 @@ const AppChooserDialog = class {
         else
             headerTitle = _('Open File');
 
-        this.appChooserDialogHeaderBar = this.appChooserDialog.get_header_bar();
+        this.appChooserDialogHeaderBar =
+            this.builderObject.get_object('header_bar');
 
         this.appChooserDialogHeaderBar
         .set_title_widget(Adw.WindowTitle.new(headerTitle, ''));
@@ -116,6 +117,12 @@ const AppChooserDialog = class {
 
         this.appChooserRowSwitch =
             this.builderObject.get_object('set_as_default_switch');
+
+        this.appChooserOkButton =
+            this.builderObject.get_object('ok_button');
+
+        this.appChooserCancelButton =
+            this.builderObject.get_object('cancel_button');
 
         this.selectedAppInfo = this.appChooserWidget.get_app_info();
 
@@ -143,18 +150,36 @@ const AppChooserDialog = class {
             this.appChooserRowBox.set_visible(false);
         }
 
-        this.appChooserDialog.connect('close', () => {
-            this.appChooserDialog.response(Gtk.ResponseType.CANCEL);
+        // Open (also the default widget, so Enter) accepts. Cancel, Escape
+        // (bound to window.close in the .ui) and closing the window cancel.
+        this.appChooserOkButton.connect('clicked', () => {
+            this._respond(true);
         });
 
-        this.appChooserDialog.connect('response', (actor, retval) => {
-            if (retval === Gtk.ResponseType.OK) {
-                this._checkUpdateDefaultAppForMimeType();
-                this.applicationSelectionComplete(this.selectedAppInfo);
-            } else {
-                this.applicationSelectionComplete(null);
-            }
+        this.appChooserCancelButton.connect('clicked', () => {
+            this._respond(false);
         });
+
+        this.appChooserDialog.connect('close-request', () => {
+            this._respond(false);
+            return false;
+        });
+
+        // Closing together with its parent window destroys the chooser
+        // without a close request; settle as cancelled so the caller never
+        // waits forever. Settling an answered promise again does nothing.
+        this.appChooserDialog.connect('destroy', () => {
+            this.applicationSelectionComplete?.(null);
+        });
+    }
+
+    _respond(accepted) {
+        if (accepted) {
+            this._checkUpdateDefaultAppForMimeType();
+            this.applicationSelectionComplete(this.selectedAppInfo);
+        } else {
+            this.applicationSelectionComplete(null);
+        }
     }
 
     _checkUpdateDefaultAppForMimeType() {
@@ -197,7 +222,7 @@ const AppChooserDialog = class {
 
     _onApplicationActivated(actor, appInfo) {
         this.selectedAppInfo = appInfo;
-        this.appChooserDialog.response(Gtk.ResponseType.OK);
+        this._respond(true);
     }
 
     _onApplicationSelected(actor, appInfo) {
@@ -206,11 +231,8 @@ const AppChooserDialog = class {
 
         this.selectedAppInfo = appInfo;
 
-        this.appChooserDialog
-        .set_response_sensitive(
-            Gtk.ResponseType.OK,
-            this.selectedAppInfo !== null
-        );
+        this.appChooserOkButton
+        .set_sensitive(this.selectedAppInfo !== null);
 
         let defaultAppInfo =
             Gio.AppInfo.get_default_for_type(this.mimeType, false);
@@ -236,12 +258,12 @@ const AppChooserDialog = class {
     }
 
     show() {
-        this.appChooserDialog.show();
-        this.appChooserDialog.present_with_time(Gdk.CURRENT_TIME);
+        this.appChooserDialog.set_visible(true);
+        this.appChooserDialog.present();
     }
 
     hide() {
-        this.appChooserDialog.hide();
+        this.appChooserDialog.set_visible(false);
     }
 
     finalize() {
