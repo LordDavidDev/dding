@@ -1,23 +1,23 @@
 {
-  "name": "desktop-icons-ng",
+  "name": "dding",
   "version": "1.0.0",
-  "description": "<p style=\"text-align: center;\">     <a href=\"https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/\" style=\"margin-left: 20px\">         <img src=\"media/Screenshot7.png\" width=\"800px\"/>     </a> </p>",
+  "description": "DDING - David's Desktop Icons NG, desktop icons for GNOME Shell",
   "main": "desktopIconsIntegration.js",
   "scripts": {
     "test": "node --test tests/*.test.cjs"
   },
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@gitlab.com/smedius/desktop-icons-ng.git"
+    "url": "git+https://github.com/LordDavidDev/dding.git"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "GPL-3.0-only",
   "type": "commonjs",
   "bugs": {
-    "url": "https://gitlab.com/smedius/desktop-icons-ng/issues"
+    "url": "https://github.com/LordDavidDev/dding/issues"
   },
-  "homepage": "https://gitlab.com/smedius/desktop-icons-ng#readme",
+  "homepage": "https://github.com/LordDavidDev/dding#readme",
   "devDependencies": {
     "eslint": "^8.57.1",
     "eslint-plugin-jsdoc": "^62.9.0"

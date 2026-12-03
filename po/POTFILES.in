@@ -48,10 +48,10 @@ app/utils/gsConnect.js
 app/utils/webutils.js
 data/ui/ding-app-chooser.ui
 data/ui/ding-widget-chooser.ui
-data/com.desktop.ding.desktop.in
+data/io.github.lorddaviddev.dding.desktop.in
 desktopIconsIntegration.js
 windowTypeManager.js
 extension.js
 prefs.js
 visibleArea.js
-schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml
+schemas/org.gnome.shell.extensions.dding.gschema.xml

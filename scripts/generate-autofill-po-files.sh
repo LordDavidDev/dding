@@ -109,7 +109,7 @@ export LT_API_KEY="${LT_API_KEY:-}"
 # --- Main ---
 
 meson setup build --reconfigure
-ninja -C build gtk4-ding-pot
-ninja -C build gtk4-ding-update-po
+ninja -C build dding-pot
+ninja -C build dding-update-po
 ninja -C build po-autofill
 bash scripts/sync-zh-aliases.sh

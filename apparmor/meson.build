@@ -1,7 +1,7 @@
 
 if prefix.startswith('/usr')
-    configure_file(input: 'gtk4-desktop-icons.in',
-                   output: 'gtk4-desktop-icons',
+    configure_file(input: 'dding.in',
+                   output: 'dding',
                    configuration: {'PREFIX': prefix},
                    install: true,
                    install_dir: '/etc/apparmor.d')

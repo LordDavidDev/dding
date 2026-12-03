@@ -5,12 +5,12 @@ PKG_NAME="${PKG_NAME:-gnome-shell-extension-adw-desktop-icons}"
 VERSION="${VERSION:-100.23}"
 # RPM macro to set dist
 RELEASE="${RELEASE:-1%{?dist}}"
-SUMMARY="${SUMMARY:-Adw/Gtk4 Fork of Desktop Icons NG Extension that displays icons on the Desktop in Gnome}"
+SUMMARY="${SUMMARY:-DDING, David's Desktop Icons NG: a GNOME Shell extension that displays icons on the desktop}"
 LICENSE_TEXT="${LICENSE_TEXT:-GPL-3.0-or-later}"
-URL="${URL:-https://gitlab.com/smedius/desktop-icons-ng}"
+URL="${URL:-https://github.com/LordDavidDev/dding}"
 PREFIX="${PREFIX:-/usr}"
 NOARCH="${NOARCH:-1}"
-LOCALE_DOMAIN="${LOCALE_DOMAIN:-gtk4-ding}"
+LOCALE_DOMAIN="${LOCALE_DOMAIN:-dding}"
 DIST_DIR="${DIST_DIR:-$PWD/dist}"
 
 REQUIRES="${REQUIRES:-gnome-shell >= 49, \
@@ -111,7 +111,7 @@ fi
 %doc README*  HISTORY*
 
 %changelog
-* $(date +"%a %b %d %Y") Sundeep Mediratta <smedius@gmail.com> - ${VERSION}-${RELEASE}
+* $(date +"%a %b %d %Y") LordDavidDev <341224562+LordDavidDev@users.noreply.github.com> - ${VERSION}-${RELEASE}
 - Initial RPM build
 EOF
 

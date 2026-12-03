@@ -34,7 +34,7 @@
 
 - [x] Re-organization, New Folder structure to avoid confusion and facilitate review.
 
-- [x] Update to work with Gnome 43, 44 and File 43, Files 44. There is now a maintenance branch for up to gnome 44, the latest is version 67. All the newer versions work with gnome 45, 46 since gtk4-ding version 68.
+- [x] Update to work with Gnome 43, 44 and File 43, Files 44. There is now a maintenance branch for up to gnome 44, the latest is version 67. All the newer versions work with gnome 45, 46 since dding version 68.
 
 - [x] More Reliable parsing of string URI lists with old Nautilus with GLib.Uri.
 
@@ -102,7 +102,7 @@
 
 - [x] Use the new make_desktop() method introduced in mutter, if available, for deeper and seamless integration with Gnome shell with no need for monkey patching.
 
-- [x] New - Correctly set gtk4-ding window to Meta.WindowType.DESKTOP on X11 with xprop.
+- [x] New - Correctly set dding window to Meta.WindowType.DESKTOP on X11 with xprop.
 
 - [x] Launches the correct terminal app, GLib now uses xdg-terminal-exec, the extension uses that if installed. If it is not installed, it mimics xdg-terminal-exec and will launch the correct terminal set by the user. The terminal configured by the user will be shown correctly in the right click menu.
 

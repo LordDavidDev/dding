@@ -93,7 +93,7 @@ const ClipboardManager = class {
      * To maintain compatibility, in the past, we checked the current Gnome
      * Shell version and, based on that, set the binary or the text clipboards.
      *
-     * With the newer versions of gtk4-ding, we only set the binary version
+     * With the newer versions of dding, we only set the binary version
      * and add other composite providers for the plain text versions like
      * the newer Nautilus/Files.
      */

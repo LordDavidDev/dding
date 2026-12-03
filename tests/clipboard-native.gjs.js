@@ -63,7 +63,7 @@ const destination = Gio.File.new_for_path(GLib.getenv('XDG_DATA_HOME'))
     .get_child('desktop');
 destination.make_directory(null);
 const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil({
-    Enums, mainApp: {get_application_id: () => 'com.desktop.ding.test'},
+    Enums, mainApp: {get_application_id: () => 'io.github.lorddaviddev.dding.test'},
 }, {FileUtils});
 const linkAction = {
     enabled: false,

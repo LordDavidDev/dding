@@ -62,8 +62,8 @@ Gio._promisify(fileProto, 'load_contents_async');
 Gio._promisify(fileProto, 'create_async');
 Gio._promisify(fileProto, 'replace_contents_bytes_async', 'replace_contents_finish');
 
-const getTextDomain = 'gtk4-ding';
-const appID = 'com.desktop.ding';
+const getTextDomain = 'dding';
+const appID = 'io.github.lorddaviddev.dding';
 const testAppID = `${appID}test`;
 
 const adWDingApp = GObject.registerClass(
@@ -305,7 +305,7 @@ const adWDingApp = GObject.registerClass(
             this.gnomeversion = 40;
             this.primaryIndex = 0;
             this.programversion = 'Testing';
-            this.uuid = 'testing@gtk4-ding';
+            this.uuid = 'testing@dding';
             this.desktops = [];
             this.desktopVariants = [];
             this.Data = {};

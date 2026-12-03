@@ -202,9 +202,9 @@ Keywords[ur]=ڈیسک ٹاپ؛ نقل و حمل؛ نقل و حمل؛ manager؛ a
 Keywords[zh-Hans]=桌面; icons; 文件; 文件夹; 管理器; 排列; 隐藏; 显示; 发射器; 短剪;
 Keywords[zh-Hant]=桌面; icons; 文件; 收件; 管理; 排列; 隱藏; 顯示; 發射; 短剪;
 Keywords=desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;
-Icon=com.desktop.ding
+Icon=io.github.lorddaviddev.dding
 
-Exec=gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Extensions.EnableExtension gtk4-ding@smedius.gitlab.com
+Exec=gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Extensions.EnableExtension dding@lorddaviddev.github.io
 TryExec=/usr/bin/gdbus
 Terminal=false
 StartupNotify=false
@@ -269,7 +269,7 @@ Name[ur]=طےشدہ
 Name[zh-Hans]=显示 {} 隐藏
 Name[zh-Hant]=顯示 {} 隱藏
 Name=Show<>Hide
-Exec=gapplication action com.desktop.ding toggleVisibility
+Exec=gapplication action io.github.lorddaviddev.dding toggleVisibility
 
 [Desktop Action enable]
 Name[ar]=التمكين
@@ -326,7 +326,7 @@ Name[ur]=فعال کریں
 Name[zh-Hans]=启用
 Name[zh-Hant]=開啟
 Name=Enable
-Exec=gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Extensions.EnableExtension gtk4-ding@smedius.gitlab.com
+Exec=gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Extensions.EnableExtension dding@lorddaviddev.github.io
 
 [Desktop Action showshortcuts]
 Name[ar]=الطرق القصيرة
@@ -383,7 +383,7 @@ Name[ur]=مختصر
 Name[zh-Hans]=快捷键
 Name[zh-Hant]=捷徑
 Name=Shortcuts
-Exec=gapplication action com.desktop.ding showShortcutViewer
+Exec=gapplication action io.github.lorddaviddev.dding showShortcutViewer
 
 [Desktop Action preferences]
 Name[ar]=الأفضليات
@@ -440,7 +440,7 @@ Name[ur]=ترجیحات
 Name[zh-Hans]=首选项
 Name[zh-Hant]=首选项
 Name=Preferences
-Exec=gapplication action com.desktop.ding changeDesktopIconSettings
+Exec=gapplication action io.github.lorddaviddev.dding changeDesktopIconSettings
 
 [Desktop Action disable]
 Name[ar]=العجز
@@ -497,4 +497,4 @@ Name[ur]=منسوخ کریں
 Name[zh-Hans]=禁用
 Name[zh-Hant]=禁用
 Name=Disable
-Exec=gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Extensions.DisableExtension gtk4-ding@smedius.gitlab.com
+Exec=gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Extensions.DisableExtension dding@lorddaviddev.github.io

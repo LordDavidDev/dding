@@ -325,7 +325,7 @@ const DesktopManager = class {
         if (!GLib.find_program_in_path('nautilus') &&
             this._claimSanityDialog('nautilus-missing')) {
             const header = _('GNOME Files not found');
-            const text = _('The GNOME Files application is required by Gtk4 Desktop Icons NG.');
+            const text = _('The GNOME Files application is required by DDING.');
             const errorDialog = this.showError(header, text);
             await errorDialog.run();
         }

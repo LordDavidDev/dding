@@ -74,25 +74,25 @@ The main application classes divide responsibilities as follows:
 
 <b>Margins</b>
 
-Other extensions can set margins with Gnome shell calls. gtk4-DING will track and set margins accordingly from the shell.
+Other extensions can set margins with Gnome shell calls. DDING will track and set margins accordingly from the shell.
 
-The issue however comes with 'intellihide' mode. No margin is set, the dock, and dock like margin extensions can slide over the icons on the desktop. Although this is OK with other windows, as at this point you are interacting with the 'intellihide' object, not with the underlying window. With gtk4-DING however, when you interact with any icon under the intellihide object, the object slides over the icons preventing interaction with the icons.
+The issue however comes with 'intellihide' mode. No margin is set, the dock, and dock like margin extensions can slide over the icons on the desktop. Although this is OK with other windows, as at this point you are interacting with the 'intellihide' object, not with the underlying window. With DDING however, when you interact with any icon under the intellihide object, the object slides over the icons preventing interaction with the icons.
 
-There is no central tracking for margins of intellihide objects in the Gnome Shell. A co-operative approach between extensions has so far been established to inform gtk4-ding to not put icons in an 'invisible' margin area. The file desktopIconsIntegration.js is extension independent and can be incorporated by any extension. Initializing the class in the file allows any extension to set 'invisible' margin areas that will be respected by gtk4-ding in addition to margins set by the gnome shell and prevent gtk4-ding from putting icons in that margin/area. This works currently with dash-to-dock, dash-to-panel and probably other extensions that incorporate this class.
+There is no central tracking for margins of intellihide objects in the Gnome Shell. A co-operative approach between extensions has so far been established to inform dding to not put icons in an 'invisible' margin area. The file desktopIconsIntegration.js is extension independent and can be incorporated by any extension. Initializing the class in the file allows any extension to set 'invisible' margin areas that will be respected by dding in addition to margins set by the gnome shell and prevent dding from putting icons in that margin/area. This works currently with dash-to-dock, dash-to-panel and probably other extensions that incorporate this class.
 
 <b>Transparency & 'Intellihide'</b>
 
-Other extensions set transparency, and possibly intellihide behavior based on the window they are covering. gtk4-ding window extends across the entire monitor, edge to edge (yes, under the dock, dock-to-panel, and the top-bar as well). So any object on the margin above the desktop will always cover the gtk4-ding window.
+Other extensions set transparency, and possibly intellihide behavior based on the window they are covering. dding window extends across the entire monitor, edge to edge (yes, under the dock, dock-to-panel, and the top-bar as well). So any object on the margin above the desktop will always cover the dding window.
 
-To identify and exclude the gtk4-ding window from other overlapping windows for your object, and to set transparency and intellihide correctly, the following properties can be used on the Meta.Window
+To identify and exclude the dding window from other overlapping windows for your object, and to set transparency and intellihide correctly, the following properties can be used on the Meta.Window
 returned to see if it is the gtk4-desktop window-
-* property Meta.WindowType.DESKTOP is true - with all the latest iterations of gtk4-ding with any language call. Same with get_window_type() on all latest versions of the extension and app.
+* property Meta.WindowType.DESKTOP is true - with all the latest iterations of dding with any language call. Same with get_window_type() on all latest versions of the extension and app.
 * Older releases used JavaScript overrides to emulate desktop window types. Current releases use Mutter desktop-window integration.
 * In javascript shell code, the window has a javascript over-ride object, 'customJS_ding', ie window.customJS_ding will always return true.
 * Will also have property skip_taskbar TRUE. Same for get_skip_taskbar() in any language.
-* get_application_id() will return the app-id 'com.desktop.ding'.
+* get_application_id() will return the app-id 'io.github.lorddaviddev.dding'.
 
-Of all these methods, the first is the most important and should work with all newer versions of gtk4-ding, however is more generic as other windows can also be of type 'DESKTOP', and the last is the most specific.
+Of all these methods, the first is the most important and should work with all newer versions of dding, however is more generic as other windows can also be of type 'DESKTOP', and the last is the most specific.
 
 ## Launching the Desktop Icons application stand-alone
 
@@ -132,6 +132,6 @@ git switch debug/startup-branch
 
 If the branch is not checked out locally, use `git switch --track origin/debug/startup-branch` instead. Check `metadata.json` for the version under test; the debug branch is not tied to a particular release. Install and run the extension using the normal project installation procedure, then reboot and log in if you need to capture startup behavior.
 
-**Read the detailed “Startup debug branch” documentation on that branch before collecting logs.** It explains the `trace.json` selectors, runtime changes without restarting, journal capture commands and how to interpret the `DING-STARTUP` records. By default, tracing is fully enabled when `~/.config/com.desktop.ding/trace.json` is absent; a valid file selects specific operations, while `{"operations": []}` disables diagnostic tracing. Logs are written to the systemd journal, not to `trace.json`. The separate `dingtest` application uses `~/.config/com.desktop.dingtest/trace.json`.
+**Read the detailed “Startup debug branch” documentation on that branch before collecting logs.** It explains the `trace.json` selectors, runtime changes without restarting, journal capture commands and how to interpret the `DING-STARTUP` records. By default, tracing is fully enabled when `~/.config/io.github.lorddaviddev.dding/trace.json` is absent; a valid file selects specific operations, while `{"operations": []}` disables diagnostic tracing. Logs are written to the systemd journal, not to `trace.json`. The separate `dingtest` application uses `~/.config/io.github.lorddaviddev.ddingtest/trace.json`.
 
 When finished, switch back to `main` with `git switch main`. The diagnostics branch is maintained separately; its tracing code and documentation are not part of the normal `main` build.

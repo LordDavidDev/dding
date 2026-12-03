@@ -72,7 +72,7 @@ const ENTIRE_STRING_LENGTH = -1;
 // Most instances of one widget that widget pages may create of themselves
 // (createWidget bridge message). The picker is not limited.
 const MAX_WIDGET_REQUESTED_INSTANCES = 16;
-const appID = 'com.desktop.ding';
+const appID = 'io.github.lorddaviddev.dding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
 
 const WidgetManager = class {
@@ -3358,7 +3358,7 @@ const WidgetManager = class {
     _createWidgetPickerWindow(parentWindow, widgets) {
         const builder =
             Gtk.Builder
-            .new_from_resource('/com/desktop/ding/ui/ding-widget-chooser.ui');
+            .new_from_resource('/io/github/lorddaviddev/dding/ui/ding-widget-chooser.ui');
 
         /** @type {Adw.Window} */
         const window = builder.get_object('widget_picker_window');

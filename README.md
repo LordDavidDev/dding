@@ -1,11 +1,72 @@
-# Gtk4/libadwaita DING Desktop Icons New Generation
-
+# DDING — David's Desktop Icons NG
 
 <p style="text-align: center;">
-    <a href="https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/" style="margin-left: 20px">
-        <img src="media/Screenshot7.png" width="800px"/>
-    </a>
+    <img src="media/Screenshot7.png" width="800px"/>
 </p>
+
+DDING (David's Desktop Icons NG) shows file and folder icons on the GNOME desktop, with drag and drop, GNOME Files integration, a layout manager that remembers arrangements per monitor setup, and optional HTML desktop widgets.
+
+DDING is a hard fork of [Gtk4 Desktop Icons NG (Adw-DING)](https://gitlab.com/smedius/desktop-icons-ng) 100.31 by Sundeep Mediratta, which is itself a fork of [Desktop Icons NG (DING)](https://gitlab.com/rastersoft/desktop-icons-ng) by Sergio Costas. The full history of both projects is kept in this repository.
+
+## How DDING differs from Gtk4 Desktop Icons NG
+
+- **Its own identity.** UUID `dding@lorddaviddev.github.io`, settings schema `org.gnome.shell.extensions.dding`, application ID `io.github.lorddaviddev.dding` and data folder `~/.local/share/io.github.lorddaviddev.dding`. It can be installed next to Gtk4 Desktop Icons NG, but only enable one of them at a time. Settings are not shared.
+- **About sixty bug fixes** on top of 100.31, including:
+  - A single file whose name is not valid UTF-8 no longer leaves the desktop empty.
+  - Dropping files on the Trash icon or on an app launcher works again.
+  - Drag and drop decides between copy and move by the destination's disk, not the Desktop's, so dragging to a folder link on another drive copies instead of moving.
+  - A failed or cancelled archive extraction can no longer delete files through a symbolic link.
+  - Home, Trash and drive icons are kept out of Ctrl+C/Ctrl+X and dock file operations.
+  - "Email to…" can no longer be tricked by file names into moving files, and runs zip without freezing the desktop.
+  - GNOME Shell no longer loads GTK4, libadwaita and WebKit through the extension.
+  - Keep-stacked mode, unplugged monitors, slow thumbnails, keyboard shortcuts in text fields, the graphics-card launch option, D-Bus availability, shutdown saves and many smaller lifecycle problems are fixed.
+  - Desktop widgets: backend consent is tied to a fingerprint of the backend, writes to backends no longer block, and bridge messages are checked against the sending view.
+- **Widgets** downloaded with "Download Latest" come from this repository.
+
+## Install
+
+Requirements are the same as for Gtk4 Desktop Icons NG (see [Requirements](#requirements)): GNOME Shell 50 or 51 on Wayland, GNOME Files, GJS, and Meson and Ninja to build.
+
+```bash
+git clone https://github.com/LordDavidDev/dding.git
+cd dding
+./scripts/local_install.sh
+```
+
+Disable any other desktop icons extension, log out and back in, then enable DDING:
+
+```bash
+gnome-extensions enable dding@lorddaviddev.github.io
+```
+
+### Moving over from Gtk4 Desktop Icons NG
+
+To keep your settings and icon layout, copy them over before enabling DDING:
+
+```bash
+dconf dump /org/gnome/shell/extensions/gtk4-ding/ | dconf load /org/gnome/shell/extensions/dding/
+mkdir -p ~/.local/share/io.github.lorddaviddev.dding
+cp -a ~/.local/share/com.desktop.ding/layouts.json ~/.local/share/io.github.lorddaviddev.dding/
+```
+
+## Issues
+
+Report problems with DDING on [GitHub](https://github.com/LordDavidDev/dding/issues), not to the upstream projects.
+
+## License and credits
+
+DDING is free software under the GNU General Public License version 3, see [COPYING](COPYING). The copyright notices of the original authors are kept in the source files.
+
+- Gtk4 Desktop Icons NG: Sundeep Mediratta
+- Desktop Icons NG: Sergio Costas
+- Desktop Icons: Carlos Soriano
+- [WebCoLa](https://github.com/tgdwyer/WebCola): Tim Dwyer and contributors, MIT License
+
+---
+
+# Upstream documentation
+
+The rest of this page is the README of Gtk4 Desktop Icons NG by Sundeep Mediratta. Installation paths, names and links were updated for DDING where they are instructions; where it says "I", that is the upstream author. "Adw-DING" in this text refers to the upstream project DDING is based on.
 
 ## What is it?
 
@@ -95,7 +156,7 @@ The original authors and contributors remain acknowledged, and problems with Adw
 
 New features and fixes are listed in [FEATURES.md](FEATURES.md) in this folder. The version-by-version development history is in [HISTORY.md](HISTORY.md).
 
-All issues are tracked on the GitLab web site. Please do a search through closed issues as well. All known important issues are listed in [ISSUES.md](ISSUES.md) in this folder.
+DDING issues are tracked on [GitHub](https://github.com/LordDavidDev/dding/issues). Please do a search through closed issues as well. All known important issues are listed in [ISSUES.md](ISSUES.md) in this folder.
 
 For more information, see [DEBUGGING.md](DEBUGGING.md), [Desktop_Widgets.md](Desktop_Widgets.md), [Widget_API.md](Widget_API.md), [Widget_CSP_Profiles.md](Widget_CSP_Profiles.md), and [Layout_Manager_Design.md](Layout_Manager_Design.md).
 
@@ -117,49 +178,18 @@ Optional:
 * GSConnect extension is optional; the program can connect to your phone through it for file transfers.
 * Node.js is build-time tooling, optional for LibreTranslate automatic translations.
 
-## Downloads
+## Downloads and installation
 
-Prebuilt ZIP/RPM/DEB packages are available on the
-[Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases).
-
-## Installation
-
-<p style="text-align: left;">
-    <a href="https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/" style="margin-left: 20px">
-        <img src="media/svg/Gnome_logo.svg" width="120px"/>
-    </a>
-</p>
-<p style="text-align: left;">
-The extension can be installed from [extensions.gnome.org](https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding/).
-</p>
-
-This should work out of the box for <b><u>Debian, Fedora, SUSE, Arch, Manjaro and most other distributions</b></u>
-
-<p style="text-align: left;">
-For <b><u>Arch Linux</b></u>, (and if needed, <b><u>Manjaro</b></u>), it is available in AUR [here](https://aur.archlinux.org/packages/gnome-shell-extension-gtk4-desktop-icons-ng). Prebuilt packages are also available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases). Default install from extensions.gnome.org should also work.
-</p>
-<p style="text-align: left;">
-<b><u>Manjaro</b></u> Gnome desktop has this as a default installed desktop icons extension. A native maintained build is available in the Manjaro Repository that can be installed directly with pacman and other tools. [Download](https://software.manjaro.org/package/gnome-shell-extension-gtk4-desktop-icons-ng) from Manjaro Community Repository is available. Default install from extensions.gnome.org should also work as well. Prebuilt packages are also available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases).
-</p>
-
-For <b><u>Nix OS</b></u>, please see additional manual installation instructions in the section below.
-
-<b><u>Fedora</b></u> - prebuilt RPM packages are available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases) for system install. Manual system and local installs with meson should work as well. The script make-rpm.sh in the scripts subdirectory will generate the spec and new rpm from source, edit script for VERSION or set it in the enviorenment.
-
-<b><u>Debian</b></u> - prebuilt DEB packages are available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases) for direct install. This will install the extension in the sytem folders for all users. A manual local or system install from a git clone with meson is also possible. Install from extensions.gnome.org is probably the simplest way- this only does a local install for the user. make-deb.sh script in the scripts folder will generate a dpkg from current source, edit VERSION in script or set in enviornment.
-
-<b><u>Ubuntu</b></u> See Debian for prebuilt deb package, works for Ubuntu as well. Otherwise requires manual installation, see instructions, a system installation is preferred to render thumbnails properly. Direct download from gnome extensions is unlikely to work properly.
-
-For <b><u>Slackware Linux</b></u>, it is available in GFS [here](https://reddoglinux.ddns.net/linux/gnome/). Default install from extensions.gnome.org should also work.
+The extensions.gnome.org listing, AUR and Manjaro packages and the upstream release downloads install Gtk4 Desktop Icons NG, not DDING. Install DDING from source as described in [Install](#install) at the top of this page, or with the manual and Meson instructions below.
 
 ## Manual installation
 
-A prebuilt ZIP file is available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases); unzip it in `.local/share/gnome-shell/extensions`.
+Build a ZIP file with `./scripts/export-zip.sh` (see below) and unzip it in `.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io`.
 
-Because this ZIP is built for upload to extensions.gnome.org, it does not include the compiled GSettings schema file `schemas/gschemas.compiled` generated from `schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml`. After unzipping for a manual install, run:
+Because this ZIP is built for upload to extensions.gnome.org, it does not include the compiled GSettings schema file `schemas/gschemas.compiled` generated from `schemas/org.gnome.shell.extensions.dding.gschema.xml`. After unzipping for a manual install, run:
 
 ```bash
-cd ~/.local/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com
+cd ~/.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io
 glib-compile-schemas schemas/
 ```
 
@@ -284,7 +314,7 @@ meson setup --prefix=$HOME/.local/ ./ .build
 ninja -C .build install
 ```
 
-It is strongly recommended to delete the destination folder ($HOME/.local/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com) before doing this, to ensure that no old data is kept. It is also recommended to delete the local .build folder after the build is finished to clean up.
+It is strongly recommended to delete the destination folder ($HOME/.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io) before doing this, to ensure that no old data is kept. It is also recommended to delete the local .build folder after the build is finished to clean up.
 
 For system install:
 
@@ -317,36 +347,36 @@ To create a ZIP file with the extension, just run:
 ./scripts/export-zip.sh
 ```
 
-This will create the zip file `gtk4-ding@smedius.gitlab.com.zip` of the extension, following the publishing rules at extensions.gnome.org. A prebuilt ZIP is also available on the [Releases page](https://gitlab.com/smedius/desktop-icons-ng/-/releases); unzip it in `~/.local/share/gnome-shell/extensions` to install manually.
+This will create the zip file `dding@lorddaviddev.github.io.zip` of the extension, following the publishing rules at extensions.gnome.org. Unzip it in `~/.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io` to install manually.
 
-Because this ZIP is built for upload to extensions.gnome.org, it does not include the compiled GSettings schema file `schemas/gschemas.compiled` generated from `schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml`. After unzipping for a manual install, compile the schemas manually with:
+Because this ZIP is built for upload to extensions.gnome.org, it does not include the compiled GSettings schema file `schemas/gschemas.compiled` generated from `schemas/org.gnome.shell.extensions.dding.gschema.xml`. After unzipping for a manual install, compile the schemas manually with:
 
 ```bash
-cd ~/.local/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com
+cd ~/.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io
 glib-compile-schemas schemas/
 ```
 
 If you install the extension system-wide instead, run:
 
 ```bash
-sudo glib-compile-schemas /usr/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com/schemas/
+sudo glib-compile-schemas /usr/share/gnome-shell/extensions/dding@lorddaviddev.github.io/schemas/
 ```
 
 ## Widget installation
 
-Widgets are downloaded separately from the `widgets` folder on this website and are discovered automatically when the app starts.
+Widgets are downloaded separately from the [`widgets`](widgets) folder of this repository and are discovered automatically when the app starts.
 
 For a user-only install, download the widget folder you want and place it in:
 
-`$XDG_DATA_HOME/com.desktop.ding/widgets/`
+`$XDG_DATA_HOME/io.github.lorddaviddev.dding/widgets/`
 
 Typical path:
 
-`~/.local/share/com.desktop.ding/widgets/`
+`~/.local/share/io.github.lorddaviddev.dding/widgets/`
 
 ## Contributing
 
-Fixes are welcome. Please post fixes and new ideas with an MR at GitLab. Post all issues there as well. Posting issues at org.gnome.extensions, in the reviews of the extension helps no one, those issues are not tracked, and unlikely fixed.
+Fixes are welcome. Please open a pull request or an issue on [GitHub](https://github.com/LordDavidDev/dding).
 
 There are ESLint rules in the repository, if able, please run ESLint on all contributions so that they follow GJS/Gnome guidelines. The ESLint.json is in the repository. The eslint-gjs.yml and eslint-shell.yml files are in the lint folder of the repository.
 
@@ -360,7 +390,7 @@ The upside is most strings should be translated, needing less time and effort fr
 
 The downside is that a lot of strings may have machine translation errors...
 
-Corrections and new translations are welcome,you can help translate Gtk4 Desktop Icons NG on [Hosted Weblate](https://hosted.weblate.org/projects/gtk4-desktop-icons-ng/gtk4-ding-pot/). Translations are only accepted from that web site, it is crowd sourced. Also direct translations accepted to PO/POT files have broken the app and extension in the past and sometimes do not merge cleanly, the Weblate web sites creates clean PO/POT files that don't break gtk4-ding and merge without problems. If manually translating, remove both the manual translation "MT: Libretranslate" comment, as well as the machine-translated flag, otherwise the script will autogenerate the flag if the comment is present. This is because msmerge removes the manual-translation flag and marks strings fuzzy as it does not recognize the flag, in which case translations may not show up.
+DDING uses the translations of Gtk4 Desktop Icons NG, which are maintained upstream. You can help translate Gtk4 Desktop Icons NG on [Hosted Weblate](https://hosted.weblate.org/projects/gtk4-desktop-icons-ng/gtk4-ding-pot/). Translations are only accepted from that web site, it is crowd sourced. Also direct translations accepted to PO/POT files have broken the app and extension in the past and sometimes do not merge cleanly, the Weblate web sites creates clean PO/POT files that don't break gtk4-ding and merge without problems. If manually translating, remove both the manual translation "MT: Libretranslate" comment, as well as the machine-translated flag, otherwise the script will autogenerate the flag if the comment is present. This is because msmerge removes the manual-translation flag and marks strings fuzzy as it does not recognize the flag, in which case translations may not show up.
 <p style="text-align: center;">
 <a href="https://hosted.weblate.org/engage/gtk4-desktop-icons-ng/">
 <img src="https://hosted.weblate.org/widgets/gtk4-desktop-icons-ng/-/gtk4-ding-pot/horizontal-auto.svg" alt="Translation status" />
@@ -371,9 +401,11 @@ Corrections and new translations are welcome,you can help translate Gtk4 Desktop
 </a>
 </p>
 
-## Source code and contacting the author
+## Upstream authors
 
-For the Gtk4 Desktop Icons NG (This repository)-
+Please report problems with DDING on [GitHub](https://github.com/LordDavidDev/dding/issues), not to the authors below.
+
+Gtk4 Desktop Icons NG (the project DDING is forked from)-
 
 Sundeep Mediratta  
 <https://gitlab.com/smedius/desktop-icons-ng>  

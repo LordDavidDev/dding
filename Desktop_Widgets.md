@@ -266,7 +266,7 @@ Typical path:
 ~/.local/share/<app-id>/widgets/
 ```
 
-app-id is com.desktop.ding
+app-id is io.github.lorddaviddev.dding
 
 Each widget lives in its own directory and must contain:
 

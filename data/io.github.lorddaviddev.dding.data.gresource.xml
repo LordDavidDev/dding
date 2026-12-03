@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/com/desktop/ding">
+  <gresource prefix="/io/github/lorddaviddev/dding">
     <file compressed="true" alias='icons/scalable/actions/ding-list-add-symbolic.svg'>icons/list-add-symbolic.svg</file>
     <file compressed="true" alias='icons/scalable/actions/ding-selection-mode-symbolic.svg'>icons/selection-mode-symbolic.svg</file>
     <file compressed="true" alias='icons/scalable/actions/ding-move-symbolic.svg'>icons/move-symbolic.svg</file>
@@ -23,9 +23,9 @@
     <file compressed="true" alias='icons/scalable/apps/ding-edit-undo-symbolic.svg'>icons/edit-undo-symbolic.svg</file>
     <file compressed="true" alias='icons/scalable/apps/ding-xapp-edit-symbolic.svg'>icons/xapp-edit-symbolic.svg</file>
     <file compressed="true" alias='icons/scalable/apps/ding-window-pop-out-symbolic.svg'>icons/window-pop-out-symbolic.svg</file>
-    <file compressed="true" alias='icons/scalable/apps/com.desktop.ding.svg'>icons/com.desktop.ding.svg</file>
+    <file compressed="true" alias='icons/scalable/apps/io.github.lorddaviddev.dding.svg'>icons/io.github.lorddaviddev.dding.svg</file>
     <file compressed="true">stylesheet.css</file>
-    <file compressed="true">com.desktop.ding.desktop</file>
+    <file compressed="true">io.github.lorddaviddev.dding.desktop</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/ding-app-chooser.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/ding-widget-chooser.ui</file>
   </gresource>

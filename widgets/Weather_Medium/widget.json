@@ -1,5 +1,5 @@
 {
-  "id": "com.desktop.ding.weather.medium",
+  "id": "io.github.lorddaviddev.dding.weather.medium",
   "name": "Weather (Medium)",
   "description": "Show current weather conditions for a user-selected location in a medium layout",
   "kind": "html",

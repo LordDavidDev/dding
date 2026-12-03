@@ -1,6 +1,6 @@
-# Hindi translations for gtk4-ding package.
-# Copyright (C) 2025 THE gtk4-ding'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the gtk4-ding package.
+# Hindi translations for dding package.
+# Copyright (C) 2025 THE dding'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the dding package.
 # Automatically generated, 2025.
 #
 # Weblate <noreply-mt-weblate@weblate.org>, 2025, 2026.
@@ -9,14 +9,14 @@
 # Anonymous <anonymous@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: gtk4-ding\n"
+"Project-Id-Version: dding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
 "Language-Team: Hindi <https://hosted.weblate.org/projects/gtk4-desktop-icons-"
-"ng/gtk4-ding-pot/hi/>\n"
+"ng/dding-pot/hi/>\n"
 "Language: hi\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -49,7 +49,7 @@ msgid "Reload the CSS to apply changes immediately"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:248 data/com.desktop.ding.desktop.in:29
+#: app/adwPreferencesWindow.js:248 data/io.github.lorddaviddev.dding.desktop.in:29
 msgid "Shortcuts"
 msgstr "शॉर्टकट"
 
@@ -231,7 +231,7 @@ msgid "Highlight the drop grid"
 msgstr "ड्रॉप ग्रिड को हाइलाइट करें"
 
 #: app/adwPreferencesWindow.js:779
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
@@ -798,8 +798,8 @@ msgid "Switching to new Desktop..."
 msgstr "नए डेस्कटॉप पर स्विच..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
-#: data/com.desktop.ding.desktop.in:4
+#: app/desktopGrid.js:66 data/io.github.lorddaviddev.dding.desktop.in:3
+#: data/io.github.lorddaviddev.dding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "डेस्कटॉप प्रतीक"
 
@@ -846,7 +846,7 @@ msgstr ""
 "Mutter Dconf सेटिंग्स में मॉनिटर फ्रेमबफ़र स्केलिंग प्रति सक्षम?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/io.github.lorddaviddev.dding.desktop.in:25
 msgid "Enable"
 msgstr "सक्षम"
 
@@ -886,7 +886,7 @@ msgstr "ज्ञान फ़ाइल नहीं मिली"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:316
-msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
+msgid "The GNOME Files application is required by DDING."
 msgstr "GNOME Gtk4 डेस्कटॉप प्रतीक NG द्वारा फ़ाइलें आवेदन की आवश्यकता है।."
 
 # MT: LibreTranslate
@@ -1941,109 +1941,109 @@ msgid "Download Latest"
 msgstr "इस तरह डाउनलोड करें"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:5
+#: data/io.github.lorddaviddev.dding.desktop.in:5
 msgid "Display icons on the GNOME desktop"
 msgstr "GNOME डेस्कटॉप पर आइकन प्रदर्शित करें"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:6
+#: data/io.github.lorddaviddev.dding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
 msgstr "डेस्कटॉप; आइकन; फ़ाइल्स; फ़ोल्डर्स; प्रबंधक; व्यवस्था; छिपाना; शो; लांचर; छोटा;"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:21
+#: data/io.github.lorddaviddev.dding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "प्रदर्शन"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:33
+#: data/io.github.lorddaviddev.dding.desktop.in:33
 msgid "Preferences"
 msgstr "प्राथमिकता"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:37
+#: data/io.github.lorddaviddev.dding.desktop.in:37
 msgid "Disable"
 msgstr "अक्षम"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:25
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:25
 msgid "Icon size"
 msgstr "आइकन आकार"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:26
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:26
 msgid "Set the size for the desktop icons."
 msgstr "डेस्कटॉप आइकन के लिए आकार सेट करें।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:30
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:30
 msgid "Show personal folder"
 msgstr "व्यक्तिगत फ़ोल्डर दिखाएँ"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:31
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:31
 msgid "Show the personal folder in the desktop."
 msgstr "डेस्कटॉप में व्यक्तिगत फ़ोल्डर दिखाएं।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:35
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:35
 msgid "Show trash icon"
 msgstr "ट्रैश आइकन"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:36
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:36
 msgid "Show the trash icon in the desktop."
 msgstr "डेस्कटॉप में कचरा आइकन दिखाएं।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:40
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:40
 msgid "New icons start corner"
 msgstr "नए आइकन प्रारंभ कोने"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:41
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:41
 msgid "Set the corner from where the icons will start to be placed."
 msgstr "उस कोने को सेट करें जहां से आइकन रखना शुरू कर देंगे।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:45
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:45
 msgid "Show external drives in the desktop"
 msgstr "डेस्कटॉप में बाहरी ड्राइव दिखाएं"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:46
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:46
 msgid "Show the disk drives connected to the computer."
 msgstr "कंप्यूटर से जुड़े डिस्क ड्राइव दिखाएं।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:50
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:50
 msgid "Show network drives in the desktop"
 msgstr "डेस्कटॉप में नेटवर्क ड्राइव दिखाएं"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:51
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:51
 msgid "Show mounted network volumes in the desktop."
 msgstr "डेस्कटॉप में घुड़सवार नेटवर्क वॉल्यूम दिखाएं।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:55
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:55
 msgid "Add new drives to the opposite side of the screen"
 msgstr "स्क्रीन के विपरीत पक्ष में नई ड्राइव जोड़ें"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:56
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:56
 msgid ""
 "When adding drives and volumes to the desktop, add them to the opposite side "
 "of the screen."
 msgstr "जब डेस्कटॉप पर ड्राइव और वॉल्यूम जोड़ते हैं, तो उन्हें स्क्रीन के विपरीत पक्ष में जोड़ें।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:60
 msgid "Shows a rectangle in the destination place during DnD"
 msgstr "DnD के दौरान गंतव्य स्थान पर एक आयत दिखाता है"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:61
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:61
 msgid ""
 "When doing a Drag'n'Drop operation, marks the place in the grid where the "
 "icon will be put with a semitransparent rectangle."
@@ -2052,12 +2052,12 @@ msgstr ""
 "अर्धपारदर्शी आयत के साथ रखा जाएगा।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:65
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:65
 msgid "Sort Special Folders - Home/Trash Drives."
 msgstr "विशेष फ़ोल्डर्स - होम / ट्रैश ड्राइव।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:66
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:66
 msgid ""
 "When arranging Icons on desktop, to sort and change the position of the "
 "Home, Trash and mounted Network or External Drives"
@@ -2066,62 +2066,62 @@ msgstr ""
 "स्थिति को सॉर्ट और बदलने के लिए"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:70
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:70
 msgid "Keep Icons Arranged"
 msgstr "रखें प्रतीक व्यवस्थित"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:71
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:71
 msgid "Always keep Icons Arranged by the last arranged order"
 msgstr "हमेशा आइकॉन रखें अंतिम व्यवस्थित आदेश द्वारा व्यवस्थित"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:75
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:75
 msgid "Arrange Order"
 msgstr "व्यवस्था"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:76
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:76
 msgid "Icons Arranged by this property"
 msgstr "प्रतीक इस संपत्ति द्वारा व्यवस्थित"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:80
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:80
 msgid "Keep Icons Stacked"
 msgstr "रखें प्रतीक स्टैक्ड"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:81
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:81
 msgid "Always keep Icons Stacked, Similar types are grouped"
 msgstr "हमेशा प्रतीक स्टैक्ड रखें, इसी तरह के प्रकार समूहित हैं"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:85
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:85
 msgid "Type of Files to not Stack"
 msgstr "फ़ाइल का प्रकार स्टैक नहीं करने के लिए"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:86
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:86
 msgid "An Array of strings types, Don't Stack these types of files"
 msgstr "स्ट्रिंग प्रकार की एक सरणी, इन प्रकार की फ़ाइलों को स्टैक न करें"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:90
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:90
 msgid "Add an emblem to links"
 msgstr "जोड़ने के लिए एक प्रतीक जोड़ें"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:91
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:91
 msgid "Add an emblem to allow to identify soft links."
 msgstr "मुलायम लिंक की पहचान करने की अनुमति देने के लिए एक प्रतीक जोड़ें।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:95
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:95
 msgid "Use black for label text"
 msgstr "लेबल टेक्स्ट के लिए ब्लैक का प्रयोग करें"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:96
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:96
 msgid ""
 "Paint the label text in black instead of white. Useful when using light "
 "backgrounds."
@@ -2129,12 +2129,12 @@ msgstr ""
 "व्हाइट के बजाय ब्लैक में लेबल टेक्स्ट पेंट करें। प्रकाश पृष्ठभूमि का उपयोग करते समय उपयोगी।."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:100
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:100
 msgid "Show new icons on non primary monitor if connected"
 msgstr "कनेक्ट होने पर गैर प्राथमिक मॉनिटर पर नए आइकन दिखाएं"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:101
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:101
 msgid ""
 "If a second monitor is connected, new icons are placed on the non primary "
 "monitor"
@@ -2142,12 +2142,12 @@ msgstr ""
 "यदि दूसरा मॉनिटर जुड़ा हुआ है, तो नए आइकन को गैर प्राथमिक मॉनिटर पर रखा जाता है"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:105
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:105
 msgid "Icons can be positioned anywhere on Desktop"
 msgstr "डेस्कटॉप पर कहीं भी प्रतीक को तैनात किया जा सकता है"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:106
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:106
 msgid ""
 "Icons are not on a rectangular grid but can be postioned anywhere "
 "independent of grid"
@@ -2155,7 +2155,7 @@ msgstr ""
 "प्रतीक एक आयताकार ग्रिड पर नहीं हैं लेकिन ग्रिड से कहीं भी स्वतंत्र रूप से पोस्ट किया जा "
 "सकता है"
 
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:111
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:111
 msgid ""
 "Keep pinned widgets above desktop icons but below normal application "
 "windows. When disabled, pinned widgets stay above applications. Editing a "
@@ -2163,32 +2163,32 @@ msgid ""
 msgstr ""
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:115
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:115
 #, fuzzy
 msgid "Show Desktop Widgets"
 msgstr "फ़ाइलों में डेस्कटॉप दिखाएं"
 
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:116
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:116
 msgid "Displays Widgets in a layer below the icons if installed"
 msgstr ""
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:120
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:120
 msgid "Hide/Show all desktop windows"
 msgstr "सभी डेस्कटॉप विंडो छुपाएं / दिखाएं"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:121
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:121
 msgid "Show the icons on the desktop, or hide them all"
 msgstr "डेस्कटॉप पर आइकन दिखाएं, या उन्हें छिपाएं"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:125
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:125
 msgid "User Application Shortcuts"
 msgstr "उपयोगकर्ता अनुप्रयोग शॉर्टकट"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
 msgstr "उपयोगकर्ता द्वारा निर्धारित डिफ़ॉल्ट अनुप्रयोग शॉर्टकट के लिए ओवरराइड करें"
 

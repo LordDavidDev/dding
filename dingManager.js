@@ -55,7 +55,7 @@ Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
 Gio._promisify(fileProto, 'load_bytes_async');
 Gio._promisify(fileProto, 'query_info_async');
 
-const appID = 'com.desktop.ding';
+const appID = 'io.github.lorddaviddev.dding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
 
 const ifaceXml = `
@@ -313,7 +313,7 @@ const DingManager = class {
         if (!this.ShortcutManager)
             this.ShortcutManager = new ShortcutManager(this);
 
-        console.log('Adw-DING enabled.');
+        console.log('DDING enabled.');
     }
 
     /**
@@ -388,7 +388,7 @@ const DingManager = class {
         this.remoteDingActions = null;
         this.settings = null;
 
-        console.log('Adw-DING disabled.');
+        console.log('DDING disabled.');
     }
 
     /**
@@ -921,7 +921,7 @@ const DingManager = class {
      * and STDERR and redirects them to the journal, to help debug it.
      */
     async _launchDesktop() {
-        console.log('Launching Adw-DING process');
+        console.log('Launching DDING process');
         let argv = [];
         argv.push(GLib.build_filenamev([this.path, 'app', 'adw-ding.js']));
         // Specify that it must work as true desktop
@@ -939,7 +939,7 @@ const DingManager = class {
 
         const client = new LaunchSubprocess(
             0,
-            'Adw-DING',
+            'DDING',
             this._outputReadCancellables
         );
         this.waylandClient = client;

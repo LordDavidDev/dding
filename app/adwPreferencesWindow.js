@@ -22,7 +22,7 @@ import {DesktopFolderUtils} from '../dependencies/localFiles.js';
 
 export {AdwPreferencesWindow};
 
-const appID = 'com.desktop.ding';
+const appID = 'io.github.lorddaviddev.dding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
 
 const ListObject = GObject.registerClass({
@@ -290,18 +290,20 @@ const aboutApp = class AboutDialog {
     init(aboutDialog) {
         aboutDialog.modal = true;
         aboutDialog.set_application_icon(this.appID);
-        aboutDialog.set_application_name('Adw. Desktop Icons');
+        aboutDialog.set_application_name('DDING');
 
         aboutDialog.set_comments(
             'An application to show Icons on the Gnome Desktop'
         );
 
-        aboutDialog.set_copyright('© 2025 Sundeep Mediratta');
-        aboutDialog.set_developer_name('Sundeep Mediratta');
+        aboutDialog.set_copyright('© 2026 LordDavidDev\n© 2025 Sundeep Mediratta');
+        aboutDialog.set_developer_name('LordDavidDev');
 
         aboutDialog.set_comments(
-            'Adw. Desktop Icons is an extension and a program together for ' +
-            'the GNOME Shell that renders icons on the desktop. It is a fork ' +
+            "DDING (David's Desktop Icons NG) is an extension and a program " +
+            'together for the GNOME Shell that renders icons on the desktop. ' +
+            'It is a hard fork of Adw. Desktop Icons (Gtk4 Desktop Icons NG), ' +
+            'by Sundeep Mediratta, which is a fork ' +
             'from Desktop Icons NG (DING), by Sergio Costas, which itself ' +
             'is a fork/rewrite of the official "Desktop Icons" extension, ' +
             'originally by Carlos Soriano.' +
@@ -315,6 +317,11 @@ const aboutApp = class AboutDialog {
             'the first place and to Florian Müllner for implementing ' +
             'Meta.Windotype.DESKTOP through Meta.WaylandClient, which makes ' +
             'this so much easier!'
+        );
+
+        aboutDialog.add_credit_section(
+            'Based on Adw. Desktop Icons by',
+            ['Sundeep Mediratta']
         );
 
         aboutDialog.add_credit_section(
@@ -357,11 +364,11 @@ const aboutApp = class AboutDialog {
         aboutDialog.set_license_type(Gtk.License.GPL_3_0);
 
         aboutDialog.set_issue_url(
-            'https://gitlab.com/smedius/desktop-icons-ng/-/issues'
+            'https://github.com/LordDavidDev/dding/issues'
         );
 
         aboutDialog.set_support_url(
-            'https://gitlab.com/smedius/desktop-icons-ng/-/blob/main/ISSUES.md?ref_type=heads'
+            'https://github.com/LordDavidDev/dding/blob/main/ISSUES.md'
         );
 
         aboutDialog.set_translator_credits(
@@ -370,15 +377,13 @@ const aboutApp = class AboutDialog {
         );
 
         aboutDialog.set_version(this.version);
-        aboutDialog.set_website('https://gitlab.com/smedius/desktop-icons-ng');
-
-        aboutDialog.add_link(
-            _('Help translate in your web browser'),
-            'https://hosted.weblate.org/engage/gtk4-desktop-icons-ng'
-        );
+        aboutDialog.set_website('https://github.com/LordDavidDev/dding');
 
         aboutDialog.set_release_notes(
-            `<p>* Adw version 100.31 for Gnome 50, 51</p>
+            `<p>* DDING 1.0 for Gnome 50, 51</p>
+<ul><li>Hard fork of Adw. Desktop Icons 100.31 as DDING, David's Desktop Icons NG, with its own extension, settings and application IDs.</li>
+<li>Fixes about sixty bugs: a single badly named file no longer blanks the desktop, drops on the Trash and launchers work, copy and move decide by the destination disk, failed archive extraction can no longer delete through symlinks, GNOME Shell no longer loads GTK and WebKit, and many lifecycle, D-Bus and widget fixes.</li></ul>
+            <p>* Adw version 100.31 for Gnome 50, 51</p>
 <ul><li>Remember and restore icon and widget layouts for monitor configurations, and adapt positions to monitor, resolution, grid, and margin changes while preserving spatial relationships and resolving collisions.</li>
 <li>Preserve individual positions in stacks and pinned widget positions outside grid bounds. Fix Weather preferences in dark mode and update translations.</li></ul>
             <p>* Adw version 100.30 for Gnome 50, 51</p>
@@ -704,7 +709,7 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
 
         const aboutGroup = new Adw.PreferencesGroup();
 
-        aboutGroup.set_title('About Adw. Desktop Icons');
+        aboutGroup.set_title('About DDING');
         let versiontitle = _(`Version ${this.version}`);
         aboutGroup.set_description(versiontitle);
 

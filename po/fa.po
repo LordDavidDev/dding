@@ -1,6 +1,6 @@
 # SOME DESCRIPTIVE TITLE.
 # Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the gtk4-ding package.
+# This file is distributed under the same license as the dding package.
 # Amir Mohammad Biuki <abiuki@ce.sharif.edu>, 2024.
 # Weblate <noreply-mt-weblate@weblate.org>, 2024, 2025, 2026.
 # Weblate Translation Memory <noreply-mt-weblate-translation-memory@weblate.org>, 2024, 2025, 2026.
@@ -8,14 +8,14 @@
 # Anonymous <anonymous@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: gtk4-ding\n"
+"Project-Id-Version: dding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: 2026-10-16 01:24+0000\n"
 "Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
 "memory@weblate.org>\n"
 "Language-Team: Persian <https://hosted.weblate.org/projects/gtk4-desktop-"
-"icons-ng/gtk4-ding-pot/fa/>\n"
+"icons-ng/dding-pot/fa/>\n"
 "Language: fa\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -48,7 +48,7 @@ msgid "Reload the CSS to apply changes immediately"
 msgstr ""
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:248 data/com.desktop.ding.desktop.in:29
+#: app/adwPreferencesWindow.js:248 data/io.github.lorddaviddev.dding.desktop.in:29
 msgid "Shortcuts"
 msgstr "میانبرها"
 
@@ -230,7 +230,7 @@ msgid "Highlight the drop grid"
 msgstr "بالا بردن شبکه قطره"
 
 #: app/adwPreferencesWindow.js:779
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr ""
 
@@ -796,8 +796,8 @@ msgid "Switching to new Desktop..."
 msgstr "تغییر به دسکتاپ جدید ..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
-#: data/com.desktop.ding.desktop.in:4
+#: app/desktopGrid.js:66 data/io.github.lorddaviddev.dding.desktop.in:3
+#: data/io.github.lorddaviddev.dding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "Desktop Icons"
 
@@ -845,7 +845,7 @@ msgstr ""
 "فعال سازی در تنظیمات Mutter Dconf?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/io.github.lorddaviddev.dding.desktop.in:25
 msgid "Enable"
 msgstr "گزینه Enable"
 
@@ -882,8 +882,8 @@ msgstr "GNOME فایل هایی که پیدا نشده اند"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:316
-msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
-msgstr "GNOME درخواست فایل ها توسط Gtk4 Desktop Icons NG مورد نیاز است."
+msgid "The GNOME Files application is required by DDING."
+msgstr "GNOME درخواست فایل ها توسط DDING مورد نیاز است."
 
 # MT: LibreTranslate
 #: app/desktopManager.js:323
@@ -1938,98 +1938,98 @@ msgid "Download Latest"
 msgstr ""
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:5
+#: data/io.github.lorddaviddev.dding.desktop.in:5
 msgid "Display icons on the GNOME desktop"
 msgstr "نمایش آیکون ها در دسکتاپ GNOME"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:6
+#: data/io.github.lorddaviddev.dding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
 msgstr ""
 "دانلود بازی های رومیزی؛ فایل ها؛ پوشه ها؛manager;arrange;coat;show; launcher;"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:21
+#: data/io.github.lorddaviddev.dding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "<Hide"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:33
+#: data/io.github.lorddaviddev.dding.desktop.in:33
 msgid "Preferences"
 msgstr "ترجیحات"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:37
+#: data/io.github.lorddaviddev.dding.desktop.in:37
 msgid "Disable"
 msgstr "Disable"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:25
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:25
 msgid "Icon size"
 msgstr "اندازه Icon"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:26
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:26
 msgid "Set the size for the desktop icons."
 msgstr "اندازه را برای آیکون های دسکتاپ تنظیم کنید."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:30
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:30
 msgid "Show personal folder"
 msgstr "نشان دادن پوشه شخصی"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:31
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:31
 msgid "Show the personal folder in the desktop."
 msgstr "پوشه شخصی را در دسکتاپ نشان دهید."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:35
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:35
 msgid "Show trash icon"
 msgstr "نشان دادن آیکون زباله"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:36
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:36
 msgid "Show the trash icon in the desktop."
 msgstr "نماد زباله را در دسکتاپ نشان دهید."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:40
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:40
 msgid "New icons start corner"
 msgstr "آیکون های جدید شروع می کنند"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:41
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:41
 msgid "Set the corner from where the icons will start to be placed."
 msgstr "گوشه را از جایی که آیکون ها شروع به قرار دادن می کنند، تنظیم کنید."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:45
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:45
 msgid "Show external drives in the desktop"
 msgstr "نشان دادن درایوهای خارجی در دسکتاپ"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:46
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:46
 msgid "Show the disk drives connected to the computer."
 msgstr "دیسک های متصل به کامپیوتر را نشان دهید."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:50
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:50
 msgid "Show network drives in the desktop"
 msgstr "نشان دادن درایو شبکه در دسکتاپ"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:51
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:51
 msgid "Show mounted network volumes in the desktop."
 msgstr "نشان دادن حجم شبکه نصب شده در دسکتاپ."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:55
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:55
 msgid "Add new drives to the opposite side of the screen"
 msgstr "اضافه کردن درایو های جدید به سمت مخالف صفحه نمایش"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:56
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:56
 msgid ""
 "When adding drives and volumes to the desktop, add them to the opposite side "
 "of the screen."
@@ -2037,12 +2037,12 @@ msgstr ""
 "هنگام اضافه کردن درایو و حجم به دسکتاپ، آنها را به سمت مخالف صفحه اضافه کنید."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:60
 msgid "Shows a rectangle in the destination place during DnD"
 msgstr "نشان دادن یک مستطیل در محل مقصد در طول DnD"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:61
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:61
 msgid ""
 "When doing a Drag'n'Drop operation, marks the place in the grid where the "
 "icon will be put with a semitransparent rectangle."
@@ -2051,12 +2051,12 @@ msgstr ""
 "یک مستطیل نیمه روشن قرار می گیرد."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:65
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:65
 msgid "Sort Special Folders - Home/Trash Drives."
 msgstr "پوشه های ویژه – Home/Trash Drives."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:66
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:66
 msgid ""
 "When arranging Icons on desktop, to sort and change the position of the "
 "Home, Trash and mounted Network or External Drives"
@@ -2065,62 +2065,62 @@ msgstr ""
 "خانه، Trash و نصب شبکه یا درایو خارجی"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:70
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:70
 msgid "Keep Icons Arranged"
 msgstr "Icons Plan"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:71
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:71
 msgid "Always keep Icons Arranged by the last arranged order"
 msgstr "همیشه Icons را نگه دارید سفارش نهایی"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:75
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:75
 msgid "Arrange Order"
 msgstr "دستور"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:76
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:76
 msgid "Icons Arranged by this property"
 msgstr "توافق توسط این ملک"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:80
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:80
 msgid "Keep Icons Stacked"
 msgstr "Keep Icons Stacked"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:81
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:81
 msgid "Always keep Icons Stacked, Similar types are grouped"
 msgstr "همیشه Icons Stacked را نگه دارید، انواع مشابه گروه بندی می شوند"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:85
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:85
 msgid "Type of Files to not Stack"
 msgstr "انواع فایل ها برای Not Stack"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:86
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:86
 msgid "An Array of strings types, Don't Stack these types of files"
 msgstr "مجموعه ای از انواع رشته ها، این نوع فایل ها را مشخص نکنید"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:90
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:90
 msgid "Add an emblem to links"
 msgstr "اضافه کردن یک نماد به لینک"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:91
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:91
 msgid "Add an emblem to allow to identify soft links."
 msgstr "یک نماد برای شناسایی لینک های نرم اضافه کنید."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:95
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:95
 msgid "Use black for label text"
 msgstr "استفاده از سیاه برای برچسب متن"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:96
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:96
 msgid ""
 "Paint the label text in black instead of white. Useful when using light "
 "backgrounds."
@@ -2129,12 +2129,12 @@ msgstr ""
 "مفید است."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:100
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:100
 msgid "Show new icons on non primary monitor if connected"
 msgstr "نشان دادن آیکون های جدید در مانیتور غیر اولیه اگر متصل"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:101
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:101
 msgid ""
 "If a second monitor is connected, new icons are placed on the non primary "
 "monitor"
@@ -2143,12 +2143,12 @@ msgstr ""
 "گیرند"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:105
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:105
 msgid "Icons can be positioned anywhere on Desktop"
 msgstr "Icons می تواند در هر نقطه در دسکتاپ قرار گیرد"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:106
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:106
 msgid ""
 "Icons are not on a rectangular grid but can be postioned anywhere "
 "independent of grid"
@@ -2156,7 +2156,7 @@ msgstr ""
 "Icons در یک شبکه مستطیلی نیست، اما می تواند در هر نقطه مستقل از شبکه ارسال "
 "شود"
 
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:111
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:111
 msgid ""
 "Keep pinned widgets above desktop icons but below normal application "
 "windows. When disabled, pinned widgets stay above applications. Editing a "
@@ -2164,32 +2164,32 @@ msgid ""
 msgstr ""
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:115
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:115
 #, fuzzy
 msgid "Show Desktop Widgets"
 msgstr "نمایش Desktop در Files"
 
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:116
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:116
 msgid "Displays Widgets in a layer below the icons if installed"
 msgstr ""
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:120
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:120
 msgid "Hide/Show all desktop windows"
 msgstr "Hide/show همه پنجره های رومیزی"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:121
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:121
 msgid "Show the icons on the desktop, or hide them all"
 msgstr "آیکون ها را روی دسکتاپ نشان دهید یا همه آنها را پنهان کنید"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:125
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:125
 msgid "User Application Shortcuts"
 msgstr "User Application Shortcuts"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
 msgstr "Override for پیش فرض Application shortcuts تنظیم شده توسط کاربر"
 

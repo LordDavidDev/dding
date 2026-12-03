@@ -154,7 +154,7 @@ export const TERMINAL_SCHEMA = 'org.gnome.desktop.default-applications.terminal'
 export const SCHEMA_NAUTILUS = 'org.gnome.nautilus.preferences';
 export const SCHEMA_NAUTILUS_COMPRESSION = 'org.gnome.nautilus.compression';
 export const SCHEMA_GTK = 'org.gtk.gtk4.Settings.FileChooser';
-export const SCHEMA = 'org.gnome.shell.extensions.gtk4-ding';
+export const SCHEMA = 'org.gnome.shell.extensions.dding';
 export const SCHEMA_MUTTER = 'org.gnome.mutter';
 export const SCHEMA_GNOME_SETTINGS = 'org.gnome.desktop.interface';
 export const DCONF_TERMINAL_EXEC_KEY = 'exec';
@@ -177,7 +177,7 @@ export const XDG_TERMINAL_DIR = 'xdg-terminal-exec';
 export const SYSTEM_DATA_DIRS = ['/usr/local/share', '/usr/share'];
 export const XDG_TERMINAL_EXEC = 'xdg-terminal-exec';
 export const WIDGETS_DOWNLOAD_URL =
-    'https://gitlab.com/api/v4/projects/smedius%2Fdesktop-icons-ng/repository/archive.tar.gz?sha=main&path=widgets';
+    'https://codeload.github.com/LordDavidDev/dding/tar.gz/refs/heads/main';
 export const GRID_ELEMENT_SPACING = 2;
 export const GRID_PADDING = 0;
 export const WIDGET_GRID_SIZE = 10;

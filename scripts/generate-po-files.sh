@@ -7,6 +7,6 @@ if [[ ! -f build/build.ninja ]]; then
   meson setup build
 fi
 
-ninja -C build gtk4-ding-pot
-ninja -C build gtk4-ding-update-po
+ninja -C build dding-pot
+ninja -C build dding-update-po
 bash scripts/sync-zh-aliases.sh

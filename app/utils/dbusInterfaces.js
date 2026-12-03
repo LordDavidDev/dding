@@ -261,9 +261,9 @@ const DBusInterfaces = {
     </interface>
   </node>`,
 
-    // com.desktop.dingextension, exported by the extension (dingManager.js)
-    'com.desktop.dingextension': `<node>
-    <interface name="com.desktop.dingextension">
+    // io.github.lorddaviddev.ddingextension, exported by the extension (dingManager.js)
+    'io.github.lorddaviddev.ddingextension': `<node>
+    <interface name="io.github.lorddaviddev.ddingextension">
       <method name="updateDesktopGeometry"/>
       <method name="getDropTargetAppInfoDesktopFile">
         <arg type="ad" direction="in" name="Global Drop Coordinates"/>

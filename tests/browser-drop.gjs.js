@@ -11,7 +11,7 @@ const desktopManager = {
     selectionCanBeRepositioned: () => true,
     ThumbnailLoader: thumbnailLoader,
 };
-const testAppId = 'com.desktop.ding.test';
+const testAppId = 'io.github.lorddaviddev.dding.test';
 const mainApp = {get_application_id: () => testAppId};
 const customIconWrites = [];
 const desktopUtils = new DesktopIconsUtil.DesktopIconsUtil(

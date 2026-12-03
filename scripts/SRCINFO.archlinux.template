@@ -2,7 +2,7 @@ pkgbase = gnome-shell-extension-gtk4-desktop-icons-ng
 	pkgdesc = GTK4 desktop icons extension fork for GNOME Shell 49, 50, with Desktop Widget support
 	pkgver = 100.23
 	pkgrel = 1
-	url = https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding
+	url = https://github.com/LordDavidDev/dding
 	arch = any
 	license = GPL3
 	makedepends = git
@@ -19,7 +19,7 @@ pkgbase = gnome-shell-extension-gtk4-desktop-icons-ng
 	conflicts = gnome-shell-extension-desktop-icons-ng
 	conflicts = gnome-shell-extension-desktop-icons-ng-git
 	conflicts = gnome-shell-extension-desktop-icons
-	source = git+https://gitlab.com/smedius/desktop-icons-ng.git#commit=cc515100158f6666b4c844be0ca290d0b55e7b18
+	source = git+https://github.com/LordDavidDev/dding.git#commit=cc515100158f6666b4c844be0ca290d0b55e7b18
 	sha256sums = SKIP
 
 pkgname = gnome-shell-extension-gtk4-desktop-icons-ng

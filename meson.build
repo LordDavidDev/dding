@@ -1,10 +1,10 @@
-project('gtk4-ding',
+project('dding',
   version: '1',
   license: 'GPL3'
 )
 
-app_id = 'com.desktop.ding'
-extension_id = 'gtk4-ding@smedius.gitlab.com'
+app_id = 'io.github.lorddaviddev.dding'
+extension_id = 'dding@lorddaviddev.github.io'
 app_dir = 'app'
 
 gnome = import ('gnome')

@@ -27,7 +27,7 @@ import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 
 export {WindowTypeManager};
 
-const appID = 'com.desktop.ding';
+const appID = 'io.github.lorddaviddev.dding';
 const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
 
 class ManageWindow {

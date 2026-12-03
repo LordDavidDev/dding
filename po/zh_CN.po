@@ -1,6 +1,6 @@
-# Language zh-Hans translations for gtk4-ding package.
-# Copyright (C) 2025 THE gtk4-ding'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the gtk4-ding package.
+# Language zh-Hans translations for dding package.
+# Copyright (C) 2025 THE dding'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the dding package.
 # Automatically generated, 2025.
 #
 # Weblate Translation Memory <noreply-mt-weblate-translation-memory@weblate.org>, 2025, 2026.
@@ -21,7 +21,7 @@
 # hanabi <hanabi@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
-"Project-Id-Version: gtk4-ding\n"
+"Project-Id-Version: dding\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-14 06:42-0500\n"
 "PO-Revision-Date: 2026-10-19 14:41+0000\n"
@@ -60,7 +60,7 @@ msgid "Reload the CSS to apply changes immediately"
 msgstr "立即重载 CSS 来应用更改"
 
 # MT: LibreTranslate
-#: app/adwPreferencesWindow.js:248 data/com.desktop.ding.desktop.in:29
+#: app/adwPreferencesWindow.js:248 data/io.github.lorddaviddev.dding.desktop.in:29
 msgid "Shortcuts"
 msgstr "快捷键"
 
@@ -241,7 +241,7 @@ msgid "Highlight the drop grid"
 msgstr "突出显示投放网格"
 
 #: app/adwPreferencesWindow.js:779
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:110
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:110
 msgid "Keep pinned widgets below application windows"
 msgstr "将固定小部件保持在应用窗口下方"
 
@@ -802,8 +802,8 @@ msgid "Switching to new Desktop..."
 msgstr "正在切换到新的桌面..."
 
 # MT: LibreTranslate
-#: app/desktopGrid.js:66 data/com.desktop.ding.desktop.in:3
-#: data/com.desktop.ding.desktop.in:4
+#: app/desktopGrid.js:66 data/io.github.lorddaviddev.dding.desktop.in:3
+#: data/io.github.lorddaviddev.dding.desktop.in:4
 msgid "Desktop Icons"
 msgstr "桌面图标"
 
@@ -849,7 +849,7 @@ msgstr ""
 "在 Mutter Dconf 设置中启用每个显示器帧缓冲器缩放吗 ?"
 
 # MT: LibreTranslate
-#: app/desktopManager.js:268 data/com.desktop.ding.desktop.in:25
+#: app/desktopManager.js:268 data/io.github.lorddaviddev.dding.desktop.in:25
 msgid "Enable"
 msgstr "启用"
 
@@ -889,7 +889,7 @@ msgstr "找不到 GNOME 文件"
 
 # MT: LibreTranslate
 #: app/desktopManager.js:316
-msgid "The GNOME Files application is required by Gtk4 Desktop Icons NG."
+msgid "The GNOME Files application is required by DDING."
 msgstr "格诺梅 Gtk4桌面图标NG要求文件应用程序."
 
 # MT: LibreTranslate
@@ -1968,121 +1968,121 @@ msgid "Download Latest"
 msgstr "下载最新版本"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:5
+#: data/io.github.lorddaviddev.dding.desktop.in:5
 msgid "Display icons on the GNOME desktop"
 msgstr "在 GNOME 桌面上显示图标"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:6
+#: data/io.github.lorddaviddev.dding.desktop.in:6
 msgid "desktop;icons;files;folders;manager;arrange;hide;show;launcher;shortcuts;"
 msgstr "桌面; icons; 文件; 文件夹; 管理器; 排列; 隐藏; 显示; 发射器; 短剪;"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:21
+#: data/io.github.lorddaviddev.dding.desktop.in:21
 msgid "Show<>Hide"
 msgstr "显示<>隐藏"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:33
+#: data/io.github.lorddaviddev.dding.desktop.in:33
 msgid "Preferences"
 msgstr "首选项"
 
 # MT: LibreTranslate
-#: data/com.desktop.ding.desktop.in:37
+#: data/io.github.lorddaviddev.dding.desktop.in:37
 msgid "Disable"
 msgstr "禁用"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:25
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:25
 msgid "Icon size"
 msgstr "图标大小"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:26
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:26
 msgid "Set the size for the desktop icons."
 msgstr "设置桌面图标的大小."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:30
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:30
 msgid "Show personal folder"
 msgstr "显示个人文件夹"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:31
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:31
 msgid "Show the personal folder in the desktop."
 msgstr "在桌面上显示个人文件夹 ."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:35
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:35
 msgid "Show trash icon"
 msgstr "显示垃圾图标"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:36
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:36
 msgid "Show the trash icon in the desktop."
 msgstr "在桌面上显示垃圾图标 ."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:40
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:40
 msgid "New icons start corner"
 msgstr "新图标起角"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:41
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:41
 msgid "Set the corner from where the icons will start to be placed."
 msgstr "设定图标将开始放置的角落."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:45
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:45
 msgid "Show external drives in the desktop"
 msgstr "在桌面上显示外部驱动器"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:46
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:46
 msgid "Show the disk drives connected to the computer."
 msgstr "显示连接到计算机的磁盘驱动器 ."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:50
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:50
 msgid "Show network drives in the desktop"
 msgstr "在桌面上显示网络驱动器"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:51
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:51
 msgid "Show mounted network volumes in the desktop."
 msgstr "在桌面上显示挂载的网络卷 ."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:55
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:55
 msgid "Add new drives to the opposite side of the screen"
 msgstr "在屏幕对面添加新驱动器"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:56
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:56
 msgid ""
 "When adding drives and volumes to the desktop, add them to the opposite side "
 "of the screen."
 msgstr "在桌面上添加驱动器和卷时,将其添加到屏幕的对面."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:60
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:60
 msgid "Shows a rectangle in the destination place during DnD"
 msgstr "DnD 期间显示目的地的矩形"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:61
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:61
 msgid ""
 "When doing a Drag'n'Drop operation, marks the place in the grid where the "
 "icon will be put with a semitransparent rectangle."
 msgstr "在进行 Drag'n' Drop 操作时,标记网格中图标被放入半透明矩形的地方."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:65
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:65
 msgid "Sort Special Folders - Home/Trash Drives."
 msgstr "排序特殊文件夹 - 主目录/回收站驱动器."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:66
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:66
 msgid ""
 "When arranging Icons on desktop, to sort and change the position of the "
 "Home, Trash and mounted Network or External Drives"
@@ -2090,92 +2090,92 @@ msgstr ""
 "在桌面上安排图标时, 以排序和更改 Home、 回收站和挂载的网络或外部驱动器的位置"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:70
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:70
 msgid "Keep Icons Arranged"
 msgstr "保持图标排列"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:71
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:71
 msgid "Always keep Icons Arranged by the last arranged order"
 msgstr "总是保留图标 由最后的命令安排"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:75
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:75
 msgid "Arrange Order"
 msgstr "排列顺序"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:76
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:76
 msgid "Icons Arranged by this property"
 msgstr "由此属性排列的图标"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:80
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:80
 msgid "Keep Icons Stacked"
 msgstr "保存图标"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:81
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:81
 msgid "Always keep Icons Stacked, Similar types are grouped"
 msgstr "总是保持图标堆叠,类似类型被分组"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:85
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:85
 msgid "Type of Files to not Stack"
 msgstr "无法堆叠的文件类型"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:86
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:86
 msgid "An Array of strings types, Don't Stack these types of files"
 msgstr "一组字符串类型, 不要堆叠这类文件"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:90
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:90
 msgid "Add an emblem to links"
 msgstr "在链接中添加徽章"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:91
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:91
 msgid "Add an emblem to allow to identify soft links."
 msgstr "添加一个徽章可以识别软链接."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:95
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:95
 msgid "Use black for label text"
 msgstr "标签文本使用黑色"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:96
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:96
 msgid ""
 "Paint the label text in black instead of white. Useful when using light "
 "backgrounds."
 msgstr "将标签文字用黑色而不是白色画出。 使用光背景时有用 ."
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:100
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:100
 msgid "Show new icons on non primary monitor if connected"
 msgstr "如果已连接，则在非主显示器上显示新图标"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:101
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:101
 msgid ""
 "If a second monitor is connected, new icons are placed on the non primary "
 "monitor"
 msgstr "如果连接了第二台显示器，新图标将放置在非主显示器上"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:105
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:105
 msgid "Icons can be positioned anywhere on Desktop"
 msgstr "图标可以在桌面上的任何位置放置"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:106
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:106
 msgid ""
 "Icons are not on a rectangular grid but can be postioned anywhere "
 "independent of grid"
 msgstr "图标不在长方形网格上,但可以在任何独立于网格的地方被贴出"
 
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:111
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:111
 msgid ""
 "Keep pinned widgets above desktop icons but below normal application "
 "windows. When disabled, pinned widgets stay above applications. Editing a "
@@ -2185,31 +2185,31 @@ msgstr ""
 "会保持在应用程序之上。编辑固定的小部件时，无论此设置如何，它都会暂时置顶。"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:115
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:115
 msgid "Show Desktop Widgets"
 msgstr "桌面小部件"
 
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:116
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:116
 msgid "Displays Widgets in a layer below the icons if installed"
 msgstr "如果已安装，则在图标下方的图层中显示小部件"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:120
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:120
 msgid "Hide/Show all desktop windows"
 msgstr "隐藏/ 显示所有桌面窗口"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:121
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:121
 msgid "Show the icons on the desktop, or hide them all"
 msgstr "在桌面上显示图标, 或全部隐藏"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:125
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:125
 msgid "User Application Shortcuts"
 msgstr "应用程序快捷键"
 
 # MT: LibreTranslate
-#: schemas/org.gnome.shell.extensions.gtk4-ding.gschema.xml:126
+#: schemas/org.gnome.shell.extensions.dding.gschema.xml:126
 msgid "Override for default application shortcuts set by the User"
 msgstr "覆盖用户设置的默认应用程序快捷键"
 

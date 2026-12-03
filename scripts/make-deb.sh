@@ -6,10 +6,10 @@ BUILD_DIR="${BUILD_DIR:-build}"
 PREFIX="${PREFIX:-/usr}"
 PKG_NAME="${PKG_NAME:-gnome-shell-extension-adw-desktop-icons}"
 VERSION="${VERSION:-100.23}"
-MAINTAINER="${MAINTAINER:-Sundeep Mediratta <smedius@gmail.com>}"
+MAINTAINER="${MAINTAINER:-LordDavidDev <341224562+LordDavidDev@users.noreply.github.com>}"
 SECTION="${SECTION:-gnome}"
 PRIORITY="${PRIORITY:-optional}"
-DESCRIPTION="${DESCRIPTION:-Adw/Gtk4 Fork of Desktop Icons NG Extension that displays icons on the Desktop in Gnome}"
+DESCRIPTION="${DESCRIPTION:-DDING, David's Desktop Icons NG: a GNOME Shell extension that displays icons on the desktop}"
 LICENSE="${LICENSE:-GPL-3+}"
 DEPENDS="${DEPENDS:-gir1.2-gnomeautoar-0.1,
          gir1.2-gnomedesktop-3.0,
@@ -17,7 +17,7 @@ DEPENDS="${DEPENDS:-gir1.2-gnomeautoar-0.1,
          gnome-shell (<< 51~),
          gjs,
          nautilus (>= 3.38)}"
-HOMEPAGE="https://gitlab.com/smedius/desktop-icons-ng"
+HOMEPAGE="https://github.com/LordDavidDev/dding"
 ARCH="all"
 STAMP="$(date -u +%Y%m%d%H%M)"
 WORKDIR="$(pwd)/debian"

@@ -10,7 +10,7 @@ set -euo pipefail
 
 REPO_DIR="$(pwd)"
 BUILD_DIR="${REPO_DIR}/builddir"
-UUID="gtk4-ding@smedius.gitlab.com"
+UUID="dding@lorddaviddev.github.io"
 LOCAL_PREFIX="${REPO_DIR}/${UUID}"
 EXTENSIONS_DIR="${LOCAL_PREFIX}/share/gnome-shell/extensions/${UUID}"
 SCHEMADIR="${LOCAL_PREFIX}/share/glib-2.0/schemas"

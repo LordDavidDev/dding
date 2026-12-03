@@ -1086,7 +1086,7 @@ const FileItemActions = class {
         try {
             // Private (0700) temporary directory. It is kept so the mail
             // client can still read the archive after it has started.
-            const dir = GLib.Dir.make_tmp('gtk4-ding-XXXXXX');
+            const dir = GLib.Dir.make_tmp('dding-XXXXXX');
             archiveFile = GLib.build_filenamev([dir, archiveName]);
 
             // './' keeps names starting with '-' from being read as zip

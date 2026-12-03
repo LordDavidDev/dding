@@ -196,7 +196,7 @@ def main():
     if default_pack:
         default_pack = pathlib.Path(default_pack)
     else:
-        default_pack = next(pathlib.Path.cwd().glob('**/gtk4-ding@smedius.gitlab.com.zip'), None)
+        default_pack = next(pathlib.Path.cwd().glob('**/dding@lorddaviddev.github.io.zip'), None)
 
     parser.add_argument(
         '--bundle',

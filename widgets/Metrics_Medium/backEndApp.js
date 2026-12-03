@@ -449,7 +449,7 @@ class BackendApp extends Gio.Application {
     }
 
     static _deriveAppId(widgetId, instanceId) {
-        const base = 'com.desktop.ding';
+        const base = 'io.github.lorddaviddev.dding';
         const w = BackendApp._sanitizeAppIdComponent(widgetId, 'widget');
         const i = BackendApp._sanitizeAppIdComponent(instanceId, 'instance');
         const id = `${base}.${w}.${i}`;

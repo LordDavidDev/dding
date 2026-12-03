@@ -52,9 +52,9 @@ const AppChooserDialog = class {
 
         this.builderObject =
             Gtk.Builder
-            .new_from_resource('/com/desktop/ding/ui/ding-app-chooser.ui');
+            .new_from_resource('/io/github/lorddaviddev/dding/ui/ding-app-chooser.ui');
 
-        this.builderObject.set_translation_domain('gtk4-ding');
+        this.builderObject.set_translation_domain('dding');
 
         this.appChooserDialog =
             this.builderObject.get_object('DingAppChooser');

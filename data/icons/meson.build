@@ -1,7 +1,7 @@
 icons_dir = join_paths(datadir, 'icons', 'hicolor', 'scalable', 'apps')
 
 install_data([
-	'com.desktop.ding.svg',
+	'io.github.lorddaviddev.dding.svg',
 ],
 install_dir: icons_dir
 )

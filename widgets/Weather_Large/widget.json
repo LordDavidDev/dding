@@ -1,5 +1,5 @@
 {
-  "id": "com.desktop.ding.weather.large",
+  "id": "io.github.lorddaviddev.dding.weather.large",
   "name": "Weather (Large)",
   "description": "Show current weather conditions for a user-selected location in a large layout",
   "kind": "html",

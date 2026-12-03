@@ -23,8 +23,8 @@ fi
 pkgname="gnome-shell-extension-gtk4-desktop-icons-ng"
 pkgrel="${PKGREL:-1}"
 pkgdesc="${PKGDESC:-GTK4 desktop icons extension fork for GNOME Shell 49, 50, with Desktop Widget support}"
-pkgurl="${PKGURL:-https://extensions.gnome.org/extension/5263/gtk4-desktop-icons-ng-ding}"
-source_repo="${SOURCE_REPO:-https://gitlab.com/smedius/desktop-icons-ng.git}"
+pkgurl="${PKGURL:-https://github.com/LordDavidDev/dding}"
+source_repo="${SOURCE_REPO:-https://github.com/LordDavidDev/dding.git}"
 build_source_repo="${BUILD_SOURCE_REPO:-$source_repo}"
 if [ "$build_source_repo" = "$source_repo" ] && [ -d "$REPO_ROOT/.git" ]; then
   build_source_repo="file://$REPO_ROOT"

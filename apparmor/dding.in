@@ -4,9 +4,9 @@
 abi <abi/4.0>,
 include <tunables/global>
 
-profile gtk4-ding @PREFIX@/share/gnome-shell/extensions/gtk4-ding@smedius.gitlab.com/app/adw-ding.js flags=(unconfined) {
+profile dding @PREFIX@/share/gnome-shell/extensions/dding@lorddaviddev.github.io/app/adw-ding.js flags=(unconfined) {
   userns,
 
   # Site-specific additions and overrides. See local/README for details.
-  include if exists <local/gtk4-ding>
+  include if exists <local/dding>
 }
