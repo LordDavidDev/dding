@@ -149,13 +149,19 @@ var AutoAr = class {
         return null;
     }
 
+    // Format/filter extensions come without a dot ('zip'), combined ones
+    // with a leading dot ('.tar.gz').
+    _dottedExtension(extension) {
+        return extension.startsWith('.') ? extension : `.${extension}`;
+    }
+
     _getFormatAndFilterForFilename(fileName) {
         for (let extension in this._combinedExtensions) {
-            if (fileName.endsWith(`.${extension}`))
+            if (fileName.endsWith(this._dottedExtension(extension)))
                 return this._combinedExtensions[extension];
         }
         for (let extension in this._extensions) {
-            if (fileName.endsWith(`.${extension}`))
+            if (fileName.endsWith(this._dottedExtension(extension)))
                 return this._extensions[extension];
         }
         return null;
@@ -194,13 +200,15 @@ var AutoAr = class {
         if (!this.checkAutoAr())
             return;
 
+        // Use the folder DING is displaying, which may not be XDG Desktop.
         const fullPath = GLib.build_filenamev([
-            GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP),
+            this._desktopManager.desktopDir.get_path(),
             fileName,
         ]);
 
         const formatFilter = this._getFormatAndFilterForFilename(fileName);
-        const extSize = formatFilter.extension.length;
+        const extSize =
+            this._dottedExtension(formatFilter.extension).length;
         const total = fullPath.length;
         const folderName = fullPath.substring(0, total - extSize);
         const folder = Gio.File.new_for_path(folderName);
@@ -483,6 +491,8 @@ const progressDialog = class {
             this._waitingForPassword = false;
             if (retval === true)
                 await this.doExtractFile(fullPath, folder, folderName);
+            else
+                this._destroy();
         }
     }
 

@@ -120,7 +120,15 @@ const SymLinkIcon = class {
 
             _monitorSymlink() {
                 let symlinkTarget = this._fileInfo.get_symlink_target();
-                let symlinkTargetGioFile = Gio.File.new_for_path(symlinkTarget);
+                if (!symlinkTarget)
+                    return;
+
+                // Relative targets are relative to the link's own folder,
+                // not to the working directory of this process.
+                const symlinkParent = this._file.get_parent();
+                let symlinkTargetGioFile = symlinkParent
+                    ? symlinkParent.resolve_relative_path(symlinkTarget)
+                    : Gio.File.new_for_path(symlinkTarget);
 
                 this._symlinkFileMonitor = symlinkTargetGioFile.monitor(
                     Gio.FileMonitorFlags.WATCH_MOVES,

@@ -24,6 +24,13 @@ import {_} from '../dependencies/gettext.js';
 
 export {FileItemIcon};
 
+let currentUserUid = null;
+try {
+    currentUserUid = new Gio.Credentials().get_unix_user();
+} catch (e) {
+    console.log(`desktop-icons: Could not read the current user id: ${e}`);
+}
+
 const FileItemIcon = class extends DesktopIconItem {
     constructor(desktopManager, file, fileInfo, fileTypeEnum, gioMount) {
         super(desktopManager, fileTypeEnum);
@@ -198,6 +205,18 @@ const FileItemIcon = class extends DesktopIconItem {
         this._writableByOthers =
             (this._unixmode & this.Enums.UnixPermissions.S_IWOTH) !== 0;
 
+        // Launchers must belong to the user (or root). Without the uid
+        // attribute keep the previous behaviour and do not refuse.
+        if (currentUserUid !== null &&
+            fileInfo.has_attribute(Gio.FILE_ATTRIBUTE_UNIX_UID)) {
+            const uid =
+                fileInfo.get_attribute_uint32(Gio.FILE_ATTRIBUTE_UNIX_UID);
+
+            this._ownedByUserOrRoot = uid === currentUserUid || uid === 0;
+        } else {
+            this._ownedByUserOrRoot = true;
+        }
+
         this._attributeContentType = fileInfo.get_content_type();
         this._fileType = fileInfo.get_file_type();
         this._isDirectory = this._fileType === Gio.FileType.DIRECTORY;
@@ -239,7 +258,13 @@ const FileItemIcon = class extends DesktopIconItem {
                     return;
 
                 isEncrypted =
-                    this.DesktopIconsUtil.checkIf7zEncrypted(this._file);
+                    await this.DesktopIconsUtil.checkIf7zEncrypted(
+                        this._file,
+                        localCancellable
+                    );
+
+                if (localCancellable.is_cancelled())
+                    return;
                 break;
 
             case 'application/pdf': {
@@ -271,6 +296,12 @@ const FileItemIcon = class extends DesktopIconItem {
                         return;
 
                     this.thumbnail = thumbnail;
+
+                    // A slow thumbnailer is still running: leave the status
+                    // undecided (no lock emblem) instead of caching "locked".
+                    if (!thumbnail &&
+                        this.ThumbnailLoader.isThumbnailPending?.(this.uri))
+                        return;
                 }
 
                 isEncrypted = pdfIsEncrypted && !thumbnail;
@@ -606,6 +637,11 @@ const FileItemIcon = class extends DesktopIconItem {
         const launchContext = display.get_app_launch_context();
         launchContext.set_timestamp(Gdk.CURRENT_TIME);
 
+        // Like GNOME Shell, start apps that ask for it on the non-default
+        // (discrete) GPU when one is available.
+        if (this.prefersNonDefaultGPU && this.DBusUtils.discreteGpuAvailable)
+            this._applyGpuEnvironment(launchContext, false);
+
         this._doOpenContext(launchContext, fileList)
         .catch(e => console.error(e));
     }
@@ -656,7 +692,9 @@ const FileItemIcon = class extends DesktopIconItem {
         this._updateName();
     }
 
-    doDiscreteGpu() {
+    // Launch on the non-default (discrete) GPU, or, with useDefaultGpu, on
+    // the default one, like GNOME Shell does for PrefersNonDefaultGPU apps.
+    doDiscreteGpu(useDefaultGpu = false) {
         if (!this.DBusUtils.discreteGpuAvailable) {
             console.log(
                 'Could not apply discrete GPU environment, switcheroo-control' +
@@ -665,12 +703,26 @@ const FileItemIcon = class extends DesktopIconItem {
             return;
         }
 
-        let gpus = this.DBusUtils.SwitcherooControl.proxy.GPUs;
+        const display = Gdk.Display.get_default();
+        const launchContext = display.get_app_launch_context();
+        launchContext.set_timestamp(Gdk.CURRENT_TIME);
+
+        if (!this._applyGpuEnvironment(launchContext, useDefaultGpu))
+            return;
+
+        this._doOpenContext(launchContext, [])
+        .catch(e => console.error(e));
+    }
+
+    // Set the switcheroo-control environment of the default or non-default
+    // GPU on launchContext. Returns false when no such GPU is listed.
+    _applyGpuEnvironment(launchContext, useDefaultGpu) {
+        let gpus = this.DBusUtils.SwitcherooControl.proxy?.GPUs;
         if (!gpus) {
             console.log(
                 'Could not apply discrete GPU environment. No GPUs in list.'
             );
-            return;
+            return false;
         }
 
         for (let gpu in gpus) {
@@ -678,27 +730,23 @@ const FileItemIcon = class extends DesktopIconItem {
                 continue;
 
             let defaultVariant = gpus[gpu]['Default'];
-            if (!defaultVariant || defaultVariant.get_boolean())
+            if (!defaultVariant ||
+                defaultVariant.get_boolean() !== Boolean(useDefaultGpu))
                 continue;
 
             let env = gpus[gpu]['Environment'];
-            if (!env)
+            if (!env && !useDefaultGpu)
                 continue;
 
-            let envS = env.get_strv();
-            const display = Gdk.Display.get_default();
-            const launchContext = display.get_app_launch_context();
-            launchContext.set_timestamp(Gdk.CURRENT_TIME);
+            let envS = env ? env.get_strv() : [];
 
             for (let i = 0; i < envS.length; i += 2)
                 launchContext.setenv(envS[i], envS[i + 1]);
 
-            this._doOpenContext(launchContext, null)
-            .catch(e => console.error(e));
-
-            return;
+            return true;
         }
-        console.log('Could not find discrete GPU data in switcheroo-control');
+        console.log('Could not find GPU data in switcheroo-control');
+        return false;
     }
 
     async _setFileAttributes(fileInfo, cancellable = null, updateIcon = true) {
@@ -856,6 +904,10 @@ const FileItemIcon = class extends DesktopIconItem {
 
     get writableByOthers() {
         return this._writableByOthers;
+    }
+
+    get ownedByUserOrRoot() {
+        return this._ownedByUserOrRoot;
     }
 
     get isStackMarker() {

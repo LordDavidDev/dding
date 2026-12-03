@@ -50,7 +50,9 @@ const AppImageFileIcon = class extends FileItemIcon {
         if (this._isAppImageFile) {
             try {
                 await this._launchAppImageFile(context, fileList);
-            } catch (e) {}
+            } catch (e) {
+                console.error(e, `Error launching ${this.uri}: ${e.message}`);
+            }
 
             return;
         }
@@ -76,6 +78,15 @@ const AppImageFileIcon = class extends FileItemIcon {
 
             if (!this._attributeCanExecute)
                 error += `\n${g}, "${h}"`;
+
+            this._showerrorpopup(title, error);
+            return;
+        }
+
+        if (!this._ownedByUserOrRoot) {
+            const title = _('Invalid Owner of AppImage File');
+            const error =
+                _('This AppImage File is owned by another user. It can not be launched.');
 
             this._showerrorpopup(title, error);
             return;
@@ -159,11 +170,11 @@ const AppImageFileIcon = class extends FileItemIcon {
     }
 
     _launchAppImageDirect(useFallback = false) {
-        let commandLine = `"${this._execLine}"`;
+        const argv = [this._execLine ?? this.path];
         if (useFallback || !this._useSandboxing)
-            commandLine += ' --no-sandbox';
+            argv.push('--no-sandbox');
 
-        console.log(`Launching ${commandLine}`);
+        console.log(`Launching ${argv.join(' ')}`);
         return new Promise(resolve => {
             let settled = false;
             const finish = result => {
@@ -174,11 +185,31 @@ const AppImageFileIcon = class extends FileItemIcon {
                 resolve(result);
             };
 
-            const pid = this.DesktopIconsUtil.spawnCommandLine(
-                commandLine,
-                null,
-                () => finish(false)
-            );
+            // A quick clean exit (e.g. handing off to a running instance) is
+            // a successful launch; only a failure status or a signal is not.
+            const onChildExit = (_pid, status) => {
+                let exitedCleanly = false;
+                try {
+                    exitedCleanly = GLib.spawn_check_wait_status(status);
+                } catch (e) {
+                    exitedCleanly = false;
+                }
+
+                finish(exitedCleanly);
+            };
+
+            let pid = null;
+            try {
+                pid = this.DesktopIconsUtil.trySpawn(
+                    null,
+                    argv,
+                    null,
+                    true,
+                    onChildExit
+                );
+            } catch (e) {
+                console.error(e, `${argv.join(' ')} failed with ${e}`);
+            }
 
             if (!pid) {
                 finish(false);
@@ -257,6 +288,7 @@ const AppImageFileIcon = class extends FileItemIcon {
         return this._isAppImageFile &&
         this._attributeCanExecute &&
         this.metadataTrusted &&
+        this._ownedByUserOrRoot &&
         !this._desktopManager.writableByOthers &&
         !this._writableByOthers;
     }

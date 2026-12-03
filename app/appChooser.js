@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Gtk, Gdk, Gio, Adw} from '../dependencies/gi.js';
+import {Gtk, Gdk, Gio, GLib, Adw} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
 export {AppChooserDialog};
@@ -86,7 +86,7 @@ const AppChooserDialog = class {
         if (this.fileName !== null) {
             const description =
              _('Choose an application to open <b>{foo}</b>')
-             .replace('{foo}', this.fileName.replaceAll('&', '&amp;'));
+             .replace('{foo}', () => GLib.markup_escape_text(this.fileName, -1));
 
             this.appChooserLabel =
                 this.builderObject.get_object('label_description');

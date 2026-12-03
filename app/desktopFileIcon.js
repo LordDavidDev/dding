@@ -125,8 +125,10 @@ const DesktopFileIcon = class extends FileItemIcon {
     async _doOpenContext(context, fileList = []) {
         if (this._isDesktopFile) {
             try {
-                this._launchDesktopFile(context, fileList);
-            } catch (e) {}
+                this._launchDesktopFile(context, fileList ?? []);
+            } catch (e) {
+                console.error(e, `Error launching ${this.uri}: ${e.message}`);
+            }
 
             return;
         }
@@ -178,6 +180,15 @@ const DesktopFileIcon = class extends FileItemIcon {
 
             if (!this._attributeCanExecute)
                 error += `\n${g}, "${h}"`;
+
+            this._showerrorpopup(title, error);
+            return;
+        }
+
+        if (!this._ownedByUserOrRoot) {
+            const title = _('Invalid Owner of Desktop File');
+            const error =
+                _('This Desktop File is owned by another user. It can not be launched.');
 
             this._showerrorpopup(title, error);
             return;
@@ -239,7 +250,6 @@ const DesktopFileIcon = class extends FileItemIcon {
 
     _handleDroppedUris(
         X, Y,
-        x, y,
         fileList,
         _gdkDropAction,
         _isInAppDrag,
@@ -308,8 +318,16 @@ const DesktopFileIcon = class extends FileItemIcon {
         return this._isValidDesktopFile &&
                this._attributeCanExecute &&
                this.metadataTrusted &&
+               this._ownedByUserOrRoot &&
                !this._desktopManager.writableByOthers &&
                !this._writableByOthers;
+    }
+
+    get prefersNonDefaultGPU() {
+        if (!this._isValidDesktopFile || !this._desktopFile)
+            return false;
+
+        return this._desktopFile.get_boolean('PrefersNonDefaultGPU');
     }
 
     get isValidDesktopFile() {

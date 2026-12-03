@@ -37,8 +37,10 @@ const AskRenamePopup = class {
         this._closeCB = closeCB;
         this._allowReturnOnSameName = allowReturnOnSameName;
 
-        this._desktopFile = Gio.File.new_for_path(
-            GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP));
+        // The rename happens in the file's own folder, which is the desktop
+        // folder DING is displaying (not necessarily XDG Desktop).
+        this._desktopFile = fileItem.file.get_parent() ??
+            fileItem._desktopDir;
 
         this._fileItem = fileItem;
         this._window = fileItem._grid._window;

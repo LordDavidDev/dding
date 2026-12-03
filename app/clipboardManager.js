@@ -110,7 +110,10 @@ const ClipboardManager = class {
      * Text representations contain UTF-8 bytes for the same selection.
      */
     copyOrCutSelection(action) {
-        const selection = this._desktopManager.getCurrentSelection();
+        // Home, Trash, drives and other special icons are never offered as
+        // files, like the menu, trash and drag code already do.
+        const selection = this._desktopManager.getCurrentSelection()
+            ?.filter(fileItem => !fileItem.isSpecial);
 
         if (!selection?.length)
             return;

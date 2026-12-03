@@ -42,6 +42,10 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this._fileList = [];
         this._forcedExit = false;
         this._writableByOthers = false;
+        // Names that cannot be represented as UTF-8 strings are skipped;
+        // remember them so each one is only reported once.
+        this._undecodableNames = new Set();
+        this._lastReadFailed = false;
 
         this._updateWritableByOthers().catch(e => console.error(e));
         this._createDesktopChangeActions();
@@ -245,10 +249,21 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             return;
         }
 
-        if (!this.Prefs.showHidden && (file.get_basename()[0] === '.')) {
+        const basename = this._getDecodableBasename(file);
+        const otherBasename =
+            otherFile ? this._getDecodableBasename(otherFile) : null;
+
+        // Files with undecodable names are never shown, so their events
+        // matter only when they are renamed to a decodable name.
+        if (basename === null && otherBasename === null)
+            return;
+
+        if (!this.Prefs.showHidden &&
+            (basename === null || basename[0] === '.')) {
             // If the file is not visible, we don't need to refresh the desktop
             // Unless it is a hidden file being renamed to visible
-            if (!otherFile || (otherFile.get_basename()[0] === '.'))
+            if (!otherFile || otherBasename === null ||
+                (otherBasename[0] === '.'))
                 return;
         }
 
@@ -300,52 +315,65 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this._forceDraw = false;
         this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
         let fileList;
+        // Retry quickly after changes, but back off while reads keep failing.
+        let retryDelay = 500;
 
-        while (true) {
-            this._desktopFilesChanged = false;
-            try {
-                // eslint-disable-next-line no-await-in-loop
-                fileList = await this._doReadAsync();
-            } catch (e) {
-                if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
-                    fileList = [];
-                    break;
-                }
-
-                throw e;
-            }
-
-            if (this._forcedExit)
-                return;
-
-            if (fileList !== null) {
-                if (!this._desktopFilesChanged)
-                    break;
-
-                if (this._forceDraw) {
-                    this._fileList = fileList;
+        try {
+            while (true) {
+                this._desktopFilesChanged = false;
+                try {
                     // eslint-disable-next-line no-await-in-loop
-                    await this.desktopManager.refreshDesktop();
-                    this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
+                    fileList = await this._doReadAsync();
+                } catch (e) {
+                    if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+                        fileList = [];
+                        break;
+                    }
+
+                    throw e;
                 }
+
+                if (this._forcedExit)
+                    return;
+
+                if (fileList !== null) {
+                    if (!this._desktopFilesChanged)
+                        break;
+
+                    if (this._forceDraw) {
+                        this._fileList = fileList;
+                        // eslint-disable-next-line no-await-in-loop
+                        await this.desktopManager.refreshDesktop();
+                        this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
+                    }
+                }
+
+                if (fileList === null && this._lastReadFailed)
+                    retryDelay = Math.min(retryDelay * 2, 30000);
+                else
+                    retryDelay = 500;
+
+                // eslint-disable-next-line no-await-in-loop
+                await this.DesktopIconsUtil.waitDelayMs(retryDelay);
+
+                if (
+                    (GLib.get_monotonic_time() - this._lastDesktopUpdateRequest) >
+                    1000000
+                )
+                    this._forceDraw = true;
+                else
+                    this._forceDraw = false;
             }
 
-            // eslint-disable-next-line no-await-in-loop
-            await this.DesktopIconsUtil.waitDelayMs(500);
-
-            if (
-                (GLib.get_monotonic_time() - this._lastDesktopUpdateRequest) >
-                1000000
-            )
-                this._forceDraw = true;
-            else
-                this._forceDraw = false;
+            this._forceDraw = false;
+            this._fileList = fileList;
+            await this.desktopManager.refreshDesktop();
+        } finally {
+            // Always release the reader, otherwise every later change would
+            // be ignored. A forced exit keeps it held as before.
+            if (!this._forcedExit)
+                this._readingDesktopFiles = false;
         }
-
-        this._forceDraw = false;
-        this._fileList = fileList;
-        await this.desktopManager.refreshDesktop();
-        this._readingDesktopFiles = false;
     }
 
     _destroyDiscardedFileItems(fileList) {
@@ -363,6 +391,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         const cancellable = new Gio.Cancellable();
         this._desktopEnumerateCancellable = cancellable;
         const fileList = [];
+        this._lastReadFailed = false;
 
         try {
             const extraFoldersItems =
@@ -394,7 +423,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                                 )
                             );
                         } catch (e) {
-                            if (e.matches(
+                            if (e.matches?.(
                                 Gio.IOErrorEnum,
                                 Gio.IOErrorEnum.CANCELLED)
                             )
@@ -419,14 +448,28 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                         );
 
                     childrenInfo?.forEach(info => {
-                        const fileItem =
-                            new IconCreator(
-                                this.desktopManager,
-                                this._desktopDir.get_child(info.get_name()),
-                                info,
-                                this.Enums.FileType.NONE,
-                                null
+                        const fileName = this._getDecodableName(info);
+                        if (fileName === null)
+                            return;
+
+                        let fileItem;
+                        try {
+                            fileItem =
+                                new IconCreator(
+                                    this.desktopManager,
+                                    this._desktopDir.get_child(fileName),
+                                    info,
+                                    this.Enums.FileType.NONE,
+                                    null
+                                );
+                        } catch (e) {
+                            // One broken file must not abort the whole read.
+                            console.error(e,
+                                'Failed to create desktop icon for ' +
+                                `${info.get_display_name()}: ${e.message}`
                             );
+                            return;
+                        }
 
                         if (fileItem.isHidden && !this.Prefs.showHidden) {
                             /* if there are hidden files in the desktop and the
@@ -489,7 +532,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                                 )
                             );
                         } catch (e) {
-                            if (e.matches(
+                            if (e.matches?.(
                                 Gio.IOErrorEnum,
                                 Gio.IOErrorEnum.CANCELLED)
                             )
@@ -518,7 +561,8 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
             return fileList;
         } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                this._lastReadFailed = true;
                 console.error(e,
                     'Failed to read contents of' +
                     `${this._desktopDir.get_path()}`
@@ -530,6 +574,35 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         } finally {
             if (cancellable === this._desktopEnumerateCancellable)
                 this._desktopEnumerateCancellable = null;
+        }
+    }
+
+    _getDecodableName(info) {
+        // GJS throws when a raw file name is not valid UTF-8. Such a file
+        // cannot be handled by the icon code, so skip it with one warning.
+        try {
+            return info.get_name();
+        } catch (e) {
+            const displayName = info.get_display_name() ?? '';
+
+            if (!this._undecodableNames.has(displayName)) {
+                this._undecodableNames.add(displayName);
+                console.warn(
+                    `desktop-icons: Not showing "${displayName}" from ` +
+                    `${this._desktopDir.get_uri()}, its file name is not ` +
+                    'valid UTF-8'
+                );
+            }
+
+            return null;
+        }
+    }
+
+    _getDecodableBasename(file) {
+        try {
+            return file.get_basename();
+        } catch (e) {
+            return null;
         }
     }
 

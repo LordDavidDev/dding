@@ -412,7 +412,8 @@ const DesktopActions = class {
             parameter_type: new GLib.VariantType('a{sv}'),
         });
         createDesktopShortcut.connect('activate', (action, parameter) => {
-            this._createDesktopShortcut(parameter.recursiveUnpack());
+            this._createDesktopShortcut(parameter.recursiveUnpack())
+            .catch(e => console.error(e, 'Could not create a desktop shortcut'));
         });
         this._mainApp.add_action(createDesktopShortcut);
 

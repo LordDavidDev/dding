@@ -190,8 +190,12 @@ const FileItemMenu = class {
 
             if (this._DBusUtils.discreteGpuAvailable &&
                 fileItem.trustedDesktopFile) {
+                // Same choice as GNOME Shell: offer the GPU the app would
+                // not normally use.
                 openMenu.append(
-                    _('Launch using Integrated Graphics Card'),
+                    fileItem.prefersNonDefaultGPU
+                        ? _('Launch using Integrated Graphics Card')
+                        : _('Launch using Discrete Graphics Card'),
                     'app.graphicslaunch'
                 );
             }
@@ -318,6 +322,7 @@ const FileItemMenu = class {
             if ((fileItem.isValidDesktopFile || fileItem.isAppImageFile) &&
                 !this._desktopManager.writableByOthers &&
                 !fileItem.writableByOthers &&
+                fileItem.ownedByUserOrRoot !== false &&
                 (selectedItemsNum === 1)) {
                 if (fileItem.isDesktopFile) {
                     allowLaunchingMenu.append(
@@ -579,7 +584,11 @@ const FileItemActions = class {
         graphicslaunch.connect('activate', () => {
             if (!this.activeFileItem)
                 return;
-            this.activeFileItem._doDiscreteGpu();
+            // Apps preferring the non-default GPU are launched on the
+            // default one, all others on the discrete one.
+            this.activeFileItem.doDiscreteGpu(
+                Boolean(this.activeFileItem.prefersNonDefaultGPU)
+            );
         });
         this._mainApp.add_action(graphicslaunch);
 
@@ -845,18 +854,24 @@ const FileItemActions = class {
                     this._desktopManager.getDialogParentWindow()
                 );
             this._mainApp.activate_action('textEntryAccelsTurnOff', null);
-            chooser.show();
-            const appInfo =
-                await chooser.getApplicationSelected()
-                    .catch(e => console.error(e));
-            if (appInfo) {
-                const fileList = [];
-                for (let item of fileItems)
-                    fileList.push(item.file);
+            try {
+                chooser.show();
+                const appInfo =
+                    await chooser.getApplicationSelected()
+                        .catch(e => console.error(e));
+                if (appInfo) {
+                    const fileList = [];
+                    for (let item of fileItems)
+                        fileList.push(item.file);
 
-                appInfo.launch(fileList, context);
+                    appInfo.launch(fileList, context);
+                }
+            } catch (e) {
+                console.error(e, 'Error launching the chosen application');
+            } finally {
+                // Turn Off/On calls are counted, so always balance them
+                this._mainApp.activate_action('textEntryAccelsTurnOn', null);
             }
-            this._mainApp.activate_action('textEntryAccelsTurnOn', null);
             chooser.hide();
             chooser.finalize();
             chooser = null;
@@ -976,9 +991,6 @@ const FileItemActions = class {
             const modal = true;
             dialog.set_modal(modal);
             this._DesktopIconsUtil.windowHidePagerTaskbarModal(dialog, modal);
-            this._mainApp.activate_action('textEntryAccelsTurnOff', null);
-            dialog.show();
-            dialog.present_with_time(Gdk.CURRENT_TIME);
             dialog.connect('close', () => {
                 dialog.response(Gtk.ResponseType.CANCEL);
             });
@@ -998,6 +1010,11 @@ const FileItemActions = class {
                     resolve(returnValue);
                 }
             );
+            // Turn Off only once the response handler that turns it back
+            // On is connected (Off/On calls are counted).
+            this._mainApp.activate_action('textEntryAccelsTurnOff', null);
+            dialog.show();
+            dialog.present_with_time(Gdk.CURRENT_TIME);
         });
     }
 
@@ -1017,7 +1034,6 @@ const FileItemActions = class {
     }
 
     async _mailzippedFilesFromSelection(pathnameArray) {
-        this._mainApp.activate_action('textEntryAccelsTurnOff', null);
         const chooser = new Gtk.AlertDialog();
         chooser.set_message(_('Can not email a Directory'));
         chooser.set_detail(
@@ -1027,23 +1043,32 @@ const FileItemActions = class {
         chooser.set_modal(true);
         chooser.set_cancel_button(0);
         chooser.set_default_button(1);
-        await chooser.choose(
-            this.activeFileItem._grid._window,
-            null,
-            (actor, choice) => {
-                const buttonpress = actor.choose_finish(choice);
-                if (buttonpress === 1) {
-                    const archive = this._makezippedArchive(pathnameArray);
-                    if (archive)
-                        this._xdgEmailFiles([archive]);
+        const parentWindow = this.activeFileItem?._grid?._window ??
+            this._desktopManager.getDialogParentWindow();
+        // Turn Off/On calls are counted, so always balance them
+        this._mainApp.activate_action('textEntryAccelsTurnOff', null);
+        try {
+            await chooser.choose(
+                parentWindow,
+                null,
+                (actor, choice) => {
+                    const buttonpress = actor.choose_finish(choice);
+                    if (buttonpress === 1) {
+                        // Mail the archive only once zip has finished it.
+                        this._makezippedArchive(pathnameArray).then(archive => {
+                            if (archive)
+                                this._xdgEmailFiles([archive]);
+                        }).catch(e => console.error(e));
+                    }
+                    this._desktopManager.unselectAll();
                 }
-                this._desktopManager.unselectAll();
-            }
-        );
-        this._mainApp.activate_action('textEntryAccelsTurnOn', null);
+            );
+        } finally {
+            this._mainApp.activate_action('textEntryAccelsTurnOn', null);
+        }
     }
 
-    _makezippedArchive(pathnameArray) {
+    async _makezippedArchive(pathnameArray) {
         const zipCommand = GLib.find_program_in_path(this._Enums.ZIP_CMD);
         if (!zipCommand) {
             console.log('zip command not installed, cannot send email');
@@ -1058,32 +1083,43 @@ const FileItemActions = class {
         const archiveName = _('Archive.zip');
 
         let archiveFile;
-        let checkDir;
-        // Create a random directory in /tmp
-        do {
-            const randomString = GLib.uuid_string_random().slice(0, 5);
-            const dir = `/tmp/gtk4-ding-${randomString}`;
-            archiveFile = `${dir}/${archiveName}`;
-            checkDir = Gio.File.new_for_commandline_arg(dir);
-        } while (!checkDir.make_directory(null));
-
-        const args = [zipCommand, this._Enums.ZIP_CMD_OPTIONS, archiveFile];
         try {
-            const async = false;
-            const env = null;
-            const workdir = this._desktopDir.get_path();
+            // Private (0700) temporary directory. It is kept so the mail
+            // client can still read the archive after it has started.
+            const dir = GLib.Dir.make_tmp('gtk4-ding-XXXXXX');
+            archiveFile = GLib.build_filenamev([dir, archiveName]);
+
+            // './' keeps names starting with '-' from being read as zip
+            // options; zip stores the names without it.
             const relativePathArray =
-                pathnameArray.map(f => GLib.path_get_basename(f));
-            const spawncommand = this._DesktopIconsUtil.trySpawn;
-            spawncommand(workdir, args.concat(relativePathArray), env, async);
+                pathnameArray.map(f => `./${GLib.path_get_basename(f)}`);
+            const args = [zipCommand, this._Enums.ZIP_CMD_OPTIONS, archiveFile]
+                .concat(relativePathArray);
+
+            const launcher = new Gio.SubprocessLauncher({
+                flags: Gio.SubprocessFlags.STDOUT_SILENCE,
+            });
+            launcher.set_cwd(this._desktopDir.get_path());
+            const zipProcess = launcher.spawnv(args);
+
+            await new Promise((resolve, reject) => {
+                zipProcess.wait_check_async(null, (proc, result) => {
+                    try {
+                        resolve(proc.wait_check_finish(result));
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
+            });
         } catch (e) {
             console.log(`Error Zipping Files, ${e}`);
             const header = _('Mail Error');
             const text = _('There was an error in creating a zip archive');
             this._dbusManager.doNotify(header, text);
+            return null;
         }
 
-        if (Gio.File.new_for_commandline_arg(archiveFile).query_exists(null))
+        if (Gio.File.new_for_path(archiveFile).query_exists(null))
             return archiveFile;
         else
             return null;
@@ -1237,10 +1273,10 @@ const FileItemActions = class {
 
         if (xdgTerminalExec) {
             try {
-                commandLine = commandLine ? commandLine : '';
-                const [args] =
-                    GLib.shell_parse_argv(`${xdgTerminalExec} ${commandLine}`)
-                        .slice(1);
+                // Build argv directly so paths are never re-parsed.
+                const args = [xdgTerminalExec];
+                if (commandLine)
+                    args.push(...GLib.shell_parse_argv(commandLine)[1]);
                 this._DesktopIconsUtil.trySpawn(workingdir, args, null);
                 console.log('Executed xdg-terminal-exec');
                 success = true;
@@ -1257,16 +1293,19 @@ const FileItemActions = class {
             this._Prefs.TerminalGioList.some(t => {
                 let exec =
                     t.get_string(this._Enums.DESKTOPFILE_TERMINAL_EXEC_KEY);
-                if (exec === 'ptyxis')
-                    exec = `${exec} --new-window -d ${workingdir}`;
                 let execswitch =
                     t.get_string(this._Enums.DESKTOPFILE_TERMINAL_EXEC_SWITCH);
                 execswitch = execswitch ? execswitch : '-e';
-                commandLine = commandLine ? `${execswitch} ${commandLine}` : '';
-                const [args] =
-                    GLib.shell_parse_argv(`${exec} ${commandLine}`)
-                        .slice(1);
+                const terminalCommandLine =
+                    commandLine ? `${execswitch} ${commandLine}` : '';
                 try {
+                    const [args] =
+                        GLib.shell_parse_argv(`${exec} ${terminalCommandLine}`)
+                            .slice(1);
+                    // The working directory is its own argv element, so
+                    // spaces or quotes in the path are passed unchanged.
+                    if (exec === 'ptyxis')
+                        args.splice(1, 0, '--new-window', '-d', workingdir);
                     this._DesktopIconsUtil.trySpawn(workingdir, args, null);
                     success = true;
                 } catch (e) {
@@ -1439,7 +1478,7 @@ const FileItemActions = class {
         let currentUri =
             `NAUTILUS_SCRIPT_CURRENT_URI=${this._desktopDir.get_uri()}`;
         let params = [menuItemPath];
-        for (let item of this._desktopManager.getCurrentSelection()) {
+        for (let item of this._desktopManager.getCurrentSelection() ?? []) {
             if (!item.isSpecial) {
                 pathList += `${item.file.get_path()}\n`;
                 uriList += `${item.file.get_uri()}\n`;
@@ -1451,7 +1490,13 @@ const FileItemActions = class {
         environ.push(pathList);
         environ.push(uriList);
         environ.push(currentUri);
-        this._DesktopIconsUtil.trySpawn(null, params, environ);
+        // Like Nautilus, run the script from the folder being displayed.
+        const desktopPath = this._desktopDir.get_path();
+        const workdir =
+            desktopPath && GLib.file_test(desktopPath, GLib.FileTest.IS_DIR)
+                ? desktopPath
+                : null;
+        this._DesktopIconsUtil.trySpawn(workdir, params, environ);
     }
 
     get _desktopDir() {
