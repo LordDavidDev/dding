@@ -174,8 +174,18 @@ const ContentReader = class {
             WebUtils.contentName(mime));
 
         for (const mime of [...offeredImages, ...namedContents]) {
+            // The optional icon read has its own cancellable, so its timeout
+            // does not cancel the link drop; cancelling the drop cancels it.
+            const iconCancellable = new Gio.Cancellable();
+            const dropCancelledId = this._context.cancellable.connect(
+                () => iconCancellable.cancel()
+            );
             try {
-                const bytes = await this._readBytes(mime, 4 * 1024 * 1024);
+                const bytes = await this._readBytes(
+                    mime,
+                    4 * 1024 * 1024,
+                    iconCancellable
+                );
                 const contentType = WebUtils.parseMime(mime)?.type ?? null;
                 const customIcon = await this._thumbnailLoader
                     .createThumbnailForDroppedBytes(
@@ -188,6 +198,8 @@ const ContentReader = class {
                     return customIcon;
             } catch (e) {
                 this._rethrowIfCancelled(e);
+            } finally {
+                this._context.cancellable.disconnect(dropCancelledId);
             }
         }
 
@@ -220,8 +232,7 @@ const ContentReader = class {
         return text;
     }
 
-    async _readBytes(mime, limit) {
-        const {cancellable} = this._context;
+    async _readBytes(mime, limit, cancellable = this._context.cancellable) {
         let timedOut = false;
         const timeout = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,

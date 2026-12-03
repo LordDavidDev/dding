@@ -135,6 +135,24 @@ const DesktopDropOperations = class {
         }
     }
 
+    // A file created under another name than the one registered for it,
+    // such as a renamed launcher, keeps its pending drop position.
+    renamePendingFilePosition(registeredBasename, finalBasename) {
+        const positions = this._positionsForNewFiles;
+        if (registeredBasename === finalBasename)
+            return;
+
+        const key = Object.hasOwn(positions, registeredBasename)
+            ? registeredBasename
+            : `${registeredBasename}COPYEXPECTED`;
+
+        if (!Object.hasOwn(positions, key))
+            return;
+
+        positions[finalBasename] = positions[key];
+        delete positions[key];
+    }
+
     setPendingFilePosition(file, dropCoordinates) {
         this._resetPendingFilePositions();
         this._preserveExistingFilePositions();
@@ -184,7 +202,12 @@ const DesktopDropOperations = class {
         );
     }
 
-    async copyOrMoveUris(uriList, destinationUri, event, {forceCopy = false} = {}) {
+    async copyOrMoveUris(
+        uriList,
+        destinationUri,
+        event,
+        {forceCopy = false, forceMove = false} = {}
+    ) {
         if (forceCopy) {
             this._DBusUtils.RemoteFileOperations.CopyURIsRemote(
                 uriList,
@@ -196,17 +219,20 @@ const DesktopDropOperations = class {
 
         const moveFiles = [];
         const copyFiles = [];
+        // Move only within the destination's filesystem, unless the user
+        // explicitly asked for a move.
+        const destinationFsId = this._getDestinationFsId(destinationUri);
         await Promise.all(uriList.map(async uri => {
             const file = Gio.File.new_for_uri(uri);
-            const onDesktopFileSystem =
-                await this._fileIsOnDesktopFileSystem(file);
+            const onDestinationFileSystem =
+                await this._fileIsOnFileSystem(file, destinationFsId);
 
-            if (onDesktopFileSystem === null) {
+            if (onDestinationFileSystem === null) {
                 console.error(`Cannot Copy/Move, ${uri} does not exist`);
                 const header = _('Copy/Move Failed');
                 const text = _('{0} Does not exist').replace('{0}', uri);
                 this._dbusManager.doNotify(header, text);
-            } else if (onDesktopFileSystem) {
+            } else if (onDestinationFileSystem || forceMove) {
                 moveFiles.push(uri);
             } else {
                 copyFiles.push(uri);
@@ -241,6 +267,7 @@ const DesktopDropOperations = class {
         {desktopActions = true} = {}
     ) {
         const window = this._desktopManager.getDialogParentWindow();
+        const noAction = Gdk.DragAction.NONE ?? 0;
         this._mainApp.activate_action('textEntryAccelsTurnOff', null);
         const chooser = new Gtk.AlertDialog();
         chooser.set_message(_('Choose Action for Files'));
@@ -253,78 +280,86 @@ const DesktopDropOperations = class {
         this.dialogCancellable?.cancel();
         this.dialogCancellable = cancellable;
 
-        const selectedAction = await new Promise(resolve => {
-            chooser.choose(window, cancellable, async (actor, result) => {
-                let action = Gtk.ResponseType.CANCEL;
-                try {
-                    const selectedButton = actor.choose_finish(result);
-                    if (cancellable.is_cancelled()) {
-                        resolve(Gdk.DragAction.NONE);
-                        return;
-                    }
+        let selectedAction = noAction;
+        try {
+            selectedAction = await new Promise(resolve => {
+                chooser.choose(window, cancellable, async (actor, result) => {
+                    let action = noAction;
+                    try {
+                        const selectedButton = actor.choose_finish(result);
+                        if (cancellable.is_cancelled())
+                            return;
 
-                    if (selectedButton === 0) {
-                        action = Gdk.DragAction.MOVE;
-                        if (desktopActions) {
-                            await this.prepareIncomingFilePlacement(
+                        if (selectedButton === 0) {
+                            action = Gdk.DragAction.MOVE;
+                            if (desktopActions) {
+                                await this.prepareIncomingFilePlacement(
+                                    fileList,
+                                    [X, Y]
+                                );
+                            }
+                            if (cancellable.is_cancelled())
+                                return;
+                            // The user explicitly chose Move, so move even
+                            // across filesystems.
+                            await this.copyOrMoveUris(
                                 fileList,
-                                [X, Y]
+                                destinationUri,
+                                event,
+                                {forceMove: true}
+                            );
+                        } else if (selectedButton === 1) {
+                            action = Gdk.DragAction.COPY;
+                            if (desktopActions) {
+                                await this.prepareIncomingFilePlacement(
+                                    fileList,
+                                    [X, Y]
+                                );
+                            }
+                            if (cancellable.is_cancelled())
+                                return;
+                            await this.copyOrMoveUris(
+                                fileList,
+                                destinationUri,
+                                event,
+                                {forceCopy: true}
+                            );
+                        } else if (selectedButton === 2) {
+                            action = Gdk.DragAction.LINK;
+                            await this.createSymbolicLinks(
+                                fileList,
+                                destinationUri,
+                                desktopActions ? [X, Y] : null
                             );
                         }
-                        if (cancellable.is_cancelled()) {
-                            resolve(Gdk.DragAction.NONE);
-                            return;
-                        }
-                        await this.copyOrMoveUris(
-                            fileList,
-                            destinationUri,
-                            event
-                        );
-                    } else if (selectedButton === 1) {
-                        action = Gdk.DragAction.COPY;
-                        if (desktopActions) {
-                            await this.prepareIncomingFilePlacement(
-                                fileList,
-                                [X, Y]
+                    } catch (error) {
+                        const cancelled = error instanceof GLib.Error &&
+                            (error.matches(
+                                Gio.IOErrorEnum,
+                                Gio.IOErrorEnum.CANCELLED
+                            ) || error.matches(
+                                Gtk.DialogError,
+                                Gtk.DialogError.CANCELLED
+                            ));
+
+                        if (!cancelled) {
+                            console.error(
+                                error,
+                                'Error choosing what to do with dropped files'
                             );
                         }
-                        if (cancellable.is_cancelled()) {
-                            resolve(Gdk.DragAction.NONE);
-                            return;
-                        }
-                        await this.copyOrMoveUris(
-                            fileList,
-                            destinationUri,
-                            event,
-                            {forceCopy: true}
-                        );
-                    } else if (selectedButton === 2) {
-                        action = Gdk.DragAction.LINK;
-                        await this.createSymbolicLinks(
-                            fileList,
-                            destinationUri,
-                            desktopActions ? [X, Y] : null
-                        );
+                    } finally {
+                        // Always settle, so the caller re-enables shortcuts.
+                        resolve(cancellable.is_cancelled() ? noAction : action);
                     }
-                } catch (error) {
-                    if (!error.matches(
-                        Gio.IOErrorEnum,
-                        Gio.IOErrorEnum.CANCELLED
-                    )) {
-                        console.error(
-                            error,
-                            'Error choosing what to do with dropped files'
-                        );
-                    }
-                }
-                resolve(cancellable.is_cancelled() ? Gdk.DragAction.NONE : action);
+                });
             });
-        });
+        } finally {
+            if (this.dialogCancellable === cancellable)
+                this.dialogCancellable = null;
 
-        if (this.dialogCancellable === cancellable)
-            this.dialogCancellable = null;
-
-        this._mainApp.activate_action('textEntryAccelsTurnOn', null);
+            this._mainApp.activate_action('textEntryAccelsTurnOn', null);
+        }
 
         return selectedAction;
     }
@@ -462,17 +497,30 @@ const DesktopDropOperations = class {
             this._positionsForNewFiles[basename] = dropCoordinates;
     }
 
-    async _fileIsOnDesktopFileSystem(file) {
-        const [fileFsId, desktopFsId] = await Promise.all([
+    async _fileIsOnFileSystem(file, destinationFsId) {
+        const [fileFsId, targetFsId] = await Promise.all([
             this._getFsId(file),
-            this._desktopFsId(),
+            destinationFsId,
         ]);
 
         if (fileFsId === null)
             return null;
         if (fileFsId.startsWith('trash'))
             return true;
-        return fileFsId === desktopFsId;
+        return fileFsId === targetFsId;
+    }
+
+    _getDestinationFsId(destinationUri) {
+        // An unknown destination filesystem selects copy, which keeps sources.
+        const destination = Gio.File.new_for_uri(destinationUri);
+
+        return this._getFsId(destination).catch(error => {
+            console.log(
+                `Cannot determine filesystem of ${destinationUri}: ` +
+                `${error.message}`
+            );
+            return null;
+        });
     }
 
     async _getFsId(file) {

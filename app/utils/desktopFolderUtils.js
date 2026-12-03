@@ -73,6 +73,11 @@ const DesktopFolderUtils = class {
     _stopMonitoring() {
         this._disconnectMonitor();
         this._monitorXdgUserDirs?.cancel();
+
+        if (this._changingDesktopDirID) {
+            GLib.source_remove(this._changingDesktopDirID);
+            this._changingDesktopDirID = null;
+        }
     }
 
     onDesktopFolderChanged(newDesktopDir) {
@@ -250,9 +255,11 @@ const DesktopFolderUtils = class {
 
     async _writeXdgUserDirsDesktopFile(path) {
         const userDirsGioFile = this._getXdgUserDirs();
+        const homeDir = GLib.get_home_dir();
 
-        if (path.startsWith(GLib.get_home_dir()))
-            path = path.replace(GLib.get_home_dir(), '$HOME');
+        // Only the home folder itself or a folder inside it is $HOME based.
+        if (path === homeDir || path.startsWith(`${homeDir}/`))
+            path = `$HOME${path.slice(homeDir.length)}`;
 
         const newline = `XDG_DESKTOP_DIR="${path}"`;
 

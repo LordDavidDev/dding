@@ -318,11 +318,12 @@ const DragManager = class {
                 uriList += fileItem.uri;
                 const coordinates = fileItem.getCoordinates();
                 if (coordinates !== null) {
-                    uriList += `\r
-                    ${coordinates[0]}:
-                    ${coordinates[1]}:
-                    ${coordinates[2] - coordinates[0] + 1}:
-                    ${coordinates[3] - coordinates[1] + 1}`;
+                    // One line per item: "uri\rx:y:width:height\r\n"
+                    const width = coordinates[2] - coordinates[0] + 1;
+                    const height = coordinates[3] - coordinates[1] + 1;
+                    uriList +=
+                        `\r${coordinates[0]}:${coordinates[1]}:` +
+                        `${width}:${height}`;
                 }
                 uriList += '\r\n';
             }
@@ -333,7 +334,7 @@ const DragManager = class {
             uriList += '\r\n';
             return uriList;
         case this._Enums.DndTargetInfo.TEXT_PLAIN:
-            pathList = fileList.map(f => f.path).join('n');
+            pathList = fileList.map(f => f.path).join('\n');
             pathList += '\n';
             return pathList;
         }

@@ -271,6 +271,13 @@ const DropSession = class {
                 if (this._drop !== drop)
                     return contents;
 
+                // An empty or invalid URI list cannot be routed; reject it.
+                if (!contents) {
+                    contents = {
+                        type: Enums.DropContentsType.UNSUPPORTED,
+                        reason: 'No usable URI list',
+                    };
+                }
                 this._classifiedURIListContents = contents;
                 this._route = this._chooseResolvedDropRoute(contents);
 
@@ -280,7 +287,8 @@ const DropSession = class {
                     this._updateAction(this._effectiveDestination);
 
                 return contents;
-            });
+            })
+            .catch(e => console.error(e, 'Error routing URI list drop'));
     }
 
     // Context capture freezes the decisions and values used after GTK's drop

@@ -241,8 +241,7 @@ const DesktopIconsUtil = class {
         var pid;
 
         try {
-            [, pid] = exec(workdir, argv, environ, flags,
-                () => {});
+            [, pid] = exec(workdir, argv, environ, flags, null);
         } catch (err) {
             /* Rewrite the error in case of ENOENT */
             if (err.matches(GLib.SpawnError, GLib.SpawnError.NOENT)) {
@@ -462,7 +461,7 @@ const DesktopIconsUtil = class {
                             if (number)
                                 resolve(string);
                             else
-                                reject(Error.new('Empty String'));
+                                reject(new Error('Empty String'));
                         } catch (e) {
                             reject(e);
                         }
@@ -662,22 +661,25 @@ const DesktopIconsUtil = class {
             return true;
 
         // Multiple zip file archive- needs external checking
-        const command = `zipinfo -v '${file.get_path()}'`;
-        const decoder = new TextDecoder();
+        const path = file.get_path();
+        if (!path || cancellable?.is_cancelled())
+            return false;
 
         try {
-            const [, out,, status] = GLib.spawn_command_line_sync(command);
+            const {stdout, status} = await this._runCommand(
+                ['zipinfo', '-v', path],
+                cancellable
+            );
 
             if (status !== 0)
                 return false;
 
-            const contents = decoder.decode(out);
-            return contents.trim().split('\n').some(l => {
+            return stdout.trim().split('\n').some(l => {
                 return l.includes('file security status:') &&
                     !l.includes('not encrypted');
             });
         } catch (e) {
-            if (!e.matches(GLib.SpawnError, GLib.SpawnError.NOENT))
+            if (!this._isSpawnNotFoundOrCancelled(e, cancellable))
                 console.error(`Error determining encryption Zip file ${e}`);
         }
 
@@ -688,25 +690,79 @@ const DesktopIconsUtil = class {
      * Check if a 7z file is encrypted
      *
      * @param {Gio.File} file a file Gio of 7z file
-     * @returns boolean
+     * @param {Gio.Cancellable} cancellable gio cancellable
+     * @returns {Promise<boolean>} whether the archive is encrypted
      */
-    checkIf7zEncrypted(file) {
-        const command = `7z l -pBadPassword -slt '${file.get_path()}'`;
-        const decoder = new TextDecoder();
+    async checkIf7zEncrypted(file, cancellable = null) {
+        const path = file.get_path();
+        if (!path || cancellable?.is_cancelled())
+            return false;
 
         try {
-            const [, out, error] = GLib.spawn_command_line_sync(command);
-            const contents = decoder.decode(error) + decoder.decode(out);
+            const {stdout, stderr} = await this._runCommand(
+                ['7z', 'l', '-pBadPassword', '-slt', path],
+                cancellable
+            );
+            const contents = stderr + stdout;
             return contents.trim().split('\n').some(l => {
                 return l.includes('Encrypted = +') ||
                     l.includes('Wrong password?');
             });
         } catch (e) {
-            if (!e.matches(GLib.SpawnError, GLib.SpawnError.NOENT))
+            if (!this._isSpawnNotFoundOrCancelled(e, cancellable))
                 console.error(`Error determining encryption 7z file ${e}`);
         }
 
         return false;
+    }
+
+    /**
+     * Run a program without a shell or blocking the main loop.
+     *
+     * @param {Array(string)} argv program and arguments
+     * @param {Gio.Cancellable} cancellable gio cancellable, stops the program
+     * @returns {Promise<object>} stdout and stderr text, and exit status
+     */
+    _runCommand(argv, cancellable = null) {
+        return new Promise((resolve, reject) => {
+            let subprocess;
+            try {
+                subprocess = Gio.Subprocess.new(
+                    argv,
+                    Gio.SubprocessFlags.STDOUT_PIPE |
+                    Gio.SubprocessFlags.STDERR_PIPE
+                );
+            } catch (e) {
+                reject(e);
+                return;
+            }
+
+            subprocess.communicate_async(null, cancellable, (proc, result) => {
+                try {
+                    const [, stdout, stderr] = proc.communicate_finish(result);
+                    const decoder = new TextDecoder();
+                    const toText = bytes =>
+                        decoder.decode(bytes?.get_data() ?? new Uint8Array(0));
+
+                    resolve({
+                        stdout: toText(stdout),
+                        stderr: toText(stderr),
+                        status: proc.get_if_exited()
+                            ? proc.get_exit_status()
+                            : -1,
+                    });
+                } catch (e) {
+                    if (cancellable?.is_cancelled())
+                        proc.force_exit();
+                    reject(e);
+                }
+            });
+        });
+    }
+
+    _isSpawnNotFoundOrCancelled(error, cancellable) {
+        return !!cancellable?.is_cancelled() ||
+            !!error.matches?.(GLib.SpawnError, GLib.SpawnError.NOENT);
     }
 
     /**
@@ -794,23 +850,58 @@ const DesktopIconsUtil = class {
      *
      * @param {string} fileUri The system file URI of the .desktop
      * file of the installed application
+     * @param {Gio.File} destinationDir desktop folder, defaults to the
+     * folder shown by the desktop
      *
      * Makes an executable .desktop file on the desktop with metadata set trusted.
      */
-    copyDesktopFileToDesktop(fileUri) {
+    copyDesktopFileToDesktop(fileUri, destinationDir = null) {
         return new Promise((resolve, reject) => {
             let gioFile = Gio.File.new_for_uri(fileUri);
 
-            let destinationGioFile = Gio.File.new_build_filenamev([
-                GLib.get_user_special_dir(
-                    GLib.UserDirectory.DIRECTORY_DESKTOP
-                ),
-                gioFile.get_basename(),
-            ]);
+            // Only a real application .desktop file may become trusted.
+            const sourceAppInfo = this._loadAppInfo(gioFile);
+            if (!sourceAppInfo) {
+                console.error(
+                    `Not creating a launcher, ${fileUri} is not an ` +
+                    'application .desktop file'
+                );
+                resolve(null);
+                return;
+            }
 
-            let gioFileCopyFlags =
-                Gio.FileCopyFlags.OVERWRITE |
-                Gio.FileCopyFlags.TARGET_DEFAULT_PERMS;
+            const desktopDir = destinationDir ??
+                this.Prefs?.desktopDir ??
+                Gio.File.new_for_path(GLib.get_user_special_dir(
+                    GLib.UserDirectory.DIRECTORY_DESKTOP
+                ));
+
+            // Replace only a launcher for the same application, otherwise
+            // pick a free name so that no unrelated file is overwritten.
+            let destinationGioFile =
+                desktopDir.get_child(gioFile.get_basename());
+            let gioFileCopyFlags = Gio.FileCopyFlags.TARGET_DEFAULT_PERMS;
+
+            if (this._isLauncherForApp(destinationGioFile, sourceAppInfo)) {
+                gioFileCopyFlags |= Gio.FileCopyFlags.OVERWRITE;
+            } else {
+                const {basename, extension} =
+                    this.getFileExtensionOffset(gioFile.get_basename());
+                let index = 2;
+
+                while (destinationGioFile.query_exists(null)) {
+                    destinationGioFile = desktopDir.get_child(
+                        `${basename} (${index})${extension}`
+                    );
+                    index++;
+                }
+
+                // Placement was registered under the original name.
+                this.Prefs?.dropOperations?.renamePendingFilePosition(
+                    gioFile.get_basename(),
+                    destinationGioFile.get_basename()
+                );
+            }
 
             gioFile.copy_async(
                 destinationGioFile,
@@ -825,13 +916,16 @@ const DesktopIconsUtil = class {
                         if (res) {
                             let info = new Gio.FileInfo();
 
+                            // 0755, group and others must not edit a
+                            // trusted launcher.
                             let newUnixMode =
                                 this.Enums.UnixPermissions.S_IRUSR |
                                 this.Enums.UnixPermissions.S_IWUSR |
                                 this.Enums.UnixPermissions.S_IXUSR |
                                 this.Enums.UnixPermissions.S_IRGRP |
-                                this.Enums.UnixPermissions.S_IWGRP |
-                                this.Enums.UnixPermissions.S_IROTH;
+                                this.Enums.UnixPermissions.S_IXGRP |
+                                this.Enums.UnixPermissions.S_IROTH |
+                                this.Enums.UnixPermissions.S_IXOTH;
 
                             info.set_attribute_uint32(
                                 Gio.FILE_ATTRIBUTE_UNIX_MODE, newUnixMode
@@ -870,6 +964,25 @@ const DesktopIconsUtil = class {
                 }
             );
         });
+    }
+
+    _loadAppInfo(file) {
+        const path = file.get_path();
+        if (!path)
+            return null;
+
+        try {
+            return DesktopAppInfo.new_from_filename(path);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    _isLauncherForApp(file, appInfo) {
+        const launcherAppInfo = this._loadAppInfo(file);
+
+        return !!launcherAppInfo &&
+            launcherAppInfo.get_executable() === appInfo.get_executable();
     }
 
     /**

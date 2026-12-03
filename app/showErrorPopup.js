@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Adw, Gdk, Gio} from '../dependencies/gi.js';
+import {Adw, Gdk, Gio, GLib} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
 export {ShowErrorPopup};
@@ -38,11 +38,15 @@ const ShowErrorPopup = class {
         this._dialog.set_body_use_markup(true);
         this._dialog.set_heading_use_markup(true);
 
+        // Texts include file paths and names, show them literally.
         if (text)
-            this._dialog.set_heading(text);
+            this._dialog.set_heading(GLib.markup_escape_text(`${text}`, -1));
 
-        if (secondaryText)
-            this._dialog.set_body(secondaryText);
+        if (secondaryText) {
+            this._dialog.set_body(
+                GLib.markup_escape_text(`${secondaryText}`, -1)
+            );
+        }
 
         if (helpURL) {
             this._helpURL = helpURL;

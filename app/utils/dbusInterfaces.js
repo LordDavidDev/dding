@@ -188,6 +188,23 @@ const DBusInterfaces = {
     </interface>
   </node>`,
 
+    // org.freedesktop.DBus.ObjectManager, used for GSConnect devices
+    'org.freedesktop.DBus.ObjectManager': `<node>
+    <interface name="org.freedesktop.DBus.ObjectManager">
+      <method name="GetManagedObjects">
+        <arg type="a{oa{sa{sv}}}" name="objects" direction="out"/>
+      </method>
+      <signal name="InterfacesAdded">
+        <arg type="o" name="object_path"/>
+        <arg type="a{sa{sv}}" name="interfaces_and_properties"/>
+      </signal>
+      <signal name="InterfacesRemoved">
+        <arg type="o" name="object_path"/>
+        <arg type="as" name="interfaces"/>
+      </signal>
+    </interface>
+  </node>`,
+
     // org.freedesktop.Notifications
     'org.freedesktop.Notifications': `<node>
     <interface name="org.freedesktop.Notifications">
@@ -244,9 +261,9 @@ const DBusInterfaces = {
     </interface>
   </node>`,
 
-    // com.desktop.dingextension/service
-    'com.desktop.dingextension.service': `<node>
-    <interface name="com.desktop.dingextension.service">
+    // com.desktop.dingextension, exported by the extension (dingManager.js)
+    'com.desktop.dingextension': `<node>
+    <interface name="com.desktop.dingextension">
       <method name="updateDesktopGeometry"/>
       <method name="getDropTargetAppInfoDesktopFile">
         <arg type="ad" direction="in" name="Global Drop Coordinates"/>

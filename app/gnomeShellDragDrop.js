@@ -36,6 +36,16 @@ const GnomeShellDrag = class {
         this._Prefs = desktopManager.Prefs;
         this._selectedFiles = desktopManager.getCurrentSelection();
         this._selectedFilesURI = desktopManager.getCurrentSelectionAsUri();
+        // Special items (Home, Trash, drives) only move on the desktop, as
+        // with DragManager's source actions, so the shell must not copy,
+        // move or trash them. Opening them with a dock app stays allowed.
+        // File operations take the ordinary files of a mixed selection.
+        this._selectedOrdinaryFilesURI = (this._selectedFiles ?? [])
+            .filter(fileItem => !fileItem.isSpecial)
+            .map(fileItem => fileItem.uri);
+        this._selectionHasOnlySpecialItems =
+            !!this._selectedFiles?.length &&
+            !this._selectedOrdinaryFilesURI.length;
         this._dockSpringOpenFile = null;
         this._currentDesktopFileAppPath = null;
         this._dockSpringOpenTime = GLib.get_monotonic_time();
@@ -53,32 +63,61 @@ const GnomeShellDrag = class {
     }
 
     _startMonitoringDockUriNavigation() {
-        // Careful, we have to and are calling an async function
-        // in the timer, which will always return true,
-        // therefore the function has to kill itself if
-        // not killed by drag end...
+        // The timer callback is synchronous so that its return value is
+        // honoured. Each poll runs asynchronously, and polls never overlap.
+        this._dockUriPollInProgress = false;
         this._dockUriSpringTimerID = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             this._Enums.DND_SHELL_HOVER_POLL,
-            async () => {
-                try {
-                    await this._dockUriSpringTimerFunction();
-                } catch (e) {
-                    console.error(e);
+            () => {
+                if (this._destroyed) {
+                    this._dockUriSpringTimerID = 0;
+                    return GLib.SOURCE_REMOVE;
                 }
-                return GLib.SOURCE_REMOVE;
+
+                // Failsafe kill the timer if going on for too long,
+                // default 30 seconds
+                if (!this._dragItem ||
+                    (GLib.get_monotonic_time() - this._dockSpringOpenTime) >
+                    this._Enums.DND_SHELL_HOVER_POLL * 150000
+                ) {
+                    this._dockUriSpringTimerID = 0;
+                    this._clearDockTargetState();
+                    this._releaseShellDropCursor();
+                    return GLib.SOURCE_REMOVE;
+                }
+
+                if (!this._dockUriPollInProgress) {
+                    this._dockUriPollInProgress = true;
+                    this._dockUriSpringTimerFunction()
+                    .catch(e => console.error(e))
+                    .finally(() => {
+                        this._dockUriPollInProgress = false;
+                    });
+                }
+
+                return GLib.SOURCE_CONTINUE;
             }
         );
     }
 
+    _clearDockTargetState() {
+        this._currentDesktopFileAppPath = null;
+        this._dockSpringOpenFile = null;
+        this._dockSpringOpenComplete = false;
+    }
+
+    get _isMonitoringDockUri() {
+        return !this._destroyed && this._dockUriSpringTimerID !== 0;
+    }
+
     async _lookOffLeftEdgeForDrop(shellDropCoordinates) {
-        const leftEdge = [...shellDropCoordinates];
         let shellDropTarget = null;
 
         // look upto 50 pixels away for a drop target,
         // off the drag cursor to the left, increment 10
-        // 5 iterations
         for (let i = 0; i <= 50; i += 10) {
+            const leftEdge = [...shellDropCoordinates];
             leftEdge[0] -= i;
 
             shellDropTarget =
@@ -90,14 +129,14 @@ const GnomeShellDrag = class {
             if (shellDropTarget === 'null')
                 shellDropTarget = null;
 
-            if (this._destroyed)
+            if (!this._isMonitoringDockUri)
                 return;
 
             if (shellDropTarget)
                 break;
         }
 
-        if (this._destroyed)
+        if (!this._isMonitoringDockUri)
             return;
 
         this._currentDesktopFileAppPath = shellDropTarget;
@@ -105,50 +144,42 @@ const GnomeShellDrag = class {
     }
 
     async _dockUriSpringTimerFunction() {
-        if (this._destroyed)
-            return GLib.SOURCE_REMOVE;
-
-        // Failsafe kill the function - remove the timer if going on for
-        // too long, default 30 seconds
-        if (!this._dragItem ||
-            (GLib.get_monotonic_time() - this._dockSpringOpenTime) >
-            this._Enums.DND_SHELL_HOVER_POLL * 150000
-        ) {
-            const stopID = this._dockUriSpringTimerID;
-            this._dockUriSpringTimerID = 0;
-            this._releaseShellDropCursor();
-
-            if (stopID)
-                GLib.Source.remove(stopID);
-            return GLib.SOURCE_REMOVE;
-        }
-
         const shellDropCoordinates =
             await this._DBusUtils.RemoteExtensionControl
                 .getDropTargetCoordinates()
                 .catch(e => console.error(e));
 
-        if (this._destroyed)
-            return GLib.SOURCE_REMOVE;
+        if (!this._isMonitoringDockUri)
+            return;
 
-        await this._lookOffLeftEdgeForDrop(shellDropCoordinates);
+        if (shellDropCoordinates) {
+            await this._lookOffLeftEdgeForDrop(shellDropCoordinates);
+        } else {
+            this._currentDesktopFileAppPath = null;
+            this._setShellDropCursor();
+        }
 
-        if (this._destroyed)
-            return GLib.SOURCE_REMOVE;
+        if (!this._isMonitoringDockUri)
+            return;
 
         if (!this._currentDesktopFileAppPath ||
             !(this._currentDesktopFileAppPath.endsWith('Nautilus.desktop') ||
             this._currentDesktopFileAppPath.startsWith('file://') ||
             this._currentDesktopFileAppPath.startsWith('davs://'))
-        )
-            return GLib.SOURCE_CONTINUE;
+        ) {
+            // Left the URI before it opened, restart hover timing on return
+            if (!this._dockSpringOpenComplete)
+                this._dockSpringOpenFile = null;
+
+            return;
+        }
 
 
         // On a URI, start hover timing and reset timer
         if (!this._dockSpringOpenFile) {
             this._dockSpringOpenFile = this._currentDesktopFileAppPath;
             this._dockSpringOpenTime = GLib.get_monotonic_time();
-            return GLib.SOURCE_CONTINUE;
+            return;
         }
 
         // Open the URI, got here after hover timing started
@@ -176,26 +207,17 @@ const GnomeShellDrag = class {
                     e, `Error opening ${uri} in GNOME Files: ${e.message}`
                 );
             }
-            return GLib.SOURCE_CONTINUE;
+            return;
         }
 
-        // URI is the same, window is opened, do nothing
-        if (this._dockSpringOpenFile === this._currentDesktopFileAppPath &&
-            this._dockSpringOpenComplete
-        )
-            return GLib.SOURCE_CONTINUE;
+        // URI is the same, window is opened or hover timing, do nothing
+        if (this._dockSpringOpenFile === this._currentDesktopFileAppPath)
+            return;
 
-        // If still alive, window is opened and uri is changed, reset
-        if (this._dockSpringOpenFile !== this._currentDesktopFileAppPath &&
-            this._dockSpringOpenComplete
-        ) {
-            this._dockSpringOpenFile = null;
-            this._dockSpringOpenComplete = false;
-
-            return GLib.SOURCE_CONTINUE;
-        }
-
-        return GLib.SOURCE_REMOVE;
+        // URI changed, restart hover timing for the new URI
+        this._dockSpringOpenFile = this._currentDesktopFileAppPath;
+        this._dockSpringOpenTime = GLib.get_monotonic_time();
+        this._dockSpringOpenComplete = false;
     }
 
     _stopMonitoringDockUriNavigation() {
@@ -222,6 +244,14 @@ const GnomeShellDrag = class {
 
         if (!this._currentDesktopFileAppPath) {
             this._releaseShellDropCursor();
+
+            return;
+        }
+
+        if (this._selectionHasOnlySpecialItems &&
+            this._isFileOperationTarget(this._currentDesktopFileAppPath)
+        ) {
+            this._applyShellDropCursor(this._Enums.ShellDropCursor.NODROP);
 
             return;
         }
@@ -324,6 +354,10 @@ const GnomeShellDrag = class {
         if (this._destroyed || !shellDropTarget)
             return false;
 
+        if (this._selectionHasOnlySpecialItems &&
+            this._isFileOperationTarget(shellDropTarget))
+            return false;
+
         if (shellDropTarget.endsWith('.desktop')) {
             try {
                 const desktopFile =
@@ -389,7 +423,7 @@ const GnomeShellDrag = class {
              shellDropTarget.startsWith('davs://')
         ) {
             void this._desktopManager.dropOperations.copyOrMoveUris(
-                this._selectedFilesURI,
+                this._selectedOrdinaryFilesURI,
                 shellDropTarget,
                 {},
                 {}
@@ -401,6 +435,13 @@ const GnomeShellDrag = class {
         }
 
         return false;
+    }
+
+    // Targets that copy, move or trash the dropped files, not open them
+    _isFileOperationTarget(target) {
+        return target === 'trash:///' ||
+            target.startsWith('file:///') ||
+            target.startsWith('davs://');
     }
 
     _showAppCannotOpenError(Appname) {

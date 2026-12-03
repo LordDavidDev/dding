@@ -22,6 +22,73 @@ import {GlobalShortcuts} from '../dependencies/localFiles.js';
 
 export {ShortcutManager};
 
+// Accelerators that would steal keys from text entries while they are open.
+const TEXT_ENTRY_ACTIONS = [
+    'previewAction',
+    'unselectAll',
+    'openOneFileAction',
+    'openInNewWindow',
+    'movetotrash',
+    'chooseIconLeft',
+    'chooseIconRight',
+    'chooseIconUp',
+    'chooseIconDown',
+    'menuKeyPressed',
+    'findFiles',
+    'toggleKeyboardSelection',
+    'doPaste',
+    'doUndo',
+    'doRedo',
+    'selectAll',
+    'docut',
+    'docopy',
+];
+
+const MODIFIER_KEYVALS = [
+    Gdk.KEY_Shift_L,
+    Gdk.KEY_Shift_R,
+    Gdk.KEY_Control_L,
+    Gdk.KEY_Control_R,
+    Gdk.KEY_Alt_L,
+    Gdk.KEY_Alt_R,
+    Gdk.KEY_Meta_L,
+    Gdk.KEY_Meta_R,
+    Gdk.KEY_Super_L,
+    Gdk.KEY_Super_R,
+    Gdk.KEY_Caps_Lock,
+    Gdk.KEY_Num_Lock,
+    Gdk.KEY_AltGr_L,
+    Gdk.KEY_AltGr_R,
+    Gdk.KEY_ISO_Level3_Shift,
+    Gdk.KEY_ISO_Level3_Lock,
+    Gdk.KEY_ISO_Level5_Shift,
+    Gdk.KEY_ISO_Level5_Lock,
+];
+
+// Keys that keep their editing role even with no modifier held.
+const UNBINDABLE_WITHOUT_MODIFIER = [
+    Gdk.KEY_Escape,
+    Gdk.KEY_Tab,
+    Gdk.KEY_ISO_Left_Tab,
+    Gdk.KEY_Return,
+    Gdk.KEY_KP_Enter,
+];
+
+/**
+ * Only non-printable keys, such as F-keys or Delete, may be bound without
+ * a modifier, so typing a letter can never trigger an action.
+ *
+ * @param {number} keyval key value
+ * @returns {boolean} whether the key can be bound without a modifier
+ */
+function isBindableWithoutModifier(keyval) {
+    if (UNBINDABLE_WITHOUT_MODIFIER.includes(keyval))
+        return false;
+
+    const unicode = Gdk.keyval_to_unicode(keyval);
+    return unicode < 0x20 || unicode === 0x7f;
+}
+
 const DisplayShortcutRow = GObject.registerClass(
     class DisplayShortcutRow extends Adw.ActionRow {
         constructor({actionname, actionmap, readaccel}) {
@@ -198,33 +265,16 @@ const EditableShortcutRow = GObject.registerClass(
             keyController.connect(
                 'key-pressed', (actor, keyval, keycode, state) => {
                     let newaccelstring;
+                    // Lock keys such as Caps Lock are not modifiers here.
+                    const mask =
+                        state & Gtk.accelerator_get_default_mod_mask();
 
                     if (keyval === Gdk.KEY_Escape)
-                        popover.popdown();
+                        popover?.popdown();
 
-                    if (state &&
-                    keyval !== Gdk.KEY_Shift_L &&
-                    keyval !== Gdk.KEY_Shift_R &&
-                    keyval !== Gdk.KEY_Control_L &&
-                    keyval !== Gdk.KEY_Control_R &&
-                    keyval !== Gdk.KEY_Alt_L &&
-                    keyval !== Gdk.KEY_Alt_R &&
-                    keyval !== Gdk.KEY_Meta_L &&
-                    keyval !== Gdk.KEY_Meta_R &&
-                    keyval !== Gdk.KEY_Super_L &&
-                    keyval !== Gdk.KEY_Super_R &&
-                    keyval !== Gdk.KEY_Caps_Lock &&
-                    keyval !== Gdk.KEY_Num_Lock &&
-                    keyval !== Gdk.KEY_AltGr_L &&
-                    keyval !== Gdk.KEY_AltGr_R &&
-                    keyval !== Gdk.KEY_ISO_Level3_Shift &&
-                    keyval !== Gdk.KEY_ISO_Level3_Lock &&
-                    keyval !== Gdk.KEY_ISO_Level5_Shift &&
-                    keyval !== Gdk.KEY_ISO_Level5_Lock
+                    if ((mask || isBindableWithoutModifier(keyval)) &&
+                        !MODIFIER_KEYVALS.includes(keyval)
                     ) {
-                        const mask =
-                            state & Gtk.accelerator_get_default_mod_mask();
-
                         newaccelstring = Gtk.accelerator_name(keyval, mask);
                         shortcutEditor.set_text(newaccelstring);
                         const oldaccelstring = this.readaccel(this.actionNamed);
@@ -232,7 +282,7 @@ const EditableShortcutRow = GObject.registerClass(
                         if (oldaccelstring !== newaccelstring)
                             this.writeaccel(this.actionNamed, newaccelstring);
 
-                        popover.hide();
+                        popover?.hide();
                     }
 
                     return true;
@@ -428,6 +478,8 @@ const ShortcutManager = class {
         this._globalShortcuts = GlobalShortcuts;
         this._localShortcuts = DefaultShortcuts;
         this._overRideMap = new Map();
+        // Number of open text entries that turned text-entry accels off.
+        this._textEntryAccelsOffCount = 0;
         this._initializeOurShortcuts();
         this._monitorUserShortcuts();
         this._refreshUserShortcuts();
@@ -523,6 +575,11 @@ const ShortcutManager = class {
         if (!action || !this._localShortcuts[actionName])
             return;
 
+        // Keep text-entry accels off until every entry has turned them on.
+        if (this._textEntryAccelsOffCount > 0 &&
+            TEXT_ENTRY_ACTIONS.includes(actionName))
+            return;
+
         const accel = this._readOverRideActionShortcut(actionName);
         const accelarray = accel.length ? accel.split(',') : [];
 
@@ -602,36 +659,22 @@ const ShortcutManager = class {
     }
 
     _textEntryAccelsTurnOn() {
-        this._setTextEntryAccelState(true);
+        if (this._textEntryAccelsOffCount > 0)
+            this._textEntryAccelsOffCount--;
+
+        if (this._textEntryAccelsOffCount === 0)
+            this._setTextEntryAccelState(true);
     }
 
     _textEntryAccelsTurnOff() {
-        this._setTextEntryAccelState(false);
+        this._textEntryAccelsOffCount++;
+
+        if (this._textEntryAccelsOffCount === 1)
+            this._setTextEntryAccelState(false);
     }
 
     _setTextEntryAccelState(enabled) {
-        const textEntryActions = [
-            'previewAction',
-            'unselectAll',
-            'openOneFileAction',
-            'openInNewWindow',
-            'movetotrash',
-            'chooseIconLeft',
-            'chooseIconRight',
-            'chooseIconUp',
-            'chooseIconDown',
-            'menuKeyPressed',
-            'findFiles',
-            'toggleKeyboardSelection',
-            'doPaste',
-            'doUndo',
-            'doRedo',
-            'selectAll',
-            'docut',
-            'docopy',
-        ];
-
-        for (const actionName of textEntryActions) {
+        for (const actionName of TEXT_ENTRY_ACTIONS) {
             const accels = enabled
                 ? this._readOverRideActionShortcut(actionName).split(',')
                     .filter(Boolean)

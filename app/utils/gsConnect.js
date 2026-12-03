@@ -80,15 +80,14 @@ var GsConnectSendFileOperationsManager =  class {
         if (!this.gsConnectProxy.get_name_owner())
             return;
 
-        let objects = parameters.recursiveUnpack();
+        const deviceInterface = 'org.gnome.Shell.Extensions.GSConnect.Device';
 
         if (signalName === 'InterfacesAdded') {
-            for (let [objectPath, props] of Object.entries(objects)) {
-                props = props['org.gnome.Shell.Extensions.GSConnect.Device'];
+            // (oa{sa{sv}}): one object path and its interfaces
+            const [objectPath, interfaces] = parameters.recursiveUnpack();
+            const props = interfaces?.[deviceInterface];
 
-                if (!props)
-                    continue;
-
+            if (props) {
                 let action =
                     Gio.DBusActionGroup.get(
                         this.gsConnectProxy.get_connection(),
@@ -99,11 +98,11 @@ var GsConnectSendFileOperationsManager =  class {
                 this.gsConnectDevices[objectPath] = [props['Name'], action];
             }
         } else if (signalName === 'InterfacesRemoved') {
-            for (const objectPath of Object.keys(objects)) {
-                try {
-                    delete this.gsConnectDevices[objectPath];
-                } catch (e) {}
-            }
+            // (oas): one object path and the removed interface names
+            const [objectPath, interfaces] = parameters.recursiveUnpack();
+
+            if (interfaces?.includes(deviceInterface))
+                delete this.gsConnectDevices[objectPath];
         }
 
         this._update_devices();
@@ -126,13 +125,19 @@ var GsConnectSendFileOperationsManager =  class {
     }
 
     _get_managed_objects(proxy, res) {
-        let objects = this.gsConnectProxy.call_finish(res).recursiveUnpack()[0];
+        let objects;
+        try {
+            objects = this.gsConnectProxy.call_finish(res).recursiveUnpack()[0];
+        } catch (e) {
+            console.error(e, 'Unable to get GSConnect devices');
+            return;
+        }
 
         if (objects) {
             for (let [objectPath, props] of Object.entries(objects)) {
                 props = props['org.gnome.Shell.Extensions.GSConnect.Device'];
 
-                if (!Object.keys(props).length > 0)
+                if (!props || !Object.keys(props).length)
                     continue;
 
                 let action =

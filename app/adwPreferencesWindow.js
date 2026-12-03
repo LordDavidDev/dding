@@ -789,10 +789,14 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
             );
         };
         syncPinnedWidgetsSensitivity();
-        this.desktopSettings.connect(
+        const showWidgetsChangedId = this.desktopSettings.connect(
             'changed::show-desktop-widgets',
             syncPinnedWidgetsSensitivity
         );
+        // The settings outlive this window, so release its row with it.
+        prefsWindow.connect('destroy', () => {
+            this.desktopSettings.disconnect(showWidgetsChangedId);
+        });
         tweaksGroup.add(pinnedWidgetsRow);
 
         tweaksGroup.add(this.addActionRowSwitch(this.desktopSettings,
@@ -829,37 +833,42 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
             _('Add new drives to the opposite side of the desktop')
         ));
 
-        filesGroup.add(this.addActionRowSelector(this.nautilusSettings,
-            'click-policy',
-            _('Action to Open Items'),
-            {
-                'single': _('Single click'),
-                'double': _('Double click'),
-            }));
+        // GNOME Files settings exist only when GNOME Files is installed.
+        if (this.nautilusSettings) {
+            filesGroup.add(this.addActionRowSelector(this.nautilusSettings,
+                'click-policy',
+                _('Action to Open Items'),
+                {
+                    'single': _('Single click'),
+                    'double': _('Double click'),
+                }));
 
-        filesGroup.add(this.addActionRowSelector(this.nautilusSettings,
-            'show-image-thumbnails',
-            _('Show image thumbnails'),
-            {
-                'always': _('Always'),
-                'local-only': _('On this computer only'),
-                'never': _('Never'),
-            }));
+            filesGroup.add(this.addActionRowSelector(this.nautilusSettings,
+                'show-image-thumbnails',
+                _('Show image thumbnails'),
+                {
+                    'always': _('Always'),
+                    'local-only': _('On this computer only'),
+                    'never': _('Never'),
+                }));
 
-        filesGroup.add(this.addActionRowSwitch(this.nautilusSettings,
-            'show-delete-permanently',
-            _('Show a context menu item to delete permanently')
-        ));
+            filesGroup.add(this.addActionRowSwitch(this.nautilusSettings,
+                'show-delete-permanently',
+                _('Show a context menu item to delete permanently')
+            ));
+        }
 
         filesGroup.add(this.addActionRowSwitch(this.gtkSettings,
             'show-hidden',
             _('Show hidden files')
         ));
 
-        filesGroup.add(this.addActionRowSwitch(this.nautilusSettings,
-            'open-folder-on-dnd-hover',
-            _('Open folders on drag hover')
-        ));
+        if (this.nautilusSettings) {
+            filesGroup.add(this.addActionRowSwitch(this.nautilusSettings,
+                'open-folder-on-dnd-hover',
+                _('Open folders on drag hover')
+            ));
+        }
 
         const aboutButton = new Adw.ActionRow();
         aboutButton.set_title(_('About...'));

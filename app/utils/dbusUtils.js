@@ -47,7 +47,8 @@ class ProxyManager {
         inSystemBus,
         programNeeded,
         makeAsync = true,
-        nocomplaint = false
+        nocomplaint = false,
+        autoStartAtConstruction = false
     ) {
         this._dbusManager = dbusManager;
         this._serviceName = serviceName;
@@ -55,6 +56,11 @@ class ProxyManager {
         this._interfaceName = interfaceName;
         this._inSystemBus = inSystemBus;
         this._nocomplaint = nocomplaint;
+        // Creating a proxy does not start its service; method calls still do.
+        // Services whose cached properties are read must be started.
+        this._proxyFlags = autoStartAtConstruction
+            ? Gio.DBusProxyFlags.NONE
+            : Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION;
         this._signals = {};
         this._signalsIDs = {};
         this._connectSignals = {};
@@ -102,10 +108,12 @@ class ProxyManager {
 
         if (newAvailability !== this._available) {
             if (newAvailability) {
-                if (makeAsync)
-                    await this.makeNewProxyAsync().catch(e => console.error(e));
-                else
+                if (makeAsync) {
+                    await this.makeNewProxyAsync(null, this._proxyFlags)
+                        .catch(e => console.error(e));
+                } else {
                     this.makeNewProxySync();
+                }
             } else {
                 this._available = false;
                 this._proxy = null;
@@ -171,7 +179,9 @@ class ProxyManager {
                     this._inSystemBus ? Gio.DBus.system : Gio.DBus.session,
                     this._serviceName,
                     this._objectName,
-                    null
+                    null,
+                    null,
+                    this._proxyFlags
                 );
 
                 for (let signal in this._signals) {
@@ -193,11 +203,11 @@ class ProxyManager {
             } catch (e) {
                 this._available = false;
                 this._proxy = null;
-                this._signalIDs = {};
+                this._signalsIDs = {};
                 this._connectSignalsIDs = {};
 
                 console.log(
-                    `Error creating proxy, ${this._programNeeded[0]}:` +
+                    `Error creating proxy, ${this._programNeeded?.[0]}:` +
                     ` ${e.message}\n${e.stack}`
                 );
 
@@ -206,14 +216,17 @@ class ProxyManager {
         } else {
             this._available = false;
             this._proxy = null;
-            this._signalIDs = {};
+            this._signalsIDs = {};
             this._connectSignalsIDs = {};
 
             return false;
         }
     }
 
-    makeNewProxyAsync(cancellable = null, flags = Gio.DBusProxyFlags.NONE) {
+    makeNewProxyAsync(
+        cancellable = null,
+        flags = Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION
+    ) {
         return new Promise(resolve => {
             const interfaceXML =
                 this._dbusManager
@@ -270,7 +283,7 @@ class ProxyManager {
                     this._available = false;
                     this._proxy = null;
                     console.log(
-                        `Error creating proxy, ${this._programNeeded[0]}:` +
+                        `Error creating proxy, ${this._programNeeded?.[0]}:` +
                         ` ${e.message}\n${e.stack}`
                     );
 
@@ -354,6 +367,7 @@ class DBusManager {
         this._pendingLocalSignal = false;
         this._pendingSystemSignal = false;
         this._signalTimerID = 0;
+        this._availabilityUpdate = 0;
 
         const interfaceXML =
             this.getInterface(
@@ -397,7 +411,9 @@ class DBusManager {
 
         const ASCinLocalBus = localInterfaceXML.includes('ActivatableServicesChanged');
 
-        this._updateAllAvailabilities();
+        // Proxy managers are created after this; they are told when the
+        // first, asynchronous, availability check has finished.
+        this._refreshAvailabilities();
 
         this._dbusLocalProxy.connectSignal('NameOwnerChanged', () => {
             this._emitChangedSignal(true);
@@ -456,16 +472,10 @@ class DBusManager {
                 1000,
                 () => {
                     this._signalTimerID = 0;
-                    this._updateAllAvailabilities();
-
-                    if (this._pendingLocalSignal)
-                        this.emit('changed-availability-local');
-
-                    if (this._pendingSystemSignal)
-                        this.emit('changed-availability-system');
-
                     this._pendingLocalSignal = false;
                     this._pendingSystemSignal = false;
+
+                    this._refreshAvailabilities();
 
                     return false;
                 }
@@ -479,41 +489,88 @@ class DBusManager {
             return this._availableInLocalBus.includes(serviceName);
     }
 
-    _updateAllAvailabilities() {
-        this._availableInLocalBus =
-            this._updateAvailability(this._dbusLocalProxy);
+    _refreshAvailabilities() {
+        this._updateAllAvailabilities()
+        .then(updated => {
+            // A superseded check changes nothing and emits nothing. The
+            // newest check tells every proxy manager, so none misses the
+            // change a superseded check would have reported.
+            if (!updated)
+                return;
 
-        this._availableInSystemBus =
-            this._updateAvailability(this._dbusSystemProxy);
+            this.emit('changed-availability-local');
+            this.emit('changed-availability-system');
+        })
+        .catch(e => console.error(e));
     }
 
-    _updateAvailability(proxy) {
+    async _updateAllAvailabilities() {
+        const update = ++this._availabilityUpdate;
+
+        const [localNames, systemNames] = await Promise.all([
+            this._updateAvailability(this._dbusLocalProxy),
+            this._updateAvailability(this._dbusSystemProxy),
+        ]);
+
+        // A newer check has started; only its result is used.
+        if (update !== this._availabilityUpdate)
+            return false;
+
+        // On a failed bus query keep the previous list instead of
+        // marking every service of that bus unavailable.
+        if (localNames)
+            this._availableInLocalBus = localNames;
+
+        if (systemNames)
+            this._availableInSystemBus = systemNames;
+
+        return true;
+    }
+
+    async _updateAvailability(proxy) {
         // We read both the well-known names actually running and those
         // available as activatables, and generate a single list with both.
         // Thus a service will be "enabled" if it is running
         // or if it is activatable.
+        const [names, names2] = await Promise.all([
+            this._listBusNames(proxy, 'ListNamesRemote'),
+            this._listBusNames(proxy, 'ListActivatableNamesRemote'),
+        ]);
+
+        if (!names || !names2)
+            return null;
+
         let availableNames = [];
-        let names = proxy.ListNamesSync();
 
-        for (let n of names[0]) {
+        for (let n of [...names, ...names2]) {
             if (n.startsWith(':'))
                 continue;
 
-            if (!(n in availableNames))
-                availableNames.push(n);
-        }
-
-        let names2 = proxy.ListActivatableNamesSync();
-
-        for (let n of names2[0]) {
-            if (n.startsWith(':'))
-                continue;
-
-            if (!(n in availableNames))
+            if (!availableNames.includes(n))
                 availableNames.push(n);
         }
 
         return availableNames;
+    }
+
+    _listBusNames(proxy, method) {
+        return new Promise(resolve => {
+            try {
+                proxy[method]((result, error) => {
+                    if (error) {
+                        console.log(
+                            `Error listing bus names: ${error.message}`
+                        );
+                        resolve(null);
+                    } else {
+                        resolve(result[0]);
+                    }
+                });
+            } catch (e) {
+                console.log(`Error listing bus names: ${e.message}`);
+                resolve(null);
+            }
+        });
     }
 
     _getNextTag() {
@@ -1329,7 +1386,6 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
 const DBusUtils = class {
     constructor(mainApp) {
         this.mainApp = mainApp;
-        this.discreteGpuAvailable = false;
         this.dbusManagerObject = new DBusManager(mainApp);
         this._screenSaverActiveChangedSignalId = 0;
         const makeAsync = true;
@@ -1386,6 +1442,8 @@ const DBusUtils = class {
             makeAsync
         );
 
+        // The cached GPUs property is read directly, so start the service.
+        const autoStartAtConstruction = true;
         this.SwitcherooControl = new ProxyManager(
             this.dbusManagerObject,
             'net.hadess.SwitcherooControl',
@@ -1393,12 +1451,10 @@ const DBusUtils = class {
             'net.hadess.SwitcherooControl',
             insSytembus,
             'Switcheroo control',
-            makeAsync
+            makeAsync,
+            false,
+            autoStartAtConstruction
         );
-        this.discreteGpuAvailable = this.SwitcherooControl.isAvailable;
-        this.SwitcherooControl.connect('changed-status', (obj, newStatus) => {
-            this.discreteGpuAvailable = newStatus;
-        });
 
         this.RemoteFileOperations = new RemoteFileOperationsManager(
             this.NautilusFileOperations2,
@@ -1445,6 +1501,16 @@ const DBusUtils = class {
         this._connectScreenSaverActiveChangedSignal();
     }
 
+    get discreteGpuAvailable() {
+        if (!this.SwitcherooControl?.isAvailable)
+            return false;
+
+        // Offer another graphics card only on dual GPU machines; keep the
+        // previous behaviour when switcheroo does not report HasDualGpu.
+        const hasDualGpu = this.SwitcherooControl.proxyNoCheck?.HasDualGpu;
+        return hasDualGpu ?? true;
+    }
+
     _connectScreenSaverActiveChangedSignal() {
         try {
             this._screenSaverActiveChangedSignalId =
@@ -1480,16 +1546,33 @@ class ExtensionControl {
         return x ? x[0].slice(2) : null;
     }
 
+    // Asynchronous calls do not block the desktop while the shell works.
     updateDesktopGeometry() {
-        this.RemoteExtensionManager.proxy.updateDesktopGeometrySync();
+        this.RemoteExtensionManager.proxy?.updateDesktopGeometryRemote(
+            (result, error) => {
+                if (error)
+                    console.error(error, 'Unable to update desktop geometry');
+            }
+        );
     }
 
     showShellBackgroundMenu() {
-        this.RemoteExtensionManager.proxy.showShellBackgroundMenuSync();
+        this.RemoteExtensionManager.proxy?.showShellBackgroundMenuRemote(
+            (result, error) => {
+                if (error)
+                    console.error(error, 'Unable to show background menu');
+            }
+        );
     }
 
     setWidgetLayerRaised(raised) {
-        this.RemoteExtensionManager.proxy.setWidgetLayerRaisedSync(!!raised);
+        this.RemoteExtensionManager.proxy?.setWidgetLayerRaisedRemote(
+            !!raised,
+            (result, error) => {
+                if (error)
+                    console.error(error, 'Unable to set widget layer');
+            }
+        );
     }
 
     async getDropTargetCoordinates() {
@@ -1516,6 +1599,7 @@ class ExtensionControl {
                 );
             } catch (e) {
                 console.error(e);
+                resolve(null);
             }
         });
     }
@@ -1544,12 +1628,13 @@ class ExtensionControl {
                 );
             } catch (e) {
                 console.error(e);
+                resolve(null);
             }
         });
     }
 
     setDragCursor(cursor = 'default') {
-        this.RemoteExtensionManager.proxy.setDragCursorRemote(
+        this.RemoteExtensionManager.proxy?.setDragCursorRemote(
             cursor,
             (result, error) => {
                 if (error)

@@ -217,15 +217,18 @@ const Preferences = class {
         this.desktopWidgetsEnabled =
             this.desktopSettings.get_boolean('show-desktop-widgets');
 
+        // GNOME Files settings may be missing; DesktopManager then reports it.
         this.CLICK_POLICY_SINGLE =
-            this.nautilusSettings.get_string('click-policy') === 'single';
+            this.nautilusSettings?.get_string('click-policy') === 'single';
 
         this.openFolderOnDndHover =
-            this.nautilusSettings.get_boolean('open-folder-on-dnd-hover');
+            this.nautilusSettings?.get_boolean('open-folder-on-dnd-hover') ??
+            false;
 
-        this.showImageThumbnails =
-            this.nautilusSettings
-            .get_string('show-image-thumbnails') !== 'never';
+        this.showImageThumbnails = this.nautilusSettings
+            ? this.nautilusSettings
+                .get_string('show-image-thumbnails') !== 'never'
+            : true;
 
         this.darkmode = this._adwStyleManager.get_dark();
         this._premultiplied = this._getPreMultiplied();
@@ -451,6 +454,11 @@ const Preferences = class {
                 return;
             }
 
+            // Shortcut keys are applied by the ShortcutManager and by the
+            // extension, they do not change the desktop contents.
+            if (key === 'shortcutoverrides' || key === 'togglevisibility')
+                return;
+
             if (key === 'show-desktop-widgets') {
                 this.desktopWidgetsEnabled =
                     this.desktopSettings.get_boolean('show-desktop-widgets');
@@ -481,7 +489,7 @@ const Preferences = class {
         });
 
         // Gnome Files Settings
-        this.nautilusSettings.connect('changed', (obj, key) => {
+        this.nautilusSettings?.connect('changed', (obj, key) => {
             if (key === 'show-image-thumbnails') {
                 this.showImageThumbnails =
                     this.nautilusSettings
@@ -543,7 +551,7 @@ const Preferences = class {
         });
 
         // Mutter settings
-        this.mutterSettings.connect('changed', () => {
+        this.mutterSettings?.connect('changed', () => {
             this._premultiplied = this._getPreMultiplied();
             this._desktopManager.onMutterSettingsChanged();
         });
@@ -825,11 +833,7 @@ const Preferences = class {
 
             try {
                 userfilecontents =
-                    await this._desktopIconsUtil
-                    .readFileContentsAsync(
-                        this._xdgUserConf
-                    )
-                    .catch(e => console.error(e));
+                    await this._readTerminalListFile(this._xdgUserConf);
 
                 if (userfilecontents) {
                     userfileList =
@@ -845,7 +849,10 @@ const Preferences = class {
             if (f.query_exists(null)) {
                 const systemFileContent =
                     // eslint-disable-next-line no-await-in-loop
-                    await this._desktopIconsUtil.readFileContentsAsync(f);
+                    await this._readTerminalListFile(f);
+
+                if (!systemFileContent)
+                    continue;
 
                 const x =
                     this._desktopIconsUtil.parseTerminalList(systemFileContent);
@@ -865,7 +872,10 @@ const Preferences = class {
             if (f.query_exists(null)) {
                 const systemFileContent =
                     // eslint-disable-next-line no-await-in-loop
-                    await this._desktopIconsUtil.readFileContentsAsync(f);
+                    await this._readTerminalListFile(f);
+
+                if (!systemFileContent)
+                    continue;
 
                 const x =
                     this._desktopIconsUtil.parseTerminalList(systemFileContent);
@@ -875,6 +885,17 @@ const Preferences = class {
         }
 
         return xdgDataFiles;
+    }
+
+    _readTerminalListFile(file) {
+        // An empty or unreadable list contributes no terminals.
+        return this._desktopIconsUtil.readFileContentsAsync(file)
+        .catch(e => {
+            console.log(
+                `Skipping terminal list ${file.get_path()}: ${e.message}`
+            );
+            return null;
+        });
     }
 
     async _updateTerminalSettings() {
@@ -890,7 +911,8 @@ const Preferences = class {
 
         const c = this._updateTerminalDconfSettings();
 
-        this._terminalGioDesktopAppInfoList = a.concat(b.concat(c));
+        this._terminalGioDesktopAppInfoList =
+            (a ?? []).concat(b ?? [], c);
 
         if (!this._terminalGioDesktopAppInfoList.length)
             return;
@@ -989,33 +1011,47 @@ const Preferences = class {
 
         this._pendingWidgetStateSave = {state, cancellable};
 
+        // A save loop is already running; it will write this newest snapshot.
         if (this._widgetStateSaving)
-            return;
+            return this._widgetStateSaveLoop;
 
         this._widgetStateSaving = true;
 
-        try {
-            while (this._pendingWidgetStateSave) {
-                const pending = this._pendingWidgetStateSave;
+        this._widgetStateSaveLoop = (async () => {
+            try {
+                while (this._pendingWidgetStateSave) {
+                    const pending = this._pendingWidgetStateSave;
 
-                const file = this._desktopIconsUtil.getWidgetsStateFile();
+                    const file = this._desktopIconsUtil.getWidgetsStateFile();
 
-                // Always write the latest queued full snapshot.
-                // If more changes arrive while writing, the loop will save the
-                // newest one next.
-                // eslint-disable-next-line no-await-in-loop
-                await this._desktopIconsUtil.writeJsonFile(
-                    file,
-                    pending.state,
-                    pending.cancellable
-                );
+                    // Always write the latest queued full snapshot.
+                    // If more changes arrive while writing, the loop will save
+                    // the newest one next.
+                    // eslint-disable-next-line no-await-in-loop
+                    await this._desktopIconsUtil.writeJsonFile(
+                        file,
+                        pending.state,
+                        pending.cancellable
+                    );
 
-                if (this._pendingWidgetStateSave === pending)
-                    this._pendingWidgetStateSave = null;
+                    if (this._pendingWidgetStateSave === pending)
+                        this._pendingWidgetStateSave = null;
+                }
+            } finally {
+                this._widgetStateSaving = false;
             }
-        } finally {
-            this._widgetStateSaving = false;
-        }
+        })();
+
+        return this._widgetStateSaveLoop;
+    }
+
+    /**
+     * Resolves once any in-flight widgets.json save has finished, so that
+     * shutdown does not cut a write short (leaving .goutputstream-* files).
+     */
+    whenWidgetStateSaved() {
+        return (this._widgetStateSaveLoop ?? Promise.resolve())
+            .catch(() => {});
     }
 
     // Setters
@@ -1091,7 +1127,8 @@ const Preferences = class {
     }
 
     get NautilusName() {
-        return this._gnomeFilesAppInfo.get_locale_string('Name');
+        return this._gnomeFilesAppInfo?.get_locale_string('Name') ??
+            _('Files');
     }
 
     get showDropPlace() {
@@ -1108,6 +1145,19 @@ const Preferences = class {
 
     get showDesktopWidgets() {
         return this.desktopWidgetsEnabled && this.desktopWidgetCapability;
+    }
+
+    get desktopDir() {
+        // The folder the desktop shows, once the DesktopManager is running.
+        try {
+            return this._desktopManager?.desktopDir ?? null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    get dropOperations() {
+        return this._desktopManager?.dropOperations ?? null;
     }
 
     get keepPinnedWidgetsBelowApps() {
