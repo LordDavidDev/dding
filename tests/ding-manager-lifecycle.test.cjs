@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
 
-function fixture(startingUp = false) {
+function fixture(startingUp = false, {monitors = undefined, layoutModeCall = null} = {}) {
     let nextId = 1;
     const sources = new Map();
     const signals = new Map();
@@ -66,7 +66,7 @@ function fixture(startingUp = false) {
     const source = fs.readFileSync(path.join(__dirname, '..', 'dingManager.js'), 'utf8');
     const constants = source.slice(source.indexOf('const testAppID'), source.indexOf('export {DingManager};'));
     const code = source.slice(source.indexOf('const DingManager = class'), source.indexOf('var LaunchSubprocess'));
-    const layoutManager = {_startingUp: startingUp, connect, disconnect};
+    const layoutManager = {_startingUp: startingUp, monitors, connect, disconnect};
     const Manager = vm.runInNewContext(`${constants}\n${code}\nDingManager`, {
         LaunchSubprocess: class {
             constructor() {
@@ -119,8 +119,30 @@ function fixture(startingUp = false) {
         },
         Gio: {
             IOErrorEnum: {CANCELLED: 1},
+            DBusCallFlags: {NONE: 0},
+            Cancellable: class {
+                constructor() {
+                    this.cancelled = false;
+                }
+
+                cancel() {
+                    this.cancelled = true;
+                }
+
+                set_error_if_cancelled() {
+                    if (this.cancelled) {
+                        const error = new Error('Operation was cancelled');
+                        error.matches = (domain, code) =>
+                            domain === 1 || code === 1;
+                        throw error;
+                    }
+                }
+            },
             DBus: {
                 session: {
+                    call: (...args) => layoutModeCall
+                        ? layoutModeCall(...args)
+                        : Promise.reject(new Error('unexpected D-Bus call')),
                     signal_subscribe: (...args) => connect(args[2], args[6]),
                     signal_unsubscribe: disconnect,
                 },
@@ -386,3 +408,94 @@ for (const outcome of ['resolve', 'reject']) {
         assert.equal(f.sources.size + f.signals.size, 0);
     });
 }
+
+test('disable during in-flight layout-mode query cannot crash or reactivate on non-CANCELLED error', async () => {
+    let rejectCall;
+    const f = fixture(false, {
+        monitors: [{}],
+        layoutModeCall: () => new Promise((_resolve, reject) => {
+            rejectCall = reject;
+        }),
+    });
+    f.manager.enable();
+    await f.finishCleanup();
+    assert.ok(rejectCall, 'layout-mode query started');
+    assert.equal(f.launchCalls, 0);
+
+    f.manager.disable();
+    const busClosed = new Error('Underlying connection closed');
+    busClosed.matches = () => false;
+    rejectCall(busClosed);
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.deepEqual(f.errors, [], 'cancelled query should not log or crash');
+    assert.equal(f.launchCalls, 0);
+    assert.equal(f.manager.windowTypeManager, null);
+    assert.equal(f.signals.size + f.sources.size, 0);
+});
+
+test('disable and re-enable during in-flight layout-mode query prevents double activation', async () => {
+    const calls = [];
+    const f = fixture(false, {
+        monitors: [{}],
+        layoutModeCall: (_bus, _path, _iface, _method, _params, _reply, _flags, _timeout, cancellable) =>
+            new Promise((resolve, reject) => {
+                calls.push({resolve, reject, cancellable});
+            }),
+    });
+    f.manager.enable();
+    await f.finishCleanup();
+    assert.equal(calls.length, 1);
+
+    f.manager.disable();
+    f.manager.enable();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls.length, 2);
+
+    // First call settles late with a non-GLib error after re-enable.
+    calls[0].reject(new TypeError('unexpected variant'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.launchCalls, 0, 'stale call must not activate');
+
+    // Second call resolves with layout-mode 2.
+    calls[1].resolve({
+        get_child_value: () => ({
+            lookup_value: () => ({get_uint32: () => 2}),
+        }),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.launchCalls, 1);
+    assert.equal(f.manager._layoutMode, 2);
+    assert.equal(f.manager.windowTypeManager.enableCount, 1);
+    f.manager.disable();
+    assert.equal(f.signals.size + f.sources.size, 0);
+});
+
+test('non-GLib error from layout-mode query still completes startup and monitors-changed geometry update', async () => {
+    let callCount = 0;
+    const f = fixture(false, {
+        monitors: [{}],
+        layoutModeCall: () => {
+            callCount++;
+            return Promise.reject(new TypeError('malformed reply'));
+        },
+    });
+    const geometryUpdates = [];
+    f.manager._updateDesktopGeometry = () => geometryUpdates.push('updated');
+
+    f.manager.enable();
+    await f.finishCleanup();
+    assert.equal(callCount, 1);
+    assert.equal(f.launchCalls, 1, 'startup proceeds despite non-GLib error');
+    assert.equal(f.errors.length, 1);
+
+    const monitorsChanged = f.signals.get(f.manager.monitorsChangedId);
+    assert.equal(typeof monitorsChanged, 'function');
+    await monitorsChanged();
+    assert.equal(callCount, 2);
+    assert.deepEqual(geometryUpdates, ['updated']);
+    assert.equal(f.errors.length, 2);
+
+    f.manager.disable();
+    assert.equal(f.signals.size + f.sources.size, 0);
+});

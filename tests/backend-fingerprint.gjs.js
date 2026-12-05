@@ -121,4 +121,33 @@ write(`${widgetDir}/main`, 'print(2)\n');
 assert(await fingerprint() !== plainEntry,
     'a non-code entry file must still be hashed');
 
+// Non-UTF-8 entries in a widget folder must neither abort enumeration of
+// sibling code files nor escape fingerprinting themselves.
+const rawDir = Gio.File.new_for_path(GLib.build_filenamev([root, 'non-utf8', 'Clock']));
+const rawDesc = {id: 'Clock', dir: rawDir, backend: gjsBackend};
+const rawCollected = new Map();
+await registry._collectBackendCodeFiles(rawDir, '', rawCollected);
+assert(rawCollected.size === 28,
+    `expected 28 code files across non-UTF-8 siblings, got ${rawCollected.size}`);
+
+const rawBase = await registry.computeBackendFingerprint(rawDesc);
+const rawUri = rawDir.get_uri();
+const rawData = Gio.File.new_for_uri(`${rawUri}/bad%E9.txt`);
+rawData.replace_contents('data2\n', null, false, Gio.FileCreateFlags.NONE, null);
+assert(await registry.computeBackendFingerprint(rawDesc) === rawBase,
+    'mutating a non-UTF-8 data file must not change the fingerprint');
+
+const rawHelper = Gio.File.new_for_uri(`${rawUri}/helper%E9.js`);
+rawHelper.replace_contents('export const h = 2;\n', null, false, Gio.FileCreateFlags.NONE, null);
+assert(await registry.computeBackendFingerprint(rawDesc) !== rawBase,
+    'mutating a non-UTF-8 code file must change the fingerprint');
+rawHelper.replace_contents('export const h = 1;\n', null, false, Gio.FileCreateFlags.NONE, null);
+assert(await registry.computeBackendFingerprint(rawDesc) === rawBase,
+    'restoring a non-UTF-8 code file must restore the fingerprint');
+
+const rawNested = Gio.File.new_for_uri(`${rawUri}/sub%E9/nested.py`);
+rawNested.replace_contents('X = 2\n', null, false, Gio.FileCreateFlags.NONE, null);
+assert(await registry.computeBackendFingerprint(rawDesc) !== rawBase,
+    'mutating a helper inside a non-UTF-8 subfolder must change the fingerprint');
+
 print('backend-fingerprint checks passed');

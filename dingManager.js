@@ -122,6 +122,7 @@ const DingManager = class {
         this.DesktopIconsUsableArea = null;
         this._layoutMode = 1;
         this._layoutModeCancellable = null;
+        this._activationToken = null;
         this.dingExtensionServiceImplementation = null;
         this.dingExtensionServiceInterface = null;
 
@@ -155,6 +156,8 @@ const DingManager = class {
         this._outputReadCancellables = new Set();
         this._dbusCallerPid = 0;
         this._dbusCallerSenders = new Set();
+        this._dbusTestCallerPid = 0;
+        this._dbusTestCallerSender = null;
     }
 
 
@@ -194,16 +197,20 @@ const DingManager = class {
             this.visibleArea = this.DesktopIconsUsableArea;
         }
 
+        this._activationToken = {};
+
         // If the desktop is still starting up, we wait until it is ready
         if (Main.layoutManager._startingUp) {
             this.startupPreparedId =
                 Main.layoutManager.connect(
                     'startup-complete',
-                    this._activateDelayedLaunch.bind(this)
+                    () => this._activateDelayedLaunch().catch(
+                        e => console.error(e)
+                    )
                 );
         } else {
             this.startupPreparedId = null;
-            this._activateDelayedLaunch();
+            this._activateDelayedLaunch().catch(e => console.error(e));
         }
     }
 
@@ -211,17 +218,22 @@ const DingManager = class {
      * The true code that configures everything and launches the desktop program
      */
     async _activateDelayedLaunch() {
+        const activationToken = this._activationToken;
+        if (!activationToken)
+            return;
+
         if (this.killingProcess) {
             // Wait for the old process cleanup without spinning the main
             // loop; disable() invalidates the token.
             const waitToken = {};
             this._startupKillWaitToken = waitToken;
-            this._killingPromise.then(() => {
-                if (this._startupKillWaitToken !== waitToken)
+            this._killingPromise.then(async () => {
+                if (this._startupKillWaitToken !== waitToken ||
+                    this._activationToken !== activationToken)
                     return;
 
                 this._startupKillWaitToken = null;
-                this._activateDelayedLaunch();
+                await this._activateDelayedLaunch();
             }).catch(e => console.error(e));
 
             return;
@@ -233,14 +245,21 @@ const DingManager = class {
         }
 
         try {
-            if (Main.layoutManager.monitors?.length)
-                this._layoutMode = await this._getCurrentLayoutMode();
+            if (Main.layoutManager.monitors?.length) {
+                const layoutMode = await this._getCurrentLayoutMode();
+                if (this._activationToken !== activationToken)
+                    return;
+                this._layoutMode = layoutMode;
+            }
         } catch (error) {
-            if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+            if (error?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 return;
 
             console.error(error, 'Failed to read Mutter layout mode');
         }
+
+        if (this._activationToken !== activationToken || !this.windowTypeManager)
+            return;
 
         this.windowTypeManager.enable();
 
@@ -253,13 +272,20 @@ const DingManager = class {
                 'monitors-changed',
                 async () => {
                     try {
-                        this._layoutMode = await this._getCurrentLayoutMode();
+                        const layoutMode = await this._getCurrentLayoutMode();
+                        if (this._activationToken !== activationToken)
+                            return;
+                        this._layoutMode = layoutMode;
                     } catch (error) {
-                        if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        if (error?.matches?.(
+                            Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED
+                        ))
                             return;
 
                         console.error(error, 'Failed to read Mutter layout mode');
                     }
+                    if (this._activationToken !== activationToken)
+                        return;
                     this._updateDesktopGeometry();
                 }
             );
@@ -342,8 +368,11 @@ const DingManager = class {
      * This will hapen on log out.
      */
     disable() {
+        this._activationToken = null;
         this._layoutModeCancellable?.cancel();
         this._layoutModeCancellable = null;
+        this._dbusTestCallerPid = 0;
+        this._dbusTestCallerSender = null;
 
         this.DesktopIconsUsableArea = null;
         this._startupKillWaitToken = null;
@@ -566,16 +595,17 @@ const DingManager = class {
 
     /**
      * Checks that a D-Bus sender currently owns the name of the desktop
-     * program's manual test mode.
+     * program's manual test mode and is actually this extension's adw-ding.js
+     * running under GJS for the current user without -E.
      *
      * @param {string} sender the unique bus name of the caller
      */
     async _isTestAppCaller(sender) {
-        if (!sender)
+        if (!sender || !this.path)
             return false;
 
         try {
-            const reply = await Gio.DBus.session.call(
+            const ownerReply = await Gio.DBus.session.call(
                 'org.freedesktop.DBus',
                 '/org/freedesktop/DBus',
                 'org.freedesktop.DBus',
@@ -586,9 +616,44 @@ const DingManager = class {
                 -1,
                 null
             );
-            const [owner] = reply.deepUnpack();
+            const [owner] = ownerReply.deepUnpack();
+            if (owner !== sender)
+                return false;
 
-            return owner === sender;
+            const pidReply = await Gio.DBus.session.call(
+                'org.freedesktop.DBus',
+                '/org/freedesktop/DBus',
+                'org.freedesktop.DBus',
+                'GetConnectionUnixProcessID',
+                new GLib.Variant('(s)', [sender]),
+                new GLib.VariantType('(u)'),
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null
+            );
+            const [callerPid] = pidReply.deepUnpack();
+            if (!callerPid)
+                return false;
+
+            if (this._dbusTestCallerPid === callerPid &&
+                this._dbusTestCallerSender === sender)
+                return true;
+
+            const pidStr = String(callerPid);
+            const ownUid = new Gio.Credentials().get_unix_user();
+            const scriptPath =
+                GLib.build_filenamev([this.path, 'app', 'adw-ding.js']);
+
+            if (!await this._isProcessOwnedBy(pidStr, ownUid) ||
+                !await this._isGjsExecutable(pidStr) ||
+                !await this._isTestDesktopProcess(pidStr, scriptPath))
+                return false;
+
+            if (this.dingExtensionServiceImplementation) {
+                this._dbusTestCallerPid = callerPid;
+                this._dbusTestCallerSender = sender;
+            }
+            return true;
         } catch (e) {
             // Usually NameHasNoOwner: the test mode is not running. Not
             // logged, so that other clients cannot fill the journal.
@@ -597,6 +662,10 @@ const DingManager = class {
     }
 
     _stopDbusService() {
+        this._dbusCallerPid = 0;
+        this._dbusCallerSenders.clear();
+        this._dbusTestCallerPid = 0;
+        this._dbusTestCallerSender = null;
         if (this.dingExtensionServiceInterface)
             this.dingExtensionServiceInterface.unexport();
 
@@ -684,17 +753,26 @@ const DingManager = class {
 
         const defaultTimeout = -1;
 
-        const state = await Gio.DBus.session.call(
-            displayConfig,
-            '/org/gnome/Mutter/DisplayConfig',
-            displayConfig,
-            'GetCurrentState',
-            null,
-            null,
-            Gio.DBusCallFlags.NONE,
-            defaultTimeout,
-            cancellable
-        );
+        let state;
+        try {
+            state = await Gio.DBus.session.call(
+                displayConfig,
+                '/org/gnome/Mutter/DisplayConfig',
+                displayConfig,
+                'GetCurrentState',
+                null,
+                null,
+                Gio.DBusCallFlags.NONE,
+                defaultTimeout,
+                cancellable
+            );
+        } catch (error) {
+            cancellable.set_error_if_cancelled();
+            throw error;
+        } finally {
+            if (this._layoutModeCancellable === cancellable)
+                this._layoutModeCancellable = null;
+        }
 
         cancellable.set_error_if_cancelled();
 
@@ -843,20 +921,84 @@ const DingManager = class {
         return args[i] === scriptPath;
     }
 
-    async _isDesktopProcess(pid, scriptPath) {
+    async _readProcessArgs(pid) {
         const cmdline = Gio.File.new_for_path(
             GLib.build_filenamev(['/proc', pid, 'cmdline'])
         );
 
         try {
             const [binaryData] = await cmdline.load_bytes_async(null);
-            const args = new TextDecoder()
+            return new TextDecoder()
                 .decode(binaryData.get_data() ?? new Uint8Array())
                 .split('\0');
-
-            return this._isDingCommandLine(args, scriptPath);
         } catch (e) {
             // The process is gone or its command line is not readable
+            return null;
+        }
+    }
+
+    async _isDesktopProcess(pid, scriptPath) {
+        const args = await this._readProcessArgs(pid);
+        return args ? this._isDingCommandLine(args, scriptPath) : false;
+    }
+
+    async _isGjsExecutable(pid) {
+        try {
+            const info = await Gio.File.new_for_path(
+                GLib.build_filenamev(['/proc', pid, 'exe'])
+            ).query_info_async(
+                Gio.FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET,
+                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                GLib.PRIORITY_DEFAULT,
+                null
+            );
+            const target = info.get_symlink_target();
+            if (!target)
+                return false;
+
+            const exeName = GLib.path_get_basename(target);
+            return exeName === 'gjs' || exeName === 'gjs-console';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    async _isTestDesktopProcess(pid, scriptPath) {
+        const args = await this._readProcessArgs(pid);
+        if (!args)
+            return false;
+
+        const interpreter = GLib.path_get_basename(args[0] || '.');
+        if (interpreter !== 'gjs' && interpreter !== 'gjs-console')
+            return false;
+
+        let i = 1;
+        while (args[i] === '-m' || args[i] === '--module')
+            i++;
+
+        const argPath = args[i];
+        if (!argPath || args.slice(i + 1).includes('-E'))
+            return false;
+
+        const canonicalScript = GLib.canonicalize_filename(scriptPath, null);
+        if (GLib.path_is_absolute(argPath))
+            return GLib.canonicalize_filename(argPath, null) === canonicalScript;
+
+        try {
+            const info = await Gio.File.new_for_path(
+                GLib.build_filenamev(['/proc', pid, 'cwd'])
+            ).query_info_async(
+                Gio.FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET,
+                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                GLib.PRIORITY_DEFAULT,
+                null
+            );
+            const cwd = info.get_symlink_target();
+            if (!cwd)
+                return false;
+
+            return GLib.canonicalize_filename(argPath, cwd) === canonicalScript;
+        } catch (e) {
             return false;
         }
     }

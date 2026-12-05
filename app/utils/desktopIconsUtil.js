@@ -375,6 +375,15 @@ const DesktopIconsUtil = class {
         if (suffixPosition <= 1)
             return null;
 
+        // URI-escaped keys from FileUtils.getFileNameKey() end with '/' and
+        // encode the space before "(Copy)" as "%20".
+        if (basename.endsWith('/') &&
+            basename.slice(suffixPosition - 3, suffixPosition) === '%20') {
+            if (suffixPosition <= 3)
+                return null;
+            return basename.slice(0, suffixPosition - 3);
+        }
+
         return basename.slice(0, suffixPosition - 1);
     }
 

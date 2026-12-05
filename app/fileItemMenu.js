@@ -885,7 +885,7 @@ const FileItemActions = class {
     }
 
     _runExecutableScript() {
-        if (!this.activeFileItem)
+        if (!this.activeFileItem || this.activeFileItem.path === null)
             return;
 
         this._DesktopIconsUtil.trySpawn(this._desktopDir.get_path(),
@@ -1202,6 +1202,14 @@ const FileItemActions = class {
     _openInTerminal() {
         if (!this.activeFileItem || !this.activeFileItem.isDirectory)
             return;
+
+        if (this.activeFileItem.path === null) {
+            this._dbusManager.doNotify(
+                _('Can Not open the Working Directory'),
+                this._invalidFileNameText
+            );
+            return;
+        }
 
         this.launchTerminal(this.activeFileItem.path, null);
     }

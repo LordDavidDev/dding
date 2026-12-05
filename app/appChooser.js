@@ -49,6 +49,12 @@ const AppChooserDialog = class {
             if (mainApp && mainApp.getDialogParentWindow)
                 appwindow = mainApp.getDialogParentWindow();
         }
+        this._parentWindow = appwindow ?? null;
+        this._parentUnrealizeId = 0;
+        this._dialogUnrealizeId = 0;
+        this._settled = false;
+        this._settledResult = null;
+        this.applicationSelectionComplete = null;
 
         this.builderObject =
             Gtk.Builder
@@ -165,20 +171,42 @@ const AppChooserDialog = class {
             return false;
         });
 
-        // Closing together with its parent window destroys the chooser
-        // without a close request; settle as cancelled so the caller never
-        // waits forever. Settling an answered promise again does nothing.
-        this.appChooserDialog.connect('destroy', () => {
-            this.applicationSelectionComplete?.(null);
+        // In GTK4, gtk_window_destroy() unrealizes the window synchronously
+        // without emitting 'destroy' while JS references stay alive, and
+        // destroy-with-parent waits for parent disposal. Settle as cancelled
+        // when the dialog or its parent window is unrealized (destroyed), so
+        // the caller never hangs with shortcuts disabled.
+        this._dialogUnrealizeId = this.appChooserDialog.connect('unrealize', () => {
+            this._settle(null);
         });
+
+        if (this._parentWindow) {
+            this._parentUnrealizeId = this._parentWindow.connect('unrealize', () => {
+                this._settle(null);
+            });
+        }
+    }
+
+    _settle(result) {
+        if (this._settled)
+            return;
+
+        this._settled = true;
+        this._settledResult = result;
+        const resolve = this.applicationSelectionComplete;
+        this.applicationSelectionComplete = null;
+        resolve?.(result);
     }
 
     _respond(accepted) {
+        if (this._settled)
+            return;
+
         if (accepted) {
             this._checkUpdateDefaultAppForMimeType();
-            this.applicationSelectionComplete(this.selectedAppInfo);
+            this._settle(this.selectedAppInfo);
         } else {
-            this.applicationSelectionComplete(null);
+            this._settle(null);
         }
     }
 
@@ -267,12 +295,25 @@ const AppChooserDialog = class {
     }
 
     finalize() {
-        this.appChooserDialog.destroy();
+        if (this._parentWindow && this._parentUnrealizeId) {
+            this._parentWindow.disconnect(this._parentUnrealizeId);
+            this._parentUnrealizeId = 0;
+        }
+        this._parentWindow = null;
+        if (this.appChooserDialog && this._dialogUnrealizeId) {
+            this.appChooserDialog.disconnect(this._dialogUnrealizeId);
+            this._dialogUnrealizeId = 0;
+        }
+        this._settle(null);
+        this.appChooserDialog?.destroy();
         this.appChooserDialog = null;
         this.builderObject = null;
     }
 
     getApplicationSelected() {
+        if (this._settled)
+            return Promise.resolve(this._settledResult);
+
         return new Promise(resolve => {
             this.applicationSelectionComplete = resolve;
         });

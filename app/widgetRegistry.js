@@ -704,21 +704,32 @@ const WidgetRegistry = class  {
                     break;
 
                 for (const info of infos) {
-                    const name = info.get_name();
-                    const relPath = relDir ? `${relDir}/${name}` : name;
-                    const type = info.get_file_type();
+                    try {
+                        const child = enumerator.get_child(info);
+                        const {keySegment, extensionName} =
+                            this._backendEntryName(info, child);
+                        const relPath = relDir
+                            ? `${relDir}/${keySegment}` : keySegment;
+                        const type = info.get_file_type();
 
-                    if (type === Gio.FileType.DIRECTORY)
-                        subdirs.push([dir.get_child(name), relPath]);
-                    else if (type === Gio.FileType.REGULAR &&
-                        this._isBackendCodeFile(info))
-                        out.set(relPath, dir.get_child(name));
+                        if (type === Gio.FileType.DIRECTORY)
+                            subdirs.push([child, relPath]);
+                        else if (type === Gio.FileType.REGULAR &&
+                            this._isBackendCodeFile(info, extensionName))
+                            out.set(relPath, child);
+                    } catch (entryError) {
+                        console.error(
+                            'WidgetRegistry: error inspecting backend entry in',
+                            dir.get_uri?.(),
+                            entryError
+                        );
+                    }
                 }
             }
         } catch (e) {
             console.error(
                 'WidgetRegistry: error listing backend files in',
-                dir.get_path?.(),
+                dir.get_uri?.(),
                 e
             );
         } finally {
@@ -733,12 +744,26 @@ const WidgetRegistry = class  {
         }
     }
 
-    _isBackendCodeFile(info) {
+    _backendEntryName(info, child) {
+        try {
+            const name = info.get_name();
+            return {keySegment: name, extensionName: name};
+        } catch (e) {
+            // Non-UTF-8 entry name: use the URI-escaped last segment with a
+            // trailing slash so it stays pure ASCII and cannot collide with a
+            // literal '%xx' UTF-8 filename.
+            const uri = child.get_uri();
+            const slash = uri.lastIndexOf('/');
+            const escaped = slash >= 0 ? uri.slice(slash + 1) : uri;
+            return {keySegment: `${escaped}/`, extensionName: escaped};
+        }
+    }
+
+    _isBackendCodeFile(info, name) {
         // Any executable bit (user, group or other).
         if (info.get_attribute_uint32('unix::mode') & 0o111)
             return true;
 
-        const name = info.get_name();
         const dot = name.lastIndexOf('.');
         return dot >= 0 &&
             BACKEND_CODE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());

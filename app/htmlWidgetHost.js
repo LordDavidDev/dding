@@ -250,8 +250,8 @@ const HtmlWidgetHost = class {
                 this._mode
             );
 
-        if (this._destroyed || !this._frame) {
-            webView.run_dispose();
+        if (!webView || this._destroyed || !this._frame) {
+            webView?.run_dispose();
             return;
         }
 

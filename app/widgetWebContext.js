@@ -108,6 +108,7 @@ const WebWidgetContext = class {
         this._webContext = null;
         this._userContentManager = null;
         this._networkSession = null;
+        this._destroyed = false;
         this._scriptHandlerId = 0;
         this._cspString = null;
         this._widgetApiUserScript = null;
@@ -140,6 +141,7 @@ const WebWidgetContext = class {
     }
 
     destroy() {
+        this._destroyed = true;
         this.closePreferencesIfAny();
 
         if (this._userContentManager && this._scriptHandlerId) {
@@ -183,10 +185,20 @@ const WebWidgetContext = class {
      * @param {string} mode       - 'widget' or 'prefs'
      */
     async newViewForInstance(widgetId, instanceId, mode = 'widget') {
+        if (this._destroyed)
+            return null;
+
         // WebKit is imported on first use (normally already done when
         // widget display started); then set up the shared runtime.
         if (!WebKit && !await loadWebKit())
             throw new Error('WebKit is unavailable');
+
+        if (this._destroyed)
+            return null;
+
+        const rootDir = await this._getInstanceRoot(instanceId);
+        if (this._destroyed)
+            return null;
 
         this._initWebKitRuntime();
 
@@ -207,8 +219,6 @@ const WebWidgetContext = class {
 
         const webView = new WebKit.WebView(webViewOptions);
         webView._dingViewToken = binding.viewToken;
-
-        const rootDir = await this._getInstanceRoot(instanceId);
 
         // Per-view FS jail root (we ignore URL host in scheme handler)
         webView._dingWidgetRoot = rootDir;
@@ -1420,6 +1430,9 @@ const WebWidgetContext = class {
             );
             return null;
         }
+
+        if (this._destroyed)
+            return null;
 
         this._instanceRoots.set(instanceId, dir);
         return dir;

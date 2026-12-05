@@ -284,4 +284,42 @@ await monitor._updateFileListIfChanged(hidden, latin1,
     Gio.FileMonitorEvent.RENAMED);
 equal(updates, 2, 'Renaming a hidden file to a shown one was ignored');
 
+// Self-copy suffix stripping handles URI-escaped '%20' before '(Copy)'.
+const DesktopIconsUtil = loadClass('app/utils/desktopIconsUtil.js',
+    'DesktopIconsUtil', {
+        Gtk: {}, Gdk: {}, Gio, GLib, Pango: {}, Enums: {}, FileUtils,
+        _: text => text,
+    });
+const util = Object.create(DesktopIconsUtil.prototype);
+equal(util.getBasenameBeforeCopySuffix('caf%E9%20(Copy).txt/'), 'caf%E9',
+    'URI-escaped copy suffix before (Copy) should strip %20');
+assert('caf%E9.txt/COPYEXPECTED'.startsWith(
+    util.getBasenameBeforeCopySuffix('caf%E9%20(Copy).txt/')
+), 'Duplicate of a non-UTF-8 file must match pending COPYEXPECTED key');
+equal(util.getBasenameBeforeCopySuffix('%20(Copy)%E9.txt/'), null,
+    'Empty prefix before %20(Copy) must return null');
+equal(util.getBasenameBeforeCopySuffix('normal (Copy).txt'), 'normal',
+    'Normal UTF-8 copy suffix stripping stays intact');
+
+// Shortcut-triggered Open in Terminal refuses a non-UTF-8 folder instead of
+// falling back to the Desktop directory.
+const FileItemActions = loadClass('app/fileItemMenu.js', 'FileItemActions', {
+    Gtk: {}, Gdk: {}, Gio, GLib,
+    TemplateManager: {}, AppChooser: {}, Enums: {}, FileUtils,
+    _: text => text,
+});
+const menu = Object.create(FileItemActions.prototype);
+const terminalNotices = [];
+let terminalLaunches = 0;
+Object.defineProperty(menu, 'activeFileItem', {
+    value: {isDirectory: true, path: null},
+});
+menu._dbusManager = {doNotify: (...args) => terminalNotices.push(args)};
+menu.launchTerminal = () => terminalLaunches++;
+menu._openInTerminal();
+equal(terminalLaunches, 0, 'openinterminal shortcut must not launch Desktop');
+equal(terminalNotices.length, 1, 'openinterminal shortcut must notify user');
+assert(terminalNotices[0][1].includes('not valid UTF-8'),
+    'openinterminal notice must explain invalid UTF-8 name');
+
 print('non-UTF-8 name checks passed');
