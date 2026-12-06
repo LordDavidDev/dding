@@ -105,7 +105,7 @@ class MetricsWidget {
         const intervalSec = Number.isFinite(this._config.intervalSec) ? this._config.intervalSec : 2;
         const periodMs = Math.max(250, Math.min(10000, Math.round(intervalSec * 1000)));
         try {
-            this.c.backendRequest('setPeriodMs', {periodMs});
+            this.c.backendRequest('setPeriodMs', {periodMs}).catch(() => {});
         } catch (e) {}
     }
 

@@ -28,6 +28,7 @@ class CalendarPrefs {
         };
 
         this._config = {...this._defaults};
+        this._saveTimer = 0;
 
         this._els = {
             headerColor: document.getElementById('headerColor'),
@@ -97,60 +98,75 @@ class CalendarPrefs {
     }
 
     _pushConfig() {
+        if (this._saveTimer) {
+            clearTimeout(this._saveTimer);
+            this._saveTimer = 0;
+        }
         try {
             if (window.ding && typeof window.ding.saveConfig === 'function')
                 window.ding.saveConfig(this._config);
         } catch (e) {}
     }
 
-    _updateConfig(patch) {
+    _schedulePushConfig() {
+        if (this._saveTimer)
+            clearTimeout(this._saveTimer);
+        this._saveTimer = setTimeout(() => {
+            this._saveTimer = 0;
+            this._pushConfig();
+        }, 150);
+    }
+
+    _flushPendingSave() {
+        if (this._saveTimer)
+            this._pushConfig();
+    }
+
+    _updateConfig(patch, {immediate = false} = {}) {
         this._config = {...this._config, ...patch};
-        this._pushConfig();
+        if (immediate)
+            this._pushConfig();
+        else
+            this._schedulePushConfig();
     }
 
     _wire() {
-        this._els.headerColor.addEventListener('input', () => {
-            const hex = this._normalizeHexColor(this._els.headerColor.value);
-            if (!hex)
-                return;
-            this._updateConfig({headerColor: hex});
-        });
+        const bindColor = (el, key) => {
+            const apply = immediate => {
+                const hex = this._normalizeHexColor(el.value);
+                if (!hex)
+                    return;
+                this._updateConfig({[key]: hex}, {immediate});
+            };
+            el.addEventListener('input', () => apply(false));
+            el.addEventListener('change', () => apply(true));
+        };
 
-        this._els.eventColor.addEventListener('input', () => {
-            const hex = this._normalizeHexColor(this._els.eventColor.value);
-            if (!hex)
-                return;
-            this._updateConfig({eventColor: hex});
-        });
+        bindColor(this._els.headerColor, 'headerColor');
+        bindColor(this._els.eventColor, 'eventColor');
+        bindColor(this._els.nextColor, 'nextColor');
+        bindColor(this._els.panelColor, 'panelColor');
 
-        this._els.nextColor.addEventListener('input', () => {
-            const hex = this._normalizeHexColor(this._els.nextColor.value);
-            if (!hex)
-                return;
-            this._updateConfig({nextColor: hex});
-        });
-
-        this._els.panelColor.addEventListener('input', () => {
-            const hex = this._normalizeHexColor(this._els.panelColor.value);
-            if (!hex)
-                return;
-            this._updateConfig({panelColor: hex});
-        });
-
-        this._els.panelAlpha.addEventListener('input', () => {
+        const applyPanelAlpha = immediate => {
             const raw = Number(this._els.panelAlpha.value);
             const alpha = Number.isFinite(raw)
                 ? this._clamp(raw, 0, 0.35)
                 : this._defaults.panelAlpha;
             this._els.panelAlphaValue.textContent = this._formatOpacity(alpha);
-            this._updateConfig({panelAlpha: alpha});
-        });
+            this._updateConfig({panelAlpha: alpha}, {immediate});
+        };
+        this._els.panelAlpha.addEventListener('input', () => applyPanelAlpha(false));
+        this._els.panelAlpha.addEventListener('change', () => applyPanelAlpha(true));
 
         this._els.restoreDefaults.addEventListener('click', () => {
             this._config = {...this._defaults};
             this._pushConfig();
             this._syncUiFromConfig();
         });
+
+        const flush = () => this._flushPendingSave();
+        window.addEventListener('pagehide', flush);
+        window.addEventListener('beforeunload', flush);
     }
 }
 

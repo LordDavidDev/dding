@@ -64,6 +64,7 @@ class BackendApp extends Gio.Application {
 
         // Context from hello
         this._ctx = null; // {instanceId, widgetId, mode, config}
+        this._helloPromise = null;
 
         // Method registry: method -> async (params, ctx) => result
         this._methods = new Map();
@@ -261,9 +262,12 @@ class BackendApp extends Gio.Application {
             return;
         this._shuttingDown = true;
 
-        // Best effort: run subclass shutdown hook, then quit.
+        // Best effort: wait for any in-flight onHello() to settle so teardown
+        // never races ahead of startup, run subclass shutdown hook, then quit.
         (async () => {
             try {
+                if (this._helloPromise)
+                    await this._helloPromise;
                 await this.onShutdown();
             } catch (e) {
                 try {
@@ -314,8 +318,11 @@ class BackendApp extends Gio.Application {
                 continue;
             }
 
-            // eslint-disable-next-line no-await-in-loop
-            await this._handleMessage(msg);
+            this._handleMessage(msg).catch(e => {
+                try {
+                    this.error('backend message error:', e?.message ?? e);
+                } catch {}
+            });
         }
 
         // stdin closed or read failed => exit cleanly unless dev keepalive
@@ -367,6 +374,9 @@ class BackendApp extends Gio.Application {
 
         switch (msg.type) {
         case 'hello': {
+            if (this._shuttingDown)
+                break;
+
             // {type, instanceId, widgetId, mode, config}
             this._ctx = {
                 instanceId: msg.instanceId ?? null,
@@ -377,12 +387,18 @@ class BackendApp extends Gio.Application {
                     : {},
             };
 
-            try {
-                await this.onHello(this._ctx);
-            } catch (e) {
-                // No special error channel for hello; log only.
-                this.error('onHello error:', e?.message ?? e);
-            }
+            const helloPromise = Promise.resolve()
+                .then(() => {
+                    if (this._shuttingDown)
+                        return undefined;
+                    return this.onHello(this._ctx);
+                })
+                .catch(e => {
+                    // No special error channel for hello; log only.
+                    this.error('onHello error:', e?.message ?? e);
+                });
+            this._helloPromise = helloPromise;
+            await helloPromise;
             break;
         }
 
@@ -392,6 +408,15 @@ class BackendApp extends Gio.Application {
         }
 
         case 'event': {
+            if (this._shuttingDown)
+                break;
+
+            if (this._helloPromise)
+                await this._helloPromise;
+
+            if (this._shuttingDown)
+                break;
+
             // {type:'event', name, payload}
             const name = msg.name;
             const payload = msg.payload && typeof msg.payload === 'object'
@@ -412,7 +437,13 @@ class BackendApp extends Gio.Application {
             const id = msg.id;
             const method = msg.method;
 
-            if (id === undefined || id === null)
+            if (id === undefined || id === null || this._shuttingDown)
+                break;
+
+            if (this._helloPromise)
+                await this._helloPromise;
+
+            if (this._shuttingDown)
                 break;
 
             const params = msg.params && typeof msg.params === 'object'

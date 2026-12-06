@@ -47,6 +47,18 @@ function _defaults() {
     };
 }
 
+function _hasValidCoords(location) {
+    if (!location || typeof location !== 'object')
+        return false;
+
+    const {lat, lon} = location;
+    if (lat === null || lat === undefined || lat === '' ||
+        lon === null || lon === undefined || lon === '')
+        return false;
+
+    return Number.isFinite(Number(lat)) && Number.isFinite(Number(lon));
+}
+
 function _merge(base, patch) {
     if (!patch || typeof patch !== 'object')
         return base;
@@ -157,7 +169,7 @@ class WeatherApp {
             this._applyAppearance();
             this._renderFromCache();
 
-            if (!this._cfg.location?.lat || !this._cfg.location?.lon) {
+            if (!_hasValidCoords(this._cfg.location)) {
                 this._setStatus('Set a location in preferences.');
                 return;
             }
@@ -351,7 +363,7 @@ class WeatherApp {
     async refresh(_reason) {
         if (this._destroyed || this._busy)
             return;
-        if (!this._cfg.location?.lat || !this._cfg.location?.lon)
+        if (!_hasValidCoords(this._cfg.location))
             return;
 
         this._busy = true;
@@ -404,7 +416,7 @@ class WeatherApp {
             if (!raw)
                 return null;
             const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object' && parsed.lat && parsed.lon)
+            if (_hasValidCoords(parsed))
                 return parsed;
         } catch (e) {}
         return null;
@@ -442,7 +454,7 @@ class WeatherApp {
                 this._cfg.bgAlpha = cached.bgAlpha;
         }
 
-        if (force || !this._cfg.location?.lat || !this._cfg.location?.lon) {
+        if (force || !_hasValidCoords(this._cfg.location)) {
             const loc = this._loadLocalLocation();
             if (loc) {
                 this._cfg.location = loc;

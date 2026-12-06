@@ -66,6 +66,7 @@ const CONFIG_UPDATE_MAX_BURST = 12;
 // one 'unknown' rate-limit bucket so widget-chosen strings never create new
 // guard entries.
 const KNOWN_WIDGET_MESSAGE_TYPES = new Set([
+    'log',
     'updateConfig',
     'getConfig',
     'hostReady',
@@ -106,19 +107,19 @@ const WebWidgetContext = class {
         this._desktopIconsUtil = desktopManager.DesktopIconsUtil;
 
         this._webContext = null;
-        this._userContentManager = null;
         this._networkSession = null;
+        this._downloadStartedHandlerId = 0;
         this._destroyed = false;
-        this._scriptHandlerId = 0;
         this._cspString = null;
         this._widgetApiUserScript = null;
         this._nextViewToken = 1;
+        this._externalLinkPromptInFlight = false;
 
         this._prefsWindow = null;
-        this._prefsWebView = null;
         this._prefsInstanceId = null;
 
         this._instanceRoots = new Map();
+        this._instanceRootsGeneration = -1;
         this._hostMessageGuard = new Map();
         this._hostUriGuard = new Map();
         this._configUpdateGuard = new Map();
@@ -135,33 +136,29 @@ const WebWidgetContext = class {
         return this._webContext;
     }
 
-    get userContentManager() {
-        this._initWebKitRuntime();
-        return this._userContentManager;
+    clearInstanceRoots() {
+        this._instanceRoots.clear();
+        this._instanceRootsGeneration =
+            this._widgetManager?._widgetRegistry?.generation ?? -1;
     }
 
     destroy() {
         this._destroyed = true;
         this.closePreferencesIfAny();
 
-        if (this._userContentManager && this._scriptHandlerId) {
-            this._userContentManager.disconnect(this._scriptHandlerId);
-
-            this._scriptHandlerId = 0;
+        if (this._networkSession && this._downloadStartedHandlerId) {
+            try {
+                this._networkSession.disconnect(this._downloadStartedHandlerId);
+            } catch (_e) {}
+            this._downloadStartedHandlerId = 0;
         }
 
-        if (this._userContentManager) {
-            this._userContentManager.unregister_script_message_handler(
-                'dingWidget',
-                null
-            );
-        }
-
-        this._userContentManager = null;
         this._widgetApiUserScript = null;
         this._webContext = null;
         this._networkSession = null;
+        this._externalLinkPromptInFlight = false;
         this._instanceRoots.clear();
+        this._instanceRootsGeneration = -1;
         this._hostMessageGuard.clear();
         this._hostUriGuard.clear();
         this._configUpdateGuard.clear();
@@ -228,6 +225,8 @@ const WebWidgetContext = class {
         const settings = webView.get_settings();
         settings.set_enable_write_console_messages_to_stdout(true);
         settings.set_enable_webgl(true);
+        if (typeof settings.set_enable_media_stream === 'function')
+            settings.set_enable_media_stream(false);
         if (typeof settings.set_hardware_acceleration_policy === 'function' &&
             WebKit?.HardwareAccelerationPolicy?.ALWAYS !== undefined) {
             settings.set_hardware_acceleration_policy(
@@ -246,47 +245,29 @@ const WebWidgetContext = class {
         webView.set_vexpand(true);
 
         webView.connect('decide-policy', (_view, decision, decisionType) => {
-            const downloadType = WebKit.PolicyDecisionType.DOWNLOAD_ACTION;
-            const navType = WebKit.PolicyDecisionType.NAVIGATION_ACTION;
-            const newWindowType = WebKit.PolicyDecisionType.NEW_WINDOW_ACTION;
-            if (decisionType === downloadType) {
-                decision.ignore();
-                return true;
-            }
+            return this._handlePolicyDecision(instanceId, decision, decisionType);
+        });
 
-            if (decisionType !== navType && decisionType !== newWindowType)
-                return false;
-
-            const navigationAction = decision?.get_navigation_action?.() ?? null;
-            const requestUri =
-                navigationAction?.get_request?.()?.get_uri?.() ??
-                decision?.get_request?.()?.get_uri?.() ??
-                '';
-
-            if (!requestUri)
-                return false;
-
-            let parsedUri;
+        webView.connect('permission-request', (_view, request) => {
             try {
-                parsedUri = GLib.Uri.parse(requestUri, GLib.UriFlags.NONE);
-            } catch {
-                return false;
-            }
-
-            const scheme = parsedUri?.get_scheme?.()?.toLowerCase?.() ?? '';
-            if (scheme === 'ding-widget')
-                return false;
-
-            if (scheme !== 'http' && scheme !== 'https')
-                return false;
-
-            decision.ignore();
-
-            const inst = this._widgetManager?.getInstance?.(instanceId);
-            if (inst)
-                void this._openExternalLinkForWidget(inst, {url: requestUri});
-
+                request?.deny?.();
+            } catch (_e) {}
             return true;
+        });
+
+        webView.connect('run-file-chooser', (_view, request) => {
+            try {
+                request?.cancel?.();
+            } catch (_e) {}
+            return true;
+        });
+
+        webView.connect('script-dialog', () => true);
+
+        webView.connect('create', () => null);
+
+        webView.connect('web-process-terminated', (view, reason) => {
+            this._handleWebProcessTerminated(view, widgetId, instanceId, reason);
         });
 
         webView.connect(
@@ -299,6 +280,152 @@ const WebWidgetContext = class {
         );
 
         return webView;
+    }
+
+    _isAllowedWidgetUri(uri, instanceId) {
+        if (!uri || typeof uri !== 'string')
+            return false;
+
+        if (uri === 'about:blank')
+            return true;
+
+        let parsedUri;
+        try {
+            parsedUri = GLib.Uri.parse(uri, GLib.UriFlags.NONE);
+        } catch {
+            return false;
+        }
+
+        const scheme = parsedUri?.get_scheme?.()?.toLowerCase?.() ?? '';
+        if (scheme !== 'ding-widget')
+            return false;
+
+        const host = parsedUri?.get_host?.() ?? '';
+        return Boolean(instanceId) && host === instanceId;
+    }
+
+    _handlePolicyDecision(instanceId, decision, decisionType) {
+        if (!decision)
+            return true;
+
+        const navType = WebKit.PolicyDecisionType.NAVIGATION_ACTION;
+        const newWindowType = WebKit.PolicyDecisionType.NEW_WINDOW_ACTION;
+        const responseType = WebKit.PolicyDecisionType.RESPONSE;
+
+        if (decisionType === responseType) {
+            const response = decision.get_response?.() ?? null;
+            const responseUri =
+                response?.get_uri?.() ??
+                decision.get_request?.()?.get_uri?.() ??
+                '';
+
+            const mimeSupported =
+                typeof decision.is_mime_type_supported === 'function'
+                    ? decision.is_mime_type_supported()
+                    : false;
+            if (!mimeSupported) {
+                decision.ignore();
+                return true;
+            }
+
+            const headers = response?.get_http_headers?.() ?? null;
+            const [hasDisposition, disposition] =
+                headers?.get_content_disposition?.() ?? [false, ''];
+            if (hasDisposition &&
+                String(disposition ?? '').toLowerCase() === 'attachment') {
+                decision.ignore();
+                return true;
+            }
+
+            if (!this._isAllowedWidgetUri(responseUri, instanceId)) {
+                decision.ignore();
+                return true;
+            }
+
+            decision.use();
+            return true;
+        }
+
+        if (decisionType === navType || decisionType === newWindowType) {
+            const navigationAction = decision.get_navigation_action?.() ?? null;
+            const requestUri =
+                navigationAction?.get_request?.()?.get_uri?.() ??
+                decision.get_request?.()?.get_uri?.() ??
+                '';
+
+            if (decisionType === navType &&
+                this._isAllowedWidgetUri(requestUri, instanceId)) {
+                decision.use();
+                return true;
+            }
+
+            let scheme = '';
+            if (requestUri) {
+                try {
+                    const parsedUri = GLib.Uri.parse(
+                        requestUri,
+                        GLib.UriFlags.NONE
+                    );
+                    scheme = parsedUri?.get_scheme?.()?.toLowerCase?.() ?? '';
+                } catch {
+                    scheme = '';
+                }
+            }
+
+            if (scheme === 'http' || scheme === 'https') {
+                decision.ignore();
+
+                if (navigationAction?.is_user_gesture?.() === true) {
+                    const inst = this._widgetManager?.getInstance?.(instanceId);
+                    if (inst)
+                        void this._openExternalLinkForWidget(inst, {url: requestUri});
+                }
+
+                return true;
+            }
+
+            decision.ignore();
+            return true;
+        }
+
+        decision.ignore();
+        return true;
+    }
+
+    _handleWebProcessTerminated(view, widgetId, instanceId, reason) {
+        const reasons = WebKit?.WebProcessTerminationReason ?? {};
+        let reasonText = 'Widget process stopped unexpectedly';
+
+        if (reason === reasons.EXCEEDED_MEMORY_LIMIT)
+            reasonText = 'Widget exceeded memory limit';
+        else if (reason === reasons.CRASHED)
+            reasonText = 'Widget process crashed';
+        else if (reason === reasons.TERMINATED_BY_API)
+            reasonText = 'Widget process terminated';
+
+        console.error(
+            'WebWidgetContext: web process terminated for',
+            widgetId,
+            instanceId,
+            reasonText
+        );
+
+        if (this._destroyed || !view)
+            return;
+
+        try {
+            const safeReason = GLib.markup_escape_text(reasonText, -1);
+            const html = WidgetApi.WIDGET_UNAVAILABLE_HTML.replace(
+                '__REASON__',
+                safeReason
+            );
+            view.load_html(html, null);
+        } catch (e) {
+            console.error(
+                'WebWidgetContext: failed to load crash fallback HTML:',
+                e
+            );
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -446,12 +573,13 @@ const WebWidgetContext = class {
     }
 
     _initWebKitRuntime() {
-        if (this._webContext && this._userContentManager)
+        if (this._webContext)
             return;
 
         this._initPaths();
 
-        // Shared WebKit plumbing: one WebContext, one UserContentManager
+        // Shared WebKit plumbing: one WebContext + one NetworkSession;
+        // each view gets its own bound UserContentManager.
         this._webContext = new WebKit.WebContext();
         this._webContext.set_cache_model(WebKit.CacheModel.DOCUMENT_VIEWER);
 
@@ -465,25 +593,23 @@ const WebWidgetContext = class {
 
             this._networkSession =
                 WebKit.NetworkSession.new(storageDir, cacheDir);
+            if (this._networkSession) {
+                this._downloadStartedHandlerId = this._networkSession.connect(
+                    'download-started',
+                    (_session, download) => {
+                        try {
+                            download?.cancel?.();
+                        } catch (e) {
+                            console.warn(
+                                'WebWidgetContext: failed to cancel download:',
+                                e
+                            );
+                        }
+                    }
+                );
+            }
         } catch (e) {
             logError(e, 'WidgetWebKit: WebContext directory setup failed');
-        }
-
-        this._userContentManager = new WebKit.UserContentManager();
-
-        const defaultWorld = null; // default JS world
-
-        // Register script message handler for window.ding → "dingWidget"
-        try {
-            this._userContentManager.register_script_message_handler(
-                'dingWidget',
-                defaultWorld
-            );
-        } catch (e) {
-            console.error(
-                'WebWidgetContext: failed to register dingWidget handler:',
-                e
-            );
         }
 
         try {
@@ -505,28 +631,17 @@ const WebWidgetContext = class {
             this._onDingWidgetUriRequest.bind(this)
         );
 
-        // Widget views use per-view content managers (see
-        // _createViewUserContentManager); messages reaching the shared
-        // manager carry no view identity and are dropped.
-        this._scriptHandlerId = this._userContentManager.connect(
-            'script-message-received::dingWidget',
-            (_manager, jsResult) => this._onWidgetScriptMessage(null, jsResult)
-        );
-
         const whitelist = null;
         const blacklist = null;
 
         try {
-            const userScript = WebKit.UserScript.new(
+            this._widgetApiUserScript = WebKit.UserScript.new(
                 WidgetApi.WIDGET_API,
                 WebKit.UserContentInjectedFrames.ALL_FRAMES,
                 WebKit.UserScriptInjectionTime.START,
                 whitelist,
                 blacklist
             );
-
-            this._widgetApiUserScript = userScript;
-            this._userContentManager.add_script(userScript);
         } catch (e) {
             console.error(
                 'WebWidgetContext: failed to install WIDGET_API user script:',
@@ -699,18 +814,6 @@ const WebWidgetContext = class {
 
         this._debugWidgetMessage(payload);
 
-        // Log messages are always allowed through
-        if (type === 'log') {
-            console.log(
-                'HtmlWidget log:',
-                '(instanceId=',
-                instanceId,
-                ')',
-                message
-            );
-            return;
-        }
-
         if (!instanceId || typeof instanceId !== 'string')
             return;
 
@@ -738,6 +841,17 @@ const WebWidgetContext = class {
         ))
             return;
 
+        if (type === 'log') {
+            console.log(
+                'HtmlWidget log:',
+                '(instanceId=',
+                instanceId,
+                ')',
+                message
+            );
+            return;
+        }
+
         this._dispatchWidgetMessage(manager, payload, binding).catch(e => {
             console.error('WebWidgetContext: widget message failed:', type, e);
         });
@@ -761,7 +875,6 @@ const WebWidgetContext = class {
             type,
             config,
             requestId,
-            mode,
         } = payload || {};
 
         const inst = manager.getInstance(instanceId);
@@ -805,7 +918,7 @@ const WebWidgetContext = class {
             }
 
             // Broadcast so widget + prefs can update live
-            this._pushConfigChangedForInstance(inst, mode);
+            this._pushConfigChangedForInstance(inst, routeMode);
             break;
 
         case 'getConfig': {
@@ -956,7 +1069,7 @@ const WebWidgetContext = class {
     }
 
     // Script Helpers
-    _postNoBackendError(inst, payload, mode = payload?.mode) {
+    _postNoBackendError(inst, payload, mode = 'widget') {
         // Ensure the JSAPI Promise resolves/rejects; otherwise it hangs.
         const instanceId = inst?.instanceId ?? payload?.instanceId;
 
@@ -983,6 +1096,9 @@ const WebWidgetContext = class {
     }
 
     async _openExternalLinkForWidget(inst, payload) {
+        if (this._destroyed || this._externalLinkPromptInFlight)
+            return;
+
         const rawUrl = typeof payload?.url === 'string' ? payload.url.trim() : '';
         if (!rawUrl)
             return;
@@ -1001,18 +1117,30 @@ const WebWidgetContext = class {
             return;
         }
 
+        const cancellable = this._widgetManager?._getConsentCancellable?.() ?? null;
+        if (cancellable?.is_cancelled?.())
+            return;
+
         const escapedUrl = GLib.markup_escape_text(rawUrl, -1);
         const parentWindow =
             this._widgetManager.getSurfaceWindow(inst.monitorIndex);
-        const allowed = await this._widgetManager._asyncAskYesNo(
-            _('Open link in browser?'),
-            `${_('The widget wants to open this link in your browser:\n\n')
-            }<tt>${escapedUrl}</tt>`,
-            true,
-            parentWindow
-        );
 
-        if (!allowed)
+        this._externalLinkPromptInFlight = true;
+        let allowed = false;
+        try {
+            allowed = await this._widgetManager._asyncAskYesNo(
+                _('Open link in browser?'),
+                `${_('The widget wants to open this link in your browser:\n\n')
+                }<tt>${escapedUrl}</tt>`,
+                true,
+                parentWindow,
+                cancellable
+            );
+        } finally {
+            this._externalLinkPromptInFlight = false;
+        }
+
+        if (!allowed || this._destroyed || cancellable?.is_cancelled?.())
             return;
 
         this._mainApp?.activate_action?.('lowerWidgetLayer', null);
@@ -1410,6 +1538,13 @@ const WebWidgetContext = class {
     * -----------------------------------------------------------------*/
 
     async _getInstanceRoot(instanceId) {
+        const registry = this._widgetManager._widgetRegistry;
+        const generation = registry?.generation ?? -1;
+        if (generation !== this._instanceRootsGeneration) {
+            this._instanceRoots.clear();
+            this._instanceRootsGeneration = generation;
+        }
+
         if (this._instanceRoots.has(instanceId))
             return this._instanceRoots.get(instanceId);
 
@@ -1418,7 +1553,6 @@ const WebWidgetContext = class {
             return null;
 
         const widgetId = inst.widgetId;
-        const registry = this._widgetManager._widgetRegistry;
         const desc = await registry.getDescriptor(widgetId)
             .catch(e => console.error(`No description for ${widgetId}`, e));
         const dir = desc?.dir;
@@ -1431,11 +1565,29 @@ const WebWidgetContext = class {
             return null;
         }
 
-        if (this._destroyed)
+        if (this._destroyed || (registry?.generation ?? -1) !== generation)
             return null;
 
         this._instanceRoots.set(instanceId, dir);
         return dir;
+    }
+
+    _queryFileInfoAsync(file, attributes, flags) {
+        return new Promise((resolve, reject) => {
+            file.query_info_async(
+                attributes,
+                flags,
+                GLib.PRIORITY_DEFAULT,
+                null,
+                (src, res) => {
+                    try {
+                        resolve(src.query_info_finish(res));
+                    } catch (e) {
+                        reject(e);
+                    }
+                }
+            );
+        });
     }
 
     /*
@@ -1644,10 +1796,11 @@ const WebWidgetContext = class {
             for (const part of parts) {
                 file = file.get_child(part);
 
-                const info = file.query_info(
+                // eslint-disable-next-line no-await-in-loop
+                const info = await this._queryFileInfoAsync(
+                    file,
                     'standard::type,standard::is-symlink',
-                    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-                    null
+                    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
                 );
 
                 if (info.get_is_symlink()) {

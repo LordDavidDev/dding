@@ -135,7 +135,7 @@ export class CalendarWidget {
         };
     }
 
-    _applySnapshot(snapshot, {persist = false, fromCache = false} = {}) {
+    _applySnapshot(snapshot, {persist = false} = {}) {
         const normalized = this._normalizeSnapshot(snapshot);
         if (!normalized)
             return;
@@ -143,7 +143,7 @@ export class CalendarWidget {
         this._lastSnapshot = normalized;
         this._render(this._buildRenderSnapshot(normalized));
 
-        if (persist || fromCache)
+        if (persist)
             this._schedulePersist();
     }
 
@@ -207,7 +207,7 @@ export class CalendarWidget {
 
         this._root.style.setProperty(
             '--now-tint',
-            nowEv?.calendarColor ?? 'transparent'
+            this._normalizeHex(nowEv?.calendarColor) ?? 'transparent'
         );
 
         this._root.innerHTML = `
@@ -224,7 +224,7 @@ export class CalendarWidget {
         return `
       <div class="cal-header">
         <div class="cal-today">Today</div>
-        <div class="cal-date">${date}</div>
+        <div class="cal-date">${this._escape(date)}</div>
       </div>
     `;
     }
@@ -239,12 +239,15 @@ export class CalendarWidget {
         return `
       <section>
         <header>All day</header>
-        ${shown.map(ev => `
+        ${shown.map(ev => {
+        const color = this._normalizeHex(ev.calendarColor) || '#888888';
+        return `
           <div class="row">
-            <div class="bar" style="background:${ev.calendarColor}"></div>
+            <div class="bar" style="background:${color}"></div>
             <div class="title">${this._escape(ev.summary)}</div>
           </div>
-        `).join('')}
+        `;
+    }).join('')}
         ${extra > 0 ? `<div class="more">+${extra} more</div>` : ''}
       </section>
     `;
@@ -273,7 +276,7 @@ export class CalendarWidget {
             const isActive =
                 !ev.allDay && ev.startUnix <= nowUnix && ev.endUnix > nowUnix;
 
-            const color = ev.calendarColor || '#888888';
+            const color = this._normalizeHex(ev.calendarColor) || '#888888';
             const tint = this._rgba(color, isActive ? 0.18 : 0.08);
 
             return `
@@ -357,7 +360,14 @@ export class CalendarWidget {
         if (typeof v !== 'string')
             return null;
         const s = v.trim();
-        return /^#([0-9a-f]{6})$/i.test(s) ? s.toLowerCase() : null;
+        if (/^#([0-9a-f]{6})$/i.test(s))
+            return s.toLowerCase();
+        const shortMatch = /^#([0-9a-f]{3})$/i.exec(s);
+        if (shortMatch) {
+            const [r, g, b] = shortMatch[1].toLowerCase();
+            return `#${r}${r}${g}${g}${b}${b}`;
+        }
+        return null;
     }
 
     _startTick() {
@@ -367,7 +377,6 @@ export class CalendarWidget {
             if (this._lastSnapshot) {
                 const next = this._buildRenderSnapshot(this._lastSnapshot);
                 this._render(next);
-                this._schedulePersist();
             }
         }, 60000);
     }
@@ -414,11 +423,21 @@ export class CalendarWidget {
     }
 
     _buildCalendarCache() {
-        const snapshot = this._buildRenderSnapshot(this._lastSnapshot);
-        if (!snapshot)
+        if (!this._lastSnapshot)
             return null;
 
-        return {snapshot};
+        return {
+            snapshot: {
+                dayStartUnix: this._lastSnapshot.dayStartUnix ?? 0,
+                dayEndUnix: this._lastSnapshot.dayEndUnix ?? 0,
+                allday: Array.isArray(this._lastSnapshot.allday)
+                    ? this._lastSnapshot.allday.map(ev => ({...ev}))
+                    : [],
+                timed: Array.isArray(this._lastSnapshot.timed)
+                    ? this._lastSnapshot.timed.map(ev => ({...ev}))
+                    : [],
+            },
+        };
     }
 
     _buildCachePersistKey(calendarCache) {
@@ -427,7 +446,6 @@ export class CalendarWidget {
             return '';
 
         return JSON.stringify({
-            nowUnix: snapshot.nowUnix ?? 0,
             dayStartUnix: snapshot.dayStartUnix ?? 0,
             dayEndUnix: snapshot.dayEndUnix ?? 0,
             allday: Array.isArray(snapshot.allday)
@@ -436,6 +454,7 @@ export class CalendarWidget {
                     ev.startUnix ?? 0,
                     ev.endUnix ?? 0,
                     ev.summary ?? '',
+                    ev.location ?? '',
                     ev.calendarColor ?? '',
                 ])
                 : [],
@@ -445,6 +464,7 @@ export class CalendarWidget {
                     ev.startUnix ?? 0,
                     ev.endUnix ?? 0,
                     ev.summary ?? '',
+                    ev.location ?? '',
                     ev.calendarColor ?? '',
                 ])
                 : [],
@@ -452,8 +472,13 @@ export class CalendarWidget {
     }
 
     _escape(s) {
-        return s?.replace(/[&<>]/g, c =>
-            ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c])) ?? '';
+        return String(s ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+        }[c]));
     }
 
     _rgba(hex, a) {

@@ -37,6 +37,23 @@ const COLOR_THEMES = {
     peach: {paper: '#f5dfcf', top: '#edc4a5'},
     lavender: {paper: '#e4dcf2', top: '#cdc0e9'},
 };
+const ALLOWED_HTML_TAGS = new Set([
+    'p', 'div', 'br', 'span', 'b', 'strong', 'i', 'em', 'u', 's', 'strike',
+    'del', 'h1', 'h2', 'h3', 'blockquote', 'ul', 'ol', 'li', 'a', 'code',
+    'pre', 'sub', 'sup',
+]);
+const STRIP_SUBTREE_TAGS = new Set([
+    'script', 'style', 'iframe', 'object', 'embed', 'applet', 'svg', 'math',
+    'template', 'noscript', 'head', 'meta', 'link', 'base', 'form', 'input',
+    'button', 'textarea', 'select', 'option', 'audio', 'video', 'source',
+    'canvas', 'img',
+]);
+const ALIGNABLE_TAGS = new Set([
+    'p', 'div', 'h1', 'h2', 'h3', 'blockquote', 'li',
+]);
+const ALLOWED_ALIGN_VALUES = new Set(['left', 'center', 'right']);
+const ALLOWED_FONT_WEIGHTS = new Set(['normal', 'bold', '400', '600', '700']);
+const ALLOWED_FONT_STYLES = new Set(['normal', 'italic']);
 
 class StickyNoteWidget {
     constructor() {
@@ -117,6 +134,30 @@ class StickyNoteWidget {
 
         this.editor.addEventListener('blur', () => {
             this._refocusEditorAfterBlurIfNeeded();
+        });
+
+        this.editor.addEventListener('paste', event => {
+            if (!this._isEditing)
+                return;
+
+            const clipboardData = event.clipboardData;
+            if (!clipboardData)
+                return;
+
+            event.preventDefault();
+            const html = clipboardData.getData('text/html');
+            if (html) {
+                const sanitized = this._sanitizeHtml(html);
+                document.execCommand('insertHTML', false, sanitized);
+            } else {
+                const text = clipboardData.getData('text/plain') ?? '';
+                document.execCommand('insertText', false, text);
+            }
+
+            this._normalizeLinks();
+            this._updateHeaderFromEditor();
+            this._updateToolbarState();
+            this._commit();
         });
 
         document.addEventListener('pointermove', event => {
@@ -319,7 +360,7 @@ class StickyNoteWidget {
     }
 
     _commit() {
-        this.config.contentHtml = this.editor.innerHTML ?? '';
+        this.config.contentHtml = this._sanitizeHtml(this.editor.innerHTML ?? '');
         this._saveConfig();
     }
 
@@ -423,10 +464,11 @@ class StickyNoteWidget {
     }
 
     _applyStoredContent() {
-        const contentHtml =
+        const rawHtml =
             typeof this.config.contentHtml === 'string'
                 ? this.config.contentHtml
                 : '';
+        const contentHtml = this._sanitizeHtml(rawHtml);
 
         if (this.editor.innerHTML !== contentHtml)
             this.editor.innerHTML = contentHtml;
@@ -716,7 +758,7 @@ class StickyNoteWidget {
     }
 
     _applyLinkDialog() {
-        const url = this.linkInput.value.trim();
+        const rawUrl = this.linkInput.value.trim();
         this._closeLinkDialog(false);
         this.editor.focus();
         this._restoreRange();
@@ -729,22 +771,32 @@ class StickyNoteWidget {
                 ? selection.getRangeAt(0)
                 : null;
 
-        if (!url) {
+        if (!rawUrl) {
             if (anchor)
                 this._unwrapElement(anchor);
             else
                 document.execCommand('unlink');
+            this._savedRange = null;
+            this._commit();
+            return;
+        }
+
+        const url = this._sanitizeLinkUrl(rawUrl);
+        if (!url) {
+            this._savedRange = null;
             return;
         }
 
         if (anchor) {
             anchor.setAttribute('href', url);
+            anchor.setAttribute('rel', 'noopener noreferrer');
             if (!anchor.textContent?.trim())
                 anchor.textContent = url;
         } else if (!selectedText.trim()) {
             if (range) {
                 const link = document.createElement('a');
                 link.setAttribute('href', url);
+                link.setAttribute('rel', 'noopener noreferrer');
                 link.textContent = url;
                 range.deleteContents();
                 range.insertNode(link);
@@ -816,13 +868,152 @@ class StickyNoteWidget {
     }
 
     _normalizeLinks() {
-        for (const anchor of this.editor.querySelectorAll('a')) {
+        for (const anchor of Array.from(this.editor.querySelectorAll('a'))) {
+            const safeUrl = this._sanitizeLinkUrl(anchor.getAttribute('href'));
+            if (!safeUrl) {
+                this._unwrapElement(anchor);
+                continue;
+            }
+
+            anchor.setAttribute('href', safeUrl);
+            anchor.setAttribute('rel', 'noopener noreferrer');
             if (this._isEditing)
                 anchor.removeAttribute('contenteditable');
             else
                 anchor.setAttribute('contenteditable', 'false');
             anchor.setAttribute('draggable', 'false');
         }
+    }
+
+    _sanitizeLinkUrl(rawUrl) {
+        const trimmed = String(rawUrl ?? '').trim();
+        if (!trimmed)
+            return null;
+
+        try {
+            const parsed = new URL(trimmed);
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+                return parsed.href;
+        } catch {
+            return null;
+        }
+
+        return null;
+    }
+
+    _sanitizeStyleAttr(rawStyle, tagName) {
+        if (typeof rawStyle !== 'string' || !rawStyle.trim())
+            return '';
+
+        if (/url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding|@import|\/\*/i.test(rawStyle))
+            return '';
+
+        const safeDeclarations = [];
+        for (const decl of rawStyle.split(';')) {
+            const colonIdx = decl.indexOf(':');
+            if (colonIdx <= 0)
+                continue;
+
+            const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+            const val = decl.slice(colonIdx + 1).trim().toLowerCase();
+            if (!val)
+                continue;
+
+            if (prop === 'text-align' &&
+                ALIGNABLE_TAGS.has(tagName) &&
+                ALLOWED_ALIGN_VALUES.has(val))
+                safeDeclarations.push(`text-align: ${val}`);
+            else if (prop === 'font-weight' && ALLOWED_FONT_WEIGHTS.has(val))
+                safeDeclarations.push(`font-weight: ${val}`);
+            else if (prop === 'font-style' && ALLOWED_FONT_STYLES.has(val))
+                safeDeclarations.push(`font-style: ${val}`);
+            else if (prop === 'text-decoration' &&
+                /^(?:none|underline|line-through)(?:\s+(?:underline|line-through))*$/.test(val))
+                safeDeclarations.push(`text-decoration: ${val}`);
+        }
+
+        return safeDeclarations.join('; ');
+    }
+
+    _sanitizeNodeInto(sourceNode, targetParent, ownerDoc) {
+        if (!sourceNode)
+            return;
+
+        if (sourceNode.nodeType === 3) {
+            targetParent.appendChild(ownerDoc.createTextNode(sourceNode.nodeValue ?? ''));
+            return;
+        }
+
+        if (sourceNode.nodeType !== 1)
+            return;
+
+        const tag = String(sourceNode.tagName ?? '').toLowerCase();
+        if (STRIP_SUBTREE_TAGS.has(tag))
+            return;
+
+        if (!ALLOWED_HTML_TAGS.has(tag)) {
+            for (const child of Array.from(sourceNode.childNodes ?? []))
+                this._sanitizeNodeInto(child, targetParent, ownerDoc);
+            return;
+        }
+
+        if (tag === 'a') {
+            const safeUrl = this._sanitizeLinkUrl(sourceNode.getAttribute?.('href'));
+            if (!safeUrl) {
+                for (const child of Array.from(sourceNode.childNodes ?? []))
+                    this._sanitizeNodeInto(child, targetParent, ownerDoc);
+                return;
+            }
+
+            const anchor = ownerDoc.createElement('a');
+            anchor.setAttribute('href', safeUrl);
+            anchor.setAttribute('rel', 'noopener noreferrer');
+            for (const child of Array.from(sourceNode.childNodes ?? []))
+                this._sanitizeNodeInto(child, anchor, ownerDoc);
+            targetParent.appendChild(anchor);
+            return;
+        }
+
+        const el = ownerDoc.createElement(tag);
+
+        if (tag === 'ul' && sourceNode.classList?.contains?.('checklist'))
+            el.classList.add('checklist');
+        if (tag === 'li' && sourceNode.classList?.contains?.('checked'))
+            el.classList.add('checked');
+
+        if (ALIGNABLE_TAGS.has(tag)) {
+            const align = String(sourceNode.getAttribute?.('align') ?? '')
+                .trim().toLowerCase();
+            if (ALLOWED_ALIGN_VALUES.has(align))
+                el.setAttribute('align', align);
+        }
+
+        const safeStyle = this._sanitizeStyleAttr(
+            sourceNode.getAttribute?.('style'),
+            tag
+        );
+        if (safeStyle)
+            el.setAttribute('style', safeStyle);
+
+        for (const child of Array.from(sourceNode.childNodes ?? []))
+            this._sanitizeNodeInto(child, el, ownerDoc);
+
+        targetParent.appendChild(el);
+    }
+
+    _sanitizeHtml(rawHtml) {
+        const input = String(rawHtml ?? '');
+        if (!input)
+            return '';
+
+        const parser = new DOMParser();
+        const parsed = parser.parseFromString(input, 'text/html');
+        const container = document.createElement('div');
+
+        for (const child of Array.from(parsed?.body?.childNodes ?? []))
+            this._sanitizeNodeInto(child, container, document);
+
+        return container.innerHTML;
     }
 
     _placeCaretAtEnd(element) {

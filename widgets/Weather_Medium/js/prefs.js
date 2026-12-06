@@ -103,6 +103,7 @@ class PrefsApp {
 
         this._cfg = _defaults();
         this._host = {reducedMotion: false};
+        this._saveTimer = 0;
 
         this._initializing = true;   // blocks handlers during programmatic UI writes
 
@@ -194,35 +195,40 @@ class PrefsApp {
             this._saveFullConfig();
         });
 
-        this._els.textColor.addEventListener('input', () => {
-            if (this._initializing)
-                return;
-            const hex = _normalizeHex(this._els.textColor.value);
-            if (!hex)
-                return;
-            this._cfg.textColor = hex;
-            this._saveFullConfig();
-        });
+        const bindColor = (picker, key) => {
+            const apply = immediate => {
+                if (this._initializing)
+                    return;
+                const hex = _normalizeHex(picker.value);
+                if (!hex)
+                    return;
+                this._cfg[key] = hex;
+                if (immediate)
+                    this._saveFullConfig();
+                else
+                    this._scheduleSaveFullConfig();
+            };
+            picker.addEventListener('input', () => apply(false));
+            picker.addEventListener('change', () => apply(true));
+        };
 
-        this._els.bgColor.addEventListener('input', () => {
-            if (this._initializing)
-                return;
-            const hex = _normalizeHex(this._els.bgColor.value);
-            if (!hex)
-                return;
-            this._cfg.bgColor = hex;
-            this._saveFullConfig();
-        });
+        bindColor(this._els.textColor, 'textColor');
+        bindColor(this._els.bgColor, 'bgColor');
 
-        this._els.bgAlpha.addEventListener('input', () => {
+        const applyBgAlpha = immediate => {
             if (this._initializing)
                 return;
             const raw = Number(this._els.bgAlpha.value);
             const alpha = Number.isFinite(raw) ? Math.max(0, Math.min(0.35, raw)) : 0;
             this._cfg.bgAlpha = alpha;
             this._els.bgAlphaValue.textContent = `${Math.round(alpha * 100)}%`;
-            this._saveFullConfig();
-        });
+            if (immediate)
+                this._saveFullConfig();
+            else
+                this._scheduleSaveFullConfig();
+        };
+        this._els.bgAlpha.addEventListener('input', () => applyBgAlpha(false));
+        this._els.bgAlpha.addEventListener('change', () => applyBgAlpha(true));
 
         this._els.restoreDefaults.addEventListener('click', () => {
             if (this._initializing)
@@ -234,6 +240,10 @@ class PrefsApp {
             this._saveFullConfig();
             this._applyCfgToUi();
         });
+
+        const flush = () => this._flushPendingSave();
+        window.addEventListener('pagehide', flush);
+        window.addEventListener('beforeunload', flush);
 
         // Location search
         const doSearch = debounce(async () => {
@@ -269,7 +279,26 @@ class PrefsApp {
             panel.hidden = panel.getAttribute('data-panel') !== tab;
     }
 
+    _scheduleSaveFullConfig() {
+        if (this._saveTimer)
+            clearTimeout(this._saveTimer);
+        this._saveTimer = setTimeout(() => {
+            this._saveTimer = 0;
+            this._saveFullConfig();
+        }, 150);
+    }
+
+    _flushPendingSave() {
+        if (this._saveTimer)
+            this._saveFullConfig();
+    }
+
     _saveFullConfig() {
+        if (this._saveTimer) {
+            clearTimeout(this._saveTimer);
+            this._saveTimer = 0;
+        }
+
         // Always send a FULL normalized config (host requirement).
         const full = _normalize(this._cfg);
         this._cfg = full;

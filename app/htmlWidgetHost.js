@@ -16,7 +16,7 @@
 */
 
 import {GLib, GObject, Graphene, Gtk, Gsk} from '../dependencies/gi.js';
-import {WidgetApi} from '../dependencies/localFiles.js';
+import * as WidgetApi from './widgetApi.js';
 
 export {HtmlWidgetHost};
 
@@ -440,7 +440,7 @@ const HtmlWidgetHost = class {
             const w = wv.get_allocated_width();
             const h = wv.get_allocated_height();
             if (w <= 1 || h <= 1)
-                return GObject.SOURCE_CONTINUE;
+                return GLib.SOURCE_CONTINUE;
 
             this._tickId = 0;
 
@@ -451,7 +451,7 @@ const HtmlWidgetHost = class {
             this._frame?.queue_allocate();
             this._nudgeWebViewDomRender();
 
-            return GObject.SOURCE_REMOVE;
+            return GLib.SOURCE_REMOVE;
         });
     }
 
@@ -583,7 +583,15 @@ export const DingRoundedClip = GObject.registerClass({
         super._init(params);
 
         this._child = null;
-        this._radius = 12.0;
+        this._radius ??= 12.0;
+    }
+
+    vfunc_dispose() {
+        if (this._child) {
+            this._child.unparent();
+            this._child = null;
+        }
+        super.vfunc_dispose();
     }
 
     // ─────────────────────────

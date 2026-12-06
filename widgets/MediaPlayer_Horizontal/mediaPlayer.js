@@ -203,26 +203,13 @@ class MediaPlayerWidget {
             return;
         }
 
-        const cachedArtUrl = (!mediaChanged || fromCache) &&
-            this._config.mediaCache?.artId === normalized.artId
-            ? this._config.mediaCache?.artUrl ?? null
-            : null;
-
-        if (cachedArtUrl) {
-            const artChanged =
-        this._currentArtId !== normalized.artId ||
-        this._currentArtUrl !== cachedArtUrl;
-            this._currentArtId = normalized.artId;
-            this._currentArtUrl = cachedArtUrl;
-            if (artChanged)
-                this._renderCover(cachedArtUrl);
+        if (normalized.artId === this._currentArtId && this._currentArtUrl) {
             if (persist)
                 this._persistMediaCache({immediate: mediaChanged || playbackStateChanged});
             return;
         }
 
-        if (normalized.artId !== this._currentArtId || !this._currentArtUrl)
-            this._renderCover(null);
+        this._renderCover(null);
 
         if (!fromCache)
             this._loadCover(normalized.artId);
@@ -422,9 +409,9 @@ class MediaPlayerWidget {
         if (this._currentArtId !== artId)
             return;
 
-        this._currentArtUrl = artUrl || null;
+        this._currentArtUrl =
+            typeof artUrl === 'string' && artUrl ? artUrl : null;
         this._renderCover(this._currentArtUrl);
-        this._flushPersist();
     }
 
     _renderCover(artUrl) {
@@ -661,8 +648,25 @@ class MediaPlayerWidget {
         return !this._mediaCacheEquals(this._config.mediaCache, mediaCache);
     }
 
+    _stripVolatileCacheFields(mediaCache) {
+        if (!mediaCache || typeof mediaCache !== 'object')
+            return null;
+
+        const snapshot = mediaCache.snapshot && typeof mediaCache.snapshot === 'object'
+            ? {...mediaCache.snapshot}
+            : null;
+        if (snapshot)
+            delete snapshot.ts;
+
+        return {
+            snapshot,
+            artId: mediaCache.artId ?? null,
+        };
+    }
+
     _mediaCacheEquals(a, b) {
-        return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        return JSON.stringify(this._stripVolatileCacheFields(a)) ===
+            JSON.stringify(this._stripVolatileCacheFields(b));
     }
 
     _buildMediaCache() {
@@ -676,7 +680,6 @@ class MediaPlayerWidget {
                 position: this._coarsenPosition(snapshot.position),
             },
             artId: snapshot.artId ?? null,
-            artUrl: this._currentArtUrl ?? null,
         };
     }
 
@@ -692,9 +695,10 @@ class MediaPlayerWidget {
             artist: snapshot.artist ?? '',
             length: snapshot.length ?? 0,
             positionBucket: this._coarsenPosition(snapshot.position),
+            volume: Number.isFinite(snapshot.volume) ? snapshot.volume : null,
+            canControlVolume: snapshot.canControlVolume === true,
             artId: snapshot.artId ?? null,
             playbackStatus: snapshot.playbackStatus ?? '',
-            artUrlToken: mediaCache.artUrl ? `${mediaCache.artUrl.slice(0, 96)}:${mediaCache.artUrl.length}` : null,
         });
     }
 

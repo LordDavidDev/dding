@@ -8,6 +8,7 @@ import GLib from 'gi://GLib';
 let GLibUnix;
 GLibUnix = await import('gi://GLibUnix').then(module => module.default).catch(_e => {
     console.log('GLibUnix not found.');
+    return null;
 });
 
 if (GLibUnix) {
@@ -20,7 +21,10 @@ if (GLibUnix) {
 import GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
 const GnomeAutoar = await import('gi://GnomeAutoar')
     .then(module => module.default)
-    .catch(e => console.error(e));
+    .catch(e => {
+        console.error(e);
+        return null;
+    });
 import GObject from 'gi://GObject';
 import Graphene from 'gi://Graphene';
 import Gsk from 'gi://Gsk';
@@ -28,16 +32,23 @@ import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 const Poppler = await import('gi://Poppler')
     .then(module => module.default)
-    .catch(e => console.error(`Install Poppler for proper fallback pdf thumbnailing \n ${e}`));
+    .catch(e => {
+        console.error(`Install Poppler for proper fallback pdf thumbnailing \n ${e}`);
+        return null;
+    });
 const Cairo = await import('gi://cairo')
     .then(module => module.default)
-    .catch(e => console.error(`Install Cairo for proper fallback pdf thumbnailing \n ${e}`));
+    .catch(e => {
+        console.error(`Install Cairo for proper fallback pdf thumbnailing \n ${e}`);
+        return null;
+    });
 import gettext from 'gettext';
 
 const GioUnix = await import('gi://GioUnix?version=2.0')
     .then(module => module.default)
     .catch(_e => {
         console.log('GioUnix not found, falling back to Gio...');
+        return null;
     });
 
 var DesktopAppInfo;

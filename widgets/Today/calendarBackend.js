@@ -48,6 +48,8 @@ class CalendarBackend extends BackendApp {
         super(params);
 
         this._registry = null;
+        this._registrySignalIds = [];
+        this._pendingSourceSyncId = 0;
 
         // uid -> {
         //   uid, name, color, selected,
@@ -83,12 +85,10 @@ class CalendarBackend extends BackendApp {
             this._loadCalendars();
             this._ensureClients();
             this._refreshToday();
+            this.sendEvent('update', this._lastSnapshot);
         } catch (e) {
             this.error('Failed to initialize calendar backend:', e?.message ?? e);
-            return;
         }
-
-        this.sendEvent('update', this._lastSnapshot);
 
         this._ensureRefreshTimer();
     }
@@ -100,6 +100,20 @@ class CalendarBackend extends BackendApp {
             GLib.Source.remove(this._refreshSource);
             this._refreshSource = 0;
         }
+
+        if (this._pendingSourceSyncId) {
+            GLib.Source.remove(this._pendingSourceSyncId);
+            this._pendingSourceSyncId = 0;
+        }
+
+        if (this._registry) {
+            for (const signalId of this._registrySignalIds) {
+                try {
+                    this._registry.disconnect(signalId);
+                } catch {}
+            }
+        }
+        this._registrySignalIds = [];
 
         for (const info of this._calendars.values()) {
             info.client = null;
@@ -119,11 +133,40 @@ class CalendarBackend extends BackendApp {
             return;
 
         this._registry = EDataServer.SourceRegistry.new_sync(null);
+        const signals = [
+            'source-added',
+            'source-removed',
+            'source-changed',
+            'source-enabled',
+            'source-disabled',
+        ];
+        for (const sig of signals) {
+            try {
+                const id = this._registry.connect(sig, () => {
+                    this._scheduleSourceSync();
+                });
+                this._registrySignalIds.push(id);
+            } catch {}
+        }
+    }
+
+    _scheduleSourceSync() {
+        if (this._pendingSourceSyncId)
+            return;
+
+        this._pendingSourceSyncId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._pendingSourceSyncId = 0;
+            this._syncAndEmitIfChanged();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _loadCalendars() {
-        this._calendars.clear();
+        if (!this._registry)
+            return;
 
+        const previous = this._calendars;
+        const next = new Map();
         const sources = this._registry.list_sources(null);
 
         for (const source of sources) {
@@ -133,12 +176,10 @@ class CalendarBackend extends BackendApp {
             const uid = source.get_uid();
             const name = source.get_display_name();
 
-            let selected = false;
-            let color = null;
-
             const ext = source.get_extension(CALENDAR_EXTENSION);
-            selected = ext.get_selected();
-            color = ext.get_color();
+            const selected = ext.get_selected();
+            const color = ext.get_color();
+            const prev = previous.get(uid);
 
             const info = {
                 uid,
@@ -146,11 +187,13 @@ class CalendarBackend extends BackendApp {
                 color,
                 selected,
                 source,
-                client: null,
+                client: selected && prev?.client ? prev.client : null,
             };
 
-            this._calendars.set(uid, info);
+            next.set(uid, info);
         }
+
+        this._calendars = next;
     }
 
     // ------------------------------------------------------------
@@ -341,6 +384,62 @@ class CalendarBackend extends BackendApp {
         };
     }
 
+    _snapshotsEqual(prev, next) {
+        if (!prev || !next)
+            return false;
+
+        if ((prev.nowUnix ?? 0) === 0)
+            return false;
+
+        if (prev.dayStartUnix !== next.dayStartUnix ||
+            prev.dayEndUnix !== next.dayEndUnix)
+            return false;
+
+        const pa = prev.allday ?? [];
+        const pt = prev.timed ?? [];
+        const na = next.allday ?? [];
+        const nt = next.timed ?? [];
+
+        if (pa.length !== na.length || pt.length !== nt.length)
+            return false;
+
+        const pe = pa.concat(pt);
+        const ne = na.concat(nt);
+        for (let i = 0; i < pe.length; i++) {
+            const a = pe[i];
+            const b = ne[i];
+            if (a.id !== b.id ||
+                a.startUnix !== b.startUnix ||
+                a.endUnix !== b.endUnix ||
+                a.summary !== b.summary ||
+                a.location !== b.location ||
+                a.calendarColor !== b.calendarColor ||
+                a.allDay !== b.allDay)
+                return false;
+        }
+
+        return true;
+    }
+
+    _syncAndEmitIfChanged() {
+        const prev = this._lastSnapshot;
+
+        try {
+            if (!this._registry)
+                this._initRegistry();
+            this._loadCalendars();
+            this._ensureClients();
+        } catch (e) {
+            this.warn('Calendar source sync failed:', e?.message ?? e);
+        }
+
+        this._refreshToday();
+        const next = this._lastSnapshot;
+
+        if (!this._snapshotsEqual(prev, next))
+            this.sendEvent('update', next);
+    }
+
     _ensureRefreshTimer() {
         if (this._refreshSource)
             return;
@@ -349,40 +448,8 @@ class CalendarBackend extends BackendApp {
             GLib.PRIORITY_DEFAULT,
             60,
             () => {
-                // Don’t spam logs; just refresh + emit if something changed.
-                const prev = this._lastSnapshot;
-
-                this._refreshToday();
-                const next = this._lastSnapshot;
-
-                const pa = prev?.allday ?? [];
-                const pt = prev?.timed ?? [];
-                const na = next?.allday ?? [];
-                const nt = next?.timed ?? [];
-
-                let changed = false;
-                if (pa.length !== na.length || pt.length !== nt.length) {
-                    changed = true;
-                } else if ((prev?.nowUnix ?? 0) === 0) {
-                    changed = true;
-                } else {
-                    const pe = pa.concat(pt);
-                    const ne = na.concat(nt);
-                    // Compare first few ids + times (fast, good enough)
-                    const n = Math.min(6, pe.length, ne.length);
-                    for (let i = 0; i < n; i++) {
-                        if (pe[i].id !== ne[i].id ||
-                            pe[i].startUnix !== ne[i].startUnix ||
-                            pe[i].endUnix !== ne[i].endUnix) {
-                            changed = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (changed)
-                    this.sendEvent('update', next);
-
+                // Don’t spam logs; sync calendars, refresh + emit if changed.
+                this._syncAndEmitIfChanged();
                 return GLib.SOURCE_CONTINUE;
             }
         );

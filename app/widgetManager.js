@@ -112,6 +112,7 @@ const WidgetManager = class {
         this._selectionChromeSuppressed = false;
         this._pendingPinnedWindowReloadId = 0;
         this._dbusScreenSaverActiveChangedId = 0;
+        this._downloadInFlight = false;
         this._downloadCancellable = new Gio.Cancellable();
         // Cancelled only when widget display stops; a consent dialog closed
         // this way is left undecided rather than declined.
@@ -166,9 +167,22 @@ const WidgetManager = class {
     }
 
     stopWidgetDisplay() {
+        // Persist live stacking order before surfaces and containers are cleared.
+        this._stateChanged();
+
         this._downloadCancellable?.cancel();
         this._consentCancellable?.cancel();
         this._cancelPendingPinnedWindowReload();
+        this._disconnectWakeReloadListener();
+
+        const previousSelected = this._selectedInstanceId
+            ? this._instances.get(this._selectedInstanceId)
+            : null;
+        this._updateActorSelectedClass(previousSelected, false);
+        this._selectedInstanceId = null;
+        this._selectionChromeSuppressed = false;
+        this._detachChrome();
+        this._webWidgetContext?.closePreferencesIfAny();
 
         for (const surface of this._surfaces.values())
             surface.grid.lowerWidgetContainer();
@@ -176,6 +190,7 @@ const WidgetManager = class {
         this.clearFromGrids();
 
         for (const inst of this._instances.values()) {
+            inst.widgetEditMode = false;
             // One failing host must not stop the remaining cleanup.
             try {
                 if (inst.host && typeof inst.host.destroy === 'function')
@@ -192,15 +207,16 @@ const WidgetManager = class {
             inst.actor = null;
         }
 
+        this._syncTextEntryAccelState();
         this._stopWebkitIfUnneeded();
-
-        this._stateChanged();
     }
 
     async startWidgetDisplay(desktops, layoutRequest) {
         // WebKit is imported when widgets are first shown, not at startup.
-        if (this._preferences.showDesktopWidgets)
+        if (this._preferences.showDesktopWidgets) {
+            this._connectWakeReloadListener();
             await loadWebKit();
+        }
 
         await this.loadState(
             this._preferences.widgetState, layoutRequest.widgetPlacements
@@ -314,6 +330,10 @@ const WidgetManager = class {
     }
 
     _connectWakeReloadListener() {
+        if (this._dbusScreenSaverActiveChangedId ||
+            !this._desktopManager.DBusUtils)
+            return;
+
         this._dbusScreenSaverActiveChangedId =
             this._desktopManager.DBusUtils.connect(
                 'screen-saver-active-changed',
@@ -324,6 +344,23 @@ const WidgetManager = class {
                     this.schedulePinnedWindowWakeReload('screen-unlock');
                 }
             );
+    }
+
+    _disconnectWakeReloadListener() {
+        if (!this._dbusScreenSaverActiveChangedId)
+            return;
+
+        try {
+            this._desktopManager.DBusUtils?.disconnect?.(
+                this._dbusScreenSaverActiveChangedId
+            );
+        } catch (e) {
+            console.error(
+                'WidgetManager: failed to disconnect screen saver listener:',
+                e
+            );
+        }
+        this._dbusScreenSaverActiveChangedId = 0;
     }
 
     // =====================================================================
@@ -483,8 +520,11 @@ const WidgetManager = class {
 
         const created = await this._ensureInstanceActor(instance);
 
-        if (!created)
+        if (!created) {
+            if (this._instances.get(instance.instanceId) === instance)
+                this._removeActor(instance.instanceId);
             return null;
+        }
 
         if (opts.initialPinned === true)
             instance.pinned = true;
@@ -825,6 +865,7 @@ const WidgetManager = class {
         this._clearInvalidWidgetEditModes();
         this._detachChrome();
         this._updateWidgetsSelectionState();
+        this._webWidgetContext?.closePreferencesIfAny();
     }
 
     selectInstance(instanceId) {
@@ -832,10 +873,9 @@ const WidgetManager = class {
             this._selectedInstanceId !== instanceId
         ) {
             const oldInst = this._instances.get(this._selectedInstanceId);
-            if (oldInst?.actor) {
+            if (oldInst?.actor)
                 this._updateActorSelectedClass(oldInst, false);
-                this._webWidgetContext?.closePreferencesIfAny();
-            }
+            this._webWidgetContext?.closePreferencesIfAny();
         }
 
         this._selectedInstanceId = instanceId || null;
@@ -855,7 +895,7 @@ const WidgetManager = class {
             this._clearInvalidWidgetEditModes();
             this._detachChrome();
             this._updateWidgetsSelectionState();
-            this._webWidgetContext?.closePreferencesForInstance();
+            this._webWidgetContext?.closePreferencesIfAny();
             return;
         }
 
@@ -904,9 +944,8 @@ const WidgetManager = class {
         if (!inst?.actor)
             return;
 
-        const ctx = inst.actor.get_style_context();
         if (!selected) {
-            ctx.remove_class('ding-widget-selected');
+            inst.actor.remove_css_class('ding-widget-selected');
             return;
         }
 
@@ -914,11 +953,11 @@ const WidgetManager = class {
         const widgetContainer = surface?.widgetContainer ?? null;
         const parent = inst.actor.get_parent?.() ?? null;
         if (widgetContainer && parent !== widgetContainer) {
-            ctx.remove_class('ding-widget-selected');
+            inst.actor.remove_css_class('ding-widget-selected');
             return;
         }
 
-        ctx.add_class('ding-widget-selected');
+        inst.actor.add_css_class('ding-widget-selected');
     }
 
     async listAvailableWidgets() {
@@ -1829,7 +1868,7 @@ const WidgetManager = class {
             : null;
         if (addInst?._isAddButton)
             addInst.actor = null;
-        else if (addButtonInstanceId)
+        if (addButtonInstanceId)
             this._instances.delete(addButtonInstanceId);
 
         if (surface.gridToggleButton) {
@@ -1847,7 +1886,7 @@ const WidgetManager = class {
             : null;
         if (gridToggleInst?._isGridToggleButton)
             gridToggleInst.actor = null;
-        else if (gridToggleButtonInstanceId)
+        if (gridToggleButtonInstanceId)
             this._instances.delete(gridToggleButtonInstanceId);
     }
 
@@ -2332,7 +2371,8 @@ const WidgetManager = class {
                 // Consent is bound to the backend fingerprint; a changed
                 // command or backend code (or a consent saved without a
                 // fingerprint) asks again.
-                const fingerprint = await this._computeBackendFingerprint(inst);
+                const resolved = await this._resolveBackendForConsent(inst);
+                const fingerprint = resolved?.fingerprint ?? null;
 
                 if (fingerprint &&
                     !this._hasCurrentBackendConsent(inst, fingerprint) &&
@@ -2342,19 +2382,35 @@ const WidgetManager = class {
                     // only a widget being added is removed on decline.
                     const decidedBefore =
                         typeof inst.backendConsent === 'boolean';
-                    const ok = await this._askBackendConsent(inst);
+                    const ok = await this._askBackendConsent(
+                        inst,
+                        resolved.spec
+                    );
 
                     if (ok === null) {
                         undecided = true;
-                    } else {
-                        updateState = true;
-
-                        if (ok) {
+                    } else if (ok) {
+                        const verified =
+                            await this._resolveBackendForConsent(inst);
+                        if (!verified?.spec?.argv?.length ||
+                            verified.fingerprint !== fingerprint) {
+                            console.warn(
+                                'WidgetManager: backend changed during consent dialog for',
+                                inst.widgetId
+                            );
+                            undecided = true;
+                        } else {
+                            updateState = true;
                             inst.backendConsent = true;
                             inst.backendConsentFingerprint = fingerprint;
-                        } else if (decidedBefore) {
+                            inst.backendSpec = verified.spec;
+                        }
+                    } else {
+                        updateState = true;
+                        if (decidedBefore) {
                             inst.backendConsent = false;
                             inst.backendConsentFingerprint = fingerprint;
+                            inst.backendSpec = null;
                         } else {
                             removeInstance = true;
                         }
@@ -2385,21 +2441,35 @@ const WidgetManager = class {
         }
     }
 
-    async _computeBackendFingerprint(inst) {
+    async _resolveBackendForConsent(inst) {
         try {
             const desc = await this._widgetRegistry.getDescriptor(inst.widgetId);
             if (!desc)
                 return null;
 
-            return await this._widgetRegistry.computeBackendFingerprint(desc);
+            const spec = this._widgetRegistry.normalizeBackendSpec(desc, inst);
+            if (!spec?.argv?.length)
+                return null;
+
+            const fingerprint =
+                await this._widgetRegistry.computeBackendFingerprint(desc);
+            if (!fingerprint)
+                return null;
+
+            return {desc, spec, fingerprint};
         } catch (e) {
             console.error(
-                'WidgetManager: failed to fingerprint backend for',
+                'WidgetManager: failed to resolve backend for consent:',
                 inst?.widgetId,
                 e
             );
             return null;
         }
+    }
+
+    async _computeBackendFingerprint(inst) {
+        const resolved = await this._resolveBackendForConsent(inst);
+        return resolved?.fingerprint ?? null;
     }
 
     _hasCurrentBackendConsent(inst, fingerprint) {
@@ -2421,6 +2491,7 @@ const WidgetManager = class {
      * Called by the backend host before every spawn. Returns true only if
      * the user consented to the backend as it is now; asks again (once per
      * changed fingerprint) when the command or backend code changed.
+     * Binds inst.backendSpec atomically to the verified consented spec.
      *
      * @param {object} inst widget instance
      * @returns {Promise<boolean>}
@@ -2429,16 +2500,24 @@ const WidgetManager = class {
         if (!inst || this._instances.get(inst.instanceId) !== inst)
             return false;
 
-        const fingerprint = await this._computeBackendFingerprint(inst);
-        if (!fingerprint)
+        const resolved = await this._resolveBackendForConsent(inst);
+        if (!resolved?.fingerprint || !resolved?.spec?.argv?.length) {
+            inst.backendSpec = null;
             return false;
+        }
 
-        if (this._hasCurrentBackendConsent(inst, fingerprint))
+        const {fingerprint, spec} = resolved;
+
+        if (this._hasCurrentBackendConsent(inst, fingerprint)) {
+            inst.backendSpec = spec;
             return true;
+        }
 
         // Already declined for this exact backend.
-        if (this._hasDeclinedBackend(inst, fingerprint))
+        if (this._hasDeclinedBackend(inst, fingerprint)) {
+            inst.backendSpec = null;
             return false;
+        }
 
         // Separate from _consentInProgress so an open runtime prompt never
         // blocks _checkConsentForInstance (e.g. on monitor replug).
@@ -2448,15 +2527,33 @@ const WidgetManager = class {
         inst._backendConsentPromptInProgress = true;
 
         try {
-            const ok = await this._askBackendConsent(inst);
+            const ok = await this._askBackendConsent(inst, spec);
 
             if (ok === null || this._instances.get(inst.instanceId) !== inst)
                 return false;
 
-            // A decline keeps the instance and its config; it is recorded
-            // against this fingerprint so it is not asked again.
-            inst.backendConsent = ok;
-            inst.backendConsentFingerprint = fingerprint;
+            if (ok) {
+                const verified = await this._resolveBackendForConsent(inst);
+                if (!verified?.spec?.argv?.length ||
+                    verified.fingerprint !== fingerprint) {
+                    console.warn(
+                        'WidgetManager: backend changed while consent dialog was open for',
+                        inst.widgetId
+                    );
+                    inst.backendSpec = null;
+                    return false;
+                }
+
+                inst.backendConsent = true;
+                inst.backendConsentFingerprint = fingerprint;
+                inst.backendSpec = verified.spec;
+            } else {
+                // A decline keeps the instance and its config; it is recorded
+                // against this fingerprint so it is not asked again.
+                inst.backendConsent = false;
+                inst.backendConsentFingerprint = fingerprint;
+                inst.backendSpec = null;
+            }
 
             const previousSuppressionState = this._suppressStateEvents;
             this._suppressStateEvents = false;
@@ -2474,8 +2571,25 @@ const WidgetManager = class {
         if (!inst)
             return;
 
+        if (this._selectedInstanceId === instanceId) {
+            this._updateActorSelectedClass(inst, false);
+            this._selectedInstanceId = null;
+            this._selectionChromeSuppressed = false;
+            this._detachChrome();
+        }
+
         // Each step is isolated so one failure does not leave the instance
         // registered (and its WebView/backend alive).
+        try {
+            this._webWidgetContext?.closePreferencesForInstance(instanceId);
+        } catch (e) {
+            console.error(
+                'WidgetManager: failed to close preferences for widget',
+                instanceId,
+                e
+            );
+        }
+
         try {
             const parent = inst.actor?.get_parent?.();
             if (parent?.remove)
@@ -3206,6 +3320,7 @@ const WidgetManager = class {
             await loadWebKit();
 
         this._widgetRegistry.reload();
+        this._webWidgetContext?.clearInstanceRoots?.();
 
         let widgets;
         try {
@@ -3233,12 +3348,20 @@ const WidgetManager = class {
         const resultPromise = new Promise(resolve => {
             let creationInProgress = false;
             let reopeningAfterDownload = false;
+            let windowClosed = false;
+
+            if (this._downloadInFlight)
+                downloadButton.set_sensitive(false);
 
             cancelButton.connect('clicked', () => {
                 window.close();
             });
 
             downloadButton.connect('clicked', async () => {
+                if (this._downloadInFlight)
+                    return;
+
+                downloadButton.set_sensitive(false);
                 try {
                     const didInstall = await this.downloadLatestWidgets(
                         parentWindow,
@@ -3254,6 +3377,9 @@ const WidgetManager = class {
                     }
                 } catch (e) {
                     logError(e);
+                } finally {
+                    if (!reopeningAfterDownload && !windowClosed)
+                        downloadButton.set_sensitive(true);
                 }
             });
 
@@ -3293,6 +3419,7 @@ const WidgetManager = class {
 
             // If user closes via window close button / Esc
             window.connect('close-request', () => {
+                windowClosed = true;
                 cancellable.cancel();
 
                 if (reopeningAfterDownload)
@@ -3427,6 +3554,21 @@ const WidgetManager = class {
     }
 
     async downloadLatestWidgets(parentWindow = null, cancellable = null) {
+        if (this._downloadInFlight)
+            return false;
+
+        this._downloadInFlight = true;
+        try {
+            return await this._downloadLatestWidgetsInner(
+                parentWindow,
+                cancellable
+            );
+        } finally {
+            this._downloadInFlight = false;
+        }
+    }
+
+    async _downloadLatestWidgetsInner(parentWindow = null, cancellable = null) {
         const confirmed = await this._asyncAskYesNo(
             _('Download Latest Widgets from Repository?'),
             _(
@@ -3484,6 +3626,8 @@ const WidgetManager = class {
                 );
             }
 
+            await WebUtils.validateExtractedNoSymlinks(extractDir, cancellable);
+
             const sourceWidgetsDir =
                 await FileUtils.findChildDirRecursive(
                     extractDir,
@@ -3507,7 +3651,7 @@ const WidgetManager = class {
                 }
             }
 
-            if (cancellable.is_cancelled())
+            if (cancellable?.is_cancelled())
                 return false;
 
             if (await FileUtils.queryExists(liveDir))
@@ -3539,6 +3683,7 @@ const WidgetManager = class {
             }
 
             this._widgetRegistry.reload();
+            this._webWidgetContext?.clearInstanceRoots?.();
             this._desktopManager.dbusManager?.doNotify(
                 _('Widgets updated'),
                 _('The latest widgets were downloaded and installed.')
@@ -3668,7 +3813,9 @@ const WidgetManager = class {
 
         return new Promise(resolve => {
             const dlg = new Adw.AlertDialog();
+            let settled = false;
             let cancelId = 0;
+            let closeIdleId = 0;
 
             dlg.set_presentation_mode(Adw.DialogPresentationMode.FLOATING);
             dlg.set_follows_content_size(false);
@@ -3706,18 +3853,43 @@ const WidgetManager = class {
             }));
             dlg.add_controller(shortcutController);
 
-            if (cancellable) {
-                cancelId = cancellable.connect(() => {
-                    dlg.close();
-                });
-            }
-
             dlg.connect('response', (_d, response) => {
-                if (cancelId && cancellable)
-                    cancellable.disconnect(cancelId);
+                if (settled)
+                    return;
+                settled = true;
+
+                if (closeIdleId) {
+                    GLib.source_remove(closeIdleId);
+                    closeIdleId = 0;
+                }
+
+                const idToDisconnect = cancelId;
+                cancelId = 0;
+                if (idToDisconnect && cancellable)
+                    cancellable.disconnect(idToDisconnect);
 
                 resolve(response === 'yes');
             });
+
+            if (cancellable) {
+                let cancelledNow = false;
+                const id = cancellable.connect(() => {
+                    cancelledNow = true;
+                    cancelId = 0;
+                    if (settled || closeIdleId)
+                        return;
+
+                    // Defer closing out of the GCancellable callback so
+                    // response handlers never re-enter g_cancellable_disconnect.
+                    closeIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                        closeIdleId = 0;
+                        if (!settled)
+                            dlg.close();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                });
+                cancelId = cancelledNow ? 0 : id;
+            }
 
             dlg.present(anchorParent);
         });
@@ -3809,22 +3981,41 @@ const WidgetManager = class {
         return answer;
     }
 
-    async _askBackendConsent(inst) {
+    async _askBackendConsent(inst, resolvedSpec = null) {
         const widgetId = inst.widgetId;
         let argvStr = '';
+        let cwdStr = '';
+        let customEnvEntries = [];
 
         try {
-            const desc = await this._widgetRegistry.getDescriptor(inst.widgetId);
-            const spec = this._widgetRegistry.normalizeBackendSpec(desc, inst);
+            let spec = resolvedSpec;
+            if (!spec) {
+                const desc = await this._widgetRegistry.getDescriptor(inst.widgetId);
+                spec = this._widgetRegistry.normalizeBackendSpec(desc, inst);
+            }
 
             if (spec?.argv?.length) {
                 argvStr = spec.argv.map(a =>
                     /[\s"]/g.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a
                 ).join(' ');
             }
+
+            if (typeof spec?.cwd === 'string' && spec.cwd.length > 0)
+                cwdStr = spec.cwd;
+
+            if (spec?.env && typeof spec.env === 'object') {
+                customEnvEntries = Object.entries(spec.env).filter(
+                    ([key, value]) =>
+                        key !== 'DING_WIDGET_ID' &&
+                        key !== 'DING_INSTANCE_ID' &&
+                        String(value ?? '').length > 0
+                );
+            }
         } catch (e) {
             // If we can’t resolve spec, keep message generic.
             argvStr = '';
+            cwdStr = '';
+            customEnvEntries = [];
         }
 
         const body =
@@ -3839,6 +4030,26 @@ const WidgetManager = class {
             )}</b>\n` +
               `${GLib.markup_escape_text(
                   argvStr,
+                  ENTIRE_STRING_LENGTH
+              )}\n\n`
+            : '') +
+        (cwdStr
+            ? `<b>${GLib.markup_escape_text(
+                _('Working directory:'),
+                ENTIRE_STRING_LENGTH
+            )}</b>\n` +
+              `${GLib.markup_escape_text(
+                  cwdStr,
+                  ENTIRE_STRING_LENGTH
+              )}\n\n`
+            : '') +
+        (customEnvEntries.length
+            ? `<b>${GLib.markup_escape_text(
+                _('Environment:'),
+                ENTIRE_STRING_LENGTH
+            )}</b>\n` +
+              `${GLib.markup_escape_text(
+                  customEnvEntries.map(([k, v]) => `${k}=${v}`).join('\n'),
                   ENTIRE_STRING_LENGTH
               )}\n\n`
             : '') +

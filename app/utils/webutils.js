@@ -51,46 +51,162 @@ export function verifyHttpDownload(message, bytes) {
     return {ok: true};
 }
 
+const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
+const DOWNLOAD_CHUNK_SIZE = 64 * 1024;
+
+function readBytesAsync(stream, count, cancellable) {
+    return new Promise((resolve, reject) => {
+        stream.read_bytes_async(
+            count,
+            GLib.PRIORITY_DEFAULT,
+            cancellable,
+            (src, result) => {
+                try {
+                    resolve(src.read_bytes_finish(result));
+                } catch (e) {
+                    reject(e);
+                }
+            }
+        );
+    });
+}
+
+function enumerateChildrenAsync(dir, attributes, flags, cancellable) {
+    return new Promise((resolve, reject) => {
+        dir.enumerate_children_async(
+            attributes,
+            flags,
+            GLib.PRIORITY_DEFAULT,
+            cancellable,
+            (src, result) => {
+                try {
+                    resolve(src.enumerate_children_finish(result));
+                } catch (e) {
+                    reject(e);
+                }
+            }
+        );
+    });
+}
+
+function nextFilesAsync(enumerator, cancellable) {
+    return new Promise((resolve, reject) => {
+        enumerator.next_files_async(
+            32,
+            GLib.PRIORITY_DEFAULT,
+            cancellable,
+            (src, result) => {
+                try {
+                    resolve(src.next_files_finish(result) ?? []);
+                } catch (e) {
+                    reject(e);
+                }
+            }
+        );
+    });
+}
+
 /**
  *
  * @param url
- * @param timeoutMs
+ * @param timeoutSeconds
  * @param cancellable
+ * @param maxBytes
  * @returns {Promise<{message: object, bytes: GLib.Bytes}>}
  */
-export async function downloadBytes(url, timeoutMs = 30, cancellable = null) {
+export async function downloadBytes(
+    url,
+    timeoutSeconds = 30,
+    cancellable = null,
+    maxBytes = MAX_DOWNLOAD_BYTES
+) {
+    if (cancellable?.is_cancelled()) {
+        throw new GLib.Error(
+            Gio.IOErrorEnum,
+            Gio.IOErrorEnum.CANCELLED,
+            'Download cancelled'
+        );
+    }
+
     // Soup is imported on first use, not at startup.
     if (!await loadSoup())
         throw new Error('Soup is unavailable');
 
+    const byteCap = Number.isFinite(maxBytes) && maxBytes > 0
+        ? Math.floor(maxBytes)
+        : MAX_DOWNLOAD_BYTES;
+
     const session = new Soup.Session({
-        timeout: timeoutMs,
+        timeout: timeoutSeconds,
     });
 
     const message = Soup.Message.new('GET', url);
     let cancelId = 0;
+    let stream = null;
 
     try {
         if (cancellable) {
             cancelId = cancellable.connect(() => {
+                cancelId = 0;
                 session.abort();
             });
         }
 
-        const bytes = await new Promise((resolve, reject) => {
-            session.send_and_read_async(
+        stream = await new Promise((resolve, reject) => {
+            session.send_async(
                 message,
                 GLib.PRIORITY_DEFAULT,
                 cancellable,
                 (_soupSession, result) => {
                     try {
-                        resolve(session.send_and_read_finish(result));
+                        resolve(session.send_finish(result));
                     } catch (e) {
                         reject(e);
                     }
                 }
             );
         });
+
+        const status = message.get_status?.() ?? 0;
+        if (status !== Soup.Status.OK) {
+            const error = new Error(`Download failed: HTTP ${status}`);
+            error.status = status;
+            throw error;
+        }
+
+        const contentLength =
+            message.get_response_headers?.()?.get_content_length?.() ?? 0;
+        if (contentLength > byteCap)
+            throw new Error(`Download exceeds maximum size (${byteCap} bytes)`);
+
+        const chunks = [];
+        let totalBytes = 0;
+
+        while (true) {
+            // eslint-disable-next-line no-await-in-loop
+            const chunk = await readBytesAsync(
+                stream,
+                DOWNLOAD_CHUNK_SIZE,
+                cancellable
+            );
+            const size = chunk?.get_size?.() ?? 0;
+            if (size <= 0)
+                break;
+
+            totalBytes += size;
+            if (totalBytes > byteCap)
+                throw new Error(`Download exceeds maximum size (${byteCap} bytes)`);
+
+            chunks.push(chunk.toArray());
+        }
+
+        const combined = new Uint8Array(totalBytes);
+        let offset = 0;
+        for (const chunk of chunks) {
+            combined.set(chunk, offset);
+            offset += chunk.length;
+        }
+        const bytes = new GLib.Bytes(combined);
 
         const verification = verifyHttpDownload(message, bytes);
         if (!verification.ok) {
@@ -101,11 +217,19 @@ export async function downloadBytes(url, timeoutMs = 30, cancellable = null) {
 
         return {message, bytes};
     } finally {
+        if (stream) {
+            try {
+                stream.close(null);
+            } catch {}
+        }
+
         if (!cancellable || !cancellable.is_cancelled())
             session.abort();
 
-        if (cancelId && cancellable)
-            cancellable.disconnect(cancelId);
+        const idToDisconnect = cancelId;
+        cancelId = 0;
+        if (idToDisconnect && cancellable)
+            cancellable.disconnect(idToDisconnect);
     }
 }
 
@@ -139,6 +263,74 @@ export async function writeBytesToFile(file, bytes, cancellable = null) {
 }
 
 /**
+ * Recursively verify an extracted directory contains no symlinks or special files.
+ *
+ * @param dir
+ * @param cancellable
+ * @param relPrefix
+ */
+export async function validateExtractedNoSymlinks(
+    dir,
+    cancellable = null,
+    relPrefix = ''
+) {
+    if (cancellable?.is_cancelled()) {
+        throw new GLib.Error(
+            Gio.IOErrorEnum,
+            Gio.IOErrorEnum.CANCELLED,
+            'Validation cancelled'
+        );
+    }
+
+    const enumerator = await enumerateChildrenAsync(
+        dir,
+        'standard::name,standard::type,standard::is-symlink',
+        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+        cancellable
+    );
+    const subdirs = [];
+
+    try {
+        while (true) {
+            // eslint-disable-next-line no-await-in-loop
+            const infos = await nextFilesAsync(enumerator, cancellable);
+            if (!infos.length)
+                break;
+
+            for (const info of infos) {
+                const name = info.get_name();
+                const relPath = relPrefix ? `${relPrefix}/${name}` : name;
+                const fileType = info.get_file_type();
+
+                if (info.get_is_symlink() ||
+                    fileType === Gio.FileType.SYMBOLIC_LINK) {
+                    throw new Error(
+                        `Archive contains disallowed symlink: ${relPath}`
+                    );
+                }
+
+                if (fileType === Gio.FileType.DIRECTORY) {
+                    subdirs.push([enumerator.get_child(info), relPath]);
+                } else if (fileType !== Gio.FileType.REGULAR) {
+                    throw new Error(
+                        `Archive contains disallowed special file: ${relPath}`
+                    );
+                }
+            }
+        }
+    } finally {
+        try {
+            enumerator.close(null);
+        } catch {}
+    }
+
+    for (const [subdir, relPath] of subdirs) {
+        // eslint-disable-next-line no-await-in-loop
+        await validateExtractedNoSymlinks(subdir, cancellable, relPath);
+    }
+}
+
+/**
  *
  * @param archiveFile
  * @param extractDir
@@ -149,39 +341,72 @@ export async function extractTarGzArchive(
     extractDir,
     cancellable = null
 ) {
+    if (cancellable?.is_cancelled()) {
+        throw new GLib.Error(
+            Gio.IOErrorEnum,
+            Gio.IOErrorEnum.CANCELLED,
+            'Archive extraction cancelled'
+        );
+    }
+
     // Keep the tar fallback async in the app process so extraction does not
     // block GNOME Shell when AutoAr is unavailable.
-    const subprocess = new Gio.Subprocess({
-        argv: [
+    const subprocess = Gio.Subprocess.new(
+        [
             'tar',
             '-xzf',
             String(archiveFile.get_path()),
             '-C',
             String(extractDir.get_path()),
         ],
-        flags:
-            Gio.SubprocessFlags.STDOUT_PIPE |
-            Gio.SubprocessFlags.STDERR_PIPE,
-    });
+        Gio.SubprocessFlags.STDOUT_PIPE |
+        Gio.SubprocessFlags.STDERR_PIPE
+    );
 
-    const [, stdout, stderr] = await new Promise((resolve, reject) => {
-        subprocess.communicate_utf8_async(
-            null,
-            cancellable,
-            (_proc, result) => {
-                try {
-                    resolve(subprocess.communicate_utf8_finish(result));
-                } catch (e) {
-                    reject(e);
+    let cancelId = 0;
+    if (cancellable) {
+        cancelId = cancellable.connect(() => {
+            cancelId = 0;
+            try {
+                subprocess.force_exit();
+            } catch {}
+        });
+    }
+
+    let stdout;
+    let stderr;
+    try {
+        [, stdout, stderr] = await new Promise((resolve, reject) => {
+            subprocess.communicate_utf8_async(
+                null,
+                cancellable,
+                (_proc, result) => {
+                    try {
+                        resolve(subprocess.communicate_utf8_finish(result));
+                    } catch (e) {
+                        reject(e);
+                    }
                 }
-            }
-        );
-    });
+            );
+        });
+    } catch (e) {
+        try {
+            subprocess.force_exit();
+        } catch {}
+        throw e;
+    } finally {
+        const idToDisconnect = cancelId;
+        cancelId = 0;
+        if (idToDisconnect && cancellable)
+            cancellable.disconnect(idToDisconnect);
+    }
 
     if (!subprocess.get_if_exited() || subprocess.get_exit_status() !== 0) {
         const output = stderr?.trim() || stdout?.trim() || 'Archive extraction failed';
         throw new Error(output);
     }
+
+    await validateExtractedNoSymlinks(extractDir, cancellable);
 }
 
 /**
@@ -326,8 +551,10 @@ export function parseURLTitle(text) {
 function decodeEntities(text) {
     const named = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' '};
     return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name) => {
-        if (!name.startsWith('#'))
-            return named[name] ?? entity;
+        if (!name.startsWith('#')) {
+            const key = name.toLowerCase();
+            return Object.hasOwn(named, key) ? named[key] : entity;
+        }
         const hex = name[1].toLowerCase() === 'x';
         const code = parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10);
         return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)

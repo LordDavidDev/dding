@@ -21,6 +21,7 @@
     const headerTitle = document.getElementById('headerTitle');
 
     let config = {...DEFAULT_CONFIG};
+    let saveTimer = 0;
 
     function syncUiFromConfig() {
         headerTitle.textContent = 'Media Player';
@@ -41,6 +42,10 @@
     }
 
     function pushConfig() {
+        if (saveTimer) {
+            clearTimeout(saveTimer);
+            saveTimer = 0;
+        }
         try {
             if (window.ding && typeof window.ding.saveConfig === 'function')
                 window.ding.saveConfig(config);
@@ -49,39 +54,52 @@
         }
     }
 
-    function updateConfig(patch) {
+    function schedulePushConfig() {
+        if (saveTimer)
+            clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+            saveTimer = 0;
+            pushConfig();
+        }, 150);
+    }
+
+    function flushPendingSave() {
+        if (saveTimer)
+            pushConfig();
+    }
+
+    function updateConfig(patch, {immediate = true} = {}) {
         config = {...config, ...patch};
-        pushConfig();
+        if (immediate)
+            pushConfig();
+        else
+            schedulePushConfig();
     }
 
     function wire() {
-        textColorPicker.addEventListener('input', () => {
-            const hex = normalizeHexColor(textColorPicker.value);
-            if (!hex)
-                return;
-            updateConfig({textColor: hex});
-        });
+        const bindColor = (picker, key) => {
+            const apply = immediate => {
+                const hex = normalizeHexColor(picker.value);
+                if (!hex)
+                    return;
+                updateConfig({[key]: hex}, {immediate});
+            };
+            picker.addEventListener('input', () => apply(false));
+            picker.addEventListener('change', () => apply(true));
+        };
 
-        progressColorPicker.addEventListener('input', () => {
-            const hex = normalizeHexColor(progressColorPicker.value);
-            if (!hex)
-                return;
-            updateConfig({progressColor: hex});
-        });
+        bindColor(textColorPicker, 'textColor');
+        bindColor(progressColorPicker, 'progressColor');
+        bindColor(bgColorPicker, 'bgColor');
 
-        bgColorPicker.addEventListener('input', () => {
-            const hex = normalizeHexColor(bgColorPicker.value);
-            if (!hex)
-                return;
-            updateConfig({bgColor: hex});
-        });
-
-        bgOpacity.addEventListener('input', () => {
+        const applyOpacity = immediate => {
             const raw = Number(bgOpacity.value);
             const alpha = Number.isFinite(raw) ? clamp(raw, 0, 1) : DEFAULT_CONFIG.bgAlpha;
             bgOpacityValue.textContent = formatOpacity(alpha);
-            updateConfig({bgAlpha: alpha});
-        });
+            updateConfig({bgAlpha: alpha}, {immediate});
+        };
+        bgOpacity.addEventListener('input', () => applyOpacity(false));
+        bgOpacity.addEventListener('change', () => applyOpacity(true));
 
         restoreDefaults.addEventListener('click', () => {
             updateConfig({
@@ -89,9 +107,12 @@
                 progressColor: DEFAULT_CONFIG.progressColor,
                 bgColor: DEFAULT_CONFIG.bgColor,
                 bgAlpha: DEFAULT_CONFIG.bgAlpha,
-            });
+            }, {immediate: true});
             syncUiFromConfig();
         });
+
+        window.addEventListener('pagehide', flushPendingSave);
+        window.addEventListener('beforeunload', flushPendingSave);
     }
 
     function normalizeHexColor(value) {

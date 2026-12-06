@@ -36,7 +36,7 @@ object-src 'none';
 frame-ancestors 'none';
 form-action 'none';
 
-script-src 'self' ding-widget: 'unsafe-inline';
+script-src 'self' ding-widget:;
 style-src  'self' ding-widget: 'unsafe-inline';
 
 img-src    'self' ding-widget: data: blob:;
@@ -44,7 +44,6 @@ font-src   'self' ding-widget: data:;
 media-src  'self' ding-widget: blob:;
 
 connect-src 'self' ding-widget: https: ;
-navigate-to 'self';
 block-all-mixed-content;
 
 worker-src 'none';
@@ -394,6 +393,15 @@ export const WIDGET_API =
     var msgCounter = 1;
     var _backendPending = new Map();
     var _backendListeners = new Set();
+    var CONFIG_REQUEST_TIMEOUT_MS = 30000;
+    var BACKEND_REQUEST_TIMEOUT_MS = 60000;
+
+    function _resolveTimeoutMs(opts, fallbackMs) {
+        if (opts && typeof opts.timeoutMs === 'number' &&
+            Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0)
+            return opts.timeoutMs;
+        return fallbackMs;
+    }
 
     // Host responds to getConfig by running:
     //   window.postMessage({ _dingInternal: true, requestId, config }, '*');
@@ -429,6 +437,8 @@ export const WIDGET_API =
                 return;
 
             _backendPending.delete(requestId);
+            if (pendingReq.timer)
+                clearTimeout(pendingReq.timer);
 
             if (data.ok)
                 pendingReq.resolve(data.result);
@@ -460,14 +470,16 @@ export const WIDGET_API =
         if (!requestId)
             return;
 
-        var resolver = pending.get(requestId);
-        if (!resolver)
+        var pendingEntry = pending.get(requestId);
+        if (!pendingEntry)
             return;
 
         pending.delete(requestId);
+        if (pendingEntry.timer)
+            clearTimeout(pendingEntry.timer);
 
         try {
-            resolver(config || {});
+            pendingEntry.resolve(config || {});
         } catch (e) {
             try {
                 console.error('ding: getConfig resolver failed', e);
@@ -717,13 +729,23 @@ export const WIDGET_API =
             });
         },
 
-        getConfig: function() {
+        getConfig: function(opts) {
             if (!this.instanceId)
                 return Promise.resolve(null);
 
             var requestId = msgCounter++;
+            var timeoutMs = _resolveTimeoutMs(opts, CONFIG_REQUEST_TIMEOUT_MS);
             return new Promise(function(resolve) {
-                pending.set(requestId, resolve);
+                var timer = setTimeout(function() {
+                    if (!pending.has(requestId))
+                        return;
+                    pending.delete(requestId);
+                    resolve(getConfigCached());
+                }, timeoutMs);
+                pending.set(requestId, {
+                    resolve: resolve,
+                    timer: timer,
+                });
                 post({
                     type: 'getConfig',
                     instanceId: window.ding.instanceId,
@@ -795,14 +817,28 @@ export const WIDGET_API =
             };
         },
 
-        backendRequest: function(method, params) {
+        backendRequest: function(method, params, opts) {
             if (!this.instanceId)
                 return Promise.reject(new Error('No instanceId'));
 
             var requestId = msgCounter++;
+            var timeoutMs = _resolveTimeoutMs(opts, BACKEND_REQUEST_TIMEOUT_MS);
 
             return new Promise(function(resolve, reject) {
-                _backendPending.set(requestId, { resolve, reject });
+                var timer = setTimeout(function() {
+                    if (!_backendPending.has(requestId))
+                        return;
+                    _backendPending.delete(requestId);
+                    reject({
+                        code: 'E_TIMEOUT',
+                        message: 'Backend request timed out',
+                    });
+                }, timeoutMs);
+                _backendPending.set(requestId, {
+                    resolve: resolve,
+                    reject: reject,
+                    timer: timer,
+                });
                 post({
                     type: 'backendRequest',
                     instanceId: window.ding.instanceId,

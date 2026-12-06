@@ -45,7 +45,7 @@ const tabButtons = Array.from(document.querySelectorAll('.prefs-tab'));
 const tabPanels = Array.from(document.querySelectorAll('.prefs-panel'));
 
 let config = {...DEFAULT_CONFIG};
-let labelTimer = null;
+let saveTimer = 0;
 
 function setPressed(btn, pressed) {
     btn.setAttribute('aria-pressed', pressed ? 'true' : 'false');
@@ -105,15 +105,36 @@ function normalizeConfigObject(obj) {
 }
 
 function pushConfig() {
+    if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = 0;
+    }
     try {
         if (window.ding && typeof window.ding.saveConfig === 'function')
             window.ding.saveConfig(config);
     } catch (_error) {}
 }
 
-function updateConfig(patch) {
+function schedulePushConfig(delayMs = 150) {
+    if (saveTimer)
+        clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+        saveTimer = 0;
+        pushConfig();
+    }, delayMs);
+}
+
+function flushPendingSave() {
+    if (saveTimer)
+        pushConfig();
+}
+
+function updateConfig(patch, {immediate = true, delayMs = 150} = {}) {
     config = normalizeConfigObject({...config, ...patch});
-    pushConfig();
+    if (immediate)
+        pushConfig();
+    else
+        schedulePushConfig(delayMs);
 }
 
 function populateRegionSelect(selectedRegionId) {
@@ -187,11 +208,11 @@ function wire() {
     }
 
     labelInput.addEventListener('input', () => {
-        if (labelTimer)
-            clearTimeout(labelTimer);
-        labelTimer = setTimeout(() => {
-            updateConfig({label: labelInput.value});
-        }, 180);
+        updateConfig({label: labelInput.value}, {immediate: false, delayMs: 180});
+    });
+
+    labelInput.addEventListener('change', () => {
+        updateConfig({label: labelInput.value}, {immediate: true});
     });
 
     regionSelect.addEventListener('change', () => {
@@ -229,26 +250,28 @@ function wire() {
         updateConfig({hourFormat: '24'});
     });
 
-    colorPicker.addEventListener('input', () => {
-        const hex = normalizeHexColor(colorPicker.value);
-        if (!hex)
-            return;
-        updateConfig({neonColor: hex});
-    });
+    const bindColor = (picker, key) => {
+        const apply = immediate => {
+            const hex = normalizeHexColor(picker.value);
+            if (!hex)
+                return;
+            updateConfig({[key]: hex}, {immediate});
+        };
+        picker.addEventListener('input', () => apply(false));
+        picker.addEventListener('change', () => apply(true));
+    };
 
-    bgColorPicker.addEventListener('input', () => {
-        const hex = normalizeHexColor(bgColorPicker.value);
-        if (!hex)
-            return;
-        updateConfig({bgColor: hex});
-    });
+    bindColor(colorPicker, 'neonColor');
+    bindColor(bgColorPicker, 'bgColor');
 
-    bgOpacity.addEventListener('input', () => {
+    const applyOpacity = immediate => {
         const raw = Number(bgOpacity.value);
         const alpha = Number.isFinite(raw) ? clamp(raw, 0, 0.35) : DEFAULT_CONFIG.bgAlpha;
         bgOpacityValue.textContent = formatOpacity(alpha);
-        updateConfig({bgAlpha: alpha});
-    });
+        updateConfig({bgAlpha: alpha}, {immediate});
+    };
+    bgOpacity.addEventListener('input', () => applyOpacity(false));
+    bgOpacity.addEventListener('change', () => applyOpacity(true));
 
     restoreDefaults.addEventListener('click', () => {
         updateConfig({
@@ -256,9 +279,12 @@ function wire() {
             neonColor: DEFAULT_CONFIG.neonColor,
             bgColor: DEFAULT_CONFIG.bgColor,
             bgAlpha: DEFAULT_CONFIG.bgAlpha,
-        });
+        }, {immediate: true});
         syncUiFromConfig();
     });
+
+    window.addEventListener('pagehide', flushPendingSave);
+    window.addEventListener('beforeunload', flushPendingSave);
 }
 
 async function init() {

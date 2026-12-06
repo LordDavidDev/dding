@@ -65,6 +65,7 @@ class MetricsBackendApp extends BackendApp {
         // UPower
         this._upClient = null;
         this._upDisplay = null;
+        this._upInitFailed = false;
 
         this._cpuSample = new GTop.glibtop_cpu();
         this._memSample = new GTop.glibtop_mem();
@@ -148,8 +149,8 @@ class MetricsBackendApp extends BackendApp {
 
     _restartTimer() {
         this._stopTimer();
-        this._stopRouteRefreshTimer();
         this._startTimer();
+        this._stopRouteRefreshTimer();
         this._startRouteRefreshTimer();
     }
 
@@ -403,7 +404,7 @@ class MetricsBackendApp extends BackendApp {
     // ------------------------------------------------------------
 
     _ensureUpower() {
-        if (this._upClient)
+        if (this._upClient || this._upInitFailed)
             return;
 
         try {
@@ -412,6 +413,7 @@ class MetricsBackendApp extends BackendApp {
         } catch (e) {
             this._upClient = null;
             this._upDisplay = null;
+            this._upInitFailed = true;
 
             // Use host logging channel; do not throw.
             this.warn('UPowerGlib init failed:', e?.message ?? e);

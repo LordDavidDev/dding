@@ -48,12 +48,12 @@ const PinnedWindowManager = class {
         return this._windows.get(instanceId) ?? null;
     }
 
-    getInstanceIdForWindow(widgetWindow) {
-        if (!widgetWindow)
+    getInstanceIdForWindow(gtkWindow) {
+        if (!gtkWindow)
             return null;
 
-        for (const [instanceId, window] of this._windows.entries()) {
-            if (window === widgetWindow)
+        for (const [instanceId, widgetWindow] of this._windows.entries()) {
+            if (widgetWindow === gtkWindow || widgetWindow.window === gtkWindow)
                 return instanceId;
         }
 

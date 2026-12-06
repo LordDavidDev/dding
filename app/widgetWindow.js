@@ -69,6 +69,7 @@ const WidgetWindow = class {
         this._controlsBar = null;
         this._controlsBox = null;
         this._overlayButtons = new Map();
+        this._overlayButtonMeta = new Map();
 
         this._createWindow();
     }
@@ -76,6 +77,10 @@ const WidgetWindow = class {
     // -----------------------------------------------------------------
     // Public API
     // -----------------------------------------------------------------
+
+    get window() {
+        return this._window;
+    }
 
     attachActor(actor) {
         if (!this._window || !this._overlay || !actor)
@@ -124,15 +129,19 @@ const WidgetWindow = class {
 
         this._destroyed = true;
 
+        this._widgetManager?.updatePinnedHostChromeVisible?.(
+            this._instanceId,
+            false
+        );
         this.detachActor();
         this._disconnectSignals();
+        this._destroyControlsStrip();
 
         if (this._window) {
             this._window.destroy();
             this._window = null;
         }
 
-        this._destroyControlsStrip();
         this._overlay = null;
     }
 
@@ -345,28 +354,82 @@ const WidgetWindow = class {
         this._overlay.add_controller(this._hoverController);
     }
 
+    _updateOverlayButton(button, spec, meta) {
+        if (meta.cssName !== spec.cssName) {
+            button.set_name(spec.cssName);
+            meta.cssName = spec.cssName;
+        }
+
+        if (meta.iconName !== spec.iconName) {
+            button.set_child(Gtk.Image.new_from_icon_name(spec.iconName));
+            meta.iconName = spec.iconName;
+        }
+
+        const nextTooltip = spec.tooltip ?? '';
+        if (meta.tooltip !== nextTooltip) {
+            button.set_tooltip_text(nextTooltip || null);
+            meta.tooltip = nextTooltip;
+        }
+
+        const nextClasses = new Set(spec.classes ?? []);
+        for (const oldClass of meta.classes) {
+            if (!nextClasses.has(oldClass))
+                button.remove_css_class(oldClass);
+        }
+        for (const cssClass of nextClasses) {
+            if (!meta.classes.has(cssClass))
+                button.add_css_class(cssClass);
+        }
+        meta.classes = nextClasses;
+    }
+
     _rebuildControlsStrip() {
         if (!this._controlsBox)
             return 0;
-
-        let child = this._controlsBox.get_first_child();
-        while (child) {
-            const next = child.get_next_sibling();
-            this._controlsBox.remove(child);
-            child = next;
-        }
-
-        this._overlayButtons.clear();
 
         const specs = this._widgetManager.getHostActionSpecsForInstance(
             this._instanceId,
             {pinnedPopup: true}
         );
+        const wantedIds = new Set(specs.map(spec => spec.id));
 
+        for (const [id, button] of [...this._overlayButtons.entries()]) {
+            if (wantedIds.has(id))
+                continue;
+
+            this._controlsBox.remove(button);
+            this._overlayButtons.delete(id);
+            this._overlayButtonMeta.delete(id);
+        }
+
+        let prevButton = null;
         for (const spec of specs) {
-            const button = this._createOverlayButton(spec);
-            this._overlayButtons.set(spec.id, button);
-            this._controlsBox.append(button);
+            let button = this._overlayButtons.get(spec.id);
+            let meta = this._overlayButtonMeta.get(spec.id);
+
+            if (!button || !meta) {
+                button = this._createOverlayButton(spec);
+                meta = {
+                    cssName: spec.cssName,
+                    iconName: spec.iconName,
+                    tooltip: spec.tooltip ?? '',
+                    classes: new Set(spec.classes ?? []),
+                };
+                this._overlayButtons.set(spec.id, button);
+                this._overlayButtonMeta.set(spec.id, meta);
+                this._controlsBox.append(button);
+            } else {
+                this._updateOverlayButton(button, spec, meta);
+            }
+
+            if (typeof this._controlsBox.reorder_child_after === 'function') {
+                const expectedPrev = prevButton;
+                const actualPrev = button.get_prev_sibling?.() ?? null;
+                if (actualPrev !== expectedPrev)
+                    this._controlsBox.reorder_child_after(button, expectedPrev);
+            }
+
+            prevButton = button;
         }
 
         return specs.length;
@@ -391,10 +454,17 @@ const WidgetWindow = class {
         if (!this._controlsBar)
             return;
 
-        this._controlsBar.unparent();
+        if (this._overlay &&
+            typeof this._overlay.remove_overlay === 'function' &&
+            this._controlsBar.get_parent?.() === this._overlay)
+            this._overlay.remove_overlay(this._controlsBar);
+        else
+            this._controlsBar.unparent();
+
         this._controlsBar = null;
         this._controlsBox = null;
         this._overlayButtons.clear();
+        this._overlayButtonMeta.clear();
     }
 
     _setControlsStripActive(active) {
@@ -544,18 +614,19 @@ const WidgetWindow = class {
     }
 
     _beginWindowMoveFromPoint(params = {}) {
-        const native = this._overlay.get_native();
-        const surface = native.get_surface();
+        const native = this._overlay?.get_native?.() ?? null;
+        const surface = native?.get_surface?.() ?? null;
         const toplevel = surface;
         const display = Gdk.Display.get_default();
-        const seat = display.get_default_seat();
-        const device = params.device ?? seat.get_pointer();
+        const seat = display?.get_default_seat?.() ?? null;
+        const device = params.device ?? seat?.get_pointer?.() ?? null;
         const button = Number.isFinite(params.button) ? params.button : 1;
         const timestamp = Number.isFinite(params.timestamp) ? params.timestamp : 0;
         const localX = Number.isFinite(params.localX) ? params.localX : 0;
         const localY = Number.isFinite(params.localY) ? params.localY : 0;
 
-        if (!toplevel.begin_move || !device)
+        if (!native || !toplevel ||
+            typeof toplevel.begin_move !== 'function' || !device)
             return false;
 
         const [transformX, transformY] = native.get_surface_transform();

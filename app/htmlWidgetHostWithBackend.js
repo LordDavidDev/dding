@@ -22,6 +22,8 @@ export {HtmlWidgetHostWithBackend};
 
 // Upper bound on bytes queued for a backend that is not reading its stdin.
 const MAX_BACKEND_QUEUED_BYTES = 16 * 1024 * 1024;
+// Grace period between shutdown/SIGTERM and SIGKILL on backend teardown.
+const BACKEND_SHUTDOWN_GRACE_MS = 750;
 
 const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     constructor(params) {
@@ -31,6 +33,9 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         this._backendOut = null;
         this._backendErr = null;
         this._backendWriter = null;
+        this._backendReadCancellable = null;
+        this._backendWriteCancellable = null;
+        this._backendScopeUnit = null;
         // backend request id -> {requestId, target}
         this._backendPending = new Map();
         this._nextBackendRequestId = 1;
@@ -39,8 +44,8 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         this._pendingBackendRequests = [];
         this._pendingBackendEvents = [];
         this._backendEnsurePromise = null;
-        // Optional async (inst) => boolean, re-checks backend consent
-        // against the current backend fingerprint before every spawn.
+        // Optional async (inst) => boolean|{allowed, spec}, re-checks backend
+        // consent against the current backend fingerprint before every spawn.
         this._ensureBackendConsent = params.ensureBackendConsent ?? null;
         // {fingerprint, generation} of a backend the user declined.
         this._declinedBackend = null;
@@ -142,8 +147,10 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     }
 
     _movePidToScope(pid, unitName, description) {
-        const bus = Gio.bus_get_sync(Gio.BusType.SESSION, null);
-        const appID = this._mainApp.get_application_id();
+        const appID = this._mainApp?.get_application_id?.();
+        if (!appID || !pid || !unitName)
+            return;
+
         const properties = [
             ['Description', new GLib.Variant('s', description)],
             ['Slice', new GLib.Variant('s', `app-${appID}.slice`)],
@@ -162,7 +169,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         ]);
 
         try {
-            bus.call_sync(
+            Gio.DBus.session.call(
                 'org.freedesktop.systemd1',
                 '/org/freedesktop/systemd1',
                 'org.freedesktop.systemd1.Manager',
@@ -171,11 +178,50 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                 null,
                 Gio.DBusCallFlags.NONE,
                 -1,
-                null
+                null,
+                (conn, res) => {
+                    try {
+                        conn.call_finish(res);
+                    } catch (e) {
+                        console.warn(
+                            `Failed to move ${description} to systemd scope:`,
+                            e
+                        );
+                    }
+                }
             );
         } catch (e) {
-            console.error(`Failed to move ${description} to systemd scope:`, e);
+            console.warn(
+                `Failed to move ${description} to systemd scope:`,
+                e
+            );
         }
+    }
+
+    _stopScopeUnit(unitName) {
+        if (!unitName)
+            return;
+
+        try {
+            Gio.DBus.session.call(
+                'org.freedesktop.systemd1',
+                '/org/freedesktop/systemd1',
+                'org.freedesktop.systemd1.Manager',
+                'StopUnit',
+                new GLib.Variant('(ss)', [unitName, 'replace']),
+                null,
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null,
+                (conn, res) => {
+                    try {
+                        conn.call_finish(res);
+                    } catch (_e) {
+                        // Unit may already have exited and been collected.
+                    }
+                }
+            );
+        } catch (_e) {}
     }
 
     async _startBackend(inst) {
@@ -184,12 +230,12 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             error: {code: 'E_DESTROYED', message: 'Widget was removed'},
         };
 
-        const spec = await this._buildBackendSpec(inst);
+        const initialSpec = await this._buildBackendSpec(inst);
 
         if (this._destroyed)
             return destroyedResult;
 
-        if (!spec?.argv?.length) {
+        if (!initialSpec?.argv?.length) {
             console.error(
                 'HtmlWidgetHostWithBackend: no backend configured for widget',
                 inst?.widgetId ?? '<unknown>'
@@ -200,12 +246,13 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             };
         }
 
+        let spec = initialSpec;
         if (this._ensureBackendConsent) {
             // Captured before the check so a reload during it re-checks.
             const generation = this._widgetRegistry?.generation;
-            let allowed = false;
+            let consentResult = false;
             try {
-                allowed = await this._ensureBackendConsent(inst);
+                consentResult = await this._ensureBackendConsent(inst);
             } catch (e) {
                 console.error(
                     'HtmlWidgetHostWithBackend: backend consent check failed:', e
@@ -215,6 +262,11 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             if (this._destroyed)
                 return destroyedResult;
 
+            const allowed =
+                typeof consentResult === 'object' && consentResult !== null
+                    ? !!consentResult.allowed
+                    : !!consentResult;
+
             if (!allowed) {
                 if (inst.backendConsent === false) {
                     this._declinedBackend = {
@@ -223,6 +275,37 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                     };
                 }
 
+                return {
+                    ok: false,
+                    error: {
+                        code: 'E_BACKEND_CONSENT',
+                        message: 'Backend not allowed',
+                    },
+                };
+            }
+
+            // Use the spec atomically verified/bound by ensureBackendConsent.
+            if (typeof consentResult === 'object' &&
+                consentResult !== null &&
+                consentResult.spec?.argv?.length) {
+                spec = consentResult.spec;
+            } else if (inst.backendSpec?.argv?.length &&
+                inst.backendSpec !== initialSpec) {
+                spec = inst.backendSpec;
+            } else if (this._widgetRegistry &&
+                this._widgetRegistry.generation !== generation) {
+                return {
+                    ok: false,
+                    error: {
+                        code: 'E_BACKEND_CONSENT',
+                        message: 'Backend changed during consent',
+                    },
+                };
+            } else {
+                spec = inst.backendSpec ?? initialSpec;
+            }
+
+            if (!spec?.argv?.length) {
                 return {
                     ok: false,
                     error: {
@@ -256,14 +339,21 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
             proc = launcher.spawnv(argv);
             this._backendProc = proc;
+            this._backendScopeUnit = null;
 
             try {
                 const backendPid = Number(this._backendProc.get_identifier());
+                const appID = this._mainApp?.get_application_id?.();
 
-                if (backendPid) {
-                    const appID = this._mainApp.get_application_id();
+                if (backendPid && appID) {
+                    const safeWidgetId = String(inst.widgetId ?? 'widget')
+                        .replace(/[^A-Za-z0-9:_.@-]/g, '_');
+                    const safeInstPrefix = String(inst.instanceId ?? 'inst')
+                        .slice(0, 8)
+                        .replace(/[^A-Za-z0-9:_.@-]/g, '_');
                     const backendScope =
-                            `app-${appID}-backend-${inst.widgetId}-${inst.instanceId.slice(0, 8)}.scope`;
+                        `app-${appID}-backend-${safeWidgetId}-${safeInstPrefix}-${backendPid}.scope`;
+                    this._backendScopeUnit = backendScope;
 
                     this._movePidToScope(
                         backendPid,
@@ -278,15 +368,22 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                 );
             }
 
+            const readCancellable = new Gio.Cancellable();
+            const writeCancellable = new Gio.Cancellable();
+            this._backendReadCancellable = readCancellable;
+            this._backendWriteCancellable = writeCancellable;
+
             // Writes go through an ordered async queue (see _sendBackend) so a
             // backend that stops reading cannot block the desktop process.
             this._backendIn = proc.get_stdin_pipe();
             this._backendWriter = {
                 stream: this._backendIn,
+                cancellable: writeCancellable,
                 queue: [],
                 queuedBytes: 0,
                 writing: false,
                 closed: false,
+                closeAfterDrain: false,
             };
 
             this._backendOut = new Gio.DataInputStream({
@@ -304,6 +401,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                 inst,
                 proc,
                 this._backendOut,
+                readCancellable,
                 msg => this._handleBackendMessage(inst, msg),
                 'stdout',
                 streams
@@ -316,6 +414,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                 inst,
                 proc,
                 this._backendErr,
+                readCancellable,
                 line => {
                     try {
                         console.warn(
@@ -410,7 +509,8 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
         try {
             while (writer.queue.length && !writer.closed) {
-                const chunk = writer.queue[0];
+                const chunk = writer.queue.shift();
+                writer.queuedBytes = Math.max(0, writer.queuedBytes - chunk.length);
                 let offset = 0;
 
                 while (offset < chunk.length) {
@@ -418,7 +518,7 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
                     const written = await writer.stream.write_bytes_async(
                         new GLib.Bytes(chunk.subarray(offset)),
                         GLib.PRIORITY_DEFAULT,
-                        null
+                        writer.cancellable ?? null
                     );
 
                     if (!(written > 0))
@@ -426,12 +526,15 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
                     offset += written;
                 }
-
-                writer.queue.shift();
-                writer.queuedBytes -= chunk.length;
             }
         } catch (e) {
-            if (!writer.closed && !this._destroyed) {
+            const isCancelled = e?.matches?.(
+                Gio.IOErrorEnum,
+                Gio.IOErrorEnum.CANCELLED
+            );
+            const wasActiveWriter = writer === this._backendWriter;
+
+            if (!isCancelled && !writer.closed && !this._destroyed) {
                 console.error(
                     'HtmlWidgetHostWithBackend: write backend failed:',
                     e?.message ?? e
@@ -441,8 +544,29 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
             writer.closed = true;
             writer.queue.length = 0;
             writer.queuedBytes = 0;
+
+            if (wasActiveWriter && !this._destroyed) {
+                const writeError = {
+                    code: 'E_BACKEND_WRITE',
+                    message: e?.message ?? 'Backend write failed',
+                };
+                this._failInFlightBackendRequests(
+                    {instanceId: this._instanceId},
+                    writeError
+                );
+                this._failPendingBackendRequests(
+                    {instanceId: this._instanceId},
+                    writeError
+                );
+            }
         } finally {
             writer.writing = false;
+            if (writer.closed || writer.closeAfterDrain) {
+                writer.closed = true;
+                try {
+                    writer.stream?.close?.(null);
+                } catch {}
+            }
         }
     }
 
@@ -456,52 +580,74 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
         writer.closed = true;
         writer.queue.length = 0;
         writer.queuedBytes = 0;
+        try {
+            writer.cancellable?.cancel?.();
+        } catch {}
+
+        if (!writer.writing) {
+            try {
+                writer.stream?.close?.(null);
+            } catch {}
+        }
     }
 
-    async _readBackendStream(inst, proc, stream, onLine, label, streams) {
+    async _readBackendStream(inst, proc, stream, cancellable, onLine, label, streams) {
         if (!stream)
             return;
 
-        while (!this._destroyed) {
-            let line;
+        try {
+            while (!this._destroyed && !cancellable?.is_cancelled?.()) {
+                let line;
 
-            try {
-                // eslint-disable-next-line no-await-in-loop
-                const [bytes] = await stream.read_line_async(
-                    GLib.PRIORITY_DEFAULT,
-                    null
-                );
+                try {
+                    // eslint-disable-next-line no-await-in-loop
+                    const [bytes] = await stream.read_line_async(
+                        GLib.PRIORITY_DEFAULT,
+                        cancellable ?? null
+                    );
 
-                if (!bytes)
+                    if (!bytes)
+                        break;
+
+                    line = this._decoder.decode(bytes);
+                } catch (e) {
+                    const isCancelled = e?.matches?.(
+                        Gio.IOErrorEnum,
+                        Gio.IOErrorEnum.CANCELLED
+                    );
+                    if (!isCancelled && !this._destroyed) {
+                        console.error(
+                            'BACKEND stream read error:', label, e?.message ?? e
+                        );
+                    }
+                    break;
+                }
+
+                if (this._destroyed || cancellable?.is_cancelled?.())
                     break;
 
-                line = this._decoder.decode(bytes);
-            } catch (e) {
-                if (!this._destroyed) {
-                    console.error(
-                        'BACKEND stream read error:', label, e?.message ?? e
-                    );
-                }
-                break;
-            }
-
-            if (this._destroyed)
-                break;
-
-            try {
-                let payload = line;
-                if (label === 'stdout') {
-                    try {
-                        payload = JSON.parse(line);
-                    } catch (e) {
-                        console.error('BACKEND stdout JSON parse error:', e?.message ?? e);
-                        continue;
+                try {
+                    let payload = line;
+                    if (label === 'stdout') {
+                        try {
+                            payload = JSON.parse(line);
+                        } catch (e) {
+                            console.error(
+                                'BACKEND stdout JSON parse error:',
+                                e?.message ?? e
+                            );
+                            continue;
+                        }
                     }
+                    onLine?.(payload);
+                } catch (_e) {
+                    // Ignore per-line handler errors
                 }
-                onLine?.(payload);
-            } catch (_e) {
-                // Ignore per-line handler errors
             }
+        } finally {
+            try {
+                stream.close(null);
+            } catch {}
         }
 
         // One closed pipe does not mean the backend exited; _waitBackend()
@@ -546,11 +692,22 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
 
     _handleBackendExit(inst, error) {
         const proc = this._backendProc;
+        const scopeUnit = this._backendScopeUnit;
+        const readCancellable = this._backendReadCancellable;
         this._backendProc = null;
+        this._backendScopeUnit = null;
+        this._backendReadCancellable = null;
+        this._backendWriteCancellable = null;
         this._backendIn = null;
         this._backendOut = null;
         this._backendErr = null;
+
+        try {
+            readCancellable?.cancel?.();
+        } catch {}
         this._closeBackendWriter();
+        if (scopeUnit)
+            this._stopScopeUnit(scopeUnit);
 
         if (this._destroyed)
             return;
@@ -749,30 +906,125 @@ const HtmlWidgetHostWithBackend = class extends HtmlWidgetHost {
     destroy() {
         this._destroyed = true;
 
-        try {
-            if (this._backendIn)
-                this._sendBackend({type: 'shutdown'});
-        } catch {}
-
-        try {
-            this._backendProc?.send_signal?.(15);
-        } catch {}
-
-        try {
-            this._backendProc?.force_exit();
-        } catch {}
+        const proc = this._backendProc;
+        const scopeUnit = this._backendScopeUnit;
+        const writer = this._backendWriter;
+        const readCancellable = this._backendReadCancellable;
+        const writeCancellable = this._backendWriteCancellable;
 
         this._backendProc = null;
+        this._backendScopeUnit = null;
+        this._backendReadCancellable = null;
+        this._backendWriteCancellable = null;
         this._backendIn = null;
         this._backendOut = null;
         this._backendErr = null;
-        this._closeBackendWriter();
+        this._backendWriter = null;
         this._backendPending.clear();
         this._pendingBackendRequests.length = 0;
         this._pendingBackendEvents.length = 0;
         this._backendEnsurePromise = null;
 
+        try {
+            readCancellable?.cancel?.();
+        } catch {}
+
+        if (writer && !writer.closed) {
+            try {
+                const shutdownBytes = this._encoder.encode(
+                    `${JSON.stringify({type: 'shutdown'})}\n`
+                );
+                writer.queue.length = 0;
+                writer.queuedBytes = shutdownBytes.length;
+                writer.queue.push(shutdownBytes);
+                writer.closeAfterDrain = true;
+                this._pumpBackendWriter(writer);
+            } catch {}
+        } else if (writer && !writer.writing) {
+            try {
+                writer.stream?.close?.(null);
+            } catch {}
+        }
+
+        if (proc) {
+            this._terminateBackendGracefully(
+                proc,
+                scopeUnit,
+                writer,
+                writeCancellable
+            );
+        } else if (scopeUnit) {
+            this._stopScopeUnit(scopeUnit);
+        }
+
         super.destroy();
+    }
+
+    _terminateBackendGracefully(proc, scopeUnit, writer, writeCancellable) {
+        try {
+            proc.send_signal?.(15);
+        } catch {}
+
+        let finished = false;
+        let graceTimerId = 0;
+
+        const finalize = () => {
+            if (finished)
+                return;
+            finished = true;
+
+            if (graceTimerId) {
+                GLib.source_remove(graceTimerId);
+                graceTimerId = 0;
+            }
+
+            try {
+                writeCancellable?.cancel?.();
+            } catch {}
+
+            if (writer) {
+                writer.closed = true;
+                writer.queue.length = 0;
+                writer.queuedBytes = 0;
+                if (!writer.writing) {
+                    try {
+                        writer.stream?.close?.(null);
+                    } catch {}
+                }
+            }
+        };
+
+        graceTimerId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            BACKEND_SHUTDOWN_GRACE_MS,
+            () => {
+                graceTimerId = 0;
+                if (!finished) {
+                    try {
+                        proc.force_exit?.();
+                    } catch {}
+                    if (scopeUnit)
+                        this._stopScopeUnit(scopeUnit);
+                }
+                finalize();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+
+        if (typeof proc.wait_async === 'function') {
+            try {
+                proc.wait_async(null, (p, res) => {
+                    try {
+                        p.wait_finish(res);
+                    } catch {}
+                    if (scopeUnit)
+                        this._stopScopeUnit(scopeUnit);
+                    finalize();
+                });
+            } catch {
+                // Grace timer will force_exit and clean up.
+            }
+        }
     }
 
     // The backend counts as exited only when the process really exits.

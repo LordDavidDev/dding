@@ -31,6 +31,24 @@ const BACKEND_CODE_EXTENSIONS = new Set([
     'js', 'mjs', 'cjs', 'py', 'sh', 'bash', 'zsh', 'rb', 'pl', 'lua', 'php',
     'ts',
 ]);
+// Dynamic linker, interpreter startup, and shell-injection env vars that a
+// widget manifest must not set for its backend process.
+const BLOCKED_BACKEND_ENV_VARS = new Set([
+    'LD_PRELOAD',
+    'LD_LIBRARY_PATH',
+    'LD_AUDIT',
+    'PYTHONSTARTUP',
+    'PYTHONPATH',
+    'PYTHONHOME',
+    'NODE_OPTIONS',
+    'GJS_PATH',
+    'PATH',
+    'BASH_ENV',
+    'ENV',
+    'PERL5OPT',
+    'RUBYOPT',
+    'IFS',
+]);
 // Files are hashed in chunks of this size, so any size is fine.
 const FINGERPRINT_CHUNK_SIZE = 64 * 1024;
 
@@ -150,12 +168,13 @@ const WidgetRegistry = class  {
         const file = desc.dir.get_child('index.html');
 
         try {
-            const info = file.query_info(
-                'standard::type',
-                Gio.FileQueryInfoFlags.NONE,
-                null
+            const info = await this._queryInfoAsync(
+                file,
+                'standard::type,standard::is-symlink',
+                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
             );
-            if (info.get_file_type() === Gio.FileType.REGULAR)
+            if (!info.get_is_symlink() &&
+                info.get_file_type() === Gio.FileType.REGULAR)
                 return file;
         } catch (e) {
             console.error(
@@ -226,36 +245,47 @@ const WidgetRegistry = class  {
     }
 
     async _ensureLoadedAsync() {
-        if (this._loaded)
-            return;
+        while (!this._loaded) {
+            if (this._loadingPromise) {
+                // eslint-disable-next-line no-await-in-loop
+                await this._loadingPromise;
+                continue;
+            }
 
-        // Idempotent
-        if (this._loadingPromise) {
-            await this._loadingPromise;
-            return;
-        }
+            const generation = this._generation;
+            const loadPromise = this._loadOnceAsync(generation);
+            this._loadingPromise = loadPromise;
 
-        const loadPromise = this._loadOnceAsync();
-        this._loadingPromise = loadPromise;
-
-        try {
-            await loadPromise;
-        } finally {
-            this._loadingPromise = null;
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                await loadPromise;
+            } finally {
+                if (this._loadingPromise === loadPromise)
+                    this._loadingPromise = null;
+            }
         }
     }
 
-    async _loadOnceAsync() {
+    async _loadOnceAsync(generation) {
         const newMap = new Map();
+        const loggedDuplicateIds = new Set();
 
-        this._loggedDuplicateIds = new Set();
+        if (this._userRoot) {
+            await this._scanRootAsync(
+                this._userRoot,
+                true,
+                newMap,
+                loggedDuplicateIds
+            );
+        }
 
-        if (this._userRoot)
-            await this._scanRootAsync(this._userRoot, true, newMap);
-
-        for (const root of this._systemRoots)
+        for (const root of this._systemRoots) {
             // eslint-disable-next-line no-await-in-loop
-            await this._scanRootAsync(root, false, newMap);
+            await this._scanRootAsync(root, false, newMap, loggedDuplicateIds);
+        }
+
+        if (generation !== this._generation)
+            return;
 
         this._widgets = newMap;
         this._loaded = true;
@@ -268,14 +298,15 @@ const WidgetRegistry = class  {
      * @param {Gio.File} root
      * @param {boolean} isUser
      * @param {Map<string,object>} outMap
+     * @param {Set<string>} loggedDuplicateIds
      */
-    async _scanRootAsync(root, isUser, outMap) {
+    async _scanRootAsync(root, isUser, outMap, loggedDuplicateIds) {
         let info;
         try {
-            info = root.query_info(
+            info = await this._queryInfoAsync(
+                root,
                 'standard::type',
-                Gio.FileQueryInfoFlags.NONE,
-                null
+                Gio.FileQueryInfoFlags.NONE
             );
         } catch (e) {
             return;
@@ -286,10 +317,10 @@ const WidgetRegistry = class  {
 
         let enumerator;
         try {
-            enumerator = root.enumerate_children(
+            enumerator = await this._enumerateChildrenAsync(
+                root,
                 'standard::name,standard::type',
-                Gio.FileQueryInfoFlags.NONE,
-                null
+                Gio.FileQueryInfoFlags.NONE
             );
         } catch (e) {
             console.error(
@@ -318,10 +349,11 @@ const WidgetRegistry = class  {
 
                     let manifestInfo;
                     try {
-                        manifestInfo = manifestFile.query_info(
+                        // eslint-disable-next-line no-await-in-loop
+                        manifestInfo = await this._queryInfoAsync(
+                            manifestFile,
                             'standard::type',
-                            Gio.FileQueryInfoFlags.NONE,
-                            null
+                            Gio.FileQueryInfoFlags.NONE
                         );
                     } catch (e) {
                         continue;
@@ -432,7 +464,12 @@ const WidgetRegistry = class  {
                         const replace = isUser && !existing.isUser;
 
                         this._logDuplicateIds(
-                            id, existing, replace, widgetDir, isUser
+                            id,
+                            existing,
+                            replace,
+                            widgetDir,
+                            isUser,
+                            loggedDuplicateIds
                         );
 
                         if (replace)
@@ -449,14 +486,7 @@ const WidgetRegistry = class  {
                 e
             );
         } finally {
-            try {
-                enumerator.close(null);
-            } catch (e) {
-                console.error(
-                    'WidgetRegistry: error closing enumerator',
-                    e
-                );
-            }
+            await this._closeEnumeratorAsync(enumerator);
         }
     }
 
@@ -501,8 +531,8 @@ const WidgetRegistry = class  {
         };
     }
 
-    _logDuplicateIds(id, existing, replace, widgetDir, isUser) {
-        if (this._loggedDuplicateIds.has(id))
+    _logDuplicateIds(id, existing, replace, widgetDir, isUser, loggedDuplicateIds) {
+        if (loggedDuplicateIds.has(id))
             return;
 
         const toPathString = file =>
@@ -521,7 +551,7 @@ const WidgetRegistry = class  {
             `${existingPath} (${existingScope}) vs ` +
             `${newPath} (${newScope}) — ${action}`
         );
-        this._loggedDuplicateIds.add(id);
+        loggedDuplicateIds.add(id);
     }
 
     _cloneDescriptor(desc) {
@@ -534,6 +564,61 @@ const WidgetRegistry = class  {
             backend: desc.backend ? cloneJsonObject(desc.backend, null) : null,
             chrome: desc.chrome ? cloneJsonObject(desc.chrome, null) : null,
         };
+    }
+
+    _queryInfoAsync(file, attributes, flags) {
+        return new Promise((resolve, reject) => {
+            file.query_info_async(
+                attributes,
+                flags,
+                GLib.PRIORITY_DEFAULT,
+                null,
+                (src, res) => {
+                    try {
+                        resolve(src.query_info_finish(res));
+                    } catch (e) {
+                        reject(e);
+                    }
+                }
+            );
+        });
+    }
+
+    _enumerateChildrenAsync(dir, attributes, flags) {
+        return new Promise((resolve, reject) => {
+            dir.enumerate_children_async(
+                attributes,
+                flags,
+                GLib.PRIORITY_DEFAULT,
+                null,
+                (src, res) => {
+                    try {
+                        resolve(src.enumerate_children_finish(res));
+                    } catch (e) {
+                        reject(e);
+                    }
+                }
+            );
+        });
+    }
+
+    async _closeEnumeratorAsync(enumerator) {
+        if (!enumerator)
+            return;
+
+        try {
+            await new Promise((resolve, reject) => {
+                enumerator.close_async(GLib.PRIORITY_DEFAULT, null, (src, res) => {
+                    try {
+                        resolve(src.close_finish(res));
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
+            });
+        } catch (e) {
+            console.error('WidgetRegistry: error closing enumerator', e);
+        }
     }
 
     _nextFilesAsync(enumerator) {
@@ -613,24 +698,33 @@ const WidgetRegistry = class  {
         // Path relative to the widget folder -> SHA-256 of its contents.
         const digests = new Map();
 
-        for (const arg of spec.argv) {
+        for (const [index, arg] of spec.argv.entries()) {
             if (typeof arg !== 'string' || !arg.length)
+                continue;
+            if (index > 0 && arg.startsWith('-'))
                 continue;
 
             const filePath = GLib.canonicalize_filename(arg, cwdPath);
-            if (!filePath.startsWith(dirPrefix))
+            if (filePath !== canonDir && !filePath.startsWith(dirPrefix)) {
+                if (index > 0)
+                    return null;
+                continue;
+            }
+            if (filePath === canonDir)
+                continue;
+
+            // eslint-disable-next-line no-await-in-loop
+            const entryState = await this._inspectConfinedPathAsync(
+                canonDir,
+                filePath
+            );
+            if (entryState.isSymlink)
+                return null;
+            if (!entryState.exists || entryState.fileType !== Gio.FileType.REGULAR)
                 continue;
 
             const file = Gio.File.new_for_path(filePath);
             try {
-                const info = file.query_info(
-                    'standard::type',
-                    Gio.FileQueryInfoFlags.NONE,
-                    null
-                );
-                if (info.get_file_type() !== Gio.FileType.REGULAR)
-                    continue;
-
                 digests.set(
                     filePath.slice(dirPrefix.length),
                     // eslint-disable-next-line no-await-in-loop
@@ -686,10 +780,10 @@ const WidgetRegistry = class  {
     async _collectBackendCodeFiles(dir, relDir, out) {
         let enumerator;
         try {
-            enumerator = dir.enumerate_children(
+            enumerator = await this._enumerateChildrenAsync(
+                dir,
                 'standard::name,standard::type,unix::mode',
-                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-                null
+                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
             );
         } catch (e) {
             return;
@@ -733,9 +827,7 @@ const WidgetRegistry = class  {
                 e
             );
         } finally {
-            try {
-                enumerator.close(null);
-            } catch (e) {}
+            await this._closeEnumeratorAsync(enumerator);
         }
 
         for (const [subdir, relPath] of subdirs) {
@@ -828,7 +920,17 @@ const WidgetRegistry = class  {
         if (!dirFile || !dirPath)
             return null;
 
-        const argv = this._buildBackendArgv(b, dirFile);
+        const canonDir = GLib.canonicalize_filename(dirPath, null);
+        const cwd = this._resolveBackendCwd(b, canonDir);
+        if (!cwd) {
+            console.error(
+                'WidgetRegistry: backend cwd escapes widget directory or uses a symlink for widget',
+                desc?.id ?? '<unknown>'
+            );
+            return null;
+        }
+
+        const argv = this._buildBackendArgv(b, canonDir, cwd);
         if (!argv?.length) {
             console.error(
                 'WidgetRegistry: backend argv missing/invalid for widget',
@@ -837,27 +939,37 @@ const WidgetRegistry = class  {
             return null;
         }
 
-        const cwd = this._resolveBackendCwd(b, dirFile, dirPath);
-
         const envOverrides =
             b.env && typeof b.env === 'object' ? b.env : null;
 
-        const env = {
-            DING_WIDGET_ID: String(inst?.widgetId ?? ''),
-            DING_INSTANCE_ID: String(inst?.instanceId ?? ''),
-        };
+        const env = {};
 
         if (envOverrides) {
             for (const [key, value] of Object.entries(envOverrides)) {
-                if (typeof key !== 'string')
+                if (typeof key !== 'string' || !key.length)
+                    continue;
+                if (key.includes('=') || key.includes('\0'))
                     continue;
                 if (value === undefined)
                     continue;
+                if (BLOCKED_BACKEND_ENV_VARS.has(key.toUpperCase())) {
+                    console.warn(
+                        'WidgetRegistry: blocked disallowed backend env var',
+                        key,
+                        'for widget',
+                        desc?.id ?? '<unknown>'
+                    );
+                    continue;
+                }
                 env[key] = typeof value === 'string'
                     ? value
                     : String(value);
             }
         }
+
+        // Apply DING_* variables last so widgets cannot spoof their identity.
+        env.DING_WIDGET_ID = String(inst?.widgetId ?? '');
+        env.DING_INSTANCE_ID = String(inst?.instanceId ?? '');
 
         return {
             argv,
@@ -866,7 +978,94 @@ const WidgetRegistry = class  {
         };
     }
 
-    _buildBackendArgv(backend, dirFile) {
+    _inspectConfinedPathSync(canonDir, targetPath) {
+        const sep = GLib.DIR_SEPARATOR_S;
+        const dirPrefix = canonDir.endsWith(sep) ? canonDir : `${canonDir}${sep}`;
+
+        if (targetPath !== canonDir && !targetPath.startsWith(dirPrefix))
+            return {insideDir: false, isSymlink: false, exists: false, fileType: null};
+
+        if (targetPath === canonDir) {
+            return {
+                insideDir: true,
+                isSymlink: false,
+                exists: true,
+                fileType: Gio.FileType.DIRECTORY,
+            };
+        }
+
+        const relPath = targetPath.slice(dirPrefix.length);
+        const parts = relPath.split(sep).filter(Boolean);
+        let current = Gio.File.new_for_path(canonDir);
+        let lastType = Gio.FileType.DIRECTORY;
+
+        for (const part of parts) {
+            current = current.get_child(part);
+            let info;
+            try {
+                info = current.query_info(
+                    'standard::type,standard::is-symlink',
+                    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                    null
+                );
+            } catch (e) {
+                return {insideDir: true, isSymlink: false, exists: false, fileType: null};
+            }
+
+            if (info.get_is_symlink())
+                return {insideDir: true, isSymlink: true, exists: true, fileType: info.get_file_type()};
+
+            lastType = info.get_file_type();
+        }
+
+        return {insideDir: true, isSymlink: false, exists: true, fileType: lastType};
+    }
+
+    async _inspectConfinedPathAsync(canonDir, targetPath) {
+        const sep = GLib.DIR_SEPARATOR_S;
+        const dirPrefix = canonDir.endsWith(sep) ? canonDir : `${canonDir}${sep}`;
+
+        if (targetPath !== canonDir && !targetPath.startsWith(dirPrefix))
+            return {insideDir: false, isSymlink: false, exists: false, fileType: null};
+
+        if (targetPath === canonDir) {
+            return {
+                insideDir: true,
+                isSymlink: false,
+                exists: true,
+                fileType: Gio.FileType.DIRECTORY,
+            };
+        }
+
+        const relPath = targetPath.slice(dirPrefix.length);
+        const parts = relPath.split(sep).filter(Boolean);
+        let current = Gio.File.new_for_path(canonDir);
+        let lastType = Gio.FileType.DIRECTORY;
+
+        for (const part of parts) {
+            current = current.get_child(part);
+            let info;
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                info = await this._queryInfoAsync(
+                    current,
+                    'standard::type,standard::is-symlink',
+                    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
+                );
+            } catch (e) {
+                return {insideDir: true, isSymlink: false, exists: false, fileType: null};
+            }
+
+            if (info.get_is_symlink())
+                return {insideDir: true, isSymlink: true, exists: true, fileType: info.get_file_type()};
+
+            lastType = info.get_file_type();
+        }
+
+        return {insideDir: true, isSymlink: false, exists: true, fileType: lastType};
+    }
+
+    _buildBackendArgv(backend, canonDir, cwdPath) {
         const cmd = backend?.command;
         if (typeof cmd !== 'string' || cmd.length === 0)
             return null;
@@ -880,39 +1079,60 @@ const WidgetRegistry = class  {
 
         // Resolve argv[0] to an absolute path if it isn't already.
         let argv0 = null;
+        let resolvedRelativeToWidgetDir = false;
 
         if (cmd.startsWith('/')) {
-            argv0 = cmd;
+            argv0 = GLib.canonicalize_filename(cmd, null);
         } else if (cmd.includes('/')) {
-            const f = dirFile.resolve_relative_path
-                ? dirFile.resolve_relative_path(cmd)
-                : dirFile.get_child(cmd);
-            argv0 = f?.get_path?.() ?? null;
+            argv0 = GLib.canonicalize_filename(cmd, canonDir);
+            resolvedRelativeToWidgetDir = true;
         } else {
             argv0 = GLib.find_program_in_path(cmd);
             if (!argv0) {
-                const f = dirFile.resolve_relative_path
-                    ? dirFile.resolve_relative_path(cmd)
-                    : dirFile.get_child(cmd);
-                argv0 = f?.get_path?.() ?? null;
+                argv0 = GLib.canonicalize_filename(cmd, canonDir);
+                resolvedRelativeToWidgetDir = true;
             }
         }
 
         if (!argv0)
             return null;
 
+        const cmdCheck = this._inspectConfinedPathSync(canonDir, argv0);
+        if (resolvedRelativeToWidgetDir && (!cmdCheck.insideDir || cmdCheck.isSymlink))
+            return null;
+        if (cmdCheck.insideDir && cmdCheck.isSymlink)
+            return null;
+
+        for (const arg of args) {
+            if (!arg.length || arg.startsWith('-'))
+                continue;
+
+            const candidatePath = GLib.canonicalize_filename(arg, cwdPath);
+            const argCheck = this._inspectConfinedPathSync(canonDir, candidatePath);
+            if (!argCheck.insideDir || argCheck.isSymlink)
+                return null;
+        }
+
         return [argv0, ...args];
     }
 
-    _resolveBackendCwd(backend, dirFile, fallbackDirPath) {
+    _resolveBackendCwd(backend, canonDir) {
         const cwdRel =
             typeof backend?.cwd === 'string' && backend.cwd.length
                 ? backend.cwd
                 : '.';
 
-        const cwdFile = dirFile.resolve_relative_path
-            ? dirFile.resolve_relative_path(cwdRel)
-            : dirFile.get_child(cwdRel);
-        return cwdFile?.get_path?.() ?? fallbackDirPath;
+        if (cwdRel.startsWith('/'))
+            return null;
+
+        const candidate = GLib.canonicalize_filename(cwdRel, canonDir);
+        const check = this._inspectConfinedPathSync(canonDir, candidate);
+        if (!check.insideDir || check.isSymlink)
+            return null;
+        if (candidate !== canonDir && check.exists &&
+            check.fileType !== Gio.FileType.DIRECTORY)
+            return null;
+
+        return candidate;
     }
 };
