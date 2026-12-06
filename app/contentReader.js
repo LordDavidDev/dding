@@ -174,17 +174,11 @@ const ContentReader = class {
             WebUtils.contentName(mime));
 
         for (const mime of [...offeredImages, ...namedContents]) {
-            // The optional icon read has its own cancellable, so its timeout
-            // does not cancel the link drop; cancelling the drop cancels it.
-            const iconCancellable = new Gio.Cancellable();
-            const dropCancelledId = this._context.cancellable.connect(
-                () => iconCancellable.cancel()
-            );
             try {
                 const bytes = await this._readBytes(
                     mime,
                     4 * 1024 * 1024,
-                    iconCancellable
+                    this._context.cancellable
                 );
                 const contentType = WebUtils.parseMime(mime)?.type ?? null;
                 const customIcon = await this._thumbnailLoader
@@ -198,8 +192,6 @@ const ContentReader = class {
                     return customIcon;
             } catch (e) {
                 this._rethrowIfCancelled(e);
-            } finally {
-                this._context.cancellable.disconnect(dropCancelledId);
             }
         }
 
@@ -233,57 +225,99 @@ const ContentReader = class {
     }
 
     async _readBytes(mime, limit, cancellable = this._context.cancellable) {
+        const CHUNK_SIZE = 64 * 1024;
+        const attemptCancellable = new Gio.Cancellable();
+        let parentCancelledId = 0;
+
+        if (cancellable) {
+            if (cancellable.is_cancelled()) {
+                attemptCancellable.cancel();
+            } else {
+                parentCancelledId = cancellable.connect(() =>
+                    attemptCancellable.cancel());
+            }
+        }
+
         let timedOut = false;
         const timeout = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             Enums.DND_DATA_TRANSFER_TIMEOUT,
             () => {
                 timedOut = true;
-                cancellable.cancel();
+                attemptCancellable.cancel();
                 return GLib.SOURCE_REMOVE;
             }
         );
 
         let sourceStream;
-        let bufferedStream;
         try {
             [sourceStream] = await this._source.read_async(
                 [mime],
                 GLib.PRIORITY_DEFAULT,
-                cancellable
+                attemptCancellable
             );
 
-            bufferedStream = Gio.BufferedInputStream.new_sized(
-                sourceStream,
-                limit + 1
-            );
-            while (bufferedStream.get_available() <= limit) {
-                const bytesRead = await bufferedStream.fill_async(
-                    -1,
-                    GLib.PRIORITY_DEFAULT,
-                    cancellable
-                );
-                if (bytesRead === 0)
+            const chunks = [];
+            let totalLength = 0;
+
+            while (totalLength <= limit) {
+                const remaining = Math.min(CHUNK_SIZE, limit + 1 - totalLength);
+                const chunkBytes = await new Promise((resolve, reject) => {
+                    sourceStream.read_bytes_async(
+                        remaining,
+                        GLib.PRIORITY_DEFAULT,
+                        attemptCancellable,
+                        (stream, result) => {
+                            try {
+                                resolve(stream.read_bytes_finish(result));
+                            } catch (e) {
+                                reject(e);
+                            }
+                        }
+                    );
+                });
+
+                const chunk = chunkBytes?.get_data();
+                if (!chunk || chunk.length === 0)
                     break;
+
+                chunks.push(chunk);
+                totalLength += chunk.length;
             }
 
-            const bytes = bufferedStream.peek_buffer().slice();
-            if (bytes.length > limit) {
+            if (totalLength > limit) {
                 throw new Error(
                     `Content representation exceeds ${limit} bytes`
                 );
+            }
+
+            if (chunks.length === 0)
+                return new Uint8Array(0);
+            if (chunks.length === 1)
+                return chunks[0].slice();
+
+            const bytes = new Uint8Array(totalLength);
+            let offset = 0;
+            for (const chunk of chunks) {
+                bytes.set(chunk, offset);
+                offset += chunk.length;
             }
 
             return bytes;
         } finally {
             if (!timedOut)
                 GLib.source_remove(timeout);
-            const streamToClose = bufferedStream ?? sourceStream;
-            if (streamToClose) {
-                await streamToClose.close_async(
-                    GLib.PRIORITY_DEFAULT,
-                    null
-                );
+            if (parentCancelledId)
+                cancellable.disconnect(parentCancelledId);
+            if (sourceStream) {
+                try {
+                    await sourceStream.close_async(
+                        GLib.PRIORITY_DEFAULT,
+                        null
+                    );
+                } catch (_closeError) {
+                    // Preserve the original read result or error.
+                }
             }
         }
     }

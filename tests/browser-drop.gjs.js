@@ -363,11 +363,14 @@ try {
     await failedReadSession._createContentsReader()
         ._readBytes('text/plain', 1024);
 } catch (_e) {}
-assert(suppliedCancellable === sessionCancellable,
-    'Representation reads must use the session cancellable');
-assert(sessionCancellable.is_cancelled(),
-    'Cancelling a representation must cancel the entire drop session');
+assert(suppliedCancellable !== sessionCancellable,
+    'Representation reads must use a per-attempt child cancellable');
+assert(suppliedCancellable.is_cancelled(),
+    'The per-attempt cancellable must record its own cancellation');
+assert(!sessionCancellable.is_cancelled(),
+    'A single representation abort must not cancel the entire drop session');
 
+let activeSessionCancellable = null;
 const cancelledFallback = {
     reads: [],
     get_formats() {
@@ -376,16 +379,20 @@ const cancelledFallback = {
             contain_gtype: () => false,
         };
     },
-    read_async(mimes, _priority, cancellable) {
+    read_async(mimes, _priority, attemptCancellable) {
         this.reads.push(mimes[0]);
-        cancellable.cancel();
+        activeSessionCancellable.cancel();
+        assert(attemptCancellable.is_cancelled(),
+            'Cancelling the drop session must cancel the active attempt');
         return Promise.reject(new Error('Simulated drop cancellation'));
     },
     status() {},
 };
 let dropCancellationPropagated = false;
 try {
-    await readExternalDropContents(cancelledFallback);
+    const cancelSession = startSession(cancelledFallback);
+    activeSessionCancellable = cancelSession._cancellable;
+    await cancelSession._createContentsReader().readContents();
 } catch (_e) {
     dropCancellationPropagated = true;
 }
@@ -603,13 +610,13 @@ const symbolicLinkPlacement = {
     },
 };
 const symbolicLinks = [
-    FileUtils.createUniqueSymbolicLink(
+    await FileUtils.createUniqueSymbolicLink(
         symbolicLinksDirectory,
         rawCreated,
         null,
         symbolicLinkPlacement
     ),
-    FileUtils.createUniqueSymbolicLink(
+    await FileUtils.createUniqueSymbolicLink(
         symbolicLinksDirectory,
         rawCreated,
         null,

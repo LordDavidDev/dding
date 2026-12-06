@@ -60,6 +60,9 @@ const VolumeIcon = class extends FileItemIcon {
     }
 
     _setAccesibilityName() {
+        if (!this.container)
+            return;
+
         const visibleName = this._getVisibleName();
         const driveName = _('Drive');
 
@@ -87,9 +90,10 @@ const VolumeIcon = class extends FileItemIcon {
         if (this._destroying || !this._gioMount || this._ejectCancellable)
             return;
 
-        const parentWidget =  atWidget ?? this._grid._window;
+        const parentWidget = atWidget ?? this._grid?._window ?? null;
         const mountOp = new Gtk.MountOperation();
-        mountOp.set_parent(parentWidget);
+        if (parentWidget)
+            mountOp.set_parent(parentWidget);
         const cancellable = new Gio.Cancellable();
         this._ejectCancellable = cancellable;
 
@@ -121,9 +125,10 @@ const VolumeIcon = class extends FileItemIcon {
         if (this._destroying || !this._gioMount || this._umountCancellable)
             return;
 
-        const parentWidget = atWidget ?? this._grid._window;
+        const parentWidget = atWidget ?? this._grid?._window ?? null;
         const mountOp = new Gtk.MountOperation();
-        mountOp.set_parent(parentWidget);
+        if (parentWidget)
+            mountOp.set_parent(parentWidget);
         const cancellable = new Gio.Cancellable();
         this._umountCancellable = cancellable;
 

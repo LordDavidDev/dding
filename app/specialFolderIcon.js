@@ -64,6 +64,9 @@ const SpecialFolderIcon = class extends FileItemIcon {
     }
 
     _setAccesibilityName() {
+        if (!this.container)
+            return;
+
         const trashName = _('Trash');
 
         switch (this._fileTypeEnum) {
@@ -97,21 +100,27 @@ const SpecialFolderIcon = class extends FileItemIcon {
     }
 
     _monitorTrash() {
-        this._monitorTrashDir =
-            this._file.monitor_directory(
-                Gio.FileMonitorFlags.WATCH_MOVES,
-                null
-            );
+        try {
+            this._monitorTrashDir =
+                this._file.monitor_directory(
+                    Gio.FileMonitorFlags.WATCH_MOVES,
+                    null
+                );
 
-        this._monitorTrashDir.set_rate_limit(1000);
+            this._monitorTrashDir.set_rate_limit(1000);
 
-        this._monitorTrashId =
-            this._monitorTrashDir.connect(
-                'changed',
-                (_obj, _file, _otherFile, eventType) => {
-                    this._refreshTrashIcon(eventType);
-                }
-            );
+            this._monitorTrashId =
+                this._monitorTrashDir.connect(
+                    'changed',
+                    (_obj, _file, _otherFile, eventType) => {
+                        this._refreshTrashIcon(eventType);
+                    }
+                );
+        } catch (e) {
+            this._monitorTrashDir = null;
+            this._monitorTrashId = 0;
+            console.error(e, `Failed to monitor Trash directory: ${e.message}`);
+        }
     }
 
     async _refreshTrashIcon(eventType) {

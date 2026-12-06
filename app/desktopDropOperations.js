@@ -64,8 +64,9 @@ const DesktopDropOperations = class {
     }
 
     writeTransferContent(dropContents, dropPosition) {
-        const pendingPlacement =
-            this._createFilePlacementCallbacks(dropPosition);
+        const pendingPlacement = dropPosition
+            ? this._createFilePlacementCallbacks(dropPosition)
+            : null;
         return this._DesktopIconsUtil.writeTransferContentToDesktop(
             this._desktopDir,
             dropContents,
@@ -88,11 +89,18 @@ const DesktopDropOperations = class {
             return;
 
         for (const fileItem of fileList) {
-            this._positionsForExistingFiles[fileItem.fileName] = [
-                ...fileItem.savedCoordinates,
-                ...fileItem.normalCoordinates,
-                fileItem.monitorIndex,
-            ];
+            if (!fileItem.savedCoordinates) {
+                this._positionsForExistingFiles[fileItem.fileName] = null;
+                continue;
+            }
+            this._positionsForExistingFiles[fileItem.fileName] =
+                fileItem.normalCoordinates
+                    ? [
+                        ...fileItem.savedCoordinates,
+                        ...fileItem.normalCoordinates,
+                        fileItem.monitorIndex,
+                    ]
+                    : [...fileItem.savedCoordinates];
         }
     }
 
@@ -110,11 +118,15 @@ const DesktopDropOperations = class {
         } else if (referenceFormat === this._Enums.DndTargetInfo.URI_LIST) {
             fileList = GLib.Uri.list_extract_uris(fileReferences);
         } else {
-            fileList = fileReferences.split('\n').map(reference => {
-                if (GLib.Uri.peek_scheme(reference))
-                    return reference;
-                return GLib.filename_to_uri(reference, null);
-            });
+            fileList = fileReferences
+                .split(/\r?\n/)
+                .map(reference => reference.trim())
+                .filter(Boolean)
+                .map(reference => {
+                    if (GLib.Uri.peek_scheme(reference))
+                        return reference;
+                    return GLib.filename_to_uri(reference, null);
+                });
         }
 
         fileList = fileList.filter(Boolean);
@@ -208,6 +220,9 @@ const DesktopDropOperations = class {
         event,
         {forceCopy = false, forceMove = false} = {}
     ) {
+        if (!uriList?.length)
+            return Gdk.DragAction.NONE ?? 0;
+
         if (forceCopy) {
             this._DBusUtils.RemoteFileOperations.CopyURIsRemote(
                 uriList,
@@ -224,8 +239,16 @@ const DesktopDropOperations = class {
         const destinationFsId = this._getDestinationFsId(destinationUri);
         await Promise.all(uriList.map(async uri => {
             const file = Gio.File.new_for_uri(uri);
-            const onDestinationFileSystem =
-                await this._fileIsOnFileSystem(file, destinationFsId);
+            let onDestinationFileSystem;
+            try {
+                onDestinationFileSystem =
+                    await this._fileIsOnFileSystem(file, destinationFsId);
+            } catch (e) {
+                console.log(
+                    `Cannot determine filesystem of ${uri}: ${e.message}`
+                );
+                onDestinationFileSystem = false;
+            }
 
             if (onDestinationFileSystem === null) {
                 console.error(`Cannot Copy/Move, ${uri} does not exist`);
@@ -254,6 +277,9 @@ const DesktopDropOperations = class {
                 event
             );
         }
+
+        if (!moveFiles.length && !copyFiles.length)
+            return Gdk.DragAction.NONE ?? 0;
 
         return moveFiles.length ? Gdk.DragAction.MOVE : Gdk.DragAction.COPY;
     }
@@ -374,8 +400,7 @@ const DesktopDropOperations = class {
         // when the name is not valid UTF-8. Skip such files, link the rest.
         const linkable = fileList.filter(uri => {
             try {
-                Gio.File.new_for_uri(uri).get_path();
-                return true;
+                return Gio.File.new_for_uri(uri).get_path() !== null;
             } catch (e) {
                 return false;
             }
@@ -455,16 +480,19 @@ const DesktopDropOperations = class {
 
     _preserveExistingFilePositions() {
         for (const fileItem of this.currentWorkingList) {
-            if (fileItem.savedCoordinates === null) {
+            if (!fileItem.savedCoordinates) {
                 this._positionsForExistingFiles[fileItem.fileName] = null;
                 continue;
             }
 
-            this._positionsForExistingFiles[fileItem.fileName] = [
-                ...fileItem.savedCoordinates,
-                ...fileItem.normalCoordinates,
-                fileItem.monitorIndex,
-            ];
+            this._positionsForExistingFiles[fileItem.fileName] =
+                fileItem.normalCoordinates
+                    ? [
+                        ...fileItem.savedCoordinates,
+                        ...fileItem.normalCoordinates,
+                        fileItem.monitorIndex,
+                    ]
+                    : [...fileItem.savedCoordinates];
         }
     }
 

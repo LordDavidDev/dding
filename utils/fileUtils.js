@@ -67,8 +67,13 @@ export async function enumerateDir(dir, cancellable = null, priority = GLib.PRIO
             }
         }
     } finally {
-        if (!childrenEnumerator?.is_closed())
-            await childrenEnumerator?.close_async(priority, null);
+        if (childrenEnumerator && !childrenEnumerator.is_closed()) {
+            try {
+                await childrenEnumerator.close_async(priority, null);
+            } catch (_closeError) {
+                // Preserve the original enumeration result or error.
+            }
+        }
     }
 }
 
@@ -185,7 +190,9 @@ export async function deleteFile(file, info = null, cancellable = null,
     }
 
     const type = info.get_file_type();
-    if (type === Gio.FileType.REGULAR || type === Gio.FileType.SYMBOLIC_LINK) {
+    if (type === Gio.FileType.REGULAR ||
+        type === Gio.FileType.SYMBOLIC_LINK ||
+        type === Gio.FileType.SPECIAL) {
         await file.delete_async(priority, cancellable);
     } else if (type === Gio.FileType.DIRECTORY) {
         await recursivelyDeleteDir(file, true, cancellable, priority);
@@ -380,9 +387,9 @@ export async function createUniqueFile(
  * @param source source Gio.File
  * @param cancellable
  * @param creationObserver optional callbacks matching createUniqueFile()
- * @returns {Gio.File} created symbolic link
+ * @returns {Promise<Gio.File>} created symbolic link
  */
-export function createUniqueSymbolicLink(
+export async function createUniqueSymbolicLink(
     directory,
     source,
     cancellable = null,
@@ -406,7 +413,21 @@ export function createUniqueSymbolicLink(
         const file = directory.get_child(collisionName(filename, index));
         const creationRegistration = creationObserver?.beforeCreate(file);
         try {
-            file.make_symbolic_link(sourcePath, cancellable);
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((resolve, reject) => {
+                file.make_symbolic_link_async(
+                    sourcePath,
+                    GLib.PRIORITY_DEFAULT,
+                    cancellable,
+                    (target, result) => {
+                        try {
+                            resolve(target.make_symbolic_link_finish(result));
+                        } catch (e) {
+                            reject(e);
+                        }
+                    }
+                );
+            });
             return file;
         } catch (error) {
             creationObserver?.creationFailed(file, creationRegistration);
@@ -444,14 +465,20 @@ export async function setStringAttribute(file, attribute, value, cancellable = n
  * @param source
  * @param destination
  * @param cancellable
+ * @param flags
  */
-export async function copyFile(source, destination, cancellable = null) {
+export async function copyFile(
+    source,
+    destination,
+    cancellable = null,
+    flags = Gio.FileCopyFlags.OVERWRITE |
+        Gio.FileCopyFlags.TARGET_DEFAULT_PERMS
+) {
     await new Promise((resolve, reject) => {
         try {
             source.copy_async(
                 destination,
-                Gio.FileCopyFlags.OVERWRITE |
-                    Gio.FileCopyFlags.TARGET_DEFAULT_PERMS,
+                flags,
                 GLib.PRIORITY_DEFAULT,
                 cancellable,
                 null,
@@ -498,6 +525,16 @@ export async function moveFile(source, destination, cancellable = null) {
     });
 }
 
+function _childWithSameName(parentDir, sourceChild, info) {
+    try {
+        return parentDir.get_child(info.get_name());
+    } catch (_e) {
+        const uri = sourceChild.get_uri();
+        const escapedName = uri.slice(uri.lastIndexOf('/') + 1);
+        return Gio.File.new_for_uri(`${parentDir.get_uri()}/${escapedName}`);
+    }
+}
+
 /**
  *
  * @param sourceDir
@@ -505,20 +542,41 @@ export async function moveFile(source, destination, cancellable = null) {
  * @param cancellable
  */
 export async function copyTree(sourceDir, destinationDir, cancellable = null) {
-    await recursivelyMakeDir(destinationDir, cancellable);
+    try {
+        await recursivelyMakeDir(destinationDir, cancellable);
+    } catch (e) {
+        if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+            throw e;
+    }
 
-    const children = await enumerateDir(sourceDir, cancellable);
-    for (const info of children) {
-        const name = info.get_name();
-        const sourceChild = sourceDir.get_child(name);
-        const destinationChild = destinationDir.get_child(name);
+    const children = await enumerateDir(
+        sourceDir,
+        cancellable,
+        GLib.PRIORITY_DEFAULT,
+        DEFAULT_QUERY_ATTRIBUTES,
+        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+        {withChildren: true}
+    );
+    for (const [info, sourceChild] of children) {
+        const destinationChild = _childWithSameName(
+            destinationDir,
+            sourceChild,
+            info
+        );
 
         if (info.get_file_type() === Gio.FileType.DIRECTORY) {
             // eslint-disable-next-line no-await-in-loop
             await copyTree(sourceChild, destinationChild, cancellable);
         } else {
             // eslint-disable-next-line no-await-in-loop
-            await copyFile(sourceChild, destinationChild, cancellable);
+            await copyFile(
+                sourceChild,
+                destinationChild,
+                cancellable,
+                Gio.FileCopyFlags.OVERWRITE |
+                    Gio.FileCopyFlags.TARGET_DEFAULT_PERMS |
+                    Gio.FileCopyFlags.NOFOLLOW_SYMLINKS
+            );
         }
     }
 }
@@ -535,13 +593,26 @@ export async function findChildDirRecursive(
     targetName,
     cancellable = null
 ) {
-    const children = await enumerateDir(rootDir, cancellable);
-    for (const info of children) {
+    const children = await enumerateDir(
+        rootDir,
+        cancellable,
+        GLib.PRIORITY_DEFAULT,
+        DEFAULT_QUERY_ATTRIBUTES,
+        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+        {withChildren: true}
+    );
+    for (const [info, child] of children) {
         if (info.get_file_type() !== Gio.FileType.DIRECTORY)
             continue;
 
-        const child = rootDir.get_child(info.get_name());
-        if (info.get_name() === targetName)
+        let name = null;
+        try {
+            name = info.get_name();
+        } catch (_e) {
+            name = null;
+        }
+
+        if (name === targetName)
             return child;
 
         // eslint-disable-next-line no-await-in-loop

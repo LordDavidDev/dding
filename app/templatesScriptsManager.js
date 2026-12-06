@@ -22,6 +22,11 @@ export {TemplatesScriptsManager};
 const MAX_DIRS = 100;
 const MAX_MENUENTRIES = 50;
 const MAX_MENU_DEPTH = 10;
+const ENTRY_COLLATOR = new Intl.Collator(undefined, {
+    sensitivity: 'accent',
+    numeric: true,
+    localeMatcher: 'lookup',
+});
 
 const TemplatesScriptsManager = class {
     constructor(baseFolder, selectionfilter, Data) {
@@ -33,34 +38,49 @@ const TemplatesScriptsManager = class {
         this._entriesEnumerateCancellable = null;
         this._entriesDir = baseFolder;
         this._entriesDirMonitors = [];
+        this._monitorDir = null;
+        this._monitorDirId = 0;
+        this._scanGeneration = 0;
+        this._destroyed = false;
         this.gioMenu = null;
 
-        if (this._entriesDir === GLib.get_home_dir())
-            this._entriesDir = null;
+        if (this._entriesDir) {
+            const homeDir = Gio.File.new_for_path(GLib.get_home_dir());
+            if (this._entriesDir.equal(homeDir))
+                this._entriesDir = null;
+        }
 
         if (this._entriesDir !== null) {
-            this._monitorDir =
-                baseFolder.monitor_directory(
-                    Gio.FileMonitorFlags.WATCH_MOVES,
-                    null
-                );
-
-            this._monitorDir.set_rate_limit(1000);
-
-            this._monitorDir.connect(
-                'changed',
-                () => {
-                    this.updateEntries()
-                    .catch(
-                        e => {
-                            console.log(
-                                'Exception while updating entries in ' +
-                                `monitor: ${e.message}\n${e.stack}`
-                            );
-                        }
+            try {
+                this._monitorDir =
+                    this._entriesDir.monitor_directory(
+                        Gio.FileMonitorFlags.WATCH_MOVES,
+                        null
                     );
-                }
-            );
+
+                this._monitorDir.set_rate_limit(1000);
+
+                this._monitorDirId = this._monitorDir.connect(
+                    'changed',
+                    () => {
+                        this.updateEntries()
+                        .catch(
+                            e => {
+                                console.log(
+                                    'Exception while updating entries in ' +
+                                    `monitor: ${e.message}\n${e.stack}`
+                                );
+                            }
+                        );
+                    }
+                );
+            } catch (e) {
+                this._monitorDir = null;
+                this._monitorDirId = 0;
+                console.error(
+                    e, `Failed to monitor ${this._entriesDir.get_uri()}`
+                );
+            }
 
             this.updateEntries()
             .catch(e => {
@@ -72,44 +92,91 @@ const TemplatesScriptsManager = class {
         }
     }
 
+    _disposeMonitors(monitors) {
+        for (const [monitor, id] of monitors) {
+            if (id)
+                monitor.disconnect(id);
+            monitor.cancel();
+        }
+    }
+
+    destroy() {
+        this._destroyed = true;
+        this._scanGeneration += 1;
+
+        if (this._entriesEnumerateCancellable) {
+            this._entriesEnumerateCancellable.cancel();
+            this._entriesEnumerateCancellable = null;
+        }
+
+        if (this._monitorDir) {
+            if (this._monitorDirId) {
+                this._monitorDir.disconnect(this._monitorDirId);
+                this._monitorDirId = 0;
+            }
+            this._monitorDir.cancel();
+            this._monitorDir = null;
+        }
+
+        this._disposeMonitors(this._entriesDirMonitors);
+        this._entriesDirMonitors = [];
+        this._entries = [];
+        this.gioMenu = null;
+    }
+
     async updateEntries() {
+        if (this._destroyed || !this._entriesDir)
+            return;
+
         if (this._entriesEnumerateCancellable)
             this._entriesEnumerateCancellable.cancel();
 
-
         const cancellable = new Gio.Cancellable();
         this._entriesEnumerateCancellable = cancellable;
+        const generation = ++this._scanGeneration;
 
-        this._entriesDirMonitors.forEach(f => {
-            f[0].disconnect(f[1]);
-            f[0].cancel();
-        });
-
-        this._entriesDirMonitors = [];
-        this._menuEntries = new Set();
+        const scanState = {
+            monitors: [],
+            seenEntries: new Set(),
+        };
 
         let entriesList = null;
+        let failed = false;
 
         try {
-            entriesList = await this._processDirectory(this._entriesDir,
-                cancellable);
+            entriesList = await this._processDirectory(
+                this._entriesDir,
+                cancellable,
+                scanState
+            );
         } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED) &&
-                !e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+            failed = true;
+            if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED) &&
+                !e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
                 console.error(e);
         } finally {
             if (this._entriesEnumerateCancellable === cancellable)
                 this._entriesEnumerateCancellable = null;
         }
 
-        [this._entries, this.gioMenu] =
-            entriesList !== null
-                ? entriesList
-                : [null, null];
+        if (this._destroyed ||
+            cancellable.is_cancelled() ||
+            generation !== this._scanGeneration) {
+            this._disposeMonitors(scanState.monitors);
+            return;
+        }
+
+        this._disposeMonitors(this._entriesDirMonitors);
+        this._entriesDirMonitors = scanState.monitors;
+
+        if (!failed && entriesList !== null)
+            [this._entries, this.gioMenu] = entriesList;
+        else
+            [this._entries, this.gioMenu] = [null, null];
     }
 
-    async _processDirectory(directory, cancellable, recursionLevel = 0) {
-        const localRecursionLevel = recursionLevel += 1;
+    async _processDirectory(directory, cancellable, scanState, recursionLevel = 0) {
+        const localRecursionLevel = recursionLevel + 1;
         const files = await this._readDirectory(directory, cancellable);
 
         let outputEntries = [];
@@ -123,10 +190,10 @@ const TemplatesScriptsManager = class {
                 outputEntries.push(file);
                 let menuItemPath = file[1];
 
-                if (this._menuEntries.has(menuItemPath))
+                if (scanState.seenEntries.has(menuItemPath))
                     continue;
 
-                this._menuEntries.add(menuItemPath);
+                scanState.seenEntries.add(menuItemPath);
                 let menuItem = Gio.MenuItem.new(`${menuItemName}`, null);
 
                 menuItem.set_action_and_target_value(
@@ -140,7 +207,7 @@ const TemplatesScriptsManager = class {
                 continue;
             }
 
-            if (this._entriesDirMonitors.length > MAX_DIRS) {
+            if (scanState.monitors.length > MAX_DIRS) {
                 console.log(
                     'Limiting the number of folders monitored in ' +
                     'templates/scripts...'
@@ -156,7 +223,8 @@ const TemplatesScriptsManager = class {
                 continue;
             }
 
-            let dirpath = file[1].get_path();
+            let dirpath = this.FileUtils.getPathOrNull?.(file[1]) ??
+                file[1].get_uri();
 
             const newFileInfo =
                 // eslint-disable-next-line no-await-in-loop
@@ -171,31 +239,52 @@ const TemplatesScriptsManager = class {
                 .get_attribute_boolean(
                     Gio.FILE_ATTRIBUTE_STANDARD_IS_SYMLINK
                 )
-            )
-                dirpath = newFileInfo.get_symlink_target();
+            ) {
+                try {
+                    const symlinkTarget = newFileInfo.get_symlink_target();
+                    if (symlinkTarget) {
+                        const parent = file[1].get_parent();
+                        const resolved = parent
+                            ? parent.resolve_relative_path(symlinkTarget)
+                            : Gio.File.new_for_path(symlinkTarget);
+                        dirpath = this.FileUtils.getPathOrNull?.(resolved) ??
+                            resolved.get_uri();
+                    }
+                } catch (e) {
+                    console.log(
+                        `Could not read symlink target for ${file[1].get_uri()}: ${e.message}`
+                    );
+                }
+            }
 
-            if (this._menuEntries.has(dirpath))
+            if (scanState.seenEntries.has(dirpath))
                 continue;
 
-            this._menuEntries.add(dirpath);
+            scanState.seenEntries.add(dirpath);
 
-            let monitorDir =
-                file[1].monitor_directory(
-                    Gio.FileMonitorFlags.WATCH_MOVES,
-                    null
+            try {
+                const monitorDir =
+                    file[1].monitor_directory(
+                        Gio.FileMonitorFlags.WATCH_MOVES,
+                        null
+                    );
+
+                monitorDir.set_rate_limit(1000);
+
+                const monitorId =
+                    monitorDir.connect(
+                        'changed',
+                        () => {
+                            this.updateEntries().catch(e => console.error(e));
+                        }
+                    );
+
+                scanState.monitors.push([monitorDir, monitorId]);
+            } catch (e) {
+                console.log(
+                    `Failed to monitor subdirectory ${file[1].get_uri()}: ${e.message}`
                 );
-
-            monitorDir.set_rate_limit(1000);
-
-            let monitorId =
-                monitorDir.connect(
-                    'changed',
-                    () => {
-                        this.updateEntries();
-                    }
-                );
-
-            this._entriesDirMonitors.push([monitorDir, monitorId]);
+            }
 
             let submenu;
             let subentriesList;
@@ -205,6 +294,7 @@ const TemplatesScriptsManager = class {
                 await this._processDirectory(
                     file[1],
                     cancellable,
+                    scanState,
                     localRecursionLevel
                 );
 
@@ -275,19 +365,7 @@ const TemplatesScriptsManager = class {
             ]);
         });
 
-        fileList.sort(
-            (a, b) => {
-                return a[0]
-                .localeCompare(
-                    b[0],
-                    {
-                        sensitivity: 'accent',
-                        numeric: 'true',
-                        localeMatcher: 'lookup',
-                    }
-                );
-            }
-        );
+        fileList.sort((a, b) => ENTRY_COLLATOR.compare(a[0], b[0]));
 
         return fileList;
     }

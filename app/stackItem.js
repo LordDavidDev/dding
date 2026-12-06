@@ -110,9 +110,18 @@ const StackItem = class extends DesktopIconItem.DesktopIconItem {
     }
 
     _createStackTopIcon() {
-        if (!this._icon)
+        if (!this._icon || !this._label)
             return;
 
+        if (this.Prefs.darkText) {
+            this._label.remove_css_class('file-label');
+            this._label.add_css_class('file-label-dark');
+        } else {
+            this._label.remove_css_class('file-label-dark');
+            this._label.add_css_class('file-label');
+        }
+
+        this._emblemX = null;
         const stackIcon = this._createStackedAttributeContentTypeIcon();
         const iconPaintable = this._addEmblemsToIconIfNeeded(stackIcon);
         this._icon.set_paintable(null);
@@ -120,7 +129,10 @@ const StackItem = class extends DesktopIconItem.DesktopIconItem {
     }
 
     // eslint-disable-next-line no-unused-vars
-    _doButtonOnePressed(button, X, Y, x, y, shiftPressed, controlPressed) {
+    _doButtonOnePressed(button, nPress, X, Y, x, y, shiftPressed, controlPressed) {
+        if (nPress !== 1)
+            return;
+
         const variant = GLib.Variant.new('s', this.attributeContentType);
         this._desktopManager.mainApp.activate_action(
             'stackunstack',
@@ -129,7 +141,7 @@ const StackItem = class extends DesktopIconItem.DesktopIconItem {
     }
 
     setSelected() {
-        this.container.grab_focus();
+        this.container?.grab_focus();
     }
 
     unsetSelected() {

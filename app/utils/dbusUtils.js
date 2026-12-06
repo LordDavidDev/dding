@@ -69,10 +69,12 @@ class ProxyManager {
         // Creating a proxy does not start its service; method calls still do.
         // Cached properties are only loaded from an already running service.
         this._proxyFlags = Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION;
-        this._signals = {};
-        this._signalsIDs = {};
-        this._connectSignals = {};
-        this._connectSignalsIDs = {};
+        this._signals = new Map();
+        this._connectSignals = new Map();
+        this._proxySignalIds = [];
+        this._proxyGeneration = 0;
+        this._desiredAvailable = false;
+        this._makingProxy = false;
 
         if (typeof programNeeded === 'string') {
             // if 'programNeeded' is a string, create a generic message
@@ -97,16 +99,68 @@ class ProxyManager {
         this._available = false;
         this._proxy = null;
 
-        dbusManager.connect(
+        this._dbusAvailabilityId = dbusManager.connect(
             inSystemBus
                 ? 'changed-availability-system'
                 : 'changed-availability-local',
             () => {
-                this._makeProxy(makeAsync);
+                this._makeProxy(makeAsync).catch(e => console.error(e));
             }
         );
 
-        this._makeProxy(makeAsync);
+        this._makeProxy(makeAsync).catch(e => console.error(e));
+    }
+
+    _disconnectProxy(proxy) {
+        if (!proxy)
+            return;
+
+        for (const [kind, id] of this._proxySignalIds) {
+            try {
+                if (kind === 'dbus')
+                    proxy.disconnectSignal(id);
+                else
+                    proxy.disconnect(id);
+            } catch (_e) {}
+        }
+        this._proxySignalIds = [];
+    }
+
+    _attachProxySignals(proxy) {
+        for (const [signal, callbacks] of this._signals.entries()) {
+            for (const cb of callbacks)
+                this._proxySignalIds.push(['signal', proxy.connect(signal, cb)]);
+        }
+
+        for (const [signal, callbacks] of this._connectSignals.entries()) {
+            for (const cb of callbacks) {
+                this._proxySignalIds.push(
+                    ['dbus', proxy.connectSignal(signal, cb)]
+                );
+            }
+        }
+    }
+
+    destroy() {
+        this._proxyGeneration += 1;
+        this._desiredAvailable = false;
+        this._makingProxy = false;
+
+        if (this._timeout) {
+            GLib.source_remove(this._timeout);
+            this._timeout = 0;
+        }
+
+        if (this._dbusAvailabilityId) {
+            this._dbusManager?.disconnect?.(this._dbusAvailabilityId);
+            this._dbusAvailabilityId = 0;
+        }
+
+        this._disconnectProxy(this._proxy);
+        this._available = false;
+        this._proxy = null;
+        this._signals.clear();
+        this._connectSignals.clear();
     }
 
     async _makeProxy(makeAsync) {
@@ -114,40 +168,83 @@ class ProxyManager {
             this._dbusManager
             .checkIsAvailable(this._serviceName, this._inSystemBus);
 
-        if (newAvailability !== this._available) {
-            if (newAvailability) {
+        if (newAvailability === this._desiredAvailable &&
+            (newAvailability === this._available || this._makingProxy))
+            return;
+
+        this._desiredAvailable = newAvailability;
+        const generation = ++this._proxyGeneration;
+
+        if (newAvailability) {
+            this._makingProxy = true;
+            let created = false;
+            try {
                 if (makeAsync) {
-                    await this.makeNewProxyAsync(null, this._proxyFlags)
-                        .catch(e => console.error(e));
+                    created = await this.makeNewProxyAsync(
+                        null,
+                        this._proxyFlags,
+                        generation
+                    ).catch(e => {
+                        console.error(e);
+                        return false;
+                    });
                 } else {
-                    this.makeNewProxySync();
+                    created = this.makeNewProxySync(generation);
                 }
-            } else {
-                this._available = false;
-                this._proxy = null;
+            } finally {
+                if (generation === this._proxyGeneration)
+                    this._makingProxy = false;
             }
 
-            this.emit('changed-status', this._available);
+            if (generation !== this._proxyGeneration)
+                return;
+
+            if (created)
+                this.emit('changed-status', this._available);
+        } else {
+            const wasAvailable = this._available;
+            this._makingProxy = false;
+            this._disconnectProxy(this._proxy);
+            this._available = false;
+            this._proxy = null;
+
+            if (wasAvailable)
+                this.emit('changed-status', false);
         }
     }
 
     connectSignalToProxy(signal, cb) {
-        this._connectSignals[signal] = cb;
+        let listeners = this._connectSignals.get(signal);
+        if (!listeners) {
+            listeners = new Set();
+            this._connectSignals.set(signal, listeners);
+        }
+        if (listeners.has(cb))
+            return;
+        listeners.add(cb);
 
         if (this._proxy) {
-            this._connectSignalsIDs[signal] =
-            this._proxy.connectSignal(signal, cb);
+            this._proxySignalIds.push(
+                ['dbus', this._proxy.connectSignal(signal, cb)]
+            );
         }
     }
 
     connectToProxy(signal, cb) {
-        this._signals[signal] = cb;
+        let listeners = this._signals.get(signal);
+        if (!listeners) {
+            listeners = new Set();
+            this._signals.set(signal, listeners);
+        }
+        if (listeners.has(cb))
+            return;
+        listeners.add(cb);
 
         if (this._proxy)
-            this._signalsIDs[signal] = this._proxy.connect(signal, cb);
+            this._proxySignalIds.push(['signal', this._proxy.connect(signal, cb)]);
     }
 
-    makeNewProxySync() {
+    makeNewProxySync(generation = ++this._proxyGeneration) {
         const interfaceXML =
             this._dbusManager
             .getInterface(
@@ -163,7 +260,7 @@ class ProxyManager {
                 Gio.DBusProxy.makeProxyWrapper(interfaceXML);
 
             try {
-                this._proxy = new targetproxy(
+                const proxy = new targetproxy(
                     this._inSystemBus ? Gio.DBus.system : Gio.DBus.session,
                     this._serviceName,
                     this._objectName,
@@ -172,27 +269,21 @@ class ProxyManager {
                     this._proxyFlags
                 );
 
-                for (let signal in this._signals) {
-                    this._signalsIDs[signal] =
-                        this._proxy.connect(signal, this._signals[signal]);
-                }
+                if (generation !== this._proxyGeneration)
+                    return false;
 
-                for (let signal in this._connectSignals) {
-                    this._connectSignalsIDs[signal] =
-                        this._proxy.connectSignal(
-                            signal,
-                            this._connectSignals[signal]
-                        );
-                }
-
+                this._disconnectProxy(this._proxy);
+                this._proxy = proxy;
+                this._attachProxySignals(proxy);
                 this._available = true;
 
                 return true;
             } catch (e) {
-                this._available = false;
-                this._proxy = null;
-                this._signalsIDs = {};
-                this._connectSignalsIDs = {};
+                if (generation === this._proxyGeneration) {
+                    this._disconnectProxy(this._proxy);
+                    this._available = false;
+                    this._proxy = null;
+                }
 
                 console.log(
                     `Error creating proxy, ${this._programNeeded?.[0]}:` +
@@ -202,10 +293,11 @@ class ProxyManager {
                 return false;
             }
         } else {
-            this._available = false;
-            this._proxy = null;
-            this._signalsIDs = {};
-            this._connectSignalsIDs = {};
+            if (generation === this._proxyGeneration) {
+                this._disconnectProxy(this._proxy);
+                this._available = false;
+                this._proxy = null;
+            }
 
             return false;
         }
@@ -213,7 +305,8 @@ class ProxyManager {
 
     makeNewProxyAsync(
         cancellable = null,
-        flags = Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION
+        flags = Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION,
+        generation = ++this._proxyGeneration
     ) {
         return new Promise(resolve => {
             const interfaceXML =
@@ -236,28 +329,20 @@ class ProxyManager {
                         this._serviceName,
                         this._objectName,
                         (proxy, error) => {
+                            if (generation !== this._proxyGeneration) {
+                                resolve(false);
+                                return;
+                            }
+
                             if (error === null) {
-                                for (let signal in this._signals) {
-                                    this._signalsIDs[signal] =
-                                        proxy.connect(
-                                            signal,
-                                            this._signals[signal]
-                                        );
-                                }
-
-                                for (let signal in this._connectSignals) {
-                                    this._connectSignalsIDs[signal] =
-                                        proxy.connectSignal(
-                                            signal,
-                                            this._connectSignals[signal]
-                                        );
-                                }
-
-                                this._available = true;
+                                this._disconnectProxy(this._proxy);
                                 this._proxy = proxy;
+                                this._attachProxySignals(proxy);
+                                this._available = true;
 
                                 resolve(true);
                             } else {
+                                this._disconnectProxy(this._proxy);
                                 this._available = false;
                                 this._proxy = null;
 
@@ -268,8 +353,11 @@ class ProxyManager {
                         flags
                     );
                 } catch (e) {
-                    this._available = false;
-                    this._proxy = null;
+                    if (generation === this._proxyGeneration) {
+                        this._disconnectProxy(this._proxy);
+                        this._available = false;
+                        this._proxy = null;
+                    }
                     console.log(
                         `Error creating proxy, ${this._programNeeded?.[0]}:` +
                         ` ${e.message}\n${e.stack}`
@@ -278,8 +366,11 @@ class ProxyManager {
                     resolve(false);
                 }
             } else {
-                this._available = false;
-                this._proxy = null;
+                if (generation === this._proxyGeneration) {
+                    this._disconnectProxy(this._proxy);
+                    this._available = false;
+                    this._proxy = null;
+                }
                 resolve(false);
             }
         });
@@ -352,8 +443,6 @@ class DBusManager {
         this._mainApp = mainApp;
         this._availableInSystemBus = [];
         this._availableInLocalBus = [];
-        this._pendingLocalSignal = false;
-        this._pendingSystemSignal = false;
         this._signalTimerID = 0;
         this._availabilityUpdate = 0;
         this._dbusLocalProxy = null;
@@ -413,13 +502,13 @@ class DBusManager {
                             }
 
                             proxy.connectSignal('NameOwnerChanged', () => {
-                                this._emitChangedSignal(localDBus);
+                                this._emitChangedSignal();
                             });
 
                             proxy.connectSignal(
                                 'ActivatableServicesChanged',
                                 () => {
-                                    this._emitChangedSignal(localDBus);
+                                    this._emitChangedSignal();
                                 }
                             );
 
@@ -486,12 +575,7 @@ class DBusManager {
         }
     }
 
-    _emitChangedSignal(localDBus) {
-        if (localDBus)
-            this._pendingLocalSignal = true;
-        else
-            this._pendingSystemSignal = true;
-
+    _emitChangedSignal() {
         if (this._signalTimerID)
             GLib.source_remove(this._signalTimerID);
 
@@ -501,14 +585,24 @@ class DBusManager {
                 1000,
                 () => {
                     this._signalTimerID = 0;
-                    this._pendingLocalSignal = false;
-                    this._pendingSystemSignal = false;
 
                     this._refreshAvailabilities();
 
                     return false;
                 }
             );
+    }
+
+    destroy() {
+        if (this._signalTimerID) {
+            GLib.source_remove(this._signalTimerID);
+            this._signalTimerID = 0;
+        }
+        this._availabilityUpdate += 1;
+        this._dbusLocalProxy = null;
+        this._dbusSystemProxy = null;
+        this._notifyProxy = null;
+        this._pendingNotifications = null;
     }
 
     checkIsAvailable(serviceName, inSystemBus) {
@@ -643,11 +737,21 @@ class DBusManager {
             if (!tag.startsWith('interface '))
                 continue;
 
-            if (tag.includes(interfaceName))
+            const match = tag.match(/\bname\s*=\s*(?:"([^"]*)"|'([^']*)')/);
+            const foundName = match?.[1] ?? match?.[2];
+            if (foundName === interfaceName)
                 break;
         }
 
         const start = this._xmlIndex;
+        if (tag.endsWith('/')) {
+            const end = 1 + data.indexOf('>', start);
+            return (
+                `<node>
+             ${data.substring(start, end)}
+            </node>`
+            );
+        }
 
         while (true) {
             tag = this._getNextTag();
@@ -744,25 +848,15 @@ class DBusManager {
             return;
         }
 
-        /*
-            The freedesktop specificaton specifies these common icons by name
-            be available in compatible themes, including displayImange and
-            appIcon
-        */
-        const displayImage =
-            'file:///usr/share/icons/Adwaita/scalable/devices/computer.svg';
-
         const appID = this._mainApp.get_application_id();
 
-        const notifyHint =  {
-            'image-path': new GLib.Variant('s', displayImage),
+        const notifyHint = {
             'desktop-entry': new GLib.Variant('s', appID),
         };
 
         const appName = 'Desktop Icons';
         const notifictionID = 0;
-        // from freeDesktop icon theme specification which should be available
-        // for this interface
+        // Use the freedesktop themed icon name so the user's icon theme applies.
         const appIcon = 'computer';
         const actions = [];
         const displayTime = 1000; // 1 second
@@ -901,12 +995,13 @@ class DbusOperationsManager {
     }
 
     ShowItemPropertiesRemote(selection, timestamp, callback = null) {
-        if (!this.freeDesktopFileManager.proxy) {
+        const proxy = this.freeDesktopFileManager.proxy;
+        if (!proxy) {
             this._sendNoProxyError(callback);
             return;
         }
 
-        this.freeDesktopFileManager.proxy.ShowItemPropertiesRemote(
+        proxy.ShowItemPropertiesRemote(
             selection,
             this._getStartupId(selection, timestamp),
             (result, error) => {
@@ -920,13 +1015,14 @@ class DbusOperationsManager {
     }
 
     ShowItemsRemote(showInFilesList, timestamp, callback = null) {
-        if (!this.freeDesktopFileManager.proxy) {
+        const proxy = this.freeDesktopFileManager.proxy;
+        if (!proxy) {
             this._sendNoProxyError(callback);
 
             return;
         }
 
-        this.freeDesktopFileManager.proxy.ShowItemsRemote(
+        proxy.ShowItemsRemote(
             showInFilesList,
             this._getStartupId(showInFilesList, timestamp),
             (result, error) => {
@@ -943,16 +1039,17 @@ class DbusOperationsManager {
     }
 
     ExtractRemote(extractFileItem, folder, boolean, callback = null) {
-        if (!this.gnomeArchiveManager.proxy) {
+        const proxy = this.gnomeArchiveManager.proxy;
+        if (!proxy) {
             this._sendNoProxyError(callback);
 
             return;
         }
 
-        this.gnomeArchiveManager.proxy.ExtractRemote(
+        proxy.ExtractRemote(
             extractFileItem,
             folder,
-            true,
+            boolean,
             (result, error) => {
                 if (callback)
                     callback(result, error);
@@ -963,13 +1060,14 @@ class DbusOperationsManager {
     }
 
     CompressRemote(compressFileItems, folder, boolean, callback = null) {
-        if (!this.gnomeArchiveManager.proxy) {
+        const proxy = this.gnomeArchiveManager.proxy;
+        if (!proxy) {
             this._sendNoProxyError(callback);
 
             return;
         }
 
-        this.gnomeArchiveManager.proxy.CompressRemote(
+        proxy.CompressRemote(
             compressFileItems,
             folder,
             boolean,
@@ -987,22 +1085,24 @@ class DbusOperationsManager {
         if (!timestamp)
             return '';
 
-        const context = Gdk.Display.get_default().get_app_launch_context();
-        context.set_timestamp(timestamp);
+        try {
+            const context = Gdk.Display.get_default().get_app_launch_context();
+            context.set_timestamp(timestamp);
 
-        if (!this._fileManager) {
-            this._fileManager =
-                Gio.File.new_for_path('/')
-                .query_default_handler(null);
-        }
+            if (!this._fileManager) {
+                this._fileManager =
+                    Gio.File.new_for_path('/')
+                    .query_default_handler(null);
+            }
 
-        return (
-            context
-            .get_startup_notify_id(
+            return context.get_startup_notify_id(
                 this._fileManager,
                 fileUris.map(uri => Gio.File.new_for_uri(uri))
-            )
-        );
+            ) ?? '';
+        } catch (e) {
+            console.log(`Could not get startup notify id: ${e.message}`);
+            return '';
+        }
     }
 }
 
@@ -1050,7 +1150,7 @@ class PlatformDataManager {
             entry = {users: 0, handle: null};
             this._surfaces.set(surface, entry);
             entry.ready = new Promise((resolve, reject) => {
-                surface.export_handle((_surface, handle) => {
+                const exported = surface.export_handle((_surface, handle) => {
                     if (handle) {
                         entry.handle = handle;
                         resolve();
@@ -1058,6 +1158,8 @@ class PlatformDataManager {
                         reject(new Error('Could not export Wayland surface'));
                     }
                 });
+                if (exported === false)
+                    reject(new Error('Could not export Wayland surface'));
             });
         }
 
@@ -1200,20 +1302,19 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
         }
     }
 
-    async MoveURIsRemote(fileList, uri, event = null, callback = null) {
+    async _invokeFileOperation(methodName, args, errorLabel, event = null, callback = null) {
         let platformData;
         try {
-            if (!this.fileOperationsManager.proxy) {
+            const proxy = this.fileOperationsManager.proxy;
+            if (!proxy) {
                 this._sendNoProxyError(callback);
-
                 return;
             }
 
             platformData = await this.createPlatformData(event);
 
-            this.fileOperationsManager.proxy.MoveURIsRemote(
-                fileList,
-                uri,
+            proxy[methodName](
+                ...args,
                 platformData.data,
                 (result, error) => {
                     platformData.freePlatformData();
@@ -1221,227 +1322,99 @@ class RemoteFileOperationsManager extends DbusOperationsManager {
                         callback(result, error);
 
                     if (error)
-                        console.log(`Error moving files: ${error.message}`);
+                        console.log(`${errorLabel}: ${error.message}`);
                 }
             );
         } catch (e) {
             platformData?.freePlatformData();
             console.error(e);
+            if (callback)
+                callback(null, e);
         }
     }
 
-    async CopyURIsRemote(fileList, uri, event = null, callback = null) {
-        let platformData;
-        try {
-            if (!this.fileOperationsManager.proxy) {
-                this._sendNoProxyError(callback);
-
-                return;
-            }
-
-            platformData = await this.createPlatformData(event);
-
-            this.fileOperationsManager.proxy.CopyURIsRemote(
-                fileList,
-                uri,
-                platformData.data,
-                (result, error) => {
-                    platformData.freePlatformData();
-                    if (callback)
-                        callback(result, error);
-
-                    if (error)
-                        console.log(`Error copying files: ${error.message}`);
-                }
-            );
-        } catch (e) {
-            platformData?.freePlatformData();
-            console.error(e);
-        }
+    MoveURIsRemote(fileList, uri, event = null, callback = null) {
+        return this._invokeFileOperation(
+            'MoveURIsRemote',
+            [fileList, uri],
+            'Error moving files',
+            event,
+            callback
+        );
     }
 
-    async RenameURIRemote(fileList, uri, event = null, callback = null) {
-        let platformData;
-        try {
-            if (!this.fileOperationsManager.proxy) {
-                this._sendNoProxyError(callback);
-
-                return;
-            }
-
-            platformData = await this.createPlatformData(event);
-
-            this.fileOperationsManager.proxy.RenameURIRemote(
-                fileList,
-                uri,
-                platformData.data,
-                (result, error) => {
-                    platformData.freePlatformData();
-                    if (callback)
-                        callback(result, error);
-
-                    if (error)
-                        console.log(`Error copying files: ${error.message}`);
-                }
-            );
-        } catch (e) {
-            platformData?.freePlatformData();
-            console.error(e);
-        }
+    CopyURIsRemote(fileList, uri, event = null, callback = null) {
+        return this._invokeFileOperation(
+            'CopyURIsRemote',
+            [fileList, uri],
+            'Error copying files',
+            event,
+            callback
+        );
     }
 
-    async TrashURIsRemote(fileList, event = null, callback = null) {
-        let platformData;
-        try {
-            if (!this.fileOperationsManager.proxy) {
-                this._sendNoProxyError(callback);
-
-                return;
-            }
-
-            platformData = await this.createPlatformData(event);
-
-            this.fileOperationsManager.proxy.TrashURIsRemote(
-                fileList,
-                platformData.data,
-                (result, error) => {
-                    platformData.freePlatformData();
-                    if (callback)
-                        callback(result, error);
-
-                    if (error)
-                        console.log(`Error Trashing files: ${error.message}`);
-                }
-            );
-        } catch (e) {
-            platformData?.freePlatformData();
-            console.error(e);
-        }
+    RenameURIRemote(fileList, uri, event = null, callback = null) {
+        return this._invokeFileOperation(
+            'RenameURIRemote',
+            [fileList, uri],
+            'Error renaming file',
+            event,
+            callback
+        );
     }
 
-    async DeleteURIsRemote(fileList, event = null, callback = null) {
-        let platformData;
-        try {
-            if (!this.fileOperationsManager.proxy) {
-                this._sendNoProxyError(callback);
-
-                return;
-            }
-
-            platformData = await this.createPlatformData(event);
-
-            this.fileOperationsManager.proxy.DeleteURIsRemote(
-                fileList,
-                platformData.data,
-                (source, error) => {
-                    platformData.freePlatformData();
-                    if (callback)
-                        callback(source, error);
-
-                    if (error) {
-                        console.log(
-                            'Error deleting files on the desktop:' +
-                            ` ${error.message}`
-                        );
-                    }
-                }
-            );
-        } catch (e) {
-            platformData?.freePlatformData();
-            console.error(e);
-        }
+    TrashURIsRemote(fileList, event = null, callback = null) {
+        return this._invokeFileOperation(
+            'TrashURIsRemote',
+            [fileList],
+            'Error trashing files',
+            event,
+            callback
+        );
     }
 
-    async EmptyTrashRemote(askConfirmation, event = null, callback = null) {
-        let platformData;
-        try {
-            if (!this.fileOperationsManager.proxy) {
-                this._sendNoProxyError(callback);
-
-                return;
-            }
-
-            platformData = await this.createPlatformData(event);
-
-            this.fileOperationsManager.proxy.EmptyTrashRemote(
-                askConfirmation,
-                platformData.data,
-                (source, error) => {
-                    platformData.freePlatformData();
-                    if (callback)
-                        callback(source, error);
-
-                    if (error) {
-                        console.log(
-                            'Error trashing files on the desktop: ' +
-                            `${error.message}`
-                        );
-                    }
-                }
-            );
-        } catch (e) {
-            platformData?.freePlatformData();
-            console.error(e);
-        }
+    DeleteURIsRemote(fileList, event = null, callback = null) {
+        return this._invokeFileOperation(
+            'DeleteURIsRemote',
+            [fileList],
+            'Error deleting files on the desktop',
+            event,
+            callback
+        );
     }
 
-    async UndoRemote(event = null, callback = null) {
-        let platformData;
-        try {
-            if (!this.fileOperationsManager.proxy) {
-                this._sendNoProxyError(callback);
-
-                return;
-            }
-
-            platformData = await this.createPlatformData(event);
-            this.fileOperationsManager.proxy.UndoRemote(
-                platformData.data,
-                (result, error) => {
-                    platformData.freePlatformData();
-                    if (callback)
-                        callback(result, error);
-
-                    if (error)
-                        console.log(`Error performing undo: ${error.message}`);
-                }
-            );
-        } catch (e) {
-            platformData?.freePlatformData();
-            console.error(e);
-        }
+    EmptyTrashRemote(askConfirmation, event = null, callback = null) {
+        return this._invokeFileOperation(
+            'EmptyTrashRemote',
+            [askConfirmation],
+            'Error emptying trash',
+            event,
+            callback
+        );
     }
 
-    async RedoRemote(event = null, callback = null) {
-        let platformData;
-        try {
-            if (!this.fileOperationsManager.proxy) {
-                this._sendNoProxyError(callback);
+    UndoRemote(event = null, callback = null) {
+        return this._invokeFileOperation(
+            'UndoRemote',
+            [],
+            'Error performing undo',
+            event,
+            callback
+        );
+    }
 
-                return;
-            }
-
-            platformData = await this.createPlatformData(event);
-
-            this.fileOperationsManager.proxy.RedoRemote(
-                platformData.data,
-                (result, error) => {
-                    platformData.freePlatformData();
-                    if (callback)
-                        callback(result, error);
-
-                    if (error)
-                        console.log(`Error performing redo: ${error.message}`);
-                }
-            );
-        } catch (e) {
-            platformData?.freePlatformData();
-            console.error(e);
-        }
+    RedoRemote(event = null, callback = null) {
+        return this._invokeFileOperation(
+            'RedoRemote',
+            [],
+            'Error performing redo',
+            event,
+            callback
+        );
     }
 
     UndoStatus() {
-        return this.fileOperationsManager.proxy.UndoStatus;
+        return this.fileOperationsManager.proxyNoCheck?.UndoStatus ?? 0;
     }
 }
 
@@ -1560,6 +1533,34 @@ const DBusUtils = class {
             new ExtensionControl(this.RemoteExtensionManager);
 
         this._connectScreenSaverActiveChangedSignal();
+        this.mainApp?.connect?.('shutdown', () => this.destroy());
+    }
+
+    destroy() {
+        if (this._screenSaverActiveChangedSignalId) {
+            try {
+                Gio.DBus.session.signal_unsubscribe(
+                    this._screenSaverActiveChangedSignalId
+                );
+            } catch (e) {
+                console.error(
+                    'DBusUtils: failed to unsubscribe ScreenSaver ActiveChanged:',
+                    e
+                );
+            }
+            this._screenSaverActiveChangedSignalId = 0;
+        }
+
+        this.RemoteSendFileOperations?.destroy?.();
+        this.NautilusFileOperations2?.destroy?.();
+        this.FreeDesktopFileManager?.destroy?.();
+        this.GnomeNautilusPreview?.destroy?.();
+        this.GnomeArchiveManager?.destroy?.();
+        this.GtkVfsMetadata?.destroy?.();
+        this.SwitcherooControl?.destroy?.();
+        this.GsConnectManager?.destroy?.();
+        this.RemoteExtensionManager?.destroy?.();
+        this.dbusManagerObject?.destroy?.();
     }
 
     get discreteGpuAvailable() {

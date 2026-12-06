@@ -19,31 +19,52 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {GObject, Gtk, Gdk, Gio, Graphene, Gsk, GLib, Pango, GdkPixbuf}
+import {GObject, Gtk, Gdk, Gio, Graphene, Gsk, GLib, Pango}
     from '../dependencies/gi.js';
 
 import {_} from '../dependencies/gettext.js';
 
 export {DesktopIconItem};
 
-const PIXBUF_CONTENT_TYPES = new Set();
-
 const DesktopIconPicture = GObject.registerClass(
 class DesktopIconPicture extends Gtk.Picture {
     vfunc_snapshot(snapshot) {
-        if (this.get_width() <= 0 || this.get_height() <= 0)
+        const width = this.get_width();
+        const height = this.get_height();
+        if (width <= 0 || height <= 0)
             return;
 
         super.vfunc_snapshot(snapshot);
 
-        if (this._snapshotCallback)
-            this._snapshotCallback();
+        if (!this._snapshotCallback)
+            return;
+
+        const layout = this._getLayoutMetrics
+            ? this._getLayoutMetrics(width, height)
+            : null;
+        if (!this._layoutDirty &&
+            this._lastLayout &&
+            layout &&
+            this._lastLayout.width === layout.width &&
+            this._lastLayout.height === layout.height &&
+            this._lastLayout.x === layout.x &&
+            this._lastLayout.y === layout.y &&
+            this._lastLayout.grid === layout.grid &&
+            this._lastLayout.gridX === layout.gridX &&
+            this._lastLayout.gridY === layout.gridY &&
+            this._lastLayout.iconWidth === layout.iconWidth &&
+            this._lastLayout.iconHeight === layout.iconHeight &&
+            this._lastLayout.labelWidth === layout.labelWidth &&
+            this._lastLayout.labelHeight === layout.labelHeight &&
+            this._lastLayout.containerWidth === layout.containerWidth &&
+            this._lastLayout.containerHeight === layout.containerHeight)
+            return;
+
+        this._layoutDirty = false;
+        this._lastLayout = layout;
+        this._snapshotCallback();
     }
 });
-
-GdkPixbuf.Pixbuf
-.get_formats()
-.forEach(f => PIXBUF_CONTENT_TYPES.add(...f.get_mime_types()));
 
 const DesktopIconItem = class {
     constructor(desktopManager, fileTypeEnum) {
@@ -81,6 +102,7 @@ const DesktopIconItem = class {
         this._iconContainerEventControllerLeaveId = 0;
         this.thumbnail = null;
         this.thumbnailFile = null;
+        this._emblemX = null;
         // Create the placement promise up front so snapshot and fallback
         // paths can resolve the same instance later.
         this.iconPlaced = new Promise(resolve => {
@@ -93,6 +115,13 @@ const DesktopIconItem = class {
      ***********************/
 
     removeFromGrid(opts = {callOnDestroy: false}) {
+        this._destroyToolTip();
+
+        if (this._icon) {
+            this._icon._layoutDirty = true;
+            this._icon._lastLayout = null;
+        }
+
         if (this._grid) {
             this._grid.removeItem(this);
             this._grid = null;
@@ -116,8 +145,11 @@ const DesktopIconItem = class {
         this.thumbnail = null;
         this.thumbnailFile = null;
 
-        if (this._icon)
+        if (this._icon) {
             this._icon._snapshotCallback = null;
+            this._icon._getLayoutMetrics = null;
+            this._icon._lastLayout = null;
+        }
 
         if (this._iconStateFlag) {
             this._iconContainer.disconnect(this._iconStateFlag);
@@ -193,9 +225,33 @@ const DesktopIconItem = class {
         this.container.set_size_request(this.width, this.height);
         this._icon = new DesktopIconPicture({
             can_shrink: false,
-            keep_aspect_ratio: true,
+            content_fit: Gtk.ContentFit.CONTAIN,
             halign: Gtk.Align.CENTER,
         });
+        this._icon._layoutDirty = true;
+        this._icon._lastLayout = null;
+        this._icon._getLayoutMetrics = (width, height) => {
+            if (this._destroying || !this._grid ||
+                !this.container || !this._iconContainer || !this._labelContainer ||
+                this.iconPlacedPromiseResolve)
+                return null;
+
+            return {
+                width,
+                height,
+                x: this._x1,
+                y: this._y1,
+                grid: this._grid,
+                gridX: this._grid._x ?? 0,
+                gridY: this._grid._y ?? 0,
+                iconWidth: this._iconContainer.get_width(),
+                iconHeight: this._iconContainer.get_height(),
+                labelWidth: this._labelContainer.get_width(),
+                labelHeight: this._labelContainer.get_height(),
+                containerWidth: this.container.get_width(),
+                containerHeight: this.container.get_height(),
+            };
+        };
         this._icon._snapshotCallback = this._doIconSizeAllocated.bind(this);
 
         this._iconContainer = new Gtk.Box({
@@ -285,7 +341,7 @@ const DesktopIconItem = class {
                 }
             });
 
-        this.container.show();
+        this.container.set_visible(true);
 
         if (this._isSelected)
             this.setHighLighted();
@@ -328,8 +384,8 @@ const DesktopIconItem = class {
     }
 
     _calculateIconRectangle() {
-        this.iconwidth = this._iconContainer.get_allocated_width();
-        this.iconheight = this._iconContainer.get_allocated_height();
+        this.iconwidth = this._iconContainer.get_width();
+        this.iconheight = this._iconContainer.get_height();
         const [x, y] =
             this._grid.coordinatesLocalToGlobal(0, 0, this._iconContainer);
         this.iconRectangle.x = x;
@@ -349,8 +405,8 @@ const DesktopIconItem = class {
     }
 
     _calculateLabelRectangle() {
-        this.labelwidth = this._labelContainer.get_allocated_width();
-        this.labelheight = this._labelContainer.get_allocated_height();
+        this.labelwidth = this._labelContainer.get_width();
+        this.labelheight = this._labelContainer.get_height();
         const [x, y] =
             this._grid.coordinatesLocalToGlobal(0, 0, this._labelContainer);
         this.labelRectangle.x = x;
@@ -366,6 +422,8 @@ const DesktopIconItem = class {
         this.height = height;
         this._grid = grid;
         this._createIconActor();
+        if (this._icon)
+            this._icon._layoutDirty = true;
         this._label.margin_start = margin;
         this._label.margin_end = margin;
         this._label.margin_bottom = margin;
@@ -373,8 +431,10 @@ const DesktopIconItem = class {
     }
 
     getCoordinates() {
-        this._x2 = this._x1 + this.container.get_allocated_width() - 1;
-        this._y2 = this._y1 + this.container.get_allocated_height() - 1;
+        const width = this.container?.get_width() ?? this.width ?? 0;
+        const height = this.container?.get_height() ?? this.height ?? 0;
+        this._x2 = this._x1 + width - 1;
+        this._y2 = this._y1 + height - 1;
 
         return [this._x1, this._y1, this._x2, this._y2, this._grid];
     }
@@ -427,6 +487,8 @@ const DesktopIconItem = class {
             return;
 
         this._label.label = text;
+        if (this._icon)
+            this._icon._layoutDirty = true;
     }
 
     /** *********************
@@ -484,13 +546,14 @@ const DesktopIconItem = class {
         // Handle long press events here if needed
     }
 
-    _onReleaseButton(actor, X, Y, x, y, shiftPressed, controlPressed) {
+    _onReleaseButton(actor, nPress, X, Y, x, y, shiftPressed, controlPressed) {
         let button = actor.get_current_button();
         this._grid?.makeTopLayerOnGrid(this);
 
         if (button === 1) {
             this._doButtonOneReleased(
                 button,
+                nPress,
                 X, Y,
                 x, y,
                 shiftPressed,
@@ -538,7 +601,7 @@ const DesktopIconItem = class {
 
     _doButtonOneReleased(
         // eslint-disable-next-line no-unused-vars
-        button, nPressX, Y, x, y, shiftPressed, controlPressed) {
+        button, nPress, X, Y, x, y, shiftPressed, controlPressed) {
     }
 
     /** *********************
@@ -574,7 +637,7 @@ const DesktopIconItem = class {
     }
 
     _showToolTip() {
-        if (this._toolTipTimer)
+        if (this._toolTipTimer || this._destroying || !this._grid)
             return;
 
         this._toolTipTimer =
@@ -582,8 +645,9 @@ const DesktopIconItem = class {
                 GLib.PRIORITY_DEFAULT,
                 this.Enums.TOOLTIP_HOVER_TIMEOUT,
                 () => {
-                    this._desktopManager.fileItemMenu.showToolTip(this);
                     this._toolTipTimer = 0;
+                    if (!this._destroying && this._grid)
+                        this._desktopManager?.fileItemMenu?.showToolTip(this);
                     return GLib.SOURCE_REMOVE;
                 }
             );
@@ -595,7 +659,7 @@ const DesktopIconItem = class {
             this._toolTipTimer = 0;
         }
 
-        this._desktopManager.fileItemMenu.hideToolTip(this);
+        this._desktopManager?.fileItemMenu?.hideToolTip(this);
     }
 
     _hasToRouteDragToGrid() {
@@ -774,6 +838,8 @@ const DesktopIconItem = class {
         this._updateIconCancellable = cancellable;
 
         try {
+            this._emblemX = null;
+
             if (this.Prefs.darkText) {
                 this._label.remove_css_class('file-label');
                 this._label.add_css_class('file-label-dark');
@@ -873,7 +939,8 @@ const DesktopIconItem = class {
                 if (this._isBrokenSymlink) {
                     iconPaintable =
                         this._createEmblemedIcon(null, 'text-x-generic');
-                } else if (this._desktopFile && this._desktopFile.has_key('Icon')) {
+                } else if (this.trustedDesktopFile &&
+                    this._desktopFile?.has_key('Icon')) {
                     iconPaintable =
                         this._createEmblemedIcon(
                             null,
@@ -958,7 +1025,7 @@ const DesktopIconItem = class {
 
         const scale = this._icon.get_scale_factor();
 
-        let ratio;
+        let ratio = 4;
         switch (this.Prefs.IconSize) {
         case 36: ratio = 3;
             break;
@@ -988,13 +1055,14 @@ const DesktopIconItem = class {
         const emblemWidth = emblemIcon.get_intrinsic_width();
         const emblemHeight = emblemIcon.get_intrinsic_height();
 
-
         const emblemSnapshot = Gtk.Snapshot.new();
         const rect = new Graphene.Rect();
         rect.init(2, 2, emblemWidth - 4, emblemHeight - 4);
         const rr = new Gsk.RoundedRect();
         rr.init_from_rect(rect, 5);
+        emblemSnapshot.push_rounded_clip(rr);
         emblemSnapshot.append_color(this.Prefs.hoverColor, rect);
+        emblemSnapshot.pop();
         emblemIcon.snapshot(emblemSnapshot, emblemWidth, emblemHeight);
         const emblemNode = emblemSnapshot.to_node();
 
@@ -1002,7 +1070,7 @@ const DesktopIconItem = class {
         iconPaintable.snapshot(iconPaintableSnapshot, iconWidth, iconHeight);
         iconPaintableSnapshot.save();
 
-        if (!this._emblemX) {
+        if (position === 0 || this._emblemX === null || this._emblemX === undefined) {
             const desiredWidth = this.Prefs.DesiredWidth - 8;
             const estimatedWidth = iconWidth + 2 * emblemWidth;
             const finalWidth = Math.min(desiredWidth, estimatedWidth);
@@ -1092,7 +1160,7 @@ const DesktopIconItem = class {
     }
 
     set opacity(number) {
-        this.container.set_opacity(number);
+        this.container?.set_opacity(number);
     }
 
     get dropCapable() {

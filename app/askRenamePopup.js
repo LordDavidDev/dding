@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-import {Gtk, GLib, Gio } from '../dependencies/gi.js';
+import {Gtk, Gio} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 
 export {AskRenamePopup};
@@ -34,6 +34,7 @@ const AskRenamePopup = class {
         this.DBusUtils = Data.DBusUtils;
         this.setPendingFilePosition = setPendingFilePositionCB;
         this._validateCancellable = new Gio.Cancellable();
+        this._submitting = false;
         this._closeCB = closeCB;
         this._allowReturnOnSameName = allowReturnOnSameName;
 
@@ -84,7 +85,9 @@ const AskRenamePopup = class {
         this._buttonId =
             this._button.connect(
                 'clicked',
-                this._do_rename.bind(this)
+                () => {
+                    this._do_rename().catch(e => console.error(e));
+                }
             );
 
         this._textAreaChangedId =
@@ -97,14 +100,16 @@ const AskRenamePopup = class {
             );
 
         this._textAreaActivateId =
-            this._textArea.connect('activate', this._do_rename.bind(this));
+            this._textArea.connect('activate', () => {
+                this._do_rename().catch(e => console.error(e));
+            });
 
         this._textArea.set_activates_default(true);
         this._popover.set_default_widget(this._textArea);
 
-        this._button.get_style_context().add_class('suggested-action');
+        this._button.add_css_class('suggested-action');
 
-        contentBox.show();
+        contentBox.set_visible(true);
 
         this._popover.set_parent(this._window);
         this._popover.set_pointing_to(fileItem.iconLocalWindowRectangle);
@@ -145,69 +150,100 @@ const AskRenamePopup = class {
         );
     }
 
+    _isValidName(text) {
+        return Boolean(
+            text.length &&
+            text !== '.' &&
+            text !== '..' &&
+            !text.includes('/') &&
+            !text.includes('\0')
+        );
+    }
+
     async _validate() {
         this._validateCancellable.cancel();
-        this._validateCancellable = new Gio.Cancellable();
+        const cancellable = new Gio.Cancellable();
+        this._validateCancellable = cancellable;
 
-        let text = this._textArea.text;
+        const text = this._textArea.text;
 
-        if (!text.length || text.indexOf('/') !== -1) {
+        if (!this._isValidName(text)) {
             this._button.sensitive = false;
-            return;
+            return false;
         }
 
         if (text === this._fileItem.editName) {
-            this._button.sensitive = !!this._allowReturnOnSameName;
-            return;
+            const valid = !!this._allowReturnOnSameName;
+            this._button.sensitive = valid;
+            return valid;
         }
 
+        this._button.sensitive = false;
         let sensitive = true;
 
         try {
             const finalFile = this._desktopFile.get_child(text);
 
-            if (
-                await this.FileUtils.queryExists(
-                    finalFile,
-                    this._validateCancellable
-                )
-            )
+            if (await this.FileUtils.queryExists(finalFile, cancellable))
                 sensitive = false;
         } catch (e) {
-            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                return;
+            if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return false;
+            sensitive = false;
         }
 
+        if (cancellable.is_cancelled() || !this._popover ||
+            this._textArea.text !== text)
+            return false;
+
         this._button.sensitive = sensitive;
+        return sensitive;
     }
 
-    _do_rename() {
-        if (!this._button.sensitive)
+    async _do_rename() {
+        if (this._submitting || !this._popover)
             return;
 
-        let newFilePath =
-            GLib.build_filenamev(
-                [this._desktopFile.get_path(), this._textArea.text]
-            );
+        const text = this._textArea.text;
+        if (!this._isValidName(text)) {
+            this._button.sensitive = false;
+            return;
+        }
 
-        let newFile = Gio.File.new_for_path(newFilePath);
+        this._submitting = true;
+        try {
+            const isValid = await this._validate();
+            if (!isValid || !this._popover || this._textArea.text !== text)
+                return;
 
-        this.setPendingFilePosition(
-            newFile,
-            this._fileItem.savedCoordinates
-        );
+            const currentName = this._fileItem.fileName ?? this._fileItem.editName;
+            if (text !== currentName) {
+                const newFile = this._desktopFile.get_child(text);
 
-        this.DBusUtils.RemoteFileOperations.RenameURIRemote(
-            this._fileItem.file.get_uri(),
-            this._textArea.text
-        );
+                this.setPendingFilePosition(
+                    newFile,
+                    this._fileItem.savedCoordinates
+                );
 
-        // popdown will trigger the 'close' signal, which,
-        //  in turn, will call _closeCB()
-        this._popover.popdown();
+                this.DBusUtils.RemoteFileOperations.RenameURIRemote(
+                    this._fileItem.file.get_uri(),
+                    text
+                );
+            }
+
+            // popdown will trigger the 'closed' signal, which,
+            // in turn, will call _closeCB()
+            this._popover?.popdown();
+        } catch (e) {
+            console.error(e, 'Error renaming item');
+        } finally {
+            this._submitting = false;
+        }
     }
 
     close() {
+        if (!this._popover)
+            return;
         this._validateCancellable.cancel();
         this._button.disconnect(this._buttonId);
         this._textArea.disconnect(this._textAreaActivateId);

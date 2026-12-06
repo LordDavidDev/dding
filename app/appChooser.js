@@ -211,7 +211,7 @@ const AppChooserDialog = class {
     }
 
     _checkUpdateDefaultAppForMimeType() {
-        if (!this.singleContentType)
+        if (!this.singleContentType || !this.selectedAppInfo)
             return;
 
         let newAppSelected = false;
@@ -220,8 +220,14 @@ const AppChooserDialog = class {
             newAppSelected = this.appChooserRowSwitch.get_active();
 
         if (newAppSelected) {
-            let success =
-                this.selectedAppInfo.set_as_default_for_type(this.mimeType);
+            let success = false;
+            try {
+                success =
+                    this.selectedAppInfo.set_as_default_for_type(this.mimeType);
+            } catch (e) {
+                console.error(e, 'Error changing default application');
+                success = false;
+            }
 
             if (!success) {
                 let header =
@@ -267,10 +273,10 @@ const AppChooserDialog = class {
 
         let defaultSelected = false;
 
-        if (defaultAppInfo)
+        if (defaultAppInfo && this.selectedAppInfo)
             defaultSelected = defaultAppInfo.equal(this.selectedAppInfo);
 
-        this.appChooserRowSwitch.set_state(defaultSelected);
+        this.appChooserRowSwitch.set_active(defaultSelected);
         this.appChooserRowSwitch.set_sensitive(!defaultSelected);
     }
 

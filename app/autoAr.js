@@ -51,6 +51,7 @@ var AutoAr = class {
             orientation: Gtk.Orientation.VERTICAL,
         });
         this._inhibitCookie = null;
+        this._activeDialogs = new Set();
 
         this._progressElements = [];
         const scroll = new Gtk.ScrolledWindow({
@@ -67,11 +68,30 @@ var AutoAr = class {
     }
 
     checkAutoAr() {
-        if (GnomeAutoar === null) {
+        if (!GnomeAutoar) {
             this._desktopManager.dbusManager.doNotify(_('AutoAr is not installed'),
                 _('To be able to work with compressed files, install file-roller and/or gir-1.2-gnomeAutoAr'));
         }
-        return GnomeAutoar !== null;
+        return Boolean(GnomeAutoar);
+    }
+
+    _formatPriority(format) {
+        if (format === GnomeAutoar.Format.PAX)
+            return 3;
+        if (format === GnomeAutoar.Format.GNUTAR)
+            return 2;
+        if (format === GnomeAutoar.Format.TAR)
+            return 1;
+        if (format === GnomeAutoar.Format.USTAR)
+            return -1;
+        return 0;
+    }
+
+    _shouldUseFormat(existing, candidateFormat) {
+        if (!existing || existing.format === null)
+            return true;
+        return this._formatPriority(candidateFormat) >
+            this._formatPriority(existing.format);
     }
 
     _refreshExtensions() {
@@ -96,11 +116,13 @@ var AutoAr = class {
             if (!extension)
                 continue;
 
-            this._extensions[extension] = {
-                extension,
-                format,
-                filter: null,
-            };
+            if (this._shouldUseFormat(this._extensions[extension], format)) {
+                this._extensions[extension] = {
+                    extension,
+                    format,
+                    filter: null,
+                };
+            }
         }
         for (let filter = 0; filter <= lastFilter; filter++) {
             try {
@@ -126,11 +148,13 @@ var AutoAr = class {
                 if (!extension)
                     continue;
 
-                this._combinedExtensions[extension] = {
-                    extension,
-                    format,
-                    filter,
-                };
+                if (this._shouldUseFormat(this._combinedExtensions[extension], format)) {
+                    this._combinedExtensions[extension] = {
+                        extension,
+                        format,
+                        filter,
+                    };
+                }
             }
         }
     }
@@ -252,21 +276,27 @@ var AutoAr = class {
         return this._progressElements; // this._progressContainer.get_children();
     }
 
-    removeProgressDialog(progressElement) {
+    removeProgressDialog(progressElement, dialog = null) {
+        if (dialog)
+            this._activeDialogs.delete(dialog);
         this._progressElements = this._progressElements.filter(e => e !== progressElement);
         if (!this._progressElements.length) {
-            this._progressWindow.hide();
+            this._progressWindow?.set_visible(false);
             if (this._inhibitCookie !== null) {
                 this._desktopManager.mainApp.uninhibit(this._inhibitCookie);
                 this._inhibitCookie = null;
             }
         }
-        progressElement.unparent();
-        progressElement = null;
+        if (progressElement?.get_parent?.())
+            progressElement.unparent();
         this.emit('progress-elements-changed', this._progressElements);
     }
 
-    addProgress(progressElement, message) {
+    addProgress(progressElement, message, dialog = null) {
+        if (!this._progressWindow || !this._progressContainer)
+            return;
+        if (dialog)
+            this._activeDialogs.add(dialog);
         this._progressContainer.append(progressElement);
         if (!this._progressElements.length) {
             this._inhibitCookie = this._desktopManager.mainApp.inhibit(null,
@@ -274,9 +304,27 @@ var AutoAr = class {
                 message);
         }
         this._progressElements.push(progressElement);
-        this._progressWindow.show();
+        this._progressWindow.set_visible(true);
         this._progressWindow.present();
         this.emit('progress-elements-changed', this._progressElements);
+    }
+
+    destroy() {
+        for (const dialog of [...this._activeDialogs])
+            dialog._destroy();
+        this._activeDialogs.clear();
+
+        if (this._inhibitCookie !== null) {
+            this._desktopManager?.mainApp?.uninhibit(this._inhibitCookie);
+            this._inhibitCookie = null;
+        }
+
+        if (this._progressWindow) {
+            this._progressWindow.destroy();
+            this._progressWindow = null;
+        }
+        this._progressContainer = null;
+        this._progressElements = [];
     }
 };
 
@@ -319,11 +367,11 @@ const progressDialog = class {
             this._cancellable.cancel();
         });
         this._passOkButton = new Gtk.Button({label: _('OK')});
-        this._passOkButton.get_style_context().add_class('suggested-action');
+        this._passOkButton.add_css_class('suggested-action');
         const passOKfunc = function () {
-            this._processBar.show();
-            this._passEntry.hide();
-            this._passOkButton.hide();
+            this._processBar.set_visible(true);
+            this._passEntry.set_visible(false);
+            this._passOkButton.set_visible(false);
             this._currentPassword = this._passEntry.get_text();
             if (this._buttonPromiseAccept)
                 this._buttonPromiseAccept(true);
@@ -362,10 +410,11 @@ const progressDialog = class {
         this._elementsChangedId = this._autoAr.connect('progress-elements-changed',
             updateSeparatorVisibility);
 
+        this._destroyed = false;
         this._cancellable = new Gio.Cancellable();
-        this._autoAr.addProgress(this._container, message);
-        this._passEntry.hide();
-        this._passOkButton.hide();
+        this._autoAr.addProgress(this._container, message, this);
+        this._passEntry.set_visible(false);
+        this._passOkButton.set_visible(false);
     }
 
     async _cleanupFile(file, cancellable) {
@@ -392,97 +441,106 @@ const progressDialog = class {
     }
 
     async doExtractFile(fullPath, folder, folderName, counter = 1) {
-        this._processLabel.set_label(_('Creating destination folder'));
-        this._processBar.pulse();
+        let delegated = false;
+        let extractor = null;
+        let progressID = 0;
 
         try {
-            await folder.make_directory_async(GLib.PRIORITY_DEFAULT, this._cancellable);
-
-            const info = new Gio.FileInfo();
-            info.set_attribute_uint32(Gio.FILE_ATTRIBUTE_UNIX_MODE, 0o700);
+            this._processLabel.set_label(_('Creating destination folder'));
+            this._processBar.pulse();
 
             try {
-                await folder.set_attributes_async(info,
-                    Gio.FileQueryInfoFlags.NONE,
-                    GLib.PRIORITY_DEFAULT,
-                    this._cancellable);
+                await folder.make_directory_async(GLib.PRIORITY_DEFAULT, this._cancellable);
+
+                const info = new Gio.FileInfo();
+                info.set_attribute_uint32(Gio.FILE_ATTRIBUTE_UNIX_MODE, 0o700);
+
+                try {
+                    await folder.set_attributes_async(info,
+                        Gio.FileQueryInfoFlags.NONE,
+                        GLib.PRIORITY_DEFAULT,
+                        this._cancellable);
+                } catch (e) {
+                    console.error(e, `Failed to set attributes to ${folder.get_path()}`);
+                }
             } catch (e) {
-                console.error(e, `Failed to set attributes to ${folder.get_path()}`);
+                if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    return;
+
+                if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS)) {
+                    const newFolder = Gio.File.new_for_path(`${folderName} (${counter})`);
+                    delegated = true;
+                    await this.doExtractFile(fullPath, newFolder, folderName, counter + 1);
+                    return;
+                }
+
+                this._autoAr.notify(_('Error during extraction'), e.message);
+                throw e;
             }
-        } catch (e) {
-            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
-                this._destroy();
-                return;
-            }
 
-            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS)) {
-                const newFolder = Gio.File.new_for_path(`${folderName} (${counter})`);
-                await this.doExtractFile(fullPath, newFolder, folderName, counter + 1);
-                return;
-            }
+            this._processLabel.set_label(_("Extracting files into '${outputPath}'").replace(
+                '${outputPath}', folder.get_basename()));
 
-            throw e;
-        }
+            const fullPathFile = Gio.File.new_for_path(fullPath);
+            extractor = GnomeAutoar.Extractor.new(fullPathFile, folder);
+            extractor.set_output_is_dest(true);
+            if (extractor.set_passphrase && (this._currentPassword !== null))
+                extractor.set_passphrase(this._currentPassword);
 
-        this._processLabel.set_label(_("Extracting files into '${outputPath}'").replace(
-            '${outputPath}', folder.get_basename()));
-
-        const fullPathFile = Gio.File.new_for_path(fullPath);
-        const extractor = GnomeAutoar.Extractor.new(fullPathFile, folder);
-        extractor.set_output_is_dest(true);
-        if (extractor.set_passphrase && (this._currentPassword !== null))
-            extractor.set_passphrase(this._currentPassword);
-
-
-        this._removeTimer();
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
-            this._processBar.pulse();
-            return true;
-        });
-
-        let progressTotal = -1;
-        const progressID = extractor.connect('progress', (holder, completedSize) => {
             this._removeTimer();
+            this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                this._processBar.pulse();
+                return true;
+            });
 
-            if (progressTotal <= 0)
-                progressTotal = extractor.get_total_size();
+            let progressTotal = -1;
+            progressID = extractor.connect('progress', (holder, completedSize) => {
+                this._removeTimer();
 
-            if (progressTotal > 0)
-                this._processBar.set_fraction(completedSize / progressTotal);
-        });
+                if (progressTotal <= 0)
+                    progressTotal = extractor.get_total_size();
 
-        try {
-            await this._autoAr.runToolAsync(extractor, this._cancellable);
+                if (progressTotal > 0)
+                    this._processBar.set_fraction(completedSize / progressTotal);
+            });
 
-            this._autoAr.notify(_('Extraction completed'),
-                _("Extracting '${fullPathFile}' has been completed.").replace(
-                    '${fullPathFile}', fullPathFile.get_basename()));
-        } catch (e) {
-            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
-                this._cancellable = new Gio.Cancellable();
-                await this._cleanupFile(folder, this._cancellable);
-                this._autoAr.notify(_('Extraction cancelled'),
-                    _("Extracting '${fullPathFile}' has been cancelled by the user.").replace(
+            try {
+                await this._autoAr.runToolAsync(extractor, this._cancellable);
+
+                this._autoAr.notify(_('Extraction completed'),
+                    _("Extracting '${fullPathFile}' has been completed.").replace(
                         '${fullPathFile}', fullPathFile.get_basename()));
-            } else {
-                if ((e.code === GnomeAutoar.PASSPHRASE_REQUIRED_ERRNO) && (e.domain === GnomeAutoar.Extractor.quark())) {
+            } catch (e) {
+                if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                    this._cancellable = new Gio.Cancellable();
+                    await this._cleanupFile(folder, this._cancellable);
+                    this._autoAr.notify(_('Extraction cancelled'),
+                        _("Extracting '${fullPathFile}' has been cancelled by the user.").replace(
+                            '${fullPathFile}', fullPathFile.get_basename()));
+                } else if ((e.code === GnomeAutoar.PASSPHRASE_REQUIRED_ERRNO) &&
+                    (e.domain === GnomeAutoar.Extractor.quark())) {
                     this._waitingForPassword = true;
-                    this._processBar.hide();
-                    this._passEntry.show();
-                    this._passOkButton.show();
+                    await this._cleanupFile(folder, this._cancellable);
+                    this._processBar.set_visible(false);
+                    this._passEntry.set_visible(true);
+                    this._passOkButton.set_visible(true);
                     this._passOkButton.set_receives_default(true);
                     const tmpfile = Gio.File.new_for_path(fullPath);
-                    this._processLabel.set_label(_('Passphrase required for ${filename}').replace('${filename}', tmpfile.get_basename()));
+                    this._processLabel.set_label(
+                        _('Passphrase required for ${filename}')
+                            .replace('${filename}', tmpfile.get_basename())
+                    );
                 } else {
                     this._waitingForPassword = false;
                     this._autoAr.notify(_('Error during extraction'), e.message);
+                    await this._cleanupFile(folder, this._cancellable);
                 }
-                await this._cleanupFile(folder, this._cancellable);
             }
         } finally {
             this._removeTimer();
-            extractor.disconnect(progressID);
-            if (!this._waitingForPassword)
+            if (extractor && progressID)
+                extractor.disconnect(progressID);
+            if (!delegated && !this._waitingForPassword)
                 this._destroy();
         }
         if (this._waitingForPassword) {
@@ -550,9 +608,20 @@ const progressDialog = class {
     }
 
     _destroy() {
-        this._autoAr.disconnect(this._elementsChangedId);
+        if (this._destroyed)
+            return;
+        this._destroyed = true;
+        this._removeTimer();
+        if (this._buttonPromiseAccept) {
+            this._buttonPromiseAccept(false);
+            this._buttonPromiseAccept = null;
+        }
+        if (this._elementsChangedId) {
+            this._autoAr.disconnect(this._elementsChangedId);
+            this._elementsChangedId = 0;
+        }
         this._cancellable.cancel();
-        this._autoAr.removeProgressDialog(this._container);
+        this._autoAr.removeProgressDialog(this._container, this);
     }
 };
 
@@ -678,14 +747,22 @@ const CompressDialog = class {
         this._okButton.connect('clicked', () => this._createArchive());
 
         this._fillComboBox();
+        const availableTypes = Object.keys(this._compressOptions);
+        if (!availableTypes.length) {
+            this._dialog.close();
+            return;
+        }
+        if (!(this._selectedType in this._compressOptions))
+            this._selectedType = Number(availableTypes[0]);
+
         this._dialog.set_visible(true);
         this._updateStatus();
         this._extensionDropdown.connect('clicked', () => {
-            this._extensionPopoverContainer.show();
+            this._extensionPopoverContainer.set_visible(true);
             this._extensionPopover.popup();
             for (let index in this._compressOptions) {
                 const data = this._compressOptions[index];
-                data.selected_icon.visible = index === this._selectedType;
+                data.selected_icon.visible = Number(index) === this._selectedType;
             }
         });
         this._nameEntry.connect('changed', () => this._updateStatus());
@@ -694,20 +771,36 @@ const CompressDialog = class {
         this._passEntry.connect('activate', () => this._entryActivated());
     }
 
+    _isValidArchiveName(name) {
+        return Boolean(
+            name.length &&
+            name !== '.' &&
+            name !== '..' &&
+            !name.includes('/') &&
+            !name.includes('\0')
+        );
+    }
+
     _createArchive() {
+        const selectedOption = this._compressOptions[this._selectedType];
+        const archiveName = this._nameEntry.get_text();
+        if (!selectedOption || !this._isValidArchiveName(archiveName))
+            return;
+
         const data =
             this._desktopManager
-            .autoAr.getFormatAndFilterForExtension(
-                this._compressOptions[this._selectedType]
-                .extension
-            );
+            .autoAr.getFormatAndFilterForExtension(selectedOption.extension);
+        if (!data)
+            return;
 
         const outputFile = GLib.build_filenamev([
             this._destinationFolder,
-            this._nameEntry.get_text() + data.extension,
+            archiveName + data.extension,
         ]);
 
-        const password = this._passEntry.get_text();
+        const password = selectedOption.password
+            ? this._passEntry.get_text()
+            : null;
 
         this._desktopManager
         .autoAr
@@ -729,29 +822,40 @@ const CompressDialog = class {
     }
 
     _updateStatus() {
+        const selectedOption = this._compressOptions[this._selectedType];
+        if (!selectedOption) {
+            this._okButton.sensitive = false;
+            return;
+        }
+
         if (this.Prefs.nautilusCompression)
             this.Prefs.nautilusCompression.set_enum('default-compression-format', this._selectedType);
 
-        const label = this._compressOptions[this._selectedType].extension;
+        const label = selectedOption.extension;
         this._extensionLabel.label = label;
-        this._extensionLock.visible = this._compressOptions[this._selectedType].password;
-        const password = this._compressOptions[this._selectedType].password;
-        const outputfile = this._nameEntry.get_text() + label;
+        this._extensionLock.visible = selectedOption.password;
+        const password = selectedOption.password;
+        const name = this._nameEntry.get_text();
+        const outputfile = name + label;
         this._passLabel.visible = password;
         this._passEntry.visible = password;
-        let context = this._nameEntry.get_style_context();
         this._okButton.sensitive = true;
-        if (this._desktopManager._displayList.map(f => f.fileName).includes(outputfile)) {
+
+        const isDuplicate =
+            this._desktopManager._displayList.map(f => f.fileName).includes(outputfile);
+        const isValidName = this._isValidArchiveName(name);
+
+        if (isDuplicate || (name.length > 0 && !isValidName)) {
             this._okButton.sensitive = false;
-            if (!context.has_class('not-found'))
-                context.add_class('not-found');
-        } else if (context.has_class('not-found')) {
-            context.remove_class('not-found');
+            if (!this._nameEntry.has_css_class('not-found'))
+                this._nameEntry.add_css_class('not-found');
+        } else if (this._nameEntry.has_css_class('not-found')) {
+            this._nameEntry.remove_css_class('not-found');
         }
         if (password && (this._passEntry.get_text().length === 0))
             this._okButton.sensitive = false;
 
-        if (this._nameEntry.get_text_length() === 0)
+        if (!isValidName)
             this._okButton.sensitive = false;
     }
 
@@ -784,9 +888,10 @@ const CompressDialog = class {
     }
 
     _addComboEntry(type, data) {
-        this._compressOptions[type] = data;
         if (!this._desktopManager.autoAr.extensionIsAvailable(data.extension))
             return;
+
+        this._compressOptions[type] = data;
 
         const container = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
         const container2 = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL});

@@ -171,6 +171,7 @@ test('AppChooserDialog settles when parent or dialog unrealizes without emitting
         set_title_widget() {},
         set_subtitle() {},
         set_sensitive() {},
+        set_active() {},
         set_state() {},
         get_sensitive: () => false,
         get_active: () => false,

@@ -36,8 +36,10 @@ Gio._promisify(GnomeDesktop.DesktopThumbnailFactory.prototype,
 
 const PIXBUF_CONTENT_TYPES = new Set();
 
-GdkPixbuf.Pixbuf
-.get_formats().forEach(f => PIXBUF_CONTENT_TYPES.add(...f.get_mime_types()));
+GdkPixbuf.Pixbuf.get_formats().forEach(format => {
+    for (const mimeType of format.get_mime_types())
+        PIXBUF_CONTENT_TYPES.add(mimeType);
+});
 
 // Max file size for which to attempt thumbnail generation with local code
 const MAX_FILE_SIZE = 5242880;
@@ -144,7 +146,7 @@ const ThumbnailLoader = class {
                         cancellable
                     );
                 } catch (e) {
-                    if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                         throw e;
                 }
             }
@@ -170,11 +172,12 @@ const ThumbnailLoader = class {
         try {
             await this.FileUtils.recursivelyMakeDir(directory, cancellable);
         } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+            if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
                 throw e;
         }
 
-        const bytes = Gdk.Texture.new_for_pixbuf(icon).save_to_png_bytes();
+        const [, pngBuffer] = icon.save_to_bufferv('png', [], []);
+        const bytes = new GLib.Bytes(pngBuffer);
         const digest = GLib.compute_checksum_for_bytes(
             GLib.ChecksumType.SHA256,
             bytes
@@ -184,7 +187,7 @@ const ThumbnailLoader = class {
         try {
             await this.FileUtils.writeExclusive(file, bytes, cancellable);
         } catch (e) {
-            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+            if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
                 throw e;
         }
 
@@ -192,7 +195,7 @@ const ThumbnailLoader = class {
     }
 
     async _generateThumbnail(file, cancellable) {
-        if (!await this.FileUtils.queryExists(file.file))
+        if (!await this.FileUtils.queryExists(file.file, cancellable))
             return null;
 
         if (this._thumbnailFactory
@@ -292,6 +295,9 @@ const ThumbnailLoader = class {
                     cancellable
                 );
 
+            if (!thumbnailPixbuf)
+                return this._createFallBackThumbnailAsync(file, cancellable);
+
             await this._thumbnailFactory
                 .save_thumbnail_async(
                     thumbnailPixbuf,
@@ -300,7 +306,7 @@ const ThumbnailLoader = class {
                     cancellable
                 )
                 .catch(e => {
-                    if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                         console.error(`Error saving thumbnail ${e}`);
                 });
 
@@ -310,7 +316,7 @@ const ThumbnailLoader = class {
             if (cancellable.is_cancelled())
                 return false;
 
-            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+            if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                 console.error(e,
                     'Error creating thumbnail with thumbnailFactory: ' +
                     `${e.message}`
@@ -344,7 +350,7 @@ const ThumbnailLoader = class {
 
         generation
         .catch(e => {
-            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+            if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                 console.error(e,
                     `Error creating thumbnail for ${file.displayName}`
                 );
@@ -391,7 +397,7 @@ const ThumbnailLoader = class {
                     cancellable
                 )
                 .catch(e => {
-                    if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                         console.error(`Error saving thumbnail ${e}`);
                 });
 
@@ -409,7 +415,7 @@ const ThumbnailLoader = class {
                 cancellable
             );
         } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+            if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                 console.error(e,
                     `Error while creating failed thumbnail: ${e.message}`
                 );
@@ -432,7 +438,7 @@ const ThumbnailLoader = class {
                 )
                     thumbnailPixbuf = this._loadPdfAsIcon(file, cancellable);
             } catch (e) {
-                if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                     throw e;
 
                 console.error(e,
@@ -446,6 +452,8 @@ const ThumbnailLoader = class {
 
     _loadPdfAsIcon(file, cancellable) {
         let thumbnailPixbuf = null;
+        let imageSurface = null;
+        let ctx = null;
 
         try {
             // Assume no password
@@ -467,6 +475,8 @@ const ThumbnailLoader = class {
                 return thumbnailPixbuf;
 
             const [pagewidth, pageheight] = firstPage.get_size();
+            if (pagewidth <= 0 || pageheight <= 0)
+                return thumbnailPixbuf;
 
             let width = WIDTH;
             let height = HEIGHT;
@@ -477,43 +487,39 @@ const ThumbnailLoader = class {
             else
                 height = width / aspectRatio;
 
+            width = Math.max(1, Math.floor(width));
+            height = Math.max(1, Math.floor(height));
+
             const hScale = width / pagewidth;
             const vScale = height / pageheight;
 
-            const imageSurface =
+            imageSurface =
                 new Cairo.ImageSurface(
                     Cairo.Format.ARGB32,
-                    pagewidth,
-                    pageheight
+                    width,
+                    height
                 );
 
-            const ctx = new Cairo.Context(imageSurface);
+            ctx = new Cairo.Context(imageSurface);
+            ctx.scale(hScale, vScale);
 
             this._drawPdfOn(ctx, firstPage);
 
-            const scaledSurface =
-                new Cairo.ImageSurface(Cairo.Format.ARGB32, width, height);
-
-            const scaledCtx = new Cairo.Context(scaledSurface);
-            scaledCtx.scale(hScale, vScale);
-
-            scaledCtx.setSourceSurface(imageSurface, 0, 0);
-            scaledCtx.paint();
-
             thumbnailPixbuf =
-                Gdk.pixbuf_get_from_surface(scaledSurface, 0, 0, width, height);
-
-            ctx.$dispose();
-            scaledCtx.$dispose();
+                Gdk.pixbuf_get_from_surface(imageSurface, 0, 0, width, height);
         } catch (e) {
-            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+            if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 throw e;
 
-            if (!e.matches(Poppler.Error, Poppler.Error.ENCRYPTED)) {
+            if (!e?.matches?.(Poppler.Error, Poppler.Error.ENCRYPTED)) {
                 console.error(e,
                     `Error creating pdf thumbnail pixbuf ${file.uri}`
                 );
             }
+        } finally {
+            ctx?.$dispose?.();
+            imageSurface?.$dispose?.();
+            imageSurface?.finish?.();
         }
 
         return thumbnailPixbuf;
@@ -536,7 +542,6 @@ const ThumbnailLoader = class {
         ctx.paint();
         ctx.restore();
         firstPage.render(ctx);
-        ctx.save();
     }
 
     _loadImageAsIcon(file, cancellable = null) {
@@ -546,6 +551,9 @@ const ThumbnailLoader = class {
             const pixbuf = file.path
                 ? GdkPixbuf.Pixbuf.new_from_file(file.path)
                 : this._loadPixbufFromStream(file.file, cancellable);
+            if (!pixbuf || pixbuf.width <= 0 || pixbuf.height <= 0)
+                return null;
+
             let width = WIDTH;
             let height = HEIGHT;
             const aspectRatio = pixbuf.width / pixbuf.height;
@@ -554,6 +562,9 @@ const ThumbnailLoader = class {
                 width = height * aspectRatio;
             else
                 height = width / aspectRatio;
+
+            width = Math.max(1, Math.floor(width));
+            height = Math.max(1, Math.floor(height));
 
             thumbnailPixbuf =
                 pixbuf.scale_simple(
@@ -564,7 +575,7 @@ const ThumbnailLoader = class {
 
             return thumbnailPixbuf;
         } catch (e) {
-            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+            if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 throw e;
 
             console.error(e,
@@ -710,20 +721,31 @@ const ThumbnailLoader = class {
     async getThumbnail(file, cancellable) {
         try {
             let thumbnail = this.hasThumbnail(file, cancellable);
+            if (thumbnail || cancellable?.is_cancelled())
+                return thumbnail;
 
-            if (!thumbnail && this.canThumbnail(file))
-                thumbnail = await this._generateThumbnail(file, cancellable);
+            if (this.canThumbnail(file))
+                return await this._generateThumbnail(file, cancellable);
 
-            if (
-                !thumbnail &&
-                await this._createFallBackThumbnailAsync(file, cancellable)
-            ) {
+            if (this.isThumbnailPending(file.uri) ||
+                this._hungThumbnails.get(file.uri) === file.modifiedTime ||
+                this._thumbnailFactory.has_valid_failed_thumbnail(
+                    file.uri, file.modifiedTime
+                ) ||
+                !await this.FileUtils.queryExists(file.file, cancellable))
+                return null;
+
+            if (await this._createFallBackThumbnailAsync(file, cancellable) &&
+                !cancellable?.is_cancelled()) {
                 thumbnail =
                     this._thumbnailFactory.lookup(file.uri, file.modifiedTime);
             }
 
             return thumbnail;
         } catch (error) {
+            if (error?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                throw error;
+
             console.log(
                 `Error when asking for a thumbnail for ${file.displayName}:` +
                 ` ${error.message}\n${error.stack}`);

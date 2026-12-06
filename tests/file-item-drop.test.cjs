@@ -81,9 +81,81 @@ test('dragging a file onto a desktop launcher passes its URI to the launcher', a
     const calls = [];
     const action = await dropOn(DesktopFileIcon, {
         _isValidDesktopFile: true,
+        _attributeCanExecute: true,
+        _trusted: true,
+        _ownedByUserOrRoot: true,
+        _desktopManager: {writableByOthers: false},
+        _writableByOthers: false,
+        _writableByOtherGroup: false,
         doOpen: uris => calls.push(uris),
     }, Gdk.DragAction.COPY, true);
 
     assert.deepEqual(calls, [fileList]);
     assert.equal(action, Gdk.DragAction.COPY);
+});
+
+test('untrusted desktop launcher refuses drops and returns false', async () => {
+    const calls = [];
+    const icon = Object.assign(Object.create(DesktopFileIcon.prototype), {
+        Enums,
+        _isValidDesktopFile: true,
+        _attributeCanExecute: true,
+        _trusted: false,
+        _ownedByUserOrRoot: true,
+        _desktopManager: {writableByOthers: false},
+        _writableByOthers: false,
+        _writableByOtherGroup: false,
+        _dropOperations: {fileURIsFromReferences: references => references},
+        doOpen: uris => calls.push(uris),
+    });
+
+    assert.equal(icon._dropCapable(), false);
+    const action = await icon._handleDroppedUris(
+        100, 200, fileList, Gdk.DragAction.COPY, true, event
+    );
+    assert.deepEqual(calls, []);
+    assert.equal(action, false);
+});
+
+test('dragging files onto a folder handles LINK and awaits ASK', async () => {
+    const GdkFull = {DragAction: {COPY: 1, MOVE: 2, LINK: 4, ASK: 8}};
+    const FullFileItemIcon = loadClass('fileItemIcon.js', 'FileItemIcon', {
+        Gdk: GdkFull,
+        DesktopIconItem: class {},
+    });
+    const folderUri = 'file:///home/user/folder';
+    const linkCalls = [];
+    const askCalls = [];
+    const icon = Object.assign(Object.create(FullFileItemIcon.prototype), {
+        dropCapable: true,
+        Enums,
+        _file: {get_uri: () => folderUri},
+        _dropOperations: {
+            fileURIsFromReferences: references => references,
+            createSymbolicLinks(uris, destination) {
+                linkCalls.push([uris, destination]);
+                return Promise.resolve();
+            },
+            askWhatToDoWithFiles(uris, destination, X, Y, ev, opts) {
+                askCalls.push([uris, destination, X, Y, ev, opts]);
+                return Promise.resolve(GdkFull.DragAction.COPY);
+            },
+        },
+    });
+
+    const linkAction = await icon.receiveDrop(
+        10, 20, 1, 2, fileList, Enums.DndTargetInfo.URI_LIST,
+        GdkFull.DragAction.LINK, false, event
+    );
+    assert.equal(linkAction, GdkFull.DragAction.LINK);
+    assert.deepEqual(linkCalls, [[fileList, folderUri]]);
+
+    const askAction = await icon.receiveDrop(
+        10, 20, 1, 2, fileList, Enums.DndTargetInfo.URI_LIST,
+        GdkFull.DragAction.ASK, false, event
+    );
+    assert.equal(askAction, GdkFull.DragAction.COPY);
+    assert.equal(askCalls.length, 1);
+    assert.deepEqual(askCalls[0].slice(0, 5), [fileList, folderUri, 10, 20, event]);
+    assert.equal(askCalls[0][5].desktopActions, false);
 });

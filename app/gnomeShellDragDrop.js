@@ -24,6 +24,9 @@ const GnomeShellDrag = class {
         this._DBusUtils = desktopManager.DBusUtils;
         this._destroyed = false;
         this._ownsShellCursor = false;
+        this._lastAppliedCursor = null;
+        this._lastPollCoordinates = null;
+        this._lastEvaluatedTarget = undefined;
 
         if (!this._DBusUtils.RemoteExtensionControl.isAvailable)
             return;
@@ -105,6 +108,8 @@ const GnomeShellDrag = class {
         this._currentDesktopFileAppPath = null;
         this._dockSpringOpenFile = null;
         this._dockSpringOpenComplete = false;
+        this._lastPollCoordinates = null;
+        this._lastEvaluatedTarget = undefined;
     }
 
     get _isMonitoringDockUri() {
@@ -139,8 +144,11 @@ const GnomeShellDrag = class {
         if (!this._isMonitoringDockUri)
             return;
 
+        const targetChanged =
+            this._currentDesktopFileAppPath !== shellDropTarget;
         this._currentDesktopFileAppPath = shellDropTarget;
-        this._setShellDropCursor();
+        if (targetChanged || this._lastEvaluatedTarget !== shellDropTarget)
+            this._setShellDropCursor();
     }
 
     async _dockUriSpringTimerFunction() {
@@ -152,9 +160,19 @@ const GnomeShellDrag = class {
         if (!this._isMonitoringDockUri)
             return;
 
+        const coordsUnchanged =
+            Array.isArray(shellDropCoordinates) &&
+            Array.isArray(this._lastPollCoordinates) &&
+            shellDropCoordinates[0] === this._lastPollCoordinates[0] &&
+            shellDropCoordinates[1] === this._lastPollCoordinates[1];
+
         if (shellDropCoordinates) {
-            await this._lookOffLeftEdgeForDrop(shellDropCoordinates);
+            if (!coordsUnchanged) {
+                this._lastPollCoordinates = [...shellDropCoordinates];
+                await this._lookOffLeftEdgeForDrop(shellDropCoordinates);
+            }
         } else {
+            this._lastPollCoordinates = null;
             this._currentDesktopFileAppPath = null;
             this._setShellDropCursor();
         }
@@ -164,8 +182,7 @@ const GnomeShellDrag = class {
 
         if (!this._currentDesktopFileAppPath ||
             !(this._currentDesktopFileAppPath.endsWith('Nautilus.desktop') ||
-            this._currentDesktopFileAppPath.startsWith('file://') ||
-            this._currentDesktopFileAppPath.startsWith('davs://'))
+            this._isFileOrRemoteTarget(this._currentDesktopFileAppPath))
         ) {
             // Left the URI before it opened, restart hover timing on return
             if (!this._dockSpringOpenComplete)
@@ -224,6 +241,8 @@ const GnomeShellDrag = class {
         const timerID = this._dockUriSpringTimerID;
         this._dockUriSpringTimerID = 0;
         this._currentDesktopFileAppPath = null;
+        this._lastPollCoordinates = null;
+        this._lastEvaluatedTarget = undefined;
 
         if (timerID)
             GLib.Source.remove(timerID);
@@ -242,14 +261,19 @@ const GnomeShellDrag = class {
             return;
         }
 
-        if (!this._currentDesktopFileAppPath) {
+        const target = this._currentDesktopFileAppPath;
+        if (target === this._lastEvaluatedTarget)
+            return;
+        this._lastEvaluatedTarget = target;
+
+        if (!target) {
             this._releaseShellDropCursor();
 
             return;
         }
 
         if (this._selectionHasOnlySpecialItems &&
-            this._isFileOperationTarget(this._currentDesktopFileAppPath)
+            this._isFileOperationTarget(target)
         ) {
             this._applyShellDropCursor(this._Enums.ShellDropCursor.NODROP);
 
@@ -257,12 +281,17 @@ const GnomeShellDrag = class {
         }
 
         try {
-            if (this._currentDesktopFileAppPath.endsWith('.desktop')) {
+            if (target.endsWith('.desktop')) {
+                if (!this._selectedFiles?.length) {
+                    this._applyShellDropCursor(
+                        this._Enums.ShellDropCursor.NODROP
+                    );
+                    return;
+                }
+
                 const desktopFile =
                     DesktopAppInfo.new_from_filename(
-                        GLib.build_filenamev(
-                            [this._currentDesktopFileAppPath]
-                        )
+                        GLib.build_filenamev([target])
                     );
 
                 if (!desktopFile) {
@@ -293,8 +322,7 @@ const GnomeShellDrag = class {
 
                     return;
                 } else if (
-                    this._currentDesktopFileAppPath
-                    .endsWith('Nautilus.desktop') &&
+                    target.endsWith('Nautilus.desktop') &&
                     this._Prefs.openFolderOnDndHover
                 ) {
                     this._applyShellDropCursor(
@@ -306,12 +334,9 @@ const GnomeShellDrag = class {
                     this._applyShellDropCursor(
                         this._Enums.ShellDropCursor.NODROP
                     );
+                    return;
                 }
-            } else if (
-                this._currentDesktopFileAppPath.startsWith('file://') ||
-                this._currentDesktopFileAppPath.startsWith('davs://') ||
-                this._currentDesktopFileAppPath.startsWith('trash://')
-            ) {
+            } else if (this._isFileOperationTarget(target)) {
                 this._applyShellDropCursor(
                     this._Enums.ShellDropCursor.MOVE
                 );
@@ -334,8 +359,12 @@ const GnomeShellDrag = class {
     }
 
     _applyShellDropCursor(cursor) {
+        if (this._ownsShellCursor && this._lastAppliedCursor === cursor)
+            return;
+
         this._DBusUtils.RemoteExtensionControl.setDragCursor(cursor);
         this._ownsShellCursor = true;
+        this._lastAppliedCursor = cursor;
     }
 
     _releaseShellDropCursor() {
@@ -346,6 +375,7 @@ const GnomeShellDrag = class {
             this._Enums.ShellDropCursor.DEFAULT
         );
         this._ownsShellCursor = false;
+        this._lastAppliedCursor = null;
     }
 
     completeGnomeShellDrop() {
@@ -359,6 +389,9 @@ const GnomeShellDrag = class {
             return false;
 
         if (shellDropTarget.endsWith('.desktop')) {
+            if (!this._selectedFiles?.length || !this._selectedFilesURI?.length)
+                return false;
+
             try {
                 const desktopFile =
                     DesktopAppInfo
@@ -412,16 +445,14 @@ const GnomeShellDrag = class {
             }
         }
 
-        if (shellDropTarget === 'trash:///') {
+        if (this._isTrashTarget(shellDropTarget)) {
             this._desktopManager.mainApp.activate_action('movetotrash', null);
             this._setShellDropCursor(this._Enums.ShellDropCursor.DEFAULT);
 
             return true;
         }
 
-        if (shellDropTarget.startsWith('file:///') ||
-             shellDropTarget.startsWith('davs://')
-        ) {
+        if (this._isFileOrRemoteTarget(shellDropTarget)) {
             void this._desktopManager.dropOperations.copyOrMoveUris(
                 this._selectedOrdinaryFilesURI,
                 shellDropTarget,
@@ -437,11 +468,19 @@ const GnomeShellDrag = class {
         return false;
     }
 
+    _isTrashTarget(target) {
+        return typeof target === 'string' && target.startsWith('trash://');
+    }
+
+    _isFileOrRemoteTarget(target) {
+        return typeof target === 'string' &&
+            (target.startsWith('file://') || target.startsWith('davs://'));
+    }
+
     // Targets that copy, move or trash the dropped files, not open them
     _isFileOperationTarget(target) {
-        return target === 'trash:///' ||
-            target.startsWith('file:///') ||
-            target.startsWith('davs://');
+        return this._isTrashTarget(target) ||
+            this._isFileOrRemoteTarget(target);
     }
 
     _showAppCannotOpenError(Appname) {

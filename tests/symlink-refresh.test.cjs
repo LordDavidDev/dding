@@ -27,7 +27,7 @@ const Gio = {
     FileMonitorFlags: {WATCH_MOVES: 1},
     FileQueryInfoFlags: {NOFOLLOW_SYMLINKS: 1},
     FileType: {SYMBOLIC_LINK: 3},
-    IOErrorEnum: {NOT_FOUND: 'not-found'},
+    IOErrorEnum: {NOT_FOUND: 'not-found', TOO_MANY_LINKS: 'too-many-links'},
 };
 const GLib = {PRIORITY_DEFAULT: 0};
 // Symlink targets are resolved against the folder containing the link.
@@ -119,4 +119,24 @@ test('a relative symlink target is monitored next to the link', () => {
     new SymLinkIcon(BaseIcon, {}, file, fileInfo, 0, null);
 
     assert.deepEqual(resolved, ['notes.txt']);
+});
+
+test('a symlink loop falls back to NOFOLLOW_SYMLINKS and reuses cached mixin class', async () => {
+    const {file, icon} = fixture();
+    const {icon: icon2} = fixture();
+    assert.equal(Object.getPrototypeOf(icon), Object.getPrototypeOf(icon2));
+
+    const linkInfo = {};
+    const calls = [];
+    icon.followedQueryError = {
+        matches: (_domain, code) => code === Gio.IOErrorEnum.TOO_MANY_LINKS,
+    };
+    file.query_info_async = (...args) => {
+        calls.push(args);
+        return Promise.resolve(linkInfo);
+    };
+
+    assert.equal(await icon._queryFileInfoForRefresh(null), linkInfo);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][1], Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
 });

@@ -225,7 +225,7 @@ test('copy and cut offer typed files with GNOME and text providers', () => {
 
 test('clipboard change cancels an eligibility read and hides Paste as Link', async () => {
     let finishRead;
-    const {manager, clipboard, reads} = fixture('text/plain',
+    const {manager, clipboard, reads} = fixture('text/uri-list',
         () => new Promise(resolve => {
             finishRead = resolve;
         }));
@@ -235,4 +235,39 @@ test('clipboard change cancels an eligibility read and hides Paste as Link', asy
     finishRead(fileContents(false));
     await pending;
     assert.equal(clipboard.linkEnabled, false);
+});
+
+test('updatePasteAsLink skips non-file-reference formats without reading clipboard', async () => {
+    await Promise.all([
+        'text/plain',
+        'text/html',
+        'image/png',
+        'text/plain,text/html,image/png',
+    ].map(async mime => {
+        const {manager, clipboard, reads} = fixture(mime, plainText);
+        await manager.updatePasteAsLink();
+        assert.equal(reads.length, 0, `must not read ${mime} for Paste as Link`);
+        assert.equal(clipboard.linkEnabled, false);
+    }));
+});
+
+test('Ctrl+V paste succeeds when click coordinates are null and cut preserves placement', async () => {
+    const {manager, desktopManager, operations} = fixture(
+        'x-special/gnome-copied-files', fileContents(true)
+    );
+    desktopManager._clickX = null;
+    desktopManager._clickY = null;
+    assert.equal(await manager.paste(), true);
+    assert.deepEqual(serialize(operations), [
+        ['move', ['file:///one'], 'file:///desktop'],
+    ]);
+
+    operations.length = 0;
+    desktopManager._clickX = 120;
+    desktopManager._clickY = 240;
+    assert.equal(await manager.paste(), true);
+    assert.deepEqual(serialize(operations), [
+        ['placement', ['file:///one'], [120, 240]],
+        ['move', ['file:///one'], 'file:///desktop'],
+    ]);
 });

@@ -84,6 +84,8 @@ const DesktopActions = class {
             const appInfo =
                 DesktopAppInfo.new('org.gnome.NautilusPreviewer.desktop') ??
                 DesktopAppInfo.new('org.gnome.Sushi.desktop');
+            if (!appInfo)
+                return '';
 
             const ctx = display.get_app_launch_context();
             const token = ctx.get_startup_notify_id(appInfo, [file]) ?? '';
@@ -181,6 +183,10 @@ const DesktopActions = class {
             () => {
                 const desktopFile =
                     DesktopAppInfo.new('gnome-background-panel.desktop');
+                if (!desktopFile) {
+                    console.error('Could not find gnome-background-panel.desktop');
+                    return;
+                }
                 const context =
                     Gdk.Display.get_default().get_app_launch_context();
                 context.set_timestamp(Gdk.CURRENT_TIME);
@@ -196,6 +202,10 @@ const DesktopActions = class {
             () => {
                 const desktopFile =
                     DesktopAppInfo.new('gnome-display-panel.desktop');
+                if (!desktopFile) {
+                    console.error('Could not find gnome-display-panel.desktop');
+                    return;
+                }
                 const context =
                     Gdk.Display.get_default().get_app_launch_context();
                 context.set_timestamp(Gdk.CURRENT_TIME);
@@ -344,9 +354,10 @@ const DesktopActions = class {
 
         const previewAction = Gio.SimpleAction.new('previewAction', null);
         previewAction.connect('activate', () => {
-            if (this._desktopManager.popupmenu ||
-                this._desktopManager.fileItemMenu.popupmenu ||
-                !this.activeFileItem)
+            if (this._desktopManager.desktopMenuManager?.popupmenu ||
+                this._desktopManager.fileItemMenu?.popupmenu ||
+                !this.activeFileItem ||
+                this.activeFileItem.isStackMarker)
                 return;
 
             this._setKeyboardSelected(this.activeFileItem);
@@ -542,7 +553,8 @@ const DesktopActions = class {
                 const header =
                     _('Unable to open Desktop in Gnome Files');
                 const text =
-            _(`Desktop Folder ${this._desktopDir.get_path()} does not exist`);
+                    _('Desktop Folder {0} does not exist')
+                        .replace('{0}', this._desktopDir.get_path());
                 this._dbusManager.doNotify(header, text);
                 return;
             }
@@ -575,7 +587,7 @@ const DesktopActions = class {
         this.preferencesWindow.set_title(_('Settings'));
         // Do not make modal or skip-taskbar as we have a .desktop icon
         // showing up in the dock for the window to assist navigation.
-        this.preferencesWindow.show();
+        this.preferencesWindow.present();
     }
 
     _syncArrangeOrder(action, newValue) {
@@ -787,7 +799,7 @@ const DesktopActions = class {
 
     _menuKeyPressed() {
         const selection = this.currentSelection;
-        if (selection) {
+        if (selection?.length) {
             const fileItem = selection[0];
             const X =
                 fileItem.iconRectangle.x + fileItem.iconRectangle.width / 2;
@@ -805,20 +817,28 @@ const DesktopActions = class {
                 Gdk.CURRENT_TIME
             );
         } else {
-            const grid = this._desktops.filter(f =>
+            const matchingGrids = this._desktops.filter(f =>
                 f.coordinatesBelongToThisGrid(this._clickX, this._clickY));
+            const grid = matchingGrids.length
+                ? matchingGrids[0]
+                : this._desktops.find(f => f._window?.is_active?.()) ??
+                    this._desktops[0];
             if (!grid)
                 return;
-            this._desktopManager.onPressButton(
-                null,
-                null,
-                this._clickX,
-                this._clickY,
-                3,
-                false,
-                false,
-                grid[0]
-            );
+
+            const hasClick = typeof this._clickX === 'number' &&
+                typeof this._clickY === 'number' &&
+                matchingGrids.length > 0;
+            const [x, y] = hasClick
+                ? grid.coordinatesGlobalToLocal(this._clickX, this._clickY)
+                : [
+                    Math.round((grid._window?.get_width?.() ?? 0) / 2),
+                    Math.round((grid._window?.get_height?.() ?? 0) / 2),
+                ];
+
+            this._desktopManager.desktopMenuManager
+                ?.showDesktopMenu(x, y, grid)
+                .catch(e => console.error(e, 'Error showing desktop menu'));
         }
     }
 
@@ -835,7 +855,7 @@ const DesktopActions = class {
             this._dropOperations.setPendingFilePosition(
                 destination, [this._clickX, this._clickY]
             );
-            await file.copy(destination, Gio.FileCopyFlags.NONE, null, null);
+            await this._desktopManager.FileUtils.copyFile(file, destination);
 
             try {
                 const info = new Gio.FileInfo();
@@ -1115,23 +1135,41 @@ const DesktopBackgroundMenu = class {
     };
 
     async showDesktopMenu(x, y, grid) {
+        const requestId = (this._menuRequestId ?? 0) + 1;
+        this._menuRequestId = requestId;
+
+        if (this.popupmenu) {
+            const previousMenu = this.popupmenu;
+            this.popupmenu = null;
+            previousMenu.popdown();
+            if (previousMenu.get_parent?.())
+                previousMenu.unparent();
+        }
+
         await this._desktopActions.updateClipboard()
             .catch(e => console.error(e, 'Error updating clipboard'));
+
+        if (this._menuRequestId !== requestId || !grid?._container)
+            return;
+
         this._createDesktopBackgroundGioMenu();
-        this.popupmenu =
+        const menu =
             Gtk.PopoverMenu.new_from_model(this.desktopBackgroundGioMenu);
-        this.popupmenu.set_parent(grid._container);
+        this.popupmenu = menu;
+        menu.set_parent(grid._container);
         const menuLocation = new Gdk.Rectangle({x, y, width: 1, height: 1});
-        this.popupmenu.set_pointing_to(menuLocation);
+        menu.set_pointing_to(menuLocation);
         const menuGtkPosition = grid.getIntelligentPosition(menuLocation);
         if (menuGtkPosition !== null)
-            this.popupmenu.set_position(menuGtkPosition);
-        this.popupmenu.set_has_arrow(false);
-        this.popupmenu.popup();
-        this.popupmenu.connect('closed', () => {
+            menu.set_position(menuGtkPosition);
+        menu.set_has_arrow(false);
+        menu.popup();
+        menu.connect('closed', () => {
             GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                this.popupmenu.unparent();
-                this.popupmenu = null;
+                if (menu.get_parent?.())
+                    menu.unparent();
+                if (this.popupmenu === menu)
+                    this.popupmenu = null;
                 if (this.popupmenuclosed)
                     this.popupmenuclosed(true);
                 this.popupmenuclosed = null;

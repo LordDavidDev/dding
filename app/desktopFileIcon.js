@@ -58,9 +58,12 @@ const DesktopFileIcon = class extends FileItemIcon {
                     this._isValidDesktopFile = true;
                 }
             } catch (e) {
+                this._desktopFile = null;
+                this._isValidDesktopFile = false;
                 console.log(`Error reading Desktop file ${this.uri}: ${e}`);
             }
         } else {
+            this._desktopFile = null;
             this._isValidDesktopFile = false;
         }
 
@@ -78,14 +81,10 @@ const DesktopFileIcon = class extends FileItemIcon {
         this.actionMap = new Map();
         this._actionmenu = null;
 
-        if (!this.trustedDesktopFile)
+        if (!this.trustedDesktopFile || !this._desktopFile)
             return;
 
-        this.desktopAppInfo =
-            DesktopAppInfo.new_from_filename(this.path);
-
-        if (!this.desktopAppInfo)
-            return;
+        this.desktopAppInfo = this._desktopFile;
 
         const actions = this.desktopAppInfo.list_actions();
 
@@ -100,6 +99,7 @@ const DesktopFileIcon = class extends FileItemIcon {
     _destroy() {
         this._destroying = true;
 
+        this._desktopFile = null;
         this.desktopAppInfo = null;
         this.actionMap = null;
         this._actionmenu = null;
@@ -129,15 +129,15 @@ const DesktopFileIcon = class extends FileItemIcon {
     async _doOpenContext(context, fileList = []) {
         if (this._isDesktopFile) {
             try {
-                this._launchDesktopFile(context, fileList ?? []);
+                return this._launchDesktopFile(context, fileList ?? []);
             } catch (e) {
                 console.error(e, `Error launching ${this.uri}: ${e.message}`);
+                return false;
             }
-
-            return;
         }
 
         await super._doOpenContext(context, fileList);
+        return true;
     }
 
     _launchDesktopFile(context, fileList) {
@@ -152,7 +152,7 @@ const DesktopFileIcon = class extends FileItemIcon {
                 );
 
             this._showerrorpopup(title, error);
-            return;
+            return false;
         }
         if (this.path === null) {
             const title = _('Broken Desktop File');
@@ -164,7 +164,7 @@ const DesktopFileIcon = class extends FileItemIcon {
                 );
 
             this._showerrorpopup(title, error);
-            return;
+            return false;
         }
         if (!this._isValidDesktopFile) {
             const title = _('Broken Desktop File');
@@ -176,7 +176,7 @@ const DesktopFileIcon = class extends FileItemIcon {
                 );
 
             this._showerrorpopup(title, error);
-            return;
+            return false;
         }
 
         if (this._writableByOthers ||
@@ -204,7 +204,7 @@ const DesktopFileIcon = class extends FileItemIcon {
                 error += `\n${g}, "${h}"`;
 
             this._showerrorpopup(title, error);
-            return;
+            return false;
         }
 
         if (!this._ownedByUserOrRoot) {
@@ -213,7 +213,7 @@ const DesktopFileIcon = class extends FileItemIcon {
                 _('This Desktop File is owned by another user. It can not be launched.');
 
             this._showerrorpopup(title, error);
-            return;
+            return false;
         }
 
         if (!this.trustedDesktopFile) {
@@ -226,7 +226,7 @@ const DesktopFileIcon = class extends FileItemIcon {
 
             const error = `${a} ${b}\n\n${c} "${d}"`;
             this._showerrorpopup(title, error);
-            return;
+            return false;
         }
 
         let object =
@@ -246,6 +246,7 @@ const DesktopFileIcon = class extends FileItemIcon {
                 null,
                 null
             );
+            return true;
         } else if (this.trustedDesktopFile && !object.canopenFile) {
             const Appname = object.Appname;
             const title = _('Could not open File');
@@ -254,7 +255,10 @@ const DesktopFileIcon = class extends FileItemIcon {
                 .replace('{appName}', Appname);
 
             this._showerrorpopup(title, error);
+            return false;
         }
+
+        return false;
     }
 
     _updateName() {
@@ -270,27 +274,26 @@ const DesktopFileIcon = class extends FileItemIcon {
         this._setAccesibilityName();
     }
 
-    _handleDroppedUris(
+    async _handleDroppedUris(
         _X, _Y,
         fileList,
         _gdkDropAction,
         _isInAppDrag,
         _event
     ) {
-        if (this._isValidDesktopFile) {
-            // open the desktop file with these dropped files as the arguments
-            this.doOpen(fileList);
-            return Gdk.DragAction.COPY;
-        } else {
+        if (!this.trustedDesktopFile)
             return false;
-        }
+
+        // open the desktop file with these dropped files as the arguments
+        const launched = await this.doOpen(fileList);
+        if (launched === false)
+            return false;
+
+        return Gdk.DragAction.COPY;
     }
 
     _dropCapable() {
-        if (this._isValidDesktopFile)
-            return true;
-        else
-            return false;
+        return Boolean(this.trustedDesktopFile);
     }
 
     _addEmblemsToIconIfNeeded(iconPaintable, position = 0) {

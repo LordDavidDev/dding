@@ -30,10 +30,10 @@ const ClipboardManager = class {
             this._Enums.DndOfferRoute.UNSUPPORTED;
 
         this._desktopManager.mainApp.lookup_action('doPaste')
-            .set_enabled(this._canPaste);
+            ?.set_enabled(this._canPaste);
 
         this._desktopManager.mainApp.lookup_action('doPasteAsLink')
-            .set_enabled(false);
+            ?.set_enabled(false);
     }
 
     async updatePasteAsLink() {
@@ -45,21 +45,16 @@ const ClipboardManager = class {
 
         try {
             const formats = this._clipboard.get_formats();
-            const targets = this._Enums.DndTargetInfo;
-            const mimes = formats.get_mime_types();
-
-            if (!mimes.includes('x-special/gnome-copied-files') &&
-                !mimes.includes(targets.URI_LIST) &&
-                !formats.contain_gtype(Gdk.FileList.$gtype) &&
-                !formats.contain_gtype(Gio.File.$gtype) &&
-                !targets.TEXT_FORMATS.some(mime => mimes.includes(mime)))
+            const context = this._fileReferenceContext(formats, cancellable);
+            if (!context)
                 return;
 
-            const contents = await this._readClipboardContents(cancellable);
+            const reader = new ContentReader(this._clipboard, context, null);
+            const contents = await reader.readClipboardContents();
 
             if (!cancellable.is_cancelled()) {
                 this._desktopManager.mainApp.lookup_action('doPasteAsLink')
-                    .set_enabled(!!this._getLinkableFileURIs(contents));
+                    ?.set_enabled(!!this._getLinkableFileURIs(contents));
             }
         } catch (e) {
             if (!cancellable.is_cancelled())
@@ -180,18 +175,20 @@ const ClipboardManager = class {
     }
 
     async paste(asLink = false) {
-        // Capture the desktop anchor [globalX, globalY] before reading.
-        const position = [
-            this._desktopManager._clickX,
-            this._desktopManager._clickY,
-        ];
+        // Capture the desktop anchor [globalX, globalY] before reading,
+        // falling back to auto-placement when no click position is recorded.
+        const hasClickPosition =
+            this._desktopManager._clickX !== null &&
+            this._desktopManager._clickX !== undefined &&
+            this._desktopManager._clickY !== null &&
+            this._desktopManager._clickY !== undefined;
 
-        if (position.some(coordinate => coordinate === null ||
-            coordinate === undefined))
-            return false;
-
-        const pastePosition =
-            this._dropOperations.desktopPositionForDrop(position);
+        const pastePosition = hasClickPosition
+            ? this._dropOperations.desktopPositionForDrop([
+                this._desktopManager._clickX,
+                this._desktopManager._clickY,
+            ])
+            : null;
 
         if (this._pasteCancellable)
             this._pasteCancellable.cancel();
@@ -229,7 +226,7 @@ const ClipboardManager = class {
                 return false;
 
             if (contents.type === types.FILE_REFERENCES)
-                return this._pasteFiles(contents, position);
+                return this._pasteFiles(contents, pastePosition);
 
             return await this._dropOperations.writeTransferContent(
                 contents,
@@ -321,6 +318,42 @@ const ClipboardManager = class {
      *
      * {type: 'unsupported', reason: string}
      */
+    _fileReferenceContext(formats, cancellable) {
+        const routes = this._Enums.DndOfferRoute;
+        const targets = this._Enums.DndTargetInfo;
+        const mimes = formats.get_mime_types();
+
+        if (mimes.includes('x-special/gnome-copied-files')) {
+            return {
+                formats,
+                mimeTypes: ['x-special/gnome-copied-files'],
+                route: routes.FILE_OPERATION,
+                cancellable,
+            };
+        }
+
+        if (formats.contain_gtype(Gdk.FileList.$gtype) ||
+            formats.contain_gtype(Gio.File.$gtype)) {
+            return {
+                formats,
+                mimeTypes: [],
+                route: routes.FILE_OPERATION,
+                cancellable,
+            };
+        }
+
+        if (mimes.includes(targets.URI_LIST)) {
+            return {
+                formats,
+                mimeTypes: [targets.URI_LIST],
+                route: routes.INSPECT_URI_LIST,
+                cancellable,
+            };
+        }
+
+        return null;
+    }
+
     _readClipboardContents(cancellable) {
         const formats = this._clipboard.get_formats();
 
@@ -367,13 +400,13 @@ const ClipboardManager = class {
     // UTF-8, so such a file is listed by its URI, which is ASCII.
     _getPathText(file) {
         try {
-            return file.get_path();
+            return file.get_path() ?? file.get_uri();
         } catch (e) {
             return file.get_uri();
         }
     }
 
-    _pasteFiles(contents, position) {
+    _pasteFiles(contents, pastePosition) {
         const files = this._dropOperations.fileURIsFromReferences(
             contents.references,
             contents.format
@@ -385,16 +418,17 @@ const ClipboardManager = class {
         const desktopDir = this._desktopManager.desktopDir.get_uri();
         const remoteOperations = this._DBusUtils.RemoteFileOperations;
 
-        if (contents.isCut) {
-            remoteOperations.MoveURIsRemote(files, desktopDir);
-        } else {
+        if (pastePosition) {
             this._dropOperations.prepareIncomingFilePlacement(
                 files,
-                position
+                pastePosition
             );
-
-            remoteOperations.CopyURIsRemote(files, desktopDir);
         }
+
+        if (contents.isCut)
+            remoteOperations.MoveURIsRemote(files, desktopDir);
+        else
+            remoteOperations.CopyURIsRemote(files, desktopDir);
 
         return true;
     }

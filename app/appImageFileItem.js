@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import {Adw, Gio, GLib} from '../dependencies/gi.js';
+import {Adw, Gtk, Gio, GLib} from '../dependencies/gi.js';
 import {FileItemIcon} from '../dependencies/localFiles.js';
 
 import {_} from '../dependencies/gettext.js';
@@ -61,6 +61,20 @@ const AppImageFileIcon = class extends FileItemIcon {
     }
 
     async _launchAppImageFile(context, _fileList, forceNoSandbox = false) {
+        if (this._desktopManager.writableByOthers) {
+            const title = _('The Displayed Desktop is writable by others');
+            const error =
+                _(
+                    'AppImage files cannot be launched from this Desktop' +
+                    ' as the Desktop Folder is writable by other users.\n\n' +
+                    'Please check the permissions of this Desktop Folder,' +
+                    ' and make sure it is not writable by others.'
+                );
+
+            this._showerrorpopup(title, error);
+            return;
+        }
+
         if (this._writableByOthers ||
             this._writableByOtherGroup ||
             !this._attributeCanExecute) {
@@ -131,7 +145,7 @@ const AppImageFileIcon = class extends FileItemIcon {
             return;
         }
 
-        if (await this._launchAppImageDirect())
+        if (await this._launchAppImageDirect(context))
             return;
 
         if (forceNoSandbox) {
@@ -146,7 +160,7 @@ const AppImageFileIcon = class extends FileItemIcon {
             return;
 
         this._useSandboxing = false;
-        if (await this._launchAppImageDirect(true))
+        if (await this._launchAppImageDirect(context, true))
             return;
 
         this._notifyLaunchFailed();
@@ -189,10 +203,15 @@ const AppImageFileIcon = class extends FileItemIcon {
         return null;
     }
 
-    _launchAppImageDirect(useFallback = false) {
+    _launchAppImageDirect(context = null, useFallback = false) {
         const argv = [this._execLine ?? this.path];
         if (useFallback || !this._useSandboxing)
             argv.push('--no-sandbox');
+
+        const rawEnviron = context?.get_environment?.();
+        const environ = rawEnviron
+            ? rawEnviron.filter(env => !env.startsWith('WAYLAND_SOCKET='))
+            : null;
 
         console.log(`Launching ${argv.join(' ')}`);
         return new Promise(resolve => {
@@ -223,7 +242,7 @@ const AppImageFileIcon = class extends FileItemIcon {
                 pid = this.DesktopIconsUtil.trySpawn(
                     null,
                     argv,
-                    null,
+                    environ,
                     true,
                     onChildExit
                 );
@@ -270,9 +289,18 @@ const AppImageFileIcon = class extends FileItemIcon {
 
         return new Promise(resolve => {
             dialog.choose(window, null, (actor, asyncResult) => {
-                const response = actor.choose_finish(asyncResult);
-                dialog.close();
-                resolve(response === 'launch');
+                let response = null;
+                try {
+                    response = actor.choose_finish(asyncResult);
+                } catch (e) {
+                    if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED) &&
+                        !e?.matches?.(Gtk.DialogError, Gtk.DialogError.CANCELLED) &&
+                        !e?.matches?.(Gtk.DialogError, Gtk.DialogError.DISMISSED))
+                        console.error(e, 'Error in AppImage sandbox warning dialog');
+                } finally {
+                    dialog.close();
+                    resolve(response === 'launch');
+                }
             });
         });
     }

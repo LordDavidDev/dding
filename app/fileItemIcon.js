@@ -68,13 +68,6 @@ const FileItemIcon = class extends DesktopIconItem {
                     console.error(e, `Error setting encryption status: ${e.message}`);
             });
         }
-
-        if (this._attributeCanExecute)
-            this._execLine = this.path;
-        else
-            this._execLine = null;
-        if (this._dropCoordinates)
-            this.setSelected();
     }
 
     /** *********************
@@ -185,7 +178,9 @@ const FileItemIcon = class extends DesktopIconItem {
             if (this.Prefs.showLinkEmblem) {
                 // The outer reload path owns the final redraw, so keep the
                 // encryption helper from triggering a nested icon update here.
-                await this._setEncryptionStatus(cancellable, false);
+                await this._setEncryptionStatus(cancellable, false, true);
+            } else {
+                this._isEncrypted = undefined;
             }
 
             if (cancellable.is_cancelled() ||
@@ -209,6 +204,7 @@ const FileItemIcon = class extends DesktopIconItem {
         this._attributeCanExecute = fileInfo.get_attribute_boolean(
             Gio.FILE_ATTRIBUTE_ACCESS_CAN_EXECUTE
         );
+        this._execLine = this._attributeCanExecute ? this.path : null;
 
         this._unixmode = fileInfo.get_attribute_uint32(
             Gio.FILE_ATTRIBUTE_UNIX_MODE
@@ -261,8 +257,12 @@ const FileItemIcon = class extends DesktopIconItem {
         );
     }
 
-    async _setEncryptionStatus(cancellable = null, updateIcon = true) {
-        if (this._isEncrypted !== undefined)
+    async _setEncryptionStatus(
+        cancellable = null,
+        updateIcon = true,
+        force = false
+    ) {
+        if (!force && this._isEncrypted !== undefined)
             return;
 
         if (!this._file)
@@ -328,8 +328,10 @@ const FileItemIcon = class extends DesktopIconItem {
                     // A slow thumbnailer is still running: leave the status
                     // undecided (no lock emblem) instead of caching "locked".
                     if (!thumbnail &&
-                        this.ThumbnailLoader.isThumbnailPending?.(this.uri))
+                        this.ThumbnailLoader.isThumbnailPending?.(this.uri)) {
+                        this._isEncrypted = undefined;
                         return;
+                    }
                 }
 
                 isEncrypted = pdfIsEncrypted && !thumbnail;
@@ -403,7 +405,7 @@ const FileItemIcon = class extends DesktopIconItem {
                     .replace('{fo}', defaultAppInfo);
 
                 const helpURI =
-                    'https://gitlab.com/smedius/desktop-icons-ng/-/issues/73';
+                    'https://github.com/LordDavidDev/dding/issues';
 
                 this._showerrorpopup(title, error, helpURI);
             } else {
@@ -530,13 +532,19 @@ const FileItemIcon = class extends DesktopIconItem {
                 console.error(e);
                 return false;
             }
-        } else {
-            if (gdkDropAction >= Gdk.DragAction.LINK)
+        } else if (gdkDropAction === Gdk.DragAction.LINK) {
+            try {
+                await this._dropOperations.createSymbolicLinks(
+                    fileList,
+                    this._file.get_uri()
+                );
                 returnAction = Gdk.DragAction.LINK;
-            else
-                returnAction = Gdk.DragAction.COPY;
-
-            this._dropOperations.askWhatToDoWithFiles(
+            } catch (e) {
+                console.error(e);
+                return false;
+            }
+        } else if (gdkDropAction === Gdk.DragAction.ASK) {
+            returnAction = await this._dropOperations.askWhatToDoWithFiles(
                 fileList,
                 this._file.get_uri(),
                 X,
@@ -544,6 +552,8 @@ const FileItemIcon = class extends DesktopIconItem {
                 event,
                 {desktopActions: false}
             );
+        } else {
+            return false;
         }
 
         return returnAction;
@@ -670,8 +680,11 @@ const FileItemIcon = class extends DesktopIconItem {
         if (this.prefersNonDefaultGPU && this.DBusUtils.discreteGpuAvailable)
             this._applyGpuEnvironment(launchContext, false);
 
-        this._doOpenContext(launchContext, fileList)
-        .catch(e => console.error(e));
+        return this._doOpenContext(launchContext, fileList)
+        .catch(e => {
+            console.error(e);
+            return false;
+        });
     }
 
     async onAllowDisallowLaunchingClicked() {
@@ -686,9 +699,11 @@ const FileItemIcon = class extends DesktopIconItem {
         if (this.metadataTrusted && !this._attributeCanExecute) {
             let info = new Gio.FileInfo();
             let newUnixMode = this._unixmode |
-                this.Enums.UnixPermissions.S_IXUSR |
-                this.Enums.UnixPermissions.S_IXGRP |
-                this.Enums.UnixPermissions.S_IXOTH;
+                this.Enums.UnixPermissions.S_IXUSR;
+            if ((this._unixmode & this.Enums.UnixPermissions.S_IRGRP) !== 0)
+                newUnixMode |= this.Enums.UnixPermissions.S_IXGRP;
+            if ((this._unixmode & this.Enums.UnixPermissions.S_IROTH) !== 0)
+                newUnixMode |= this.Enums.UnixPermissions.S_IXOTH;
 
             info.set_attribute_uint32(
                 Gio.FILE_ATTRIBUTE_UNIX_MODE,

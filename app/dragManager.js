@@ -73,7 +73,9 @@ const DragManager = class {
 
         controller.set_actions(this._sourceActionsForCurrentSelection);
         this.localDragOffset = hotspot;
-        controller.set_icon(this._createStackedDragIcon(item), ...hotspot);
+        const dragIcon = this._createStackedDragIcon(item);
+        if (dragIcon)
+            controller.set_icon(dragIcon, ...hotspot);
         item.dragSourceOffset = hotspot;
 
         return this._createDragContentProvider();
@@ -100,8 +102,11 @@ const DragManager = class {
         if (this._desktopManager.checkIfSpecialFilesAreSelected())
             return dingContentProvider;
 
-        const selectedFiles = this._desktopManager.getCurrentSelection()
-            .map(fileItem => fileItem.file);
+        const selection = this._desktopManager.getCurrentSelection();
+        if (!selection?.length)
+            return null;
+
+        const selectedFiles = selection.map(fileItem => fileItem.file);
         const fileList = Gdk.FileList.new_from_array(selectedFiles);
         const fileListContentProvider =
             Gdk.ContentProvider.new_for_value(fileList);
@@ -161,8 +166,11 @@ const DragManager = class {
     //  to form the similar stack of items
 
     _createStackedDragIcon(draggedItem) {
-        const  selectionArray = this._desktopManager.getCurrentSelection();
-        selectionArray.sort(
+        const selectionArray = this._desktopManager.getCurrentSelection();
+        if (!selectionArray?.length)
+            return null;
+
+        const orderedSelection = [...selectionArray].sort(
             // eslint-disable-next-line no-nested-ternary
             (a, b) => a.uri === draggedItem.uri
                 ? -1
@@ -171,9 +179,12 @@ const DragManager = class {
                     : 0
         );
 
-        const dragIconArray = selectionArray.slice(0, 4)
-            .map(f => f._icon.get_paintable());
+        const dragIconArray = orderedSelection.slice(0, 4)
+            .map(f => f._icon?.get_paintable?.())
+            .filter(Boolean);
         const numberOfIcons = dragIconArray.length;
+        if (!numberOfIcons)
+            return null;
 
         const dragIcon = Gtk.Snapshot.new();
 
@@ -254,11 +265,13 @@ const DragManager = class {
         );
         dragIcon.pop();
 
-        this._drawDragCountBadge(
-            dragIcon,
-            draggedItem._icon,
-            selectionArray.length
-        );
+        if (draggedItem._icon) {
+            this._drawDragCountBadge(
+                dragIcon,
+                draggedItem._icon,
+                selectionArray.length
+            );
+        }
 
         return dragIcon.to_paintable(null);
     }
@@ -329,7 +342,7 @@ const DragManager = class {
             }
             return uriList;
         case this._Enums.DndTargetInfo.DING_ICON_LIST:
-        case this._Enums.DndTargetInfo.TEXT_URI_LIST:
+        case this._Enums.DndTargetInfo.URI_LIST:
             uriList = fileList.map(f => f.uri).join('\r\n');
             uriList += '\r\n';
             return uriList;
@@ -501,6 +514,10 @@ const DragManager = class {
                 });
             this._drawRubberBand();
             for (let item of this._displayList) {
+                if (item.isOnGrid === false ||
+                    !item.labelRectangle ||
+                    !item.iconRectangle)
+                    continue;
                 const labelintersect =
                     item.labelRectangle.intersect(this.selectionRectangle)[0];
                 const iconintersect =

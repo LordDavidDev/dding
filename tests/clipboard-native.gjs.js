@@ -191,14 +191,17 @@ try {
     for (const contents of [
         provider('x-special/gnome-copied-files', `copy\n${source.get_uri()}`),
         provider('text/uri-list', source.get_uri()),
-        provider('text/plain',
-            `x-special/nautilus-clipboard\ncopy\n${source.get_uri()}`),
+        Gdk.ContentProvider.new_for_value(Gdk.FileList.new_from_array([source])),
     ]) {
         clipboard.set_content(contents);
         await manager.updatePasteAsLink();
         equal(linkAction.enabled, true);
         equal(await manager.paste(true), true);
     }
+    clipboard.set_content(provider('text/plain',
+        `x-special/nautilus-clipboard\ncopy\n${source.get_uri()}`));
+    await manager.updatePasteAsLink();
+    equal(linkAction.enabled, false);
     const links = destination.enumerate_children(
         'standard::is-symlink,standard::symlink-target',
         Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null

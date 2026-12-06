@@ -81,6 +81,17 @@ const FileItemMenu = class {
         _controlSelected = false,
         timestamp = Gdk.CURRENT_TIME
     ) {
+        if (!fileItem?._grid?._container)
+            return;
+
+        if (this.popupmenu) {
+            const previousMenu = this.popupmenu;
+            this.popupmenu = null;
+            previousMenu.popdown();
+            if (previousMenu.get_parent?.())
+                previousMenu.unparent();
+        }
+
         this.activeFileItem = fileItem;
         this._menuTimestamp = timestamp;
         const selectedItemsNum =
@@ -314,8 +325,8 @@ const FileItemMenu = class {
                 trashMenu.append(_('Move to Trash'), 'app.movetotrash');
 
                 const showDeletePermanently =
-                    this._Prefs.nautilusSettings
-                        .get_boolean('show-delete-permanently');
+                    Boolean(this._Prefs.nautilusSettings
+                        ?.get_boolean('show-delete-permanently'));
 
                 if (showDeletePermanently) {
                     trashMenu.append(
@@ -417,18 +428,21 @@ const FileItemMenu = class {
         this._menu.append_section(null, openInTerminalMenu);
         this._menu.append_section(null, propertiesMenu);
 
-        this.popupmenu = Gtk.PopoverMenu.new_from_model(this._menu);
-        this.popupmenu.set_parent(fileItem._grid._container);
-        this.popupmenu.set_pointing_to(menulocation);
+        const menu = Gtk.PopoverMenu.new_from_model(this._menu);
+        this.popupmenu = menu;
+        menu.set_parent(fileItem._grid._container);
+        menu.set_pointing_to(menulocation);
         const menuGtkPosition =
             fileItem._grid.getIntelligentPosition(menulocation);
         if (menuGtkPosition !== null)
-            this.popupmenu.set_position(menuGtkPosition);
-        this.popupmenu.popup();
-        this.popupmenu.connect('closed', () => {
+            menu.set_position(menuGtkPosition);
+        menu.popup();
+        menu.connect('closed', () => {
             GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                this.popupmenu.unparent();
-                this.popupmenu = null;
+                if (menu.get_parent?.())
+                    menu.unparent();
+                if (this.popupmenu === menu)
+                    this.popupmenu = null;
                 if (this.popupmenuclosed)
                     this.popupmenuclosed(true);
                 this.popupmenuclosed = null;
@@ -444,16 +458,20 @@ const FileItemMenu = class {
     };
 
     showToolTip(fileItem) {
+        if (!fileItem?._grid?._window || !fileItem._currentFileName)
+            return;
         if (this._toolTipPopup)
             return;
-        if (this.popupmenu && (fileItem.uri === this.activeFileItem.uri))
+        if (this.popupmenu && (fileItem.uri === this.activeFileItem?.uri))
             return;
-        this._toolTipPopup = Gtk.Popover.new();
-        this._toolTipPopup.set_pointing_to(fileItem.iconLocalWindowRectangle);
-        this._toolTipPopup.set_autohide(false);
+        const popup = Gtk.Popover.new();
+        this._toolTipPopup = popup;
+        this._toolTipFileItem = fileItem;
+        popup.set_pointing_to(fileItem.iconLocalWindowRectangle);
+        popup.set_autohide(false);
         this._toolTipLabel = Gtk.Label.new(fileItem._currentFileName);
-        this._toolTipPopup.set_child(this._toolTipLabel);
-        this._toolTipPopup.set_parent(fileItem._grid._window);
+        popup.set_child(this._toolTipLabel);
+        popup.set_parent(fileItem._grid._window);
         const popupLocation =
             new Gdk.Rectangle({
                 x: fileItem.iconLocalWindowRectangle.x,
@@ -464,39 +482,52 @@ const FileItemMenu = class {
         const popupGtkPosition =
             fileItem._grid.getIntelligentPosition(popupLocation);
         if (popupGtkPosition !== null)
-            this._toolTipPopup.set_position(popupGtkPosition);
-        this._toolTipPopup.popup();
-        this._toolTipPopup.connect(
+            popup.set_position(popupGtkPosition);
+        popup.popup();
+        popup.connect(
             'closed',
             () => {
-                this._toolTipPopup.unparent();
-                this._toolTipPopup = null;
+                if (popup.get_parent?.())
+                    popup.unparent();
+                if (this._toolTipPopup === popup) {
+                    this._toolTipPopup = null;
+                    this._toolTipFileItem = null;
+                    this._toolTipLabel = null;
+                }
             }
         );
     }
 
-    hideToolTip() {
-        if (this._toolTipPopup)
-            this._toolTipPopup.popdown();
+    hideToolTip(fileItem = null) {
+        if (!this._toolTipPopup)
+            return;
+        if (fileItem && this._toolTipFileItem &&
+            this._toolTipFileItem !== fileItem)
+            return;
+        this._toolTipPopup.popdown();
     }
 
     _getExtractableAutoAr() {
         const fileList = this._desktopManager.getCurrentSelection();
+        if (!fileList?.length)
+            return false;
         const remotecompress = this._DBusUtils.GnomeArchiveManager;
         if (remotecompress.isAvailable && (fileList.length === 1))
             return false;
 
         for (let item of fileList) {
-            if (!this._desktopManager.autoAr.fileIsCompressed(item.fileName))
+            if (item.isDirectory ||
+                !this._desktopManager.autoAr.fileIsCompressed(item.fileName))
                 return false;
         }
         return true;
     }
 
     _getExtractable() {
-        const item = this._desktopManager.getCurrentSelection()[0];
+        const selection = this._desktopManager.getCurrentSelection();
+        const item = selection?.[0];
 
-        if (!item)
+        if (!item || item.isDirectory)
             return false;
 
         const contentType = item.attributeContentType;
@@ -621,6 +652,8 @@ const FileItemActions = class {
 
         const dorename = Gio.SimpleAction.new('dorename', null);
         dorename.connect('activate', () => {
+            if (!this.activeFileItem)
+                return;
             this._desktopManager
                 .doRename(this.activeFileItem, false)
                 .catch(e => logError(e));
@@ -665,13 +698,13 @@ const FileItemActions = class {
 
         const eject = Gio.SimpleAction.new('eject', null);
         eject.connect('activate', () => {
-            this.activeFileItem.eject().catch(e => console.error(e));
+            this.activeFileItem?.eject?.().catch(e => console.error(e));
         });
         this._mainApp.add_action(eject);
 
         const unmount = Gio.SimpleAction.new('unmount', null);
         unmount.connect('activate', () => {
-            this.activeFileItem.unmount().catch(e => console.error(e));
+            this.activeFileItem?.unmount?.().catch(e => console.error(e));
         });
         this._mainApp.add_action(unmount);
 
@@ -788,7 +821,10 @@ const FileItemActions = class {
     }
 
     _doMultiOpen() {
-        for (let fileItem of this._desktopManager.getCurrentSelection()) {
+        const selection = this._desktopManager.getCurrentSelection();
+        if (!selection?.length)
+            return;
+        for (let fileItem of selection) {
             fileItem.unsetSelected();
             fileItem.doOpen();
         }
@@ -846,53 +882,65 @@ const FileItemActions = class {
 
     async _doOpenWith() {
         const fileItems = this._desktopManager.getCurrentSelection();
-        if (!this.activeFileItem)
-            this.activeFileItem = fileItems[0];
-        if (fileItems) {
-            const context = Gdk.Display.get_default().get_app_launch_context();
-            context.set_timestamp(Gdk.CURRENT_TIME);
-            let chooser =
-                new this._appChooser.AppChooserDialog(
-                    fileItems,
-                    this.activeFileItem,
-                    this._dbusManager,
-                    this._DesktopIconsUtil,
-                    this._desktopManager.getDialogParentWindow()
-                );
-            this._mainApp.activate_action('textEntryAccelsTurnOff', null);
-            try {
-                chooser.show();
-                const appInfo =
-                    await chooser.getApplicationSelected()
-                        .catch(e => console.error(e));
-                if (appInfo) {
-                    const fileList = [];
-                    for (let item of fileItems)
-                        fileList.push(item.file);
+        if (!fileItems?.length)
+            return;
 
-                    appInfo.launch(fileList, context);
-                }
-            } catch (e) {
-                console.error(e, 'Error launching the chosen application');
-            } finally {
-                // Turn Off/On calls are counted, so always balance them
-                this._mainApp.activate_action('textEntryAccelsTurnOn', null);
+        const activeItem = this.activeFileItem ?? fileItems[0];
+        const context = Gdk.Display.get_default().get_app_launch_context();
+        context.set_timestamp(Gdk.CURRENT_TIME);
+        let chooser =
+            new this._appChooser.AppChooserDialog(
+                fileItems,
+                activeItem,
+                this._dbusManager,
+                this._DesktopIconsUtil,
+                this._desktopManager.getDialogParentWindow()
+            );
+        this._mainApp.activate_action('textEntryAccelsTurnOff', null);
+        try {
+            chooser.show();
+            const appInfo =
+                await chooser.getApplicationSelected()
+                    .catch(e => console.error(e));
+            if (appInfo) {
+                const fileList = [];
+                for (let item of fileItems)
+                    fileList.push(item.file);
+
+                appInfo.launch(fileList, context);
             }
-            chooser.hide();
-            chooser.finalize();
-            chooser = null;
+        } catch (e) {
+            console.error(e, 'Error launching the chosen application');
+        } finally {
+            // Turn Off/On calls are counted, so always balance them
+            this._mainApp.activate_action('textEntryAccelsTurnOn', null);
         }
+        chooser.hide();
+        chooser.finalize();
+        chooser = null;
     }
 
     _runExecutableScript() {
         if (!this.activeFileItem || this.activeFileItem.path === null)
             return;
 
-        this._DesktopIconsUtil.trySpawn(this._desktopDir.get_path(),
-            [this.activeFileItem.path], null);
+        try {
+            this._DesktopIconsUtil.trySpawn(this._desktopDir.get_path(),
+                [this.activeFileItem.path], null);
+        } catch (e) {
+            console.error(e, `Error running executable ${this.activeFileItem.path}`);
+            this._dbusManager.doNotify(
+                _('Could not run the program'),
+                e.message ?? `${e}`
+            );
+        }
     }
 
     async _extractFileFromSelection(extractHere) {
+        const selection = this._desktopManager.getCurrentSelection();
+        if (!selection?.length)
+            return;
+
         let extractFileItemURI;
         let extractFolderName;
         let position;
@@ -900,7 +948,7 @@ const FileItemActions = class {
         const text = _('Unable to extract File, no destination folder');
         const remOp = this._DBusUtils.RemoteFileOperations;
 
-        for (let fileItem of this._desktopManager.getCurrentSelection()) {
+        for (let fileItem of selection) {
             extractFileItemURI = fileItem.file.get_uri();
             extractFolderName = fileItem.editName ?? fileItem.fileName;
             position = fileItem.getCoordinates().slice(0, 2);
@@ -965,8 +1013,10 @@ const FileItemActions = class {
     _mailFilesFromSelection() {
         if (this._desktopManager.checkIfSpecialFilesAreSelected())
             return;
-        const pathnameArray = this._desktopManager.getCurrentSelection()
-            .map(f => f.path);
+        const selection = this._desktopManager.getCurrentSelection();
+        if (!selection?.length)
+            return;
+        const pathnameArray = selection.map(f => f.path);
 
         // A name that is not valid UTF-8 has no usable path string
         if (pathnameArray.includes(null)) {
@@ -998,25 +1048,45 @@ const FileItemActions = class {
             this._desktopManager.getDialogParentWindow();
         // Turn Off/On calls are counted, so always balance them
         this._mainApp.activate_action('textEntryAccelsTurnOff', null);
+        let buttonpress = 0;
         try {
-            await chooser.choose(
-                parentWindow,
-                null,
-                (actor, choice) => {
-                    const buttonpress = actor.choose_finish(choice);
-                    if (buttonpress === 1) {
-                        // Mail the archive only once zip has finished it.
-                        this._makezippedArchive(pathnameArray).then(archive => {
-                            if (archive)
-                                this._xdgEmailFiles([archive]);
-                        }).catch(e => console.error(e));
+            buttonpress = await new Promise(resolve => {
+                chooser.choose(
+                    parentWindow,
+                    null,
+                    (actor, choice) => {
+                        try {
+                            resolve(actor.choose_finish(choice));
+                        } catch (e) {
+                            const cancelled = e?.matches?.(
+                                Gio.IOErrorEnum,
+                                Gio.IOErrorEnum.CANCELLED
+                            ) || e?.matches?.(
+                                Gtk.DialogError,
+                                Gtk.DialogError.CANCELLED
+                            ) || e?.matches?.(
+                                Gtk.DialogError,
+                                Gtk.DialogError.DISMISSED
+                            );
+                            if (!cancelled)
+                                console.error(e, 'Error in mail zip confirmation dialog');
+                            resolve(0);
+                        }
                     }
-                    this._desktopManager.unselectAll();
-                }
-            );
+                );
+            });
         } finally {
             this._mainApp.activate_action('textEntryAccelsTurnOn', null);
         }
+
+        if (buttonpress === 1) {
+            // Mail the archive only once zip has finished it.
+            this._makezippedArchive(pathnameArray).then(archive => {
+                if (archive)
+                    this._xdgEmailFiles([archive]);
+            }).catch(e => console.error(e));
+        }
+        this._desktopManager.unselectAll();
     }
 
     async _makezippedArchive(pathnameArray) {
@@ -1033,12 +1103,13 @@ const FileItemActions = class {
         // Translators - basename for a zipped archive created for mailing
         const archiveName = _('Archive.zip');
 
-        let archiveFile;
+        let tmpDir = null;
+        let archiveFile = null;
         try {
             // Private (0700) temporary directory. It is kept so the mail
             // client can still read the archive after it has started.
-            const dir = GLib.Dir.make_tmp('dding-XXXXXX');
-            archiveFile = GLib.build_filenamev([dir, archiveName]);
+            tmpDir = GLib.Dir.make_tmp('dding-XXXXXX');
+            archiveFile = GLib.build_filenamev([tmpDir, archiveName]);
 
             // './' keeps names starting with '-' from being read as zip
             // options; zip stores the names without it.
@@ -1063,6 +1134,11 @@ const FileItemActions = class {
                 });
             });
         } catch (e) {
+            if (tmpDir) {
+                await this._desktopManager.FileUtils
+                    ?.recursivelyDeleteDir(Gio.File.new_for_path(tmpDir), true)
+                    .catch(() => {});
+            }
             console.log(`Error Zipping Files, ${e}`);
             const header = _('Mail Error');
             const text = _('There was an error in creating a zip archive');
@@ -1072,8 +1148,13 @@ const FileItemActions = class {
 
         if (Gio.File.new_for_path(archiveFile).query_exists(null))
             return archiveFile;
-        else
-            return null;
+
+        if (tmpDir) {
+            await this._desktopManager.FileUtils
+                ?.recursivelyDeleteDir(Gio.File.new_for_path(tmpDir), true)
+                .catch(() => {});
+        }
+        return null;
     }
 
     _xdgEmailFiles(pathnameArray) {
@@ -1097,8 +1178,7 @@ const FileItemActions = class {
                 newPathNameArray.push(this._Enums.XDG_EMAIL_CMD_OPTIONS);
                 newPathNameArray.push(f);
             });
-            const spawncommand = this._DesktopIconsUtil.trySpawn;
-            spawncommand(null, args.concat(newPathNameArray));
+            this._DesktopIconsUtil.trySpawn(null, args.concat(newPathNameArray));
         } catch (e) {
             console.log(`Error emailing Files, ${e}`);
             const header = _('Mail Error');
@@ -1138,6 +1218,9 @@ const FileItemActions = class {
     }
 
     async _newFolderFromSelection() {
+        if (!this.activeFileItem?._grid?._window)
+            return;
+
         const event = {
             'parentWindow': this.activeFileItem._grid._window,
             'timestamp': Gdk.CURRENT_TIME,
@@ -1166,9 +1249,16 @@ const FileItemActions = class {
             return;
 
         this._desktopManager.unselectAll();
-        clickedItem.removeFromGrid({callOnDestroy: false});
         const remoteOp = this._DBusUtils.RemoteFileOperations;
-        remoteOp.MoveURIsRemote(newFolderFileItems, newFolder, event);
+        remoteOp.MoveURIsRemote(
+            newFolderFileItems,
+            newFolder,
+            event,
+            (_result, error) => {
+                if (!error)
+                    clickedItem.removeFromGrid({callOnDestroy: false});
+            }
+        );
     }
 
     _onPropertiesClicked() {
@@ -1221,7 +1311,7 @@ const FileItemActions = class {
 
         if (!GLib.file_test(workingdir, GLib.FileTest.EXISTS)) {
             const header = _('Can Not open the Working Directory');
-            const text = _(`${workingdir} does not exist`);
+            const text = _('{0} does not exist').replace('{0}', workingdir);
             this._dbusManager.doNotify(header, text);
             return;
         }
@@ -1252,6 +1342,12 @@ const FileItemActions = class {
             this._Prefs.TerminalGioList.some(t => {
                 let exec =
                     t.get_string(this._Enums.DESKTOPFILE_TERMINAL_EXEC_KEY);
+                if (!exec)
+                    return false;
+                exec = exec
+                    .replace(/%[fFuUdDnNickvm]/g, '')
+                    .replace(/%%/g, '%')
+                    .trim();
                 let execswitch =
                     t.get_string(this._Enums.DESKTOPFILE_TERMINAL_EXEC_SWITCH);
                 execswitch = execswitch ? execswitch : '-e';
@@ -1263,7 +1359,8 @@ const FileItemActions = class {
                             .slice(1);
                     // The working directory is its own argv element, so
                     // spaces or quotes in the path are passed unchanged.
-                    if (exec === 'ptyxis')
+                    if (args.length &&
+                        GLib.path_get_basename(args[0]) === 'ptyxis')
                         args.splice(1, 0, '--new-window', '-d', workingdir);
                     this._DesktopIconsUtil.trySpawn(workingdir, args, null);
                     success = true;
@@ -1278,6 +1375,7 @@ const FileItemActions = class {
             const text =
                 _('Please Install Gnome Console or other Terminal Program');
             this._dbusManager.doNotify(header, text);
+            return;
         }
 
         if (success)
@@ -1292,7 +1390,9 @@ const FileItemActions = class {
 
     _makeLinks() {
         const toLink = this._desktopManager.getCurrentSelectionAsUri();
-        if (!toLink || this._desktopManager.checkIfSpecialFilesAreSelected())
+        if (!toLink ||
+            !this.activeFileItem ||
+            this._desktopManager.checkIfSpecialFilesAreSelected())
             return;
 
         const desktopFolderUri = this._desktopDir.get_uri();
@@ -1370,7 +1470,8 @@ const FileItemActions = class {
             return;
 
         if (path === this.activeFileItem.path &&
-            this.activeFileItem.actionMap.has(actionName)
+            this.activeFileItem.actionMap?.has(actionName) &&
+            this.activeFileItem.desktopAppInfo
         ) {
             const context = Gdk.Display.get_default().get_app_launch_context();
             context.set_timestamp(Gdk.CURRENT_TIME);
@@ -1416,9 +1517,7 @@ const FileItemActions = class {
             .map(i => i.file.get_uri());
 
         if (!toDelete || !toDelete.length) {
-            if (this._desktopManager.getCurrentSelection()
-                .some(i => i.isTrash)
-            )
+            if (currentSelection.some(i => i.isTrash))
                 this.doEmptyTrash();
 
             return;
@@ -1463,7 +1562,15 @@ const FileItemActions = class {
             desktopPath && GLib.file_test(desktopPath, GLib.FileTest.IS_DIR)
                 ? desktopPath
                 : null;
-        this._DesktopIconsUtil.trySpawn(workdir, params, environ);
+        try {
+            this._DesktopIconsUtil.trySpawn(workdir, params, environ);
+        } catch (e) {
+            console.error(e, `Error running script ${menuItemPath}`);
+            this._dbusManager.doNotify(
+                _('Could not run the script'),
+                e.message ?? `${e}`
+            );
+        }
     }
 
     get _desktopDir() {

@@ -402,7 +402,7 @@ test('the session applies file-destination action policy', () => {
     });
     externalDrive.grid._fileAt = () => ({
         dropCapable: true,
-        _fileExtra: Enums.FileType.EXTERNAL_DRIVE,
+        isDrive: true,
     });
     assert.equal(externalDrive.emit('drag-motion', 10, 20), actions.COPY);
 });
@@ -448,7 +448,7 @@ test('drop context snapshots destination coordinates and selected action', () =>
     f.emit('drag-motion', 10, 20);
 
     const context = f.grid._dropSession.dropContext;
-    f.setSourceActions(actions.MOVE);
+    f.setSourceActions(actions.COPY);
     f.emit('drag-motion', 30, 40);
 
     assert.equal(context.effectiveDestination.fileItem, fileItem);
@@ -460,7 +460,8 @@ test('drop context snapshots destination coordinates and selected action', () =>
         Array.from(context.effectiveDestination.globalPosition),
         [10, 20]
     );
-    assert.equal(context.selectedAction, actions.COPY | actions.MOVE);
+    assert.equal(context.selectedAction, actions.MOVE);
+    assert.equal(f.grid._dropSession.selectedAction, actions.COPY);
     assert.equal(Reflect.set(
         context.effectiveDestination.localPosition,
         0,

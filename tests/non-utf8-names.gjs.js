@@ -95,11 +95,16 @@ equal(FileUtils.getPathOrNull(latin1), null, 'Path of a Latin-1 name');
 equal(FileUtils.getPathOrNull(normal), normal.get_path(), 'Normal path');
 
 // Links to such files fail with a clear error, not a conversion error.
-const linkError = throws(() => FileUtils.createUniqueSymbolicLink(
-    other, latin1), 'Linking to a Latin-1 name did not fail');
+let linkError = null;
+try {
+    await FileUtils.createUniqueSymbolicLink(other, latin1);
+} catch (e) {
+    linkError = e;
+}
+assert(linkError, 'Linking to a Latin-1 name did not fail');
 assert(linkError.matches?.(Gio.IOErrorEnum,
     Gio.IOErrorEnum.INVALID_FILENAME), `Unclear link error ${linkError}`);
-FileUtils.createUniqueSymbolicLink(other, normal).delete(null);
+(await FileUtils.createUniqueSymbolicLink(other, normal)).delete(null);
 
 // Deleting a folder deletes such names too.
 const doomed = folder.get_child('doomed');

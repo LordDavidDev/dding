@@ -91,7 +91,13 @@ const ShowErrorPopup = class {
     run() {
         return new Promise(resolve => {
             this._dialog.choose(this._window, null, (actor, asyncResult) => {
-                const response = actor.choose_finish(asyncResult);
+                let response = '0';
+                try {
+                    response = actor.choose_finish(asyncResult);
+                } catch (e) {
+                    if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.error(e, 'Error in error popup dialog');
+                }
                 resolve(response);
             });
         });
@@ -109,12 +115,20 @@ const ShowErrorPopup = class {
     async _timeoutClose(time) {
         await this._waitDelayMs(time);
         this._dialog.set_default_response('0');
-        this._dialog.get_default_widget().activate();
+        const defaultWidget = this._dialog.get_default_widget?.();
+        if (defaultWidget)
+            defaultWidget.activate();
+        else
+            this._dialog.close();
     }
 
     _launchUri(uri) {
-        const context = Gdk.Display.get_default().get_app_launch_context();
-        context.set_timestamp(Gdk.CURRENT_TIME);
-        Gio.AppInfo.launch_default_for_uri(uri, context);
+        try {
+            const context = Gdk.Display.get_default().get_app_launch_context();
+            context.set_timestamp(Gdk.CURRENT_TIME);
+            Gio.AppInfo.launch_default_for_uri(uri, context);
+        } catch (e) {
+            console.error(e, `Error launching URI ${uri}: ${e.message}`);
+        }
     }
 };

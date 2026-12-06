@@ -215,6 +215,7 @@ const DesktopIconsUtil = class {
         *
         * https://gitlab.gnome.org/GNOME/gnome-shell/blob/gnome-3-30/js/misc/util.js
         */
+        const spawnEnviron = environ ?? this.getFilteredEnviron();
         const exec = async ? GLib.spawn_async : GLib.spawn_sync;
         const flags =
             async
@@ -224,10 +225,10 @@ const DesktopIconsUtil = class {
         var pid;
 
         try {
-            [, pid] = exec(workdir, argv, environ, flags, null);
+            [, pid] = exec(workdir, argv, spawnEnviron, flags, null);
         } catch (err) {
             /* Rewrite the error in case of ENOENT */
-            if (err.matches(GLib.SpawnError, GLib.SpawnError.NOENT)) {
+            if (err?.matches?.(GLib.SpawnError, GLib.SpawnError.NOENT)) {
                 throw new GLib.SpawnError({
                     code: GLib.SpawnError.NOENT,
                     message: _('Command not found'),
@@ -425,29 +426,20 @@ const DesktopIconsUtil = class {
     readFileContentsAsync(file, cancellable = null) {
         return new Promise((resolve, reject) => {
             try {
-                file.read_async(
-                    GLib.PRIORITY_DEFAULT,
-                    cancellable,
-                    (actor, result) => {
-                        try {
-                            let inputstream = actor.read_finish(result);
-
-                            let dataInputstream =
-                                Gio.DataInputStream.new(inputstream);
-
-                            let [string, number] =
-                                dataInputstream.read_upto('', 0, cancellable);
-
-                            if (number)
-                                resolve(string);
-                            else
-                                reject(new Error('Empty String'));
-                        } catch (e) {
-                            reject(e);
+                file.load_contents_async(cancellable, (actor, result) => {
+                    try {
+                        const [, contents] = actor.load_contents_finish(result);
+                        if (!contents || contents.length === 0) {
+                            reject(new Error('Empty String'));
+                            return;
                         }
-                    });
+                        resolve(new TextDecoder().decode(contents));
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
             } catch (e) {
-                reject(new Error('Error reading file'));
+                reject(e);
             }
         });
     }
@@ -461,122 +453,117 @@ const DesktopIconsUtil = class {
      * @param {number} bytes number of bytes to read
      * @param {Gio.Cancellable?} cancellable gio cancellable
      * @param {boolean} fromTail read from tail if true else from start
-     * @returns {Promise<Gio.Bytes>}
+     * @returns {Promise<GLib.Bytes>}
      */
-    readFileBytesAsync(file, bytes, cancellable = null, fromTail = false) {
-        return new Promise((resolve, reject) => {
-            let offset = 0;
-            let newBytes = bytes;
+    async readFileBytesAsync(file, bytes, cancellable = null, fromTail = false) {
+        let offset = 0;
+        let newBytes = bytes;
 
-            if (fromTail) {
-                let info;
-                try {
-                    info = file.query_info(
-                        'standard::size',
-                        Gio.FileQueryInfoFlags.NONE,
-                        cancellable
-                    );
-                } catch (e) {
-                    reject(new Error(`Error getting file size: ${e}`));
-                    return;
-                }
-                const fileSize = info.get_size();
-                offset = Math.max(0, fileSize - bytes);
-                newBytes = Math.min(bytes, fileSize);
-            }
-
-            try {
-                file.read_async(
+        if (fromTail) {
+            const info = await new Promise((resolve, reject) => {
+                file.query_info_async(
+                    'standard::size',
+                    Gio.FileQueryInfoFlags.NONE,
                     GLib.PRIORITY_DEFAULT,
                     cancellable,
                     (actor, result) => {
-                        let inputstream;
                         try {
-                            inputstream = actor.read_finish(result);
+                            resolve(actor.query_info_finish(result));
                         } catch (e) {
-                            reject(
-                                new Error(`Error opening input stream: ${e}`)
-                            );
-                            return;
+                            reject(e);
                         }
-
-                        function failAndClose(message) {
-                            try {
-                                inputstream.close(cancellable);
-                            } catch (e) {
-                            // ignore close error
-                            }
-                            reject(new Error(message));
-                        }
-
-                        function doRead() {
-                            inputstream.read_bytes_async(
-                                newBytes,
-                                GLib.PRIORITY_DEFAULT,
-                                cancellable,
-                                (sourceObject, res2) => {
-                                    let data;
-                                    try {
-                                        data =
-                                            sourceObject
-                                            .read_bytes_finish(res2);
-                                    } catch (e) {
-                                        failAndClose(
-                                            `Error reading bytes: ${e}`
-                                        );
-                                        return;
-                                    }
-
-                                    if (data && data.get_size() > 0) {
-                                        try {
-                                            inputstream.close(cancellable);
-                                        } catch (e) {
-                                        /* ignore */
-                                        }
-                                        resolve(data);
-                                        return;
-                                    }
-
-                                    failAndClose('Empty Bytes');
-                                }
-                            );
-                        }
-
-                        if (offset === 0) {
-                            doRead();
-                            return;
-                        }
-
-                        inputstream.skip_async(
-                            offset,
-                            GLib.PRIORITY_DEFAULT,
-                            cancellable,
-                            (sourceObject, resSkip) => {
-                                try {
-                                    const skipped =
-                                        sourceObject.skip_finish(resSkip);
-
-                                    if (skipped !== offset) {
-                                        failAndClose(
-                                            `Skip Error:
-                                                wanted offset ${offset} bytes,
-                                                got ${skipped} bytes`
-                                        );
-                                        return;
-                                    }
-                                } catch (e) {
-                                    failAndClose(`Error skipping bytes: ${e}`);
-                                    return;
-                                }
-                                doRead();
-                            }
-                        );
                     }
                 );
-            } catch (e) {
-                reject(new Error(`Error starting async read: ${e}`));
-            }
+            });
+            const fileSize = info.get_size();
+            offset = Math.max(0, fileSize - bytes);
+            newBytes = Math.min(bytes, fileSize);
+        }
+
+        if (newBytes <= 0)
+            throw new Error('Empty Bytes');
+
+        const inputstream = await new Promise((resolve, reject) => {
+            file.read_async(
+                GLib.PRIORITY_DEFAULT,
+                cancellable,
+                (actor, result) => {
+                    try {
+                        resolve(actor.read_finish(result));
+                    } catch (e) {
+                        reject(e);
+                    }
+                }
+            );
         });
+
+        try {
+            let remainingSkip = offset;
+            while (remainingSkip > 0) {
+                const toSkip = remainingSkip;
+                // eslint-disable-next-line no-await-in-loop
+                const skipped = await new Promise((resolve, reject) => {
+                    inputstream.skip_async(
+                        toSkip,
+                        GLib.PRIORITY_DEFAULT,
+                        cancellable,
+                        (sourceObject, resSkip) => {
+                            try {
+                                resolve(sourceObject.skip_finish(resSkip));
+                            } catch (e) {
+                                reject(e);
+                            }
+                        }
+                    );
+                });
+
+                if (skipped <= 0) {
+                    throw new Error(
+                        `Skip Error: wanted offset ${offset} bytes, ` +
+                        `got ${offset - remainingSkip} bytes`
+                    );
+                }
+
+                remainingSkip -= skipped;
+            }
+
+            const data = await new Promise((resolve, reject) => {
+                inputstream.read_bytes_async(
+                    newBytes,
+                    GLib.PRIORITY_DEFAULT,
+                    cancellable,
+                    (sourceObject, resRead) => {
+                        try {
+                            resolve(sourceObject.read_bytes_finish(resRead));
+                        } catch (e) {
+                            reject(e);
+                        }
+                    }
+                );
+            });
+
+            if (data && data.get_size() > 0)
+                return data;
+
+            throw new Error('Empty Bytes');
+        } finally {
+            await new Promise(resolve => {
+                try {
+                    inputstream.close_async(
+                        GLib.PRIORITY_DEFAULT,
+                        null,
+                        (sourceObject, resClose) => {
+                            try {
+                                sourceObject.close_finish(resClose);
+                            } catch (_e) {}
+                            resolve();
+                        }
+                    );
+                } catch (_e) {
+                    resolve();
+                }
+            });
+        }
     }
 
     /**
@@ -588,19 +575,27 @@ const DesktopIconsUtil = class {
      */
     async checkIfPdfEncrypted(file, cancellable = null) {
         const fromTail = true;
-        const data = await this.readFileBytesAsync(
-            file,
-            1024,
-            cancellable,
-            fromTail
-        ).catch(e => logError(e));
+        let data = null;
+        try {
+            data = await this.readFileBytesAsync(
+                file,
+                1024,
+                cancellable,
+                fromTail
+            );
+        } catch (e) {
+            if (!cancellable?.is_cancelled() &&
+                !e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                console.error(e, 'Error checking PDF encryption');
+            return false;
+        }
 
         if (!data)
             return false;
 
         const decoder = new TextDecoder('latin1');
-
-        const trailerText = decoder.decode(data);
+        const raw = data.get_data?.() ?? data;
+        const trailerText = decoder.decode(raw);
 
         const hasEncrypt = trailerText.includes('/Encrypt');
         if (!hasEncrypt)
@@ -623,21 +618,35 @@ const DesktopIconsUtil = class {
      * @returns boolean
      */
     async checkIfZipEncrypted(file, cancellable = null) {
-        const data = await this.readFileBytesAsync(
-            file,
-            1024,
-            cancellable
-        ).catch(e => logError(e));
+        let data = null;
+        try {
+            data = await this.readFileBytesAsync(
+                file,
+                1024,
+                cancellable
+            );
+        } catch (e) {
+            if (!cancellable?.is_cancelled() &&
+                !e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                console.error(e, 'Error checking ZIP encryption');
+            return false;
+        }
 
         if (!data)
             return false;
 
-        // Zip Encryption single file archive
-        // Check if the 6th bit in the 7th byte (flag field) is set
-        const generalPurposeFlag = new Uint8Array([data.get_data()[6]]);
-        const zipEncrypted = (generalPurposeFlag & 0x01) === 0x01;
+        const bytes = data.get_data?.() ?? data;
+        if (!bytes || bytes.length < 7)
+            return false;
 
-        if (zipEncrypted)
+        // Zip Encryption single file archive: verify local file header magic
+        // (PK\x03\x04) before checking bit 0 of the general purpose bit flag.
+        const hasZipHeader =
+            bytes[0] === 0x50 &&
+            bytes[1] === 0x4b &&
+            bytes[2] === 0x03 &&
+            bytes[3] === 0x04;
+        if (hasZipHeader && (bytes[6] & 0x01) === 0x01)
             return true;
 
         // Multiple zip file archive- needs external checking
@@ -796,7 +805,7 @@ const DesktopIconsUtil = class {
             await destinationDir.set_attributes_async(
                 info,
                 Gio.FileQueryInfoFlags.NONE,
-                GLib.PRIORITY_NORMAL,
+                GLib.PRIORITY_DEFAULT,
                 cancellable
             );
         } catch (e) {
@@ -850,7 +859,7 @@ const DesktopIconsUtil = class {
                     this.getFileExtensionOffset(gioFile.get_basename());
                 let index = 2;
 
-                while (destinationGioFile.query_exists(null)) {
+                while (this._fileOrSymlinkExists(destinationGioFile)) {
                     destinationGioFile = desktopDir.get_child(
                         `${basename} (${index})${extension}`
                     );
@@ -874,49 +883,52 @@ const DesktopIconsUtil = class {
                     try {
                         let res = source.copy_finish(result);
 
-                        if (res) {
-                            let info = new Gio.FileInfo();
-
-                            // 0755, group and others must not edit a
-                            // trusted launcher.
-                            let newUnixMode =
-                                this.Enums.UnixPermissions.S_IRUSR |
-                                this.Enums.UnixPermissions.S_IWUSR |
-                                this.Enums.UnixPermissions.S_IXUSR |
-                                this.Enums.UnixPermissions.S_IRGRP |
-                                this.Enums.UnixPermissions.S_IXGRP |
-                                this.Enums.UnixPermissions.S_IROTH |
-                                this.Enums.UnixPermissions.S_IXOTH;
-
-                            info.set_attribute_uint32(
-                                Gio.FILE_ATTRIBUTE_UNIX_MODE, newUnixMode
-                            );
-
-                            info.set_attribute_string(
-                                'metadata::trusted', 'true'
-                            );
-
-                            destinationGioFile.set_attributes_async(
-                                info,
-                                Gio.FileQueryInfoFlags.NONE,
-                                GLib.PRIORITY_LOW,
-                                null,
-                                (sour, resul) => {
-                                    try {
-                                        resolve(
-                                            sour.set_attributes_finish(resul)
-                                        );
-                                    } catch (error) {
-                                        console.log(
-                                            'Failed to make executable ' +
-                                            `.desktop File: ${error.message}`
-                                        );
-
-                                        reject(error);
-                                    }
-                                }
-                            );
+                        if (!res) {
+                            resolve(false);
+                            return;
                         }
+
+                        let info = new Gio.FileInfo();
+
+                        // 0755, group and others must not edit a
+                        // trusted launcher.
+                        let newUnixMode =
+                            this.Enums.UnixPermissions.S_IRUSR |
+                            this.Enums.UnixPermissions.S_IWUSR |
+                            this.Enums.UnixPermissions.S_IXUSR |
+                            this.Enums.UnixPermissions.S_IRGRP |
+                            this.Enums.UnixPermissions.S_IXGRP |
+                            this.Enums.UnixPermissions.S_IROTH |
+                            this.Enums.UnixPermissions.S_IXOTH;
+
+                        info.set_attribute_uint32(
+                            Gio.FILE_ATTRIBUTE_UNIX_MODE, newUnixMode
+                        );
+
+                        info.set_attribute_string(
+                            'metadata::trusted', 'true'
+                        );
+
+                        destinationGioFile.set_attributes_async(
+                            info,
+                            Gio.FileQueryInfoFlags.NONE,
+                            GLib.PRIORITY_LOW,
+                            null,
+                            (sour, resul) => {
+                                try {
+                                    resolve(
+                                        sour.set_attributes_finish(resul)
+                                    );
+                                } catch (error) {
+                                    console.log(
+                                        'Failed to make executable ' +
+                                        `.desktop File: ${error.message}`
+                                    );
+
+                                    reject(error);
+                                }
+                            }
+                        );
                     } catch (e) {
                         console.error(e);
 
@@ -925,6 +937,21 @@ const DesktopIconsUtil = class {
                 }
             );
         });
+    }
+
+    _fileOrSymlinkExists(file) {
+        try {
+            file.query_info(
+                Gio.FILE_ATTRIBUTE_STANDARD_TYPE,
+                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                null
+            );
+            return true;
+        } catch (e) {
+            if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                return false;
+            return file.query_exists(null);
+        }
     }
 
     _loadAppInfo(file) {
@@ -941,9 +968,27 @@ const DesktopIconsUtil = class {
 
     _isLauncherForApp(file, appInfo) {
         const launcherAppInfo = this._loadAppInfo(file);
+        if (!launcherAppInfo || !appInfo)
+            return false;
 
-        return !!launcherAppInfo &&
-            launcherAppInfo.get_executable() === appInfo.get_executable();
+        const launcherCmd = launcherAppInfo.get_commandline?.();
+        const appCmd = appInfo.get_commandline?.();
+        if (launcherCmd && appCmd)
+            return launcherCmd === appCmd;
+
+        const launcherExec = launcherAppInfo.get_executable?.();
+        const appExec = appInfo.get_executable?.();
+        if (!launcherExec || launcherExec !== appExec)
+            return false;
+
+        const execBasename = GLib.path_get_basename(launcherExec);
+        const wrapperBinaries = new Set([
+            'flatpak', 'snap', 'env', 'python', 'python3', 'sh', 'bash',
+        ]);
+        if (wrapperBinaries.has(execBasename))
+            return false;
+
+        return true;
     }
 
     /**
@@ -989,38 +1034,44 @@ const DesktopIconsUtil = class {
         fileUri = null,
         attributeContentType = null
     ) {
-        let Appname = gioDesktopAppInfo.get_name();
-        let gioFileInfo;
-        let AppsSupportingOpen = [];
-
-        if (fileUri) {
-            gioFileInfo =
-                Gio.File.new_for_uri(fileUri)
-                .query_info(
-                    this.Enums.DEFAULT_ATTRIBUTES,
-                    Gio.FileQueryInfoFlags.NONE,
-                    null
-                );
-
-            AppsSupportingOpen =
-                Gio.AppInfo.get_all_for_type(gioFileInfo.get_content_type());
-        } else if (attributeContentType) {
-            AppsSupportingOpen =
-                Gio.AppInfo.get_all_for_type(attributeContentType);
-        } else {
+        if (!gioDesktopAppInfo)
             return {canopenFile: false, Appname: 'None'};
+
+        let Appname = 'None';
+        try {
+            Appname = gioDesktopAppInfo.get_name() ?? 'None';
+            let AppsSupportingOpen = [];
+
+            if (fileUri) {
+                const gioFileInfo =
+                    Gio.File.new_for_uri(fileUri)
+                    .query_info(
+                        this.Enums.DEFAULT_ATTRIBUTES,
+                        Gio.FileQueryInfoFlags.NONE,
+                        null
+                    );
+
+                const contentType = gioFileInfo.get_content_type();
+                if (contentType) {
+                    AppsSupportingOpen =
+                        Gio.AppInfo.get_all_for_type(contentType);
+                }
+            } else if (attributeContentType) {
+                AppsSupportingOpen =
+                    Gio.AppInfo.get_all_for_type(attributeContentType);
+            } else {
+                return {canopenFile: false, Appname: 'None'};
+            }
+
+            AppsSupportingOpen = AppsSupportingOpen.map(f => f.get_name());
+            return {
+                canopenFile: AppsSupportingOpen.includes(Appname),
+                Appname,
+            };
+        } catch (e) {
+            console.error(e, `Error checking if ${Appname} opens file type`);
+            return {canopenFile: false, Appname};
         }
-
-        AppsSupportingOpen = AppsSupportingOpen.map(f => f.get_name());
-
-        let canopenFile;
-
-        if (AppsSupportingOpen.includes(Appname))
-            canopenFile = true;
-        else
-            canopenFile = false;
-
-        return {canopenFile, Appname};
     }
 
     /**
@@ -1206,20 +1257,24 @@ const DesktopIconsUtil = class {
      * @param {?object} pendingPlacement optional desktop placement callbacks
      * @returns {Promise<Gio.File[]>} created symbolic links
      */
-    createSymbolicLinks(
+    async createSymbolicLinks(
         directory,
         fileReferences,
         pendingPlacement = null
     ) {
-        return Promise.all(fileReferences.map(reference => {
+        const created = [];
+        for (const reference of fileReferences) {
             const source = Gio.File.new_for_uri(reference);
-            return this.FileUtils.createUniqueSymbolicLink(
+            // eslint-disable-next-line no-await-in-loop
+            const link = await this.FileUtils.createUniqueSymbolicLink(
                 directory,
                 source,
                 null,
                 pendingPlacement
             );
-        }));
+            created.push(link);
+        }
+        return created;
     }
 
     /**

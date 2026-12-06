@@ -384,8 +384,7 @@ const DropSession = class {
             if (!destination.fileItem.dropCapable)
                 return Gdk.DragAction.NONE ?? 0;
 
-            if (destination.fileItem._fileExtra ===
-                Enums.FileType.EXTERNAL_DRIVE)
+            if (destination.fileItem.isDrive)
                 return Gdk.DragAction.COPY;
         } else if (this._route === routes.INTERNAL_DESKTOP_ITEMS &&
             destination && !this._selectionCanBeRepositioned) {
@@ -458,10 +457,25 @@ const DropSession = class {
 
     get selectedAction() {
         let action = this._drop.get_actions();
+        if (!action)
+            return Gdk.DragAction.NONE ?? 0;
 
-        if (!Gdk.DragAction.is_unique(action) &&
-            action > (Gdk.DragAction.COPY | Gdk.DragAction.MOVE))
-            action = Gdk.DragAction.ASK;
+        if (!Gdk.DragAction.is_unique(action)) {
+            if (action > (Gdk.DragAction.COPY | Gdk.DragAction.MOVE)) {
+                action = Gdk.DragAction.ASK;
+            } else {
+                const preferred =
+                    this._preferredActionFor(this._effectiveDestination);
+                if (preferred && (action & preferred))
+                    action = preferred;
+                else if (action & Gdk.DragAction.MOVE)
+                    action = Gdk.DragAction.MOVE;
+                else if (action & Gdk.DragAction.COPY)
+                    action = Gdk.DragAction.COPY;
+                else
+                    action = Gdk.DragAction.NONE ?? 0;
+            }
+        }
 
         return action;
     }
