@@ -4,8 +4,8 @@
     "description": "David's Desktop Icons NG (DDING) shows icons on the GNOME desktop. A hard fork of Gtk4 Desktop Icons NG (DING) by Sundeep Mediratta, with many bug fixes.",
     "shell-version": ["50", "51"],
     "url": "https://github.com/LordDavidDev/dding",
-    "version": 2,
-    "version-name": "1.1",
+    "version": 3,
+    "version-name": "1.2",
     "session-modes": ["user", "unlock-dialog"],
     "settings-schema": "org.gnome.shell.extensions.dding",
     "gettext-domain": "dding"
