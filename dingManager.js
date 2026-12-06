@@ -47,17 +47,14 @@ Gio._promisify(Gio.DataInputStream.prototype, 'read_line_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
-const fileProto = imports.system.version >= 17200
-    ? Gio.File.prototype : Gio._LocalFilePrototype;
-
-Gio._promisify(fileProto, 'enumerate_children_async');
+Gio._promisify(Gio.File.prototype, 'enumerate_children_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'close_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
-Gio._promisify(fileProto, 'load_bytes_async');
-Gio._promisify(fileProto, 'query_info_async');
+Gio._promisify(Gio.File.prototype, 'load_bytes_async');
+Gio._promisify(Gio.File.prototype, 'query_info_async');
 
-const appID = 'io.github.lorddaviddev.dding';
-const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
+const appID = Enums.APP_ID;
+const appPath = Enums.APP_PATH;
 
 const ifaceXml = `
 <node>
@@ -83,7 +80,8 @@ const ifaceXml = `
 // Only the desktop process spawned by this extension may call the D-Bus
 // methods, and the desktop program's manual test mode (started by hand
 // without -E), which owns this well-known name.
-const testAppID = `${appID}test`;
+const testAppID = (typeof Enums !== 'undefined' && Enums.TEST_APP_ID) ||
+    `${appID}test`;
 
 // Relaunch delay for a desktop process that keeps dying within a second of
 // starting: doubles from the minimum up to the maximum. A process that ran
@@ -168,7 +166,7 @@ const DingManager = class {
         if (typeof Meta.is_wayland_compositor === 'function' &&
             !Meta.is_wayland_compositor()
         ) {
-            console.error('Gtk4 DING extension requires a Wayland session');
+            console.error('DDING extension requires a Wayland session');
             return;
         }
 
@@ -850,11 +848,13 @@ const DingManager = class {
         if (this.waylandClient && this.waylandClient.subprocess) {
             const pid = this.waylandClient.subprocess.get_identifier();
 
-            this.waylandClient.cancellable.cancel();
-            this.waylandClient.subprocess.send_signal(15);
+            this.waylandClient.cancellable?.cancel();
+            if (this.waylandClient.process_running) {
+                this.waylandClient.subprocess.send_signal(15);
 
-            if (pid)
-                terminatingDesktopPids.add(pid);
+                if (pid)
+                    terminatingDesktopPids.add(pid);
+            }
         }
 
         // Only stop draining the output pipes when the extension shuts down
@@ -875,7 +875,12 @@ const DingManager = class {
      */
     async _doKillAllOldDesktopProcesses() {
         const procFolder = Gio.File.new_for_path('/proc');
-        const processes = await FileUtils.enumerateDirOrEmpty(procFolder);
+        const processes = await FileUtils.enumerateDirOrEmpty(
+            procFolder,
+            null,
+            GLib.PRIORITY_DEFAULT,
+            `${Gio.FILE_ATTRIBUTE_STANDARD_NAME},${Gio.FILE_ATTRIBUTE_UNIX_UID}`
+        );
         const scriptPath =
             GLib.build_filenamev([this.path, 'app', 'adw-ding.js']);
         // Never kill the desktop process this instance has spawned
@@ -889,7 +894,15 @@ const DingManager = class {
             if (!/^\d+$/.test(filename) || filename === ownPid)
                 return;
 
+            const hasUid = info.has_attribute?.(Gio.FILE_ATTRIBUTE_UNIX_UID);
+            if (hasUid &&
+                info.get_attribute_uint32(Gio.FILE_ATTRIBUTE_UNIX_UID) !== ownUid)
+                return;
+
             try {
+                if (!hasUid && !await this._isProcessOwnedBy(filename, ownUid))
+                    return;
+
                 if (await this._isDesktopProcess(filename, scriptPath) &&
                     await this._isProcessOwnedBy(filename, ownUid) &&
                     !this._killAborted)
@@ -1076,7 +1089,7 @@ const DingManager = class {
     }
 
     /**
-     * Sends a signal with /bin/kill
+     * Sends a signal with kill
      *
      * @param {string} pid the process id
      * @param {string} signal the signal name
@@ -1084,7 +1097,7 @@ const DingManager = class {
      */
     async _signalProcess(pid, signal) {
         const proc =
-            new Gio.Subprocess({argv: ['/bin/kill', '-s', signal, pid]});
+            new Gio.Subprocess({argv: ['kill', '-s', signal, pid]});
 
         proc.init(null);
         await proc.wait_async(null);
@@ -1219,10 +1232,6 @@ const DingManager = class {
         )
             return;
 
-
-        if (subprocess.get_if_exited())
-            subprocess.get_exit_status();
-
         this._doRelaunch(this._nextRelaunchDelay(delta), client);
     }
 };
@@ -1285,11 +1294,6 @@ var LaunchSubprocess = class {
                 this._waylandClient = Meta.WaylandClient.new(this._launcher);
             }
 
-            if (Config.PACKAGE_VERSION === '3.38.0') {
-                // workaround for bug in 3.38.0
-                this._launcher.ref();
-            }
-
             subprocess = this._waylandClient.spawnv(global.display, argv);
         }
 
@@ -1297,13 +1301,15 @@ var LaunchSubprocess = class {
     }
 
     async spawnv(argv) {
+        let pid = null;
         try {
             this.subprocess = this.makeWaylandClientSubprocess(argv);
+            pid = this.subprocess?.get_identifier() ?? null;
             try {
-                const pid = Number(this.subprocess?.get_identifier());
+                const numericPid = Number(pid);
 
-                if (pid)
-                    this._movePidToDingScope(pid);
+                if (numericPid)
+                    this._movePidToDingScope(numericPid);
             } catch (e) {
                 console.warn(`Failed to move ${this._processID} to systemd scope:`, e);
             }
@@ -1341,15 +1347,28 @@ var LaunchSubprocess = class {
         .catch(e => console.error(e))
         .finally(() => this._outputReaders?.delete(outputCancellable));
 
+        let waitedToExit = false;
         try {
             this.process_running = true;
             await this.subprocess.wait_async(cancellable);
+            waitedToExit = true;
         } finally {
             cancellable.cancel();
             this.process_running = false;
 
             if (this.cancellable === cancellable)
                 this.cancellable = null;
+
+            if (pid) {
+                if (waitedToExit) {
+                    terminatingDesktopPids.delete(pid);
+                } else {
+                    const exitedSubprocess = this.subprocess;
+                    exitedSubprocess?.wait_async(null)
+                    .catch(() => {})
+                    .finally(() => terminatingDesktopPids.delete(pid));
+                }
+            }
         }
         return this.subprocess;
     }
@@ -1361,44 +1380,52 @@ var LaunchSubprocess = class {
     async readOutput(dataInputStream, cancellable) {
         let textDecoder = new TextDecoder();
 
-        // Read line by line until EOF (a null line) or until cancelled
-        while (true) {
-            let output;
+        try {
+            // Read line by line until EOF (a null line) or until cancelled
+            while (true) {
+                let output;
 
-            try {
-                // eslint-disable-next-line no-await-in-loop
-                [output] = await dataInputStream.read_line_async(
-                    GLib.PRIORITY_DEFAULT,
-                    cancellable
-                );
-            } catch (e) {
-                if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                try {
+                    // eslint-disable-next-line no-await-in-loop
+                    [output] = await dataInputStream.read_line_async(
+                        GLib.PRIORITY_DEFAULT,
+                        cancellable
+                    );
+                } catch (e) {
+                    if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        return;
+
+                    console.error(e, `${this._processID}_Error`);
+
+                    // A line that is not valid text is skipped; any other read
+                    // error is not recoverable.
+                    if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.INVALID_DATA))
+                        continue;
+
+                    return;
+                }
+
+                if (output === null || output === undefined)
                     return;
 
-                console.error(e, `${this._processID}_Error`);
+                // Depending on the finish function, the line is bytes or a string
+                const line = typeof output === 'string'
+                    ? output : textDecoder.decode(output);
 
-                // A line that is not valid text is skipped; any other read
-                // error is not recoverable.
-                if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.INVALID_DATA))
-                    continue;
-
-                return;
+                if (line.length)
+                    console.log(`${this._processID}: ${line}`);
             }
-
-            if (output === null || output === undefined)
-                return;
-
-            // Depending on the finish function, the line is bytes or a string
-            const line = typeof output === 'string'
-                ? output : textDecoder.decode(output);
-
-            if (line.length)
-                console.log(`${this._processID}: ${line}`);
+        } finally {
+            try {
+                dataInputStream.close(null);
+            } catch (_e) {
+                // Ignore errors while closing an already closed pipe
+            }
         }
     }
 
     _movePidToDingScope(pid) {
-        const bus = Gio.bus_get_sync(Gio.BusType.SESSION, null);
+        const bus = Gio.DBus.session;
 
         const properties = [
             ['Description',
@@ -1765,7 +1792,7 @@ var ShortcutManager = class {
                 }
             );
         } catch (e) {
-            log(`Error adding keybinding for ${name}: ${e}`);
+            console.error(e, `Error adding keybinding for ${name}`);
         }
     }
 

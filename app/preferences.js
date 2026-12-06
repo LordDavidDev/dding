@@ -35,6 +35,9 @@ const Preferences = class {
         this._widgetState = null;
         this._widgetStateSaving = false;
         this._pendingWidgetStateSave = null;
+        this._terminalGioDesktopAppInfoList = [];
+        this._xdgTerminalMonitors = [];
+        this._cssColorProviderSelection = null;
         this.desktopWidgetCapability = DesktopWidgetCapability;
 
         // Adw Style Manager
@@ -289,7 +292,8 @@ const Preferences = class {
                 e.message ?? e
             );
             this._widgetState = null;
-            this._applyWidgetStateToManager();
+            this._applyWidgetStateToManager()
+            .catch(err => console.error(err));
         });
     }
 
@@ -468,7 +472,15 @@ const Preferences = class {
             if (key === 'show-desktop-widgets') {
                 this.desktopWidgetsEnabled =
                     this.desktopSettings.get_boolean('show-desktop-widgets');
-                this._desktopManager.onWidgetDisplayChanged();
+                this._desktopManager.onWidgetDisplayChanged()
+                .catch(e => {
+                    console.error(
+                        e,
+                        'Exception while updating desktop widgets visibility'
+                    );
+                });
+
+                return;
             }
 
             // fallthrough
@@ -578,20 +590,14 @@ const Preferences = class {
     }
 
     _configureHoverColor() {
-        const box = new Gtk.Label();
-        const styleContext = box.get_style_context();
-        styleContext.add_class('view');
-        const [exists, color] = styleContext.lookup_color('accent_fg_color');
-        if (exists) {
-            this.hoverColor = color;
-        } else {
-            this.hoverColor =  new Gdk.RGBA({
-                red: 0.9,
-                green: 0.9,
-                blue: 0.9,
-                alpha: 1.0,
-            });
-        }
+        // Adwaita defines accent foreground as white across palettes; use a
+        // plain Gdk.RGBA without touching deprecated Gtk.StyleContext APIs.
+        this.hoverColor = new Gdk.RGBA({
+            red: 1.0,
+            green: 1.0,
+            blue: 1.0,
+            alpha: 1.0,
+        });
     }
 
     _configureSelectionColor() {
@@ -599,26 +605,21 @@ const Preferences = class {
             if (this.accentColorsAvailable) {
                 this.selectColor =
                     this._adwStyleManager.get_accent_color_rgba();
+            } else if (typeof Adw.AccentColor?.to_rgba === 'function') {
+                this.selectColor =
+                    Adw.AccentColor.to_rgba(Adw.AccentColor.BLUE);
             } else {
-                const box = new Gtk.Label();
-                const styleContext = box.get_style_context();
-                styleContext.add_class('view');
-
-                const [exists, color] =
-                    styleContext.lookup_color('accent_bg_color');
-
-                if (exists) {
-                    this.selectColor = color;
-                } else {
-                    throw new Error(
-                        'Style Context does not provide accent_bg_color'
-                    );
-                }
+                this.selectColor = new Gdk.RGBA({
+                    red: 0.21,
+                    green: 0.52,
+                    blue: 0.89,
+                    alpha: 1.0,
+                });
             }
         } catch (e) {
             console.log(e.message);
             console.log('Setting default accent color to blue');
-            this.selectColor =  new Gdk.RGBA({
+            this.selectColor = new Gdk.RGBA({
                 red: 0,
                 green: 0,
                 blue: 0.9,
@@ -632,41 +633,25 @@ const Preferences = class {
         `@define-color desktop_icons_fg_color ${this.hoverColor.to_string()};
         @define-color desktop_icons_bg_color ${this.selectColor.to_string()};`;
 
-        this._cssColorProviderSelection = new Gtk.CssProvider();
-
-        // fix for api change Gtk 4.9
-        try {
-            this._cssColorProviderSelection.load_from_data(cssColorDefinition);
-        } catch (e) {
-            const gsizeLength = -1; // NULL terminated string
-            this._cssColorProviderSelection.load_from_data(
-                cssColorDefinition,
-                gsizeLength
+        if (!this._cssColorProviderSelection) {
+            this._cssColorProviderSelection = new Gtk.CssProvider();
+            Gtk.StyleContext.add_provider_for_display(
+                Gdk.Display.get_default(),
+                this._cssColorProviderSelection,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             );
         }
 
-        Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(),
-            this._cssColorProviderSelection,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        );
+        this._cssColorProviderSelection.load_from_string(cssColorDefinition);
     }
 
     _refreshColors() {
-        Gtk.StyleContext.remove_provider_for_display(
-            Gdk.Display.get_default(),
-            this._cssColorProviderSelection);
-
         this._configureSelectionColor();
         this._configureHoverColor();
         this._setCSSColors();
     }
 
     _refreshBackgroundColor() {
-        Gtk.StyleContext.remove_provider_for_display(
-            Gdk.Display.get_default(),
-            this._cssColorProviderSelection);
-
         this._configureSelectionColor();
         this._setCSSColors();
         this._desktopManager?.onDarkModeChanged();
@@ -748,8 +733,20 @@ const Preferences = class {
         this._mainApp.add_action(reloadCSSAction);
     }
 
-    _setupTerminalMonitors() {
+    _cleanupTerminalMonitors() {
+        if (!this._xdgTerminalMonitors)
+            return;
+
+        for (const entry of this._xdgTerminalMonitors) {
+            if (entry.signalId)
+                entry.monitor.disconnect(entry.signalId);
+            entry.monitor.cancel();
+        }
         this._xdgTerminalMonitors = [];
+    }
+
+    _setupTerminalMonitors() {
+        this._cleanupTerminalMonitors();
         const systemFiles = this._xdgSystemConf.concat(this._xdgSystemData);
         const userFiles = [this._xdgUserConf, this._xdgUserData];
         const filesToMonitor = userFiles.concat(systemFiles);
@@ -763,7 +760,7 @@ const Preferences = class {
 
             fileMonitor.set_rate_limit(1000);
 
-            fileMonitor.connect('changed', () => {
+            const signalId = fileMonitor.connect('changed', () => {
                 this._updateTerminalSettings()
                 .catch(e => {
                     console.log(
@@ -773,7 +770,7 @@ const Preferences = class {
                 });
             });
 
-            this._xdgTerminalMonitors.push(fileMonitor);
+            this._xdgTerminalMonitors.push({monitor: fileMonitor, signalId});
         });
     }
 
@@ -899,25 +896,28 @@ const Preferences = class {
     }
 
     async _updateTerminalSettings() {
-        this._terminalGioDesktopAppInfoList = [];
+        const updateToken = {};
+        this._terminalUpdateToken = updateToken;
 
-        const a =
-            await this._updateTerminalXdgConf()
-            .catch(e => console.error(e));
+        const [a, b] = await Promise.all([
+            this._updateTerminalXdgConf().catch(e => {
+                console.error(e);
+                return [];
+            }),
+            this._updateTerminalXdgData().catch(e => {
+                console.error(e);
+                return [];
+            }),
+        ]);
 
-        const b =
-            await this._updateTerminalXdgData()
-            .catch(e => console.error(e));
-
-        const c = this._updateTerminalDconfSettings();
-
-        this._terminalGioDesktopAppInfoList =
-            (a ?? []).concat(b ?? [], c);
-
-        if (!this._terminalGioDesktopAppInfoList.length)
+        if (this._terminalUpdateToken !== updateToken)
             return;
 
-        this._terminal = this._terminalGioDesktopAppInfoList[0];
+        const c = this._updateTerminalDconfSettings();
+        const terminals = (a ?? []).concat(b ?? [], c);
+
+        this._terminalGioDesktopAppInfoList = terminals;
+        this._terminal = terminals[0] ?? null;
     }
 
     /*
@@ -938,7 +938,7 @@ const Preferences = class {
                 return null;
             });
 
-        this._applyWidgetStateToManager();
+        await this._applyWidgetStateToManager();
     }
 
     async _applyWidgetStateToManager() {

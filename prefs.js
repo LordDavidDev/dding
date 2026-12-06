@@ -25,11 +25,9 @@ import * as  adwPreferencesWindow from './app/adwPreferencesWindow.js';
 import {ExtensionPreferences, gettext as _} from
     'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-const fileProto = imports.system.version >= 17200
-    ? Gio.File.prototype : Gio._LocalFilePrototype;
-Gio._promisify(fileProto, 'replace_contents_async');
+Gio._promisify(Gio.File.prototype, 'replace_contents_async');
 
-const appID = 'io.github.lorddaviddev.dding';
+const appID = Enums.APP_ID;
 
 export default class dingPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {

@@ -118,11 +118,8 @@ const DisplayGrid = class {
             this._window.set_name('testwindow');
         }
 
-        // Remove any other css classes, even if applied by other apps later
+        // Remove any other css classes
         this._window.set_css_classes(['background']);
-        this._window.connect('notify::css_classes', () => {
-            this._window.set_css_classes(['background']);
-        });
 
         this._window.connect(
             'close-request',
@@ -187,8 +184,8 @@ const DisplayGrid = class {
     }
 
     ensureAllocationComplete() {
-        // A hidden window is not allocated until shown; do not wait for it.
-        if (this._hidden)
+        // A hidden or destroyed window is not allocated until shown; do not wait.
+        if (this._hidden || this._destroying)
             return Promise.resolve();
 
         if (this._allocPromise)
@@ -197,41 +194,61 @@ const DisplayGrid = class {
         const container = this._container;
         const overlay = this._overlay;
 
-        this._allocPromise = new Promise(resolve => {
-            let tickId = 0;
-            let stableFrames = 0;
+        const isAllocated = widget => {
+            const aw = widget.get_width();
+            const ah = widget.get_height();
+            return aw > 0 && ah > 0;
+        };
 
-            const cleanup = () => {
-                if (tickId)
+        const isLayoutReady = () => {
+            return isAllocated(container) && isAllocated(overlay);
+        };
+
+        if (isLayoutReady()) {
+            this._overlay.queue_draw();
+            return Promise.resolve();
+        }
+
+        let tickId = 0;
+        let stableFrames = 0;
+
+        const promise = new Promise(resolve => {
+            const finish = () => {
+                if (tickId) {
                     container.remove_tick_callback(tickId);
-                this._allocPromise = null;
-            };
-
-            const isAllocated = widget => {
-                const aw = widget.get_width();
-                const ah = widget.get_height();
-                return aw > 0 && ah > 0;
-            };
-
-            const isLayoutReady = () => {
-                return isAllocated(container) && isAllocated(overlay);
-            };
-
-            if (isLayoutReady()) {
-                this._overlay.queue_draw();
+                    tickId = 0;
+                }
+                if (this._allocPromise === promise) {
+                    this._allocPromise = null;
+                    this._cancelAllocationWait = null;
+                }
                 resolve();
-                cleanup();
-                return;
-            }
+            };
+
+            this._cancelAllocationWait = finish;
 
             tickId = container.add_tick_callback(() => {
+                if (this._destroying) {
+                    tickId = 0;
+                    if (this._allocPromise === promise) {
+                        this._allocPromise = null;
+                        this._cancelAllocationWait = null;
+                    }
+                    resolve();
+                    return GLib.SOURCE_REMOVE;
+                }
+
                 if (isLayoutReady())
                     stableFrames++;
                 else
                     stableFrames = 0;
 
                 if (stableFrames >= 2) {
-                    cleanup();
+                    tickId = 0;
+                    if (this._allocPromise === promise) {
+                        this._allocPromise = null;
+                        this._cancelAllocationWait = null;
+                    }
                     this._overlay.queue_draw();
                     resolve();
                     return GLib.SOURCE_REMOVE;
@@ -241,7 +258,8 @@ const DisplayGrid = class {
             });
         });
 
-        return this._allocPromise;
+        this._allocPromise = promise;
+        return promise;
     }
 
     setErrorState() {
@@ -306,8 +324,10 @@ const DisplayGrid = class {
 
     resizeWindow() {
         this._updateWindowGeometry();
-        this._desktopName = `@!${this._x},${this._y};BDHF`;
-        this._window.set_title(this._desktopName);
+        if (this._asDesktop) {
+            this._desktopName = `@!${this._x},${this._y};BDHF`;
+            this._window.set_title(this._desktopName);
+        }
         this._window.set_default_size(this._windowWidth, this._windowHeight);
         this._window.set_size_request(this._windowWidth, this._windowHeight);
         // The overlay's minimum would otherwise keep the old window size.
@@ -411,6 +431,7 @@ const DisplayGrid = class {
 
     _setGridStatus() {
         this._fileItems = new Map();
+        this._fileItemsByContainer = new Map();
         this._desktopManager.layoutManager.resetGridOccupancy(
             this._desktopIndex
         );
@@ -430,6 +451,12 @@ const DisplayGrid = class {
 
     destroy() {
         this._destroying = true;
+        this._cancelAllocationWait?.();
+        if (this._resolveMapped) {
+            const resolveMapped = this._resolveMapped;
+            this._resolveMapped = null;
+            resolveMapped(false);
+        }
         this._window.destroy();
         this._desktopManager.layoutManager
             .removeGridGeometry(this._desktopIndex);
@@ -687,32 +714,22 @@ const DisplayGrid = class {
         return [X + this._x, Y + this._y];
     }
 
-    coordinatesBelongToThisGrid(X, Y) {
-        const checkRectangle =
-            new Gdk.Rectangle(
-                {
-                    x: X,
-                    y: Y,
-                    width: 1,
-                    height: 1,
-                }
-            );
+    _pointInRect(rect, x, y) {
+        return Boolean(
+            rect &&
+            x >= rect.x &&
+            x < rect.x + rect.width &&
+            y >= rect.y &&
+            y < rect.y + rect.height
+        );
+    }
 
-        return this.gridGlobalRectangle.intersect(checkRectangle)[0];
+    coordinatesBelongToThisGrid(X, Y) {
+        return this._pointInRect(this.gridGlobalRectangle, X, Y);
     }
 
     coordinatesBelongToThisGridWindow(X, Y) {
-        const checkRectangle =
-            new Gdk.Rectangle(
-                {
-                    x: X,
-                    y: Y,
-                    width: 1,
-                    height: 1,
-                }
-            );
-
-        return this.windowGlobalRectangle.intersect(checkRectangle)[0];
+        return this._pointInRect(this.windowGlobalRectangle, X, Y);
     }
 
     getGlobaltoLocalRectangle(gdkRectangle) {
@@ -764,38 +781,28 @@ const DisplayGrid = class {
         }
 
         const widgetAtPointer =
-            this._container.pick(x, y, Gtk.PickFlags.GTK_PICK_DEFAULT);
+            this._container.pick(x, y, Gtk.PickFlags.DEFAULT);
 
-        if (widgetAtPointer === this._container)
+        if (!widgetAtPointer || widgetAtPointer === this._container)
             return null;
 
-        let fileItemFound = null;
-        for (const fileItem of this._fileItems.keys()) {
-            const [widgetX, widgetY] =
-                this._coordinatesWidgetToWidget(
-                    x, y,
-                    this._container,
-                    fileItem.container
-                );
+        let widget = widgetAtPointer;
+        while (widget && widget !== this._container) {
+            const parent = widget.get_parent();
+            if (parent === this._container) {
+                if (this._fileItemsByContainer?.has(widget))
+                    return this._fileItemsByContainer.get(widget);
 
-            if (widgetX === 0 && widgetY === 0)
-                continue;
-
-            const localWidget =
-                fileItem.container.pick(
-                    widgetX,
-                    widgetY,
-                    Gtk.PickFlags.GTK_PICK_DEFAULT
-                );
-
-            if (localWidget === widgetAtPointer) {
-                fileItemFound = fileItem;
-
-                break;
+                for (const fileItem of this._fileItems.keys()) {
+                    if (fileItem.container === widget)
+                        return fileItem;
+                }
+                return null;
             }
+            widget = parent;
         }
 
-        return fileItemFound;
+        return null;
     }
 
     _isEmptyAt(column, row) {
@@ -832,6 +839,7 @@ const DisplayGrid = class {
         );
         this._container.put(fileItem.container, localX, localY);
         this._fileItems.set(fileItem, [localX, localY]);
+        this._fileItemsByContainer?.set(fileItem.container, fileItem);
 
         fileItem.column = cell?.column ?? null;
         fileItem.row = cell?.row ?? null;
@@ -854,6 +862,7 @@ const DisplayGrid = class {
     removeItem(fileItem) {
         if (this._fileItems.has(fileItem))
             this._fileItems.delete(fileItem);
+        this._fileItemsByContainer?.delete(fileItem.container);
 
         this._desktopManager.layoutManager.removeItemFromGrid(
             this._desktopIndex, fileItem
@@ -1386,8 +1395,10 @@ const ControlGrid = class extends DrawGrid {
         });
 
         this._buttonClick.connect('released', (actor, nPress, x, y) => {
-            if (this._longHandled)
+            if (this._longHandled) {
                 this._longHandled = false;
+                return;
+            }
 
             this._doGestureRelease(actor, nPress, x, y);
         });
@@ -1437,11 +1448,16 @@ const ControlGrid = class extends DrawGrid {
         if (!clickedItem)
             return false;
 
-        const clickRectangle =
-            new Gdk.Rectangle({x: X, y: Y, width: 1, height: 1});
+        const contains = rect => Boolean(
+            rect &&
+            X >= rect.x &&
+            X < rect.x + rect.width &&
+            Y >= rect.y &&
+            Y < rect.y + rect.height
+        );
 
-        return clickRectangle.intersect(clickedItem.iconRectangle)[0] ||
-            clickRectangle.intersect(clickedItem.labelRectangle)[0];
+        return contains(clickedItem.iconRectangle) ||
+            contains(clickedItem.labelRectangle);
     }
 
     _doGesturePress(actor, nPress, x, y) {
@@ -1551,10 +1567,14 @@ const ControlGrid = class extends DrawGrid {
                     if (fileItem && fileItem.dropCapable) {
                         this._dragManager.clearDropTargetHighlight();
                         fileItem.highLightDropTarget();
+                    } else {
+                        this._dragManager.clearDropTargetHighlight();
                     }
 
                     if (fileItem && (fileItem.isDirectory || fileItem.isDrive))
                         this._startSpringLoadedTimer(fileItem);
+                    else
+                        this._stopSpringLoadedTimer();
                 } else {
                     this._dragManager.clearDropTargetHighlight();
                     this._stopSpringLoadedTimer();
@@ -1770,12 +1790,22 @@ const ControlGrid = class extends DrawGrid {
     }
 
     _startSpringLoadedTimer(fileItem) {
-        if (!this.Prefs.openFolderOnDndHover || this.directoryOpenTimer)
+        if (!this.Prefs.openFolderOnDndHover)
             return;
 
-        if (this._dragManager.dragItem?.uri === fileItem.uri)
+        if (this._dragManager.dragItem?.uri === fileItem.uri) {
+            this._stopSpringLoadedTimer();
             return;
+        }
 
+        if (this.directoryOpenTimer) {
+            if (this._springLoadedUri === fileItem.uri)
+                return;
+
+            this._stopSpringLoadedTimer();
+        }
+
+        this._springLoadedUri = fileItem.uri;
         this.directoryOpenTimer =
             GLib.timeout_add(
                 GLib.PRIORITY_DEFAULT,
@@ -1798,6 +1828,7 @@ const ControlGrid = class extends DrawGrid {
                     }
 
                     this.directoryOpenTimer = 0;
+                    this._springLoadedUri = null;
                     return GLib.SOURCE_REMOVE;
                 }
             );
@@ -1808,6 +1839,7 @@ const ControlGrid = class extends DrawGrid {
             GLib.Source.remove(this.directoryOpenTimer);
 
         this.directoryOpenTimer = 0;
+        this._springLoadedUri = null;
     }
 
     _setDragSource(widget) {
@@ -1826,7 +1858,7 @@ const ControlGrid = class extends DrawGrid {
                     x, y,
                     this._container,
                     clickItem._icon
-                ).map(f => Math.floor(Math.max(f)));
+                ).map(f => Math.floor(Math.max(0, f)));
 
                 return this._dragManager.prepareDrag(
                     widgetDragController, clickItem, hotspot
@@ -1954,14 +1986,15 @@ const OffsetPicture = GObject.registerClass({
     }
 
     vfunc_snapshot(snapshot) {
-        const a = this.get_allocation();
-        if (a.width <= 0 || a.height <= 0)
+        const width = this.get_width();
+        const height = this.get_height();
+        if (width <= 0 || height <= 0)
             return;
 
         snapshot.save();
         try {
             const rect = new Graphene.Rect();
-            rect.init(0, 0, a.width, a.height);
+            rect.init(0, 0, width, height);
             snapshot.push_clip(rect);
             try {
                 snapshot.translate(
@@ -2026,6 +2059,14 @@ const WidgetGrid = class extends ControlGrid {
         click.connect('pressed', this._onClick.bind(this));
         click.connect('released', this._onClickRelease.bind(this));
         contextClick.connect('pressed', this._onWidgetContextMenu.bind(this));
+    }
+
+    destroy() {
+        if (this._widgetContainerOnTop) {
+            this._widgetContainerOnTop = false;
+            this._mainapp.set_accels_for_action('app.lowerWidgetLayer', []);
+        }
+        super.destroy();
     }
 
     get widgetContainer() {
@@ -2250,9 +2291,10 @@ const WidgetGrid = class extends ControlGrid {
     }
 
     _onWidgetMoveDragEnd(_gesture, offsetX, offsetY) {
+        const draggedChrome = this._draggedWidget &&
+            this._isWidgetDraggableChromeActor(this._draggedWidget);
         this.endWidgetMove(offsetX, offsetY);
-        if (this._draggedWidget &&
-            this._isWidgetDraggableChromeActor(this._draggedWidget))
+        if (draggedChrome)
             this._desktopManager.widgetManager.clearSelectedInstance();
 
         this.click = null;
@@ -2525,23 +2567,22 @@ const WidgetGrid = class extends ControlGrid {
     }
 
     _doDrawGridRectangles(snapshot) {
-        const enabled = this.widgetGridEnabled;
-        if (enabled) {
-            const width = this._drawArea.get_width();
-            const height = this._drawArea.get_height();
-            const gridColor = new Gdk.RGBA({red: 0.3, green: 0.3, blue: 0.3, alpha: 0.18});
+        if (!this.widgetGridEnabled)
+            return;
 
-            for (let x = 0; x < width; x += this._gridSize) {
-                const rect = new Graphene.Rect();
-                rect.init(x + 0.5, 0, 1, height);
-                snapshot.append_color(gridColor, rect);
-            }
+        const width = this._drawArea.get_width();
+        const height = this._drawArea.get_height();
+        const gridColor = new Gdk.RGBA({red: 0.3, green: 0.3, blue: 0.3, alpha: 0.18});
+        const rect = new Graphene.Rect();
 
-            for (let y = 0; y < height; y += this._gridSize) {
-                const rect = new Graphene.Rect();
-                rect.init(0, y + 0.5, width, 1);
-                snapshot.append_color(gridColor, rect);
-            }
+        for (let x = 0; x < width; x += this._gridSize) {
+            rect.init(x + 0.5, 0, 1, height);
+            snapshot.append_color(gridColor, rect);
+        }
+
+        for (let y = 0; y < height; y += this._gridSize) {
+            rect.init(0, y + 0.5, width, 1);
+            snapshot.append_color(gridColor, rect);
         }
     }
 };

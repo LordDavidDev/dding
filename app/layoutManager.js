@@ -51,6 +51,7 @@ export class LayoutManager {
         // Live geometry and occupancy shared with DesktopGrid.
         this._gridGeometries = new Map();
         this._gridOccupancy = new Map();
+        this._gridItemCells = new Map();
 
         // Persistence resources, pending writes and startup readiness.
         this._pendingSave = null;
@@ -495,22 +496,43 @@ export class LayoutManager {
         if (!changes.length)
             return;
 
-        let updatedLayout = null;
+        const rememberedMonitorsByKey = new Map();
+        for (const [reference, monitor] of
+            Object.entries(rememberedLayout.monitors)) {
+            const monitorKey = this._createProfileKey('', [monitor]);
+            const entries = rememberedMonitorsByKey.get(monitorKey) ?? [];
+            entries.push([reference, monitor]);
+            rememberedMonitorsByKey.set(monitorKey, entries);
+        }
 
-        for (const {kind, identity, position, authority} of changes) {
-            const sourceMonitor = snapshot.monitors[position.monitor];
+        const resolvedSourceMonitors = new Map();
+        const resolveSourceMonitor = monitorRef => {
+            if (resolvedSourceMonitors.has(monitorRef))
+                return resolvedSourceMonitors.get(monitorRef);
+
+            const sourceMonitor = snapshot.monitors[monitorRef];
             const sourceKey = this._createProfileKey('', [sourceMonitor]);
-
-            const matches = Object.entries(rememberedLayout.monitors).filter(
-                ([, monitor]) => this._createProfileKey('', [monitor]) ===
-                    sourceKey
-            );
+            const matches = rememberedMonitorsByKey.get(sourceKey) ?? [];
 
             // Do not guess which indistinguishable monitor owns an edit.
             if (matches.length !== 1)
                 throw new Error('Layout monitor is ambiguous');
 
-            const [monitorReference, rememberedMonitor] = matches[0];
+            const resolved = {
+                sourceMonitor,
+                monitorReference: matches[0][0],
+                rememberedMonitor: matches[0][1],
+            };
+            resolvedSourceMonitors.set(monitorRef, resolved);
+            return resolved;
+        };
+
+        let updatedLayout = null;
+
+        for (const {kind, identity, position, authority} of changes) {
+            const {
+                sourceMonitor, monitorReference, rememberedMonitor,
+            } = resolveSourceMonitor(position.monitor);
 
             // Convert only new or deliberately edited positions back to the
             // reference usable area; leave all other remembered items intact.
@@ -569,17 +591,23 @@ export class LayoutManager {
         updatedLayout.snappedToGrid = snapshot.snappedToGrid ?? false;
         const monitorReferences = new Map();
 
+        const rememberedMonitorsByKey = new Map();
+        for (const [reference, rememberedMonitor] of
+            Object.entries(rememberedLayout.monitors)) {
+            const monitorKey = this._createProfileKey('', [rememberedMonitor]);
+            const entries = rememberedMonitorsByKey.get(monitorKey) ?? [];
+            entries.push(reference);
+            rememberedMonitorsByKey.set(monitorKey, entries);
+        }
+
         for (const [reference, monitor] of Object.entries(snapshot.monitors)) {
             const monitorKey = this._createProfileKey('', [monitor]);
-            const matches = Object.entries(rememberedLayout.monitors).filter(
-                ([, rememberedMonitor]) =>
-                    this._createProfileKey('', [rememberedMonitor]) === monitorKey
-            );
+            const matches = rememberedMonitorsByKey.get(monitorKey) ?? [];
 
             if (matches.length !== 1)
                 throw new Error('Layout monitor is ambiguous');
 
-            const rememberedReference = matches[0][0];
+            const rememberedReference = matches[0];
             monitorReferences.set(reference, rememberedReference);
             updatedLayout.monitors[rememberedReference] = {...monitor};
         }
@@ -734,15 +762,29 @@ export class LayoutManager {
         }
 
         if (!this._savingProfiles) {
-            this._savingProfiles = (async () => {
-                await this._loadProfilesPromise;
-                await this._saveProfiles();
-            })().finally(() => {
-                this._savingProfiles = null;
-            });
+            let finished = false;
+            const savePromise = (async () => {
+                try {
+                    await this._loadProfilesPromise;
+                    await this._saveProfiles();
+                } finally {
+                    finished = true;
+                    if (this._savingProfiles === savePromise)
+                        this._savingProfiles = null;
+                }
+            })();
+
+            if (!finished)
+                this._savingProfiles = savePromise;
+
+            await savePromise;
+            return;
         }
 
         await this._savingProfiles;
+
+        if (this._pendingSave && !this._savingProfiles && !this._saveTimeoutId)
+            await this._savePendingProfiles();
     }
 
     async _initializeProfiles() {
@@ -1217,23 +1259,31 @@ export class LayoutManager {
     removeGridGeometry(gridIndex) {
         this._gridGeometries.delete(gridIndex);
         this._gridOccupancy.delete(gridIndex);
+        this._gridItemCells?.delete(gridIndex);
     }
 
     getCellAtPosition(gridIndex, localX, localY) {
+        const geometry = this.getGridGeometry(gridIndex);
+        if (!geometry || geometry.columnCount <= 0 || geometry.rowCount <= 0)
+            return [0, 0];
+
         const {width, height, columnCount, rowCount, cellWidth, cellHeight} =
-            this.getGridGeometry(gridIndex);
+            geometry;
 
         // Invert floor(extent * cell / count), including remainder pixels.
         // The greatest cell origin <= position owns that position. Using the
         // rounded cell width instead accumulates error across later columns.
-        const requestedColumn = width > 0 && columnCount > 0 &&
-            Number.isFinite(columnCount)
-            ? Math.ceil((Math.floor(localX) + 1) * columnCount / width) - 1
-            : Math.floor(localX / cellWidth);
-        const requestedRow = height > 0 && rowCount > 0 &&
-            Number.isFinite(rowCount)
-            ? Math.ceil((Math.floor(localY) + 1) * rowCount / height) - 1
-            : Math.floor(localY / cellHeight);
+        let requestedColumn = 0;
+        if (width > 0 && Number.isFinite(columnCount))
+            requestedColumn = Math.ceil((Math.floor(localX) + 1) * columnCount / width) - 1;
+        else if (cellWidth > 0)
+            requestedColumn = Math.floor(localX / cellWidth);
+
+        let requestedRow = 0;
+        if (height > 0 && Number.isFinite(rowCount))
+            requestedRow = Math.ceil((Math.floor(localY) + 1) * rowCount / height) - 1;
+        else if (cellHeight > 0)
+            requestedRow = Math.floor(localY / cellHeight);
 
         // Same clamp order as DesktopIconsUtil.clamp, even for empty grids.
         const column = Math.max(Math.min(requestedColumn, columnCount - 1), 0);
@@ -1243,8 +1293,11 @@ export class LayoutManager {
     }
 
     getCellLocalPosition(gridIndex, column, row) {
-        const {width, height, columnCount, rowCount} =
-            this.getGridGeometry(gridIndex);
+        const geometry = this.getGridGeometry(gridIndex);
+        if (!geometry || geometry.columnCount <= 0 || geometry.rowCount <= 0)
+            return [0, 0];
+
+        const {width, height, columnCount, rowCount} = geometry;
 
         // Use the full extent instead of rounded cell size, preserving the
         // existing distribution of remainder pixels. All arithmetic is O(1).
@@ -1255,7 +1308,11 @@ export class LayoutManager {
     }
 
     snapDragPosition(gridIndex, localX, localY) {
-        const {cellWidth, cellHeight} = this.getGridGeometry(gridIndex);
+        const geometry = this.getGridGeometry(gridIndex);
+        if (!geometry || geometry.cellWidth <= 0 || geometry.cellHeight <= 0)
+            return [localX, localY];
+
+        const {cellWidth, cellHeight} = geometry;
 
         // Drag previews use rounded cell sizes without clamping. Placement
         // uses its existing bounds checks separately.
@@ -1279,13 +1336,17 @@ export class LayoutManager {
         const scaledMarginLeft = Math.floor(marginLeft / scaleDivisor);
         const scaledMarginRight = Math.floor(marginRight / scaleDivisor);
 
-        // Preserve the existing floor-based grid calculation, including its
-        // zero-capacity behavior. This extraction adds no minimum cell count.
-        const columnCount =
-            Math.floor(scaledWidth / (desiredCellWidth + 4 * spacing));
+        // Preserve floor-based grid calculation while guarding zero-capacity
+        // grids against Infinity/NaN cell extents.
+        const columnCount = Math.max(
+            0,
+            Math.floor(scaledWidth / (desiredCellWidth + 4 * spacing))
+        );
 
-        const rowCount =
-            Math.floor(scaledHeight / (desiredCellHeight + 4 * spacing));
+        const rowCount = Math.max(
+            0,
+            Math.floor(scaledHeight / (desiredCellHeight + 4 * spacing))
+        );
 
         return {
             width: scaledWidth,
@@ -1296,8 +1357,10 @@ export class LayoutManager {
             marginRight: scaledMarginRight,
             columnCount,
             rowCount,
-            cellWidth: Math.floor(scaledWidth / columnCount),
-            cellHeight: Math.floor(scaledHeight / rowCount),
+            cellWidth: columnCount > 0
+                ? Math.floor(scaledWidth / columnCount) : 0,
+            cellHeight: rowCount > 0
+                ? Math.floor(scaledHeight / rowCount) : 0,
         };
     }
 
@@ -1313,7 +1376,9 @@ export class LayoutManager {
     // reserve cells; hit testing queries the same reservations.
 
     resetGridOccupancy(gridIndex) {
-        const {columnCount, rowCount} = this.getGridGeometry(gridIndex);
+        const geometry = this.getGridGeometry(gridIndex);
+        const columnCount = geometry?.columnCount ?? 0;
+        const rowCount = geometry?.rowCount ?? 0;
         const occupiedCells = new Map();
 
         for (let row = 0; row < rowCount; row++) {
@@ -1322,14 +1387,20 @@ export class LayoutManager {
         }
 
         this._gridOccupancy.set(gridIndex, occupiedCells);
+        if (!this._gridItemCells)
+            this._gridItemCells = new Map();
+        this._gridItemCells.set(gridIndex, new Map());
     }
 
     isCellEmpty(gridIndex, column, row) {
-        return this._getCellItems(gridIndex, column, row).size === 0;
+        const cellItems = this._getCellItems(gridIndex, column, row);
+        return cellItems ? cellItems.size === 0 : false;
     }
 
     getItemAtCell(gridIndex, column, row) {
         const cellItems = this._getCellItems(gridIndex, column, row);
+        if (!cellItems)
+            return null;
 
         for (const item of cellItems)
             return item;
@@ -1338,8 +1409,21 @@ export class LayoutManager {
     }
 
     removeItemFromGrid(gridIndex, item) {
-        this._gridOccupancy.get(gridIndex).forEach(cellItems =>
-            cellItems.delete(item));
+        const occupiedCells = this._gridOccupancy?.get(gridIndex);
+        if (!occupiedCells)
+            return;
+
+        const itemCellsByGrid = this._gridItemCells?.get(gridIndex);
+        const cellKeys = itemCellsByGrid?.get(item);
+        if (cellKeys) {
+            for (const cellKey of cellKeys)
+                occupiedCells.get(cellKey)?.delete(item);
+            itemCellsByGrid.delete(item);
+            return;
+        }
+
+        if (!itemCellsByGrid)
+            occupiedCells.forEach(cellItems => cellItems.delete(item));
     }
 
     _hasAvailableCell(gridIndex) {
@@ -1382,7 +1466,32 @@ export class LayoutManager {
     }
 
     _occupyCell(gridIndex, column, row, item) {
-        this._getCellItems(gridIndex, column, row).add(item);
+        const geometry = this.getGridGeometry(gridIndex);
+        const occupiedCells = this._gridOccupancy?.get(gridIndex);
+        if (!geometry || !occupiedCells ||
+            geometry.columnCount <= 0 || geometry.rowCount <= 0)
+            return;
+
+        const cellKey = row * geometry.columnCount + column;
+        const cellItems = occupiedCells.get(cellKey);
+        if (!cellItems)
+            return;
+
+        cellItems.add(item);
+
+        if (!this._gridItemCells)
+            this._gridItemCells = new Map();
+        let itemCellsByGrid = this._gridItemCells.get(gridIndex);
+        if (!itemCellsByGrid) {
+            itemCellsByGrid = new Map();
+            this._gridItemCells.set(gridIndex, itemCellsByGrid);
+        }
+        let cellKeys = itemCellsByGrid.get(item);
+        if (!cellKeys) {
+            cellKeys = new Set();
+            itemCellsByGrid.set(item, cellKeys);
+        }
+        cellKeys.add(cellKey);
     }
 
     _occupyOverlappingCells(gridIndex, item, column, row,
@@ -1409,9 +1518,13 @@ export class LayoutManager {
     }
 
     _getCellItems(gridIndex, column, row) {
-        const {columnCount} = this.getGridGeometry(gridIndex);
-        return this._gridOccupancy.get(gridIndex)
-            .get(row * columnCount + column);
+        const geometry = this.getGridGeometry(gridIndex);
+        const occupiedCells = this._gridOccupancy?.get(gridIndex);
+        if (!geometry || !occupiedCells ||
+            geometry.columnCount <= 0 || geometry.rowCount <= 0)
+            return undefined;
+
+        return occupiedCells.get(row * geometry.columnCount + column);
     }
 
     // Arrangement and sorting
@@ -1557,54 +1670,33 @@ export class LayoutManager {
         ];
     }
 
-    _sortFilesByName(fileList) {
-        /**
-         * @param {string} firstFile fileItem filename for A
-         * @param {string} secondFile fileItem filename for B
-         */
-        function byName(firstFile, secondFile) {
-            // sort by label name instead of the the fileName or displayName so
-            // that the "Home" folder is sorted in the correct order
-            // alphabetical sort taking into account accent characters &
-            // locale, natural language sort for numbers.
-            // other options for locale are best fit, or by specifying directly
-            // in function below for translators
-            return firstFile.labelText
-                .localeCompare(
-                    secondFile.labelText,
-                    {
-                        sensitivity: 'accent',
-                        numeric: 'true',
-                        localeMatcher: 'lookup',
-                    }
-                );
+    _getNameCollator() {
+        if (!LayoutManager._nameCollator) {
+            LayoutManager._nameCollator = new Intl.Collator(undefined, {
+                sensitivity: 'accent',
+                numeric: true,
+                localeMatcher: 'lookup',
+            });
         }
-        fileList.sort(byName);
+
+        return LayoutManager._nameCollator;
+    }
+
+    _sortFilesByName(fileList) {
+        const collator = this._getNameCollator();
+        // Sort by label name instead of fileName or displayName so that the
+        // "Home" folder is sorted in the expected order, with accent
+        // sensitivity and natural numeric ordering.
+        fileList.sort((firstFile, secondFile) =>
+            collator.compare(firstFile.labelText, secondFile.labelText));
     }
 
     _sortFilesByKindThenName(fileList) {
-        /**
-         * Sort by Kind, then by name
-         *
-         * @param {string} firstFile fileItem
-         * @param {string} secondFile fileItem
-         */
-        function byKindByName(firstFile, secondFile) {
-            return (
-                firstFile.attributeContentType
-                    .localeCompare(secondFile.attributeContentType) ||
-                firstFile.labelText
-                    .localeCompare(
-                        secondFile.labelText,
-                        {
-                            sensitivity: 'accent',
-                            numeric: 'true',
-                            localeMatcher: 'lookup',
-                        }
-                    )
-            );
-        }
-        fileList.sort(byKindByName);
+        const collator = this._getNameCollator();
+        fileList.sort((firstFile, secondFile) =>
+            firstFile.attributeContentType
+                .localeCompare(secondFile.attributeContentType) ||
+            collator.compare(firstFile.labelText, secondFile.labelText));
     }
 
     _sortFilesByModifiedTime(fileList) {
@@ -1629,6 +1721,8 @@ export class LayoutManager {
         const validDesktopFiles = [];
         const otherFiles = [];
         const stackedFiles = [];
+        const representativesByType = new Map();
+        const stackedContentTypes = new Set();
 
         this._sortFilesByName(fileList);
 
@@ -1646,48 +1740,25 @@ export class LayoutManager {
             if (fileItem._isValidDesktopFile) {
                 validDesktopFiles.push(fileItem);
                 continue;
+            }
+
+            const contentType = fileItem.attributeContentType;
+            if (representativesByType.has(contentType)) {
+                stackedFiles.push(fileItem);
+                stackedContentTypes.add(contentType);
             } else {
-                const contentType = fileItem.attributeContentType;
-                let hasRepresentative = false;
-
-                for (const representativeFile of otherFiles) {
-                    if (contentType ===
-                        representativeFile.attributeContentType) {
-                        stackedFiles.push(fileItem);
-                        hasRepresentative = true;
-                    }
-                }
-
-                if (!hasRepresentative) {
-                    fileItem.isStackTop = true;
-                    otherFiles.push(fileItem);
-                }
-
-                continue;
+                fileItem.isStackTop = true;
+                representativesByType.set(contentType, fileItem);
+                otherFiles.push(fileItem);
             }
-        }
-
-        for (const representativeFile of otherFiles) {
-            let hasStackMembers = false;
-
-            for (const stackedFile of stackedFiles) {
-                if (stackedFile.attributeContentType ===
-                    representativeFile.attributeContentType) {
-                    hasStackMembers = true;
-                    break;
-                }
-            }
-
-            if (!hasStackMembers)
-                representativeFile.stackUnique = true;
-
-            continue;
         }
 
         // Non-unique representatives belong to their own stacks too. The
         // caller creates marker actors; membership is complete before that.
         for (const representativeFile of otherFiles) {
-            if (!representativeFile.stackUnique) {
+            if (!stackedContentTypes.has(representativeFile.attributeContentType)) {
+                representativeFile.stackUnique = true;
+            } else {
                 representativeFile.isStackTop = false;
                 stackedFiles.push(representativeFile);
             }
@@ -1706,15 +1777,20 @@ export class LayoutManager {
         } = stackGroups;
 
         function updateMarkerSortAttributes() {
+            const firstMemberByType = new Map();
+            for (const stackMember of stackedFiles) {
+                const contentType = stackMember.attributeContentType;
+                if (!firstMemberByType.has(contentType))
+                    firstMemberByType.set(contentType, stackMember);
+            }
+
             for (const visibleFile of otherFiles) {
                 if (visibleFile.isStackMarker) {
-                    for (const stackMember of stackedFiles) {
-                        if (visibleFile.attributeContentType ===
-                            stackMember.attributeContentType) {
-                            visibleFile.size = stackMember.fileSize;
-                            visibleFile.time = stackMember.modifiedTime;
-                            break;
-                        }
+                    const stackMember =
+                        firstMemberByType.get(visibleFile.attributeContentType);
+                    if (stackMember) {
+                        visibleFile.size = stackMember.fileSize;
+                        visibleFile.time = stackMember.modifiedTime;
                     }
                 }
             }
@@ -1758,15 +1834,27 @@ export class LayoutManager {
             break;
         }
 
+        const unstackedTypes = new Set(unstackList);
+        const stackedMembersByType = new Map();
+        for (const stackMember of stackedFiles) {
+            const contentType = stackMember.attributeContentType;
+            if (!unstackedTypes.has(contentType))
+                continue;
+
+            let members = stackedMembersByType.get(contentType);
+            if (!members) {
+                members = [];
+                stackedMembersByType.set(contentType, members);
+            }
+            members.push(stackMember);
+        }
+
         for (const visibleFile of otherFiles) {
             orderedFiles.push(visibleFile);
-            const contentType = visibleFile.attributeContentType;
-
-            for (const stackMember of stackedFiles) {
-                if (unstackList.includes(stackMember.attributeContentType) &&
-                    (stackMember.attributeContentType === contentType))
-                    orderedFiles.push(stackMember);
-            }
+            const members =
+                stackedMembersByType.get(visibleFile.attributeContentType);
+            if (members)
+                orderedFiles.push(...members);
         }
 
         return orderedFiles;
@@ -2919,26 +3007,26 @@ export class LayoutManager {
             return desktops[0];
 
         if (!showOnSecondaryMonitor && primaryMonitorIndex !== null) {
-            return desktops.filter(desktop =>
-                desktop.monitorIndex === primaryMonitorIndex)[0];
+            return desktops.find(desktop =>
+                desktop.monitorIndex === primaryMonitorIndex) ?? desktops[0];
         }
 
-        // Preserve the existing array-index-based secondary policy. Array
-        // position and monitorIndex are deliberately not interchanged here.
-        const secondaryDesktops = desktops.filter((_desktop, arrayIndex) =>
-            arrayIndex !== primaryMonitorIndex);
+        const primaryArrayIndex = desktops.findIndex(desktop =>
+            desktop.monitorIndex === primaryMonitorIndex);
+        const secondaryDesktops = desktops.filter(desktop =>
+            desktop.monitorIndex !== primaryMonitorIndex);
 
-        if (desktops.length > 1) {
-            if (secondaryDesktops.length === 1)
-                return secondaryDesktops[0];
+        if (!secondaryDesktops.length)
+            return desktops[0];
 
-            if (secondaryDesktops.length <= primaryMonitorIndex)
-                return secondaryDesktops[0];
+        if (secondaryDesktops.length === 1)
+            return secondaryDesktops[0];
 
-            return secondaryDesktops[secondaryDesktops.length - 1];
-        }
+        if (primaryArrayIndex < 0 ||
+            secondaryDesktops.length <= primaryArrayIndex)
+            return secondaryDesktops[0];
 
-        return desktops[0];
+        return secondaryDesktops[secondaryDesktops.length - 1];
     }
 
     _getClosestDesktop(desktops, itemPositionX, itemPositionY) {

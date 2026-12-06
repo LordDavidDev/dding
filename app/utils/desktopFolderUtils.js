@@ -129,28 +129,32 @@ const DesktopFolderUtils = class {
         try {
             const userDirsGioFile = this._getXdgUserDirs();
 
-            if (!userDirsGioFile.query_exists(null)) {
-                throw new Error(
-                    'User configuration file user-dirs.dir does not exist'
-                );
+            if (userDirsGioFile.query_exists(null)) {
+                const decoder = new TextDecoder();
+
+                const contents =
+                    decoder
+                    .decode(GLib.file_get_contents(userDirsGioFile.get_path())[1])
+                    .trim();
+
+                if (contents)
+                    xdgDesktopPath = this._parseUserDirsFile(contents);
             }
-
-            const decoder = new TextDecoder();
-
-            const contents =
-                decoder
-                .decode(GLib.file_get_contents(userDirsGioFile.get_path())[1])
-                .trim();
-
-            if (contents)
-                xdgDesktopPath = this._parseUserDirsFile(contents);
         } catch (e) {
             console.error(e, `XDG Desktop not set, ${e}`);
         }
 
-        const desktopPath = xdgDesktopPath ? xdgDesktopPath : glibDesktopPath;
+        const desktopPath = xdgDesktopPath || glibDesktopPath ||
+            GLib.build_filenamev([
+                GLib.get_home_dir(),
+                this.Enums.DEFAULT_DESKTOP_NAME,
+            ]);
 
-        return Gio.File.new_for_commandline_arg(desktopPath);
+        return GLib.path_is_absolute(desktopPath)
+            ? Gio.File.new_for_path(desktopPath)
+            : Gio.File.new_for_path(
+                GLib.build_filenamev([GLib.get_home_dir(), desktopPath])
+            );
     }
 
     getSystemLocalizedDesktopDir() {
@@ -240,54 +244,109 @@ const DesktopFolderUtils = class {
         if (!content)
             return null;
 
-        const serarchstring = systemconfig ? 'DESKTOP=' : 'XDG_DESKTOP_DIR=';
+        const searchPrefix = systemconfig ? 'DESKTOP=' : 'XDG_DESKTOP_DIR=';
+        const lineArray = content.split(/\r?\n/);
+        const desktopLine =
+            lineArray.find(l => l.trimStart().startsWith(searchPrefix));
+        if (!desktopLine)
+            return null;
 
-        const lineArray = content.trim().split('\n');
+        const trimmedLine = desktopLine.trimStart();
+        let rawValue = trimmedLine.slice(searchPrefix.length).trim();
+        if (!rawValue)
+            return null;
 
-        const desktopline =
-            lineArray.filter(l => l.startsWith(serarchstring))[0];
+        const isDoubleQuoted = rawValue.startsWith('"') &&
+            rawValue.endsWith('"') &&
+            rawValue.length >= 2;
+        if (isDoubleQuoted)
+            rawValue = rawValue.slice(1, -1);
 
-        let xdgDesktopPath = desktopline.split('=')[1].trim();
-        xdgDesktopPath = xdgDesktopPath.replace(/^"|"$/g, '');
-        xdgDesktopPath = xdgDesktopPath.replace('$HOME', GLib.get_home_dir());
+        let xdgDesktopPath = '';
+        if (isDoubleQuoted) {
+            let i = 0;
+            const homeDir = GLib.get_home_dir();
+            if (rawValue === '$HOME' || rawValue.startsWith('$HOME/')) {
+                xdgDesktopPath = homeDir;
+                i = '$HOME'.length;
+            }
+            for (; i < rawValue.length; i++) {
+                if (rawValue[i] === '\\' && i + 1 < rawValue.length) {
+                    const next = rawValue[i + 1];
+                    if (next === '"' || next === '\\' ||
+                        next === '$' || next === '`') {
+                        xdgDesktopPath += next;
+                        i++;
+                        continue;
+                    }
+                }
+                xdgDesktopPath += rawValue[i];
+            }
+        } else if (rawValue === '$HOME' || rawValue.startsWith('$HOME/')) {
+            xdgDesktopPath =
+                `${GLib.get_home_dir()}${rawValue.slice('$HOME'.length)}`;
+        } else {
+            xdgDesktopPath = rawValue;
+        }
 
-        return xdgDesktopPath;
+        return xdgDesktopPath || null;
+    }
+
+    _escapeXdgDoubleQuoted(value) {
+        return value.replace(/([\\"$`])/g, '\\$1');
     }
 
     async _writeXdgUserDirsDesktopFile(path) {
         const userDirsGioFile = this._getXdgUserDirs();
         const homeDir = GLib.get_home_dir();
 
+        let encodedPath;
         // Only the home folder itself or a folder inside it is $HOME based.
-        if (path === homeDir || path.startsWith(`${homeDir}/`))
-            path = `$HOME${path.slice(homeDir.length)}`;
+        if (path === homeDir || path.startsWith(`${homeDir}/`)) {
+            const relativeSuffix = path.slice(homeDir.length);
+            encodedPath = `$HOME${this._escapeXdgDoubleQuoted(relativeSuffix)}`;
+        } else {
+            encodedPath = this._escapeXdgDoubleQuoted(path);
+        }
 
-        const newline = `XDG_DESKTOP_DIR="${path}"`;
+        const newline = `XDG_DESKTOP_DIR="${encodedPath}"`;
 
         try {
-            const decoder = new TextDecoder();
+            let lineArray = [];
+            if (userDirsGioFile.query_exists(null)) {
+                const decoder = new TextDecoder();
+                const contents =
+                    decoder
+                    .decode(GLib.file_get_contents(userDirsGioFile.get_path())[1])
+                    .trim();
+                if (contents)
+                    lineArray = contents.split(/\r?\n/);
+            }
 
-            const contents =
-                decoder
-                .decode(GLib.file_get_contents(userDirsGioFile.get_path())[1])
-                .trim();
-
-            const lineArray = contents.split('\n');
-
+            let replaced = false;
             const newArray = lineArray.map(l => {
-                if (l.startsWith('XDG_DESKTOP_DIR='))
+                if (l.trimStart().startsWith('XDG_DESKTOP_DIR=')) {
+                    replaced = true;
                     return newline;
+                }
                 return l;
             });
 
-            const newContents = newArray.join('\n');
+            if (!replaced)
+                newArray.push(newline);
+
+            const newContents = `${newArray.join('\n')}\n`;
             await this._replaceFileContentsAsync(userDirsGioFile, newContents);
         } catch (e) {
             console.error(e, `Failed to write XDG Desktop file with ${e}`);
         }
     }
 
-    async _replaceFileContentsAsync(destinationFile, contents) {
+    async _replaceFileContentsAsync(
+        destinationFile,
+        contents,
+        allowCreateParent = true
+    ) {
         const textCoder = new TextEncoder();
         const byteArray = new GLib.Bytes(textCoder.encode(contents));
 
@@ -300,16 +359,25 @@ const DesktopFolderUtils = class {
                 null
             );
         } catch (e) {
-            if (e.matches(
+            if (allowCreateParent && e.matches(
                 Gio.IOErrorEnum,
-                Gio.IOErrorEnum.NOT_EMPTY
+                Gio.IOErrorEnum.NOT_FOUND
             )) {
-                GLib.mkdir_with_parents(
-                    GLib.path_get_dirname(destinationFile.get_path()),
-                    0o700
+                const parentDir = GLib.path_get_dirname(
+                    destinationFile.get_path()
                 );
+                if (GLib.mkdir_with_parents(parentDir, 0o700) !== 0) {
+                    console.error(
+                        `Failed to create parent directory: ${parentDir}`
+                    );
+                    return;
+                }
 
-                this._replaceFileContentsAsync(destinationFile, contents);
+                await this._replaceFileContentsAsync(
+                    destinationFile,
+                    contents,
+                    false
+                );
                 return;
             }
 

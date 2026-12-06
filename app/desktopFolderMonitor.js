@@ -30,7 +30,6 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this.desktopManager.layoutManager.setNamespace(this._desktopDir.get_uri());
         this.mainApp = desktopManager.mainApp;
         this.DesktopIconsUtil = desktopManager.DesktopIconsUtil;
-        this.desktopActions = desktopManager.desktopActions;
         this.dbusManager = desktopManager.dbusManager;
         this.windowManager = desktopManager.windowManager;
         this.Prefs = desktopManager.Prefs;
@@ -39,10 +38,14 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
         this._desktopFilesChanged = false;
         this._readingDesktopFiles = false;
+        this._readInFlightPromise = null;
         this._fileList = [];
         this._forcedExit = false;
         this._writableByOthers = false;
         this._lastReadFailed = false;
+        this._mountAddedId = 0;
+        this._mountRemovedId = 0;
+        this._mountRemovedTimeoutIDs = new Set();
 
         this._updateWritableByOthers().catch(e => console.error(e));
         this._createDesktopChangeActions();
@@ -82,12 +85,45 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     }
 
     stopMonitoring() {
+        this._forcedExit = true;
+
         if (this._monitorDesktopCancellable)
             this._monitorDesktopCancellable.cancel();
 
-        this._forcedExit = true;
         if (this._desktopEnumerateCancellable)
             this._desktopEnumerateCancellable.cancel();
+
+        if (this._volumeMonitor) {
+            if (this._mountAddedId) {
+                this._volumeMonitor.disconnect(this._mountAddedId);
+                this._mountAddedId = 0;
+            }
+            if (this._mountRemovedId) {
+                this._volumeMonitor.disconnect(this._mountRemovedId);
+                this._mountRemovedId = 0;
+            }
+        }
+
+        if (this._mountRemovedTimeoutIDs) {
+            for (const sourceId of this._mountRemovedTimeoutIDs)
+                GLib.source_remove(sourceId);
+            this._mountRemovedTimeoutIDs.clear();
+        }
+
+        const vfsMetadata = this.DBusUtils?.GtkVfsMetadata;
+        if (vfsMetadata) {
+            if (typeof vfsMetadata.disconnectSignalFromProxy === 'function') {
+                vfsMetadata.disconnectSignalFromProxy('AttributeChanged');
+            } else {
+                const signalId = vfsMetadata._connectSignalsIDs?.AttributeChanged;
+                if (signalId && vfsMetadata._proxy) {
+                    vfsMetadata._proxy.disconnectSignal(signalId);
+                    delete vfsMetadata._connectSignalsIDs.AttributeChanged;
+                }
+                if (vfsMetadata._connectSignals)
+                    delete vfsMetadata._connectSignals.AttributeChanged;
+            }
+        }
 
         super._stopMonitoring();
     }
@@ -134,6 +170,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             .catch(e => console.error(e));
 
         this._desktops.forEach(d => d.unsetErrorState());
+        this.desktopManager.onDesktopDirChanged?.();
 
         this._updateFileList().catch(e => console.error(e));
 
@@ -160,7 +197,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                 this._writableByOthers = writableByOthers;
 
                 if (this._writableByOthers) {
-                    console.log('desktop-icons: The desktop is writable by' +
+                    console.log('DDING: The desktop is writable by' +
                         ' others. Not allowing launching any desktop files.'
                     );
                 }
@@ -205,10 +242,11 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
         cancellable.connect(
             () => {
-                this._monitorDesktopDir.disconnect(monitorID);
-                this._monitorDesktopDir.cancel();
+                this._monitorDesktopDir?.disconnect(monitorID);
+                this._monitorDesktopDir?.cancel();
                 this._monitorDesktopDir = null;
-                this.monitorDesktopCancellable = null;
+                if (this._monitorDesktopCancellable === cancellable)
+                    this._monitorDesktopCancellable = null;
             }
         );
     }
@@ -217,24 +255,27 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     _monitorVolumes() {
         this._volumeMonitor = Gio.VolumeMonitor.get();
 
-        this._volumeMonitor.connect(
+        this._mountAddedId = this._volumeMonitor.connect(
             'mount-added',
             () => {
                 this.onMountAdded();
             }
         );
 
-        this._volumeMonitor.connect(
+        this._mountRemovedId = this._volumeMonitor.connect(
             'mount-removed',
             () => {
-                GLib.timeout_add(
+                const sourceId = GLib.timeout_add(
                     GLib.PRIORITY_DEFAULT,
                     500,
                     () => {
-                        this.onMountRemoved();
+                        this._mountRemovedTimeoutIDs.delete(sourceId);
+                        if (!this._forcedExit)
+                            this.onMountRemoved();
                         return GLib.SOURCE_REMOVE;
                     }
                 );
+                this._mountRemovedTimeoutIDs.add(sourceId);
             }
         );
     }
@@ -289,6 +330,9 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     }
 
     async _updateFileList() {
+        if (this._forcedExit)
+            return;
+
         if (this._readingDesktopFiles) {
             // Keep changes that arrive during a read or redraw pending.
             this._desktopFilesChanged = true;
@@ -315,7 +359,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                 this._desktopFilesChanged = false;
                 try {
                     // eslint-disable-next-line no-await-in-loop
-                    fileList = await this._doReadAsync();
+                    fileList = await this._runSerializedRead();
                 } catch (e) {
                     if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
                         fileList = [];
@@ -325,8 +369,11 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                     throw e;
                 }
 
-                if (this._forcedExit)
+                if (this._forcedExit) {
+                    if (fileList)
+                        this._destroyDiscardedFileItems(fileList);
                     return;
+                }
 
                 if (fileList !== null) {
                     if (!this._desktopFilesChanged)
@@ -337,6 +384,8 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                         // eslint-disable-next-line no-await-in-loop
                         await this.desktopManager.refreshDesktop();
                         this._lastDesktopUpdateRequest = GLib.get_monotonic_time();
+                    } else {
+                        this._destroyDiscardedFileItems(fileList);
                     }
                 }
 
@@ -347,6 +396,8 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
                 // eslint-disable-next-line no-await-in-loop
                 await this.DesktopIconsUtil.waitDelayMs(retryDelay);
+                if (this._forcedExit)
+                    return;
 
                 if (
                     (GLib.get_monotonic_time() - this._lastDesktopUpdateRequest) >
@@ -355,6 +406,12 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                     this._forceDraw = true;
                 else
                     this._forceDraw = false;
+            }
+
+            if (this._forcedExit) {
+                if (fileList)
+                    this._destroyDiscardedFileItems(fileList);
+                return;
             }
 
             this._forceDraw = false;
@@ -372,6 +429,30 @@ const DesktopMonitor = class extends DesktopFolderUtils {
             await this._updateFileList();
     }
 
+    async _runSerializedRead() {
+        while (this._readInFlightPromise) {
+            // eslint-disable-next-line no-await-in-loop
+            await this._readInFlightPromise;
+        }
+
+        if (this._forcedExit)
+            return null;
+
+        let resolveRead;
+        const readPromise = new Promise(resolve => {
+            resolveRead = resolve;
+        });
+        this._readInFlightPromise = readPromise;
+
+        try {
+            return await this._doReadAsync();
+        } finally {
+            if (this._readInFlightPromise === readPromise)
+                this._readInFlightPromise = null;
+            resolveRead();
+        }
+    }
+
     _destroyDiscardedFileItems(fileList) {
         for (const fileItem of fileList)
             fileItem.onDestroy();
@@ -380,6 +461,9 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     }
 
     async _doReadAsync() {
+        if (this._forcedExit)
+            return null;
+
         if (this._desktopEnumerateCancellable)
             this._desktopEnumerateCancellable.cancel();
 
@@ -394,13 +478,6 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                 this.DesktopIconsUtil.getExtraFolders().map(
                     async ([newFolder, fileTypeEnum]) => {
                         try {
-                            if (imports.system.version < 17200) {
-                                Gio._promisify(
-                                    newFolder.constructor.prototype,
-                                    'query_info_async'
-                                );
-                            }
-
                             const newFolderInfo =
                                 await newFolder.query_info_async(
                                     this.Enums.DEFAULT_ATTRIBUTES,
@@ -503,13 +580,6 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                 this.DesktopIconsUtil.getMounts(this._volumeMonitor).map(
                     async ([newFolder, fileTypeEnum, gioMount]) => {
                         try {
-                            if (imports.system.version < 17200) {
-                                Gio._promisify(
-                                    newFolder.constructor.prototype,
-                                    'query_info_async'
-                                );
-                            }
-
                             const newFolderInfo =
                                 await newFolder.query_info_async(
                                     this.Enums.DEFAULT_ATTRIBUTES,
@@ -549,7 +619,8 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                 ]
             );
 
-            if ((this._desktopFilesChanged && !this._forceDraw) ||
+            if (this._forcedExit ||
+                (this._desktopFilesChanged && !this._forceDraw) ||
                 cancellable.is_cancelled()) {
                 this._destroyDiscardedFileItems(fileList);
                 return null;
@@ -616,6 +687,9 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     }
 
     _metadataChanged(proxy, nameOwner, args) {
+        if (this._forcedExit)
+            return;
+
         const filepath = GLib.build_filenamev([GLib.get_home_dir(), args[1]]);
 
         if (this._desktopDir.get_path() === GLib.path_get_dirname(filepath)) {
@@ -667,12 +741,39 @@ const DesktopMonitor = class extends DesktopFolderUtils {
     }
 
     async getFileList() {
-        const fileList = await this._doReadAsync();
+        while (this._readInFlightPromise) {
+            // eslint-disable-next-line no-await-in-loop
+            await this._readInFlightPromise;
+        }
 
-        if (fileList !== null)
-            this._fileList = fileList;
+        if (this._forcedExit)
+            return null;
 
-        return fileList;
+        let resolveRead;
+        const readPromise = new Promise(resolve => {
+            resolveRead = resolve;
+        });
+        this._readInFlightPromise = readPromise;
+
+        let fileList = null;
+        try {
+            fileList = await this._doReadAsync();
+
+            if (this._forcedExit) {
+                if (fileList)
+                    this._destroyDiscardedFileItems?.(fileList);
+                return null;
+            }
+
+            if (fileList !== null)
+                this._fileList = fileList;
+
+            return fileList;
+        } finally {
+            if (this._readInFlightPromise === readPromise)
+                this._readInFlightPromise = null;
+            resolveRead();
+        }
     }
 
     async reLoadFileList() {

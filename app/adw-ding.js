@@ -48,40 +48,43 @@ Gio._promisify(Gdk.Drop.prototype, 'read_value_async');
 Gio._promisify(Gdk.Clipboard.prototype, 'read_async');
 Gio._promisify(Gdk.Clipboard.prototype, 'read_value_async');
 
-const fileProto = imports.system.version >= 17200
-    ? Gio.File.prototype : Gio._LocalFilePrototype;
-
-Gio._promisify(fileProto, 'delete_async');
-Gio._promisify(fileProto, 'enumerate_children_async');
-Gio._promisify(fileProto, 'load_bytes_async');
-Gio._promisify(fileProto, 'make_directory_async');
-Gio._promisify(fileProto, 'query_info_async');
-Gio._promisify(fileProto, 'set_attributes_async');
-Gio._promisify(fileProto, 'replace_contents_async');
-Gio._promisify(fileProto, 'load_contents_async');
-Gio._promisify(fileProto, 'create_async');
-Gio._promisify(fileProto, 'replace_contents_bytes_async', 'replace_contents_finish');
+Gio._promisify(Gio.File.prototype, 'delete_async');
+Gio._promisify(Gio.File.prototype, 'enumerate_children_async');
+Gio._promisify(Gio.File.prototype, 'load_bytes_async');
+Gio._promisify(Gio.File.prototype, 'make_directory_async');
+Gio._promisify(Gio.File.prototype, 'query_info_async');
+Gio._promisify(Gio.File.prototype, 'set_attributes_async');
+Gio._promisify(Gio.File.prototype, 'replace_contents_async');
+Gio._promisify(Gio.File.prototype, 'load_contents_async');
+Gio._promisify(Gio.File.prototype, 'create_async');
+Gio._promisify(Gio.File.prototype, 'replace_contents_bytes_async', 'replace_contents_finish');
 
 const getTextDomain = 'dding';
-const appID = 'io.github.lorddaviddev.dding';
-const testAppID = `${appID}test`;
+const appID = Enums.APP_ID;
+const appPath = Enums.APP_PATH;
+const testAppID = Enums.TEST_APP_ID;
 
 const adWDingApp = GObject.registerClass(
     class adwDingApp extends Adw.Application {
         constructor(asDesktop = false) {
             super({
                 application_id: asDesktop ? appID : testAppID,
-                resource_base_path: `/${appID.split('.').join('/')}`,
+                resource_base_path: appPath,
                 flags:
                     Gio.ApplicationFlags.HANDLES_COMMAND_LINE |
                     Gio.ApplicationFlags.REPLACE,
             });
             this.asDesktop = asDesktop;
+            this._replaced = false;
 
             // Connect application signals
             this.connect('startup', this._onStartup.bind(this));
             this.connect('command-line', this._onCommandLine.bind(this));
             this.connect('activate', this._onActivate.bind(this));
+            this.connect('name-lost', () => {
+                this._replaced = true;
+                return false;
+            });
             this.connect('shutdown', this._onShutdown.bind(this));
         }
 
@@ -116,16 +119,16 @@ const adWDingApp = GObject.registerClass(
         }
 
         _onShutdown() {
-            if (this.systemInstall)
+            if (this.systemInstall || this._replaced)
                 return;
 
             if (this.appIcon) {
                 this._removeFile(this.appIcon);
-                this._refreshIconCache(false).catch(e => logError(e));
+                this._refreshIconCache(false);
             }
             if (this.appDesktopFile) {
                 this._removeFile(this.appDesktopFile);
-                this._refreshDesktopDatabase(false).catch(e => logError(e));
+                this._refreshDesktopDatabase(false);
             }
         }
 
@@ -148,6 +151,10 @@ const adWDingApp = GObject.registerClass(
             if (!this.errorFound && !this.showHelp) {
                 if (commandLine.get_is_remote()) {
                     this.desktops = this.newdesktops;
+                    if (!this.desktopManager) {
+                        commandLine.set_exit_status(0);
+                        return 0;
+                    }
                     const windowManager = this.desktopManager.windowManager;
                     windowManager.updateGridWindows(
                         new GLib.Variant('av', [
@@ -302,7 +309,7 @@ const adWDingApp = GObject.registerClass(
         _initializeObjects() {
             this.errorFound = false;
             this.showHelp = false;
-            this.gnomeversion = 40;
+            this.gnomeversion = 50;
             this.primaryIndex = 0;
             this.programversion = 'Testing';
             this.uuid = 'testing@dding';
@@ -460,7 +467,11 @@ const adWDingApp = GObject.registerClass(
             });
         }
 
-        async _installFile(resourcePath, destinationPath) {
+        async _installFile(
+            resourcePath,
+            destinationPath,
+            allowCreateParent = true
+        ) {
             const resourceFile = Gio.File.new_for_uri(resourcePath);
             const destinationFile = Gio.File.new_for_path(destinationPath);
 
@@ -497,25 +508,26 @@ const adWDingApp = GObject.registerClass(
                     `Updated: ${GLib.path_get_basename(destinationPath)}`
                 );
             } catch (e) {
-                if (e.matches(
+                if (allowCreateParent && e.matches(
                     Gio.IOErrorEnum,
                     Gio.IOErrorEnum.NOT_FOUND
                 )) {
-                    GLib.mkdir_with_parents(
-                        GLib.path_get_dirname(destinationPath),
-                        0o700
-                    );
+                    const parentDir = GLib.path_get_dirname(destinationPath);
+                    if (GLib.mkdir_with_parents(parentDir, 0o700) !== 0) {
+                        console.error(
+                            `Failed to create parent directories: ${parentDir}`
+                        );
+                        return false;
+                    }
                     console.log(
-                        'Created missing parent directories: ' +
-                        `${GLib.path_get_dirname(destinationPath)}`
+                        `Created missing parent directories: ${parentDir}`
                     );
 
-                    const retval = await this._installFile(
+                    return this._installFile(
                         resourcePath,
-                        destinationPath
+                        destinationPath,
+                        false
                     );
-
-                    return retval;
                 }
 
                 return false;
@@ -541,7 +553,6 @@ const adWDingApp = GObject.registerClass(
         }
 
         async _updateIconCache() {
-            const appPath = `/${appID.split('.').join('/')}`;
             const iconResourcePath = '/icons/scalable/apps';
             const iconPath = '/icons/hicolor/scalable/apps';
             const iconResrc =
@@ -557,29 +568,31 @@ const adWDingApp = GObject.registerClass(
 
             if (written) {
                 this.appIcon = appIcon;
-                await this._refreshIconCache();
+                this._refreshIconCache();
             }
         }
 
-        async _refreshIconCache(logUpdate = true) {
+        _refreshIconCache(logUpdate = true) {
             const iconCachePath = GLib.build_filenamev([
                 GLib.get_user_data_dir(),
                 'icons',
                 'hicolor',
             ]);
 
-            const updated = await GLib.spawn_command_line_async(
-                'gtk-update-icon-cache ' +
-                '-q -t -f ' +
-                `${iconCachePath}`
-            );
+            try {
+                Gio.Subprocess.new(
+                    ['gtk-update-icon-cache', '-q', '-t', '-f', iconCachePath],
+                    Gio.SubprocessFlags.NONE
+                );
 
-            if (updated && logUpdate)
-                console.log('Updated icon cache');
+                if (logUpdate)
+                    console.log('Updated icon cache');
+            } catch (e) {
+                logError(e);
+            }
         }
 
         async _updateAppInfoCache() {
-            const appPath = `/${appID.split('.').join('/')}`;
             const appResource = `resource://${appPath}/${appID}.desktop`;
 
             const appDesktopFile = GLib.build_filenamev([
@@ -598,23 +611,27 @@ const adWDingApp = GObject.registerClass(
                 // However it takes a long time to update the cache
                 // and we need to do it manually for the app to be
                 // available sooner
-                await this._refreshDesktopDatabase();
+                this._refreshDesktopDatabase();
             }
         }
 
-        async _refreshDesktopDatabase(logUpdate = true) {
+        _refreshDesktopDatabase(logUpdate = true) {
             const applicationsPath = GLib.build_filenamev([
                 GLib.get_user_data_dir(),
                 'applications',
             ]);
 
-            const updated = await GLib.spawn_command_line_async(
-                'update-desktop-database -q ' +
-                `${applicationsPath}`
-            );
+            try {
+                Gio.Subprocess.new(
+                    ['update-desktop-database', '-q', applicationsPath],
+                    Gio.SubprocessFlags.NONE
+                );
 
-            if (updated && logUpdate)
-                console.log('Updated desktop database');
+                if (logUpdate)
+                    console.log('Updated desktop database');
+            } catch (e) {
+                logError(e);
+            }
         }
 
         _memcmp(a, b) {
@@ -629,7 +646,7 @@ const adWDingApp = GObject.registerClass(
     }
 );
 
-const asDesktop = ARGV.includes('-E');
+const asDesktop = ARGV.includes('-E') || ARGV.includes('--asdesktop');
 const app = new adWDingApp(asDesktop);
 
 System.exit(await app.runAsync(ARGV));

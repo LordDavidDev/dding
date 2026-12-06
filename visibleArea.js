@@ -16,13 +16,13 @@
  */
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
 export {VisibleArea};
 
-const Signals = imports.signals;
-
-var VisibleArea = class {
+var VisibleArea = class extends Signals.EventEmitter {
     constructor() {
+        super();
         this._usableAreas = {};
         this._marginsList = {};
         // This UUID allows to ensure that the object is really a DesktopIconsIntegration object
@@ -46,23 +46,60 @@ var VisibleArea = class {
         for (let extensionUUID in this._marginsList) {
             let margins = this._marginsList[extensionUUID];
             for (let workspace in margins) {
-                let index = workspace;
-                if (workspace < 0)
-                    index = Main.layoutManager.primaryIndex;
+                const numericKey = Number(workspace);
+                if (!Number.isFinite(numericKey))
+                    continue;
 
-                if (!(index in this._usableAreas)) {
-                    this._usableAreas[index] = {
+                // Keep negative keys separate so they resolve dynamically
+                // against the current primary monitor in getMonitorGeometry().
+                const key = numericKey < 0 ? -1 : numericKey;
+                const entry = margins[workspace];
+                if (!entry)
+                    continue;
+
+                if (!(key in this._usableAreas)) {
+                    this._usableAreas[key] = {
                         top: 0,
                         bottom: 0,
                         left: 0,
                         right: 0,
                     };
                 }
-                for (let index2 of ['top', 'bottom', 'left', 'right'])
-                    this._usableAreas[index][index2] = Math.max(this._usableAreas[index][index2], margins[workspace][index2]);
+                for (let side of ['top', 'bottom', 'left', 'right']) {
+                    const value = entry[side] ?? 0;
+                    if (Number.isFinite(value)) {
+                        this._usableAreas[key][side] = Math.max(
+                            this._usableAreas[key][side],
+                            value
+                        );
+                    }
+                }
             }
         }
         this.emit('updated-usable-area');
+    }
+
+    _getUsableMarginsForMonitor(monitorIndex) {
+        const directMargins = this._usableAreas[monitorIndex];
+        const primaryMargins = monitorIndex === Main.layoutManager.primaryIndex
+            ? this._usableAreas[-1]
+            : null;
+
+        if (!directMargins && !primaryMargins)
+            return null;
+
+        return {
+            top: Math.max(directMargins?.top ?? 0, primaryMargins?.top ?? 0),
+            bottom: Math.max(
+                directMargins?.bottom ?? 0,
+                primaryMargins?.bottom ?? 0
+            ),
+            left: Math.max(directMargins?.left ?? 0, primaryMargins?.left ?? 0),
+            right: Math.max(
+                directMargins?.right ?? 0,
+                primaryMargins?.right ?? 0
+            ),
+        };
     }
 
     /**
@@ -102,7 +139,8 @@ var VisibleArea = class {
         let marginRight = geometry.width - area.width - marginLeft;
         let marginBottom = geometry.height - area.height - marginTop;
 
-        if (monitorIndex in this._usableAreas) {
+        const usableMargins = this._getUsableMarginsForMonitor(monitorIndex);
+        if (usableMargins) {
             // If the margins for this monitor are bigger than the margins calculated previously,
             // use the higher number. This is because the margin set from the extensions are be from the monitor border,
             // an can supersede the ones that actually form the work area border.
@@ -111,20 +149,17 @@ var VisibleArea = class {
 
             const hiddenMargin = 1000;
 
-            if (this._usableAreas[monitorIndex]['top'] > marginTop)
-                marginTop = this._usableAreas[monitorIndex]['top'] + hiddenMargin;
+            if (usableMargins.top > marginTop)
+                marginTop = usableMargins.top + hiddenMargin;
 
+            if (usableMargins.bottom > marginBottom)
+                marginBottom = usableMargins.bottom + hiddenMargin;
 
-            if (this._usableAreas[monitorIndex]['bottom'] > marginBottom)
-                marginBottom = this._usableAreas[monitorIndex]['bottom'] + hiddenMargin;
+            if (usableMargins.left > marginLeft)
+                marginLeft = usableMargins.left + hiddenMargin;
 
-
-            if (this._usableAreas[monitorIndex]['left'] > marginLeft)
-                marginLeft = this._usableAreas[monitorIndex]['left'] + hiddenMargin;
-
-
-            if (this._usableAreas[monitorIndex]['right'] > marginRight)
-                marginRight = this._usableAreas[monitorIndex]['right'] + hiddenMargin;
+            if (usableMargins.right > marginRight)
+                marginRight = usableMargins.right + hiddenMargin;
         }
 
         return {
@@ -144,4 +179,3 @@ var VisibleArea = class {
         return this._extensionUUID;
     }
 };
-Signals.addSignalMethods(VisibleArea.prototype);

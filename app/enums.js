@@ -135,6 +135,10 @@ export const ShellDropCursor = {
     MOVE: 'dndMoveCursor', // 14 META_CURSOR_MOVE Meta.Cursor.DND_MOVE
 };
 
+export const APP_ID = 'io.github.lorddaviddev.dding';
+export const APP_PATH = '/io/github/lorddaviddev/dding';
+export const TEST_APP_ID = 'io.github.lorddaviddev.ddingtest';
+
 export const DEFAULT_ATTRIBUTES = 'metadata::*,standard::*,access::*,time::modified,unix::mode,unix::uid,unix::gid';
 export const TERMINAL_SCHEMA = 'org.gnome.desktop.default-applications.terminal';
 export const SCHEMA_NAUTILUS = 'org.gnome.nautilus.preferences';

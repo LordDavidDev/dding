@@ -73,6 +73,7 @@ function fixture(startingUp = false, {monitors = undefined, layoutModeCall = nul
                 clients.push(this);
                 this.cancelCount = 0;
                 this.sentSignals = [];
+                this.process_running = false;
                 this.cancellable = {cancel: () => this.cancelCount++};
                 this.subprocess = {
                     get_identifier: () => '4242',
@@ -81,8 +82,12 @@ function fixture(startingUp = false, {monitors = undefined, layoutModeCall = nul
                     get_exit_status: () => 0,
                 };
                 this.promise = new Promise((resolve, reject) => {
-                    this.resolve = () => resolve(this.subprocess);
+                    this.resolve = () => {
+                        this.process_running = false;
+                        resolve(this.subprocess);
+                    };
                     this.reject = () => {
+                        this.process_running = false;
                         const error = new Error('failed');
                         error.matches = () => false;
                         reject(error);
@@ -92,6 +97,7 @@ function fixture(startingUp = false, {monitors = undefined, layoutModeCall = nul
 
             set_cwd() {}
             spawnv() {
+                this.process_running = true;
                 return this.promise;
             }
         },
@@ -132,8 +138,8 @@ function fixture(startingUp = false, {monitors = undefined, layoutModeCall = nul
                 set_error_if_cancelled() {
                     if (this.cancelled) {
                         const error = new Error('Operation was cancelled');
-                        error.matches = (domain, code) =>
-                            domain === 1 || code === 1;
+                        error.matches = (domain, errorCode) =>
+                            domain === 1 || errorCode === 1;
                         throw error;
                     }
                 }
@@ -326,6 +332,18 @@ test('disable cancels and terminates the current process exactly once', async ()
     assert.deepEqual(client.sentSignals, [15]);
     await settleClient(client);
     assert.equal(f.sources.size, 0);
+});
+
+test('disable tolerates missing cancellable and exited subprocess without aborting', async () => {
+    const f = await startActiveManager();
+    const client = f.clients[0];
+    client.cancellable = null;
+    client.process_running = false;
+    f.manager.disable();
+    assert.deepEqual(client.sentSignals, []);
+    assert.equal(f.manager.waylandClient, null);
+    assert.equal(f.manager.windowTypeManager, null);
+    assert.equal(f.sources.size + f.signals.size, 0);
 });
 
 test('completed activation disconnects startup and releases managers before re-enable', () => {

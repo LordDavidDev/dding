@@ -20,7 +20,9 @@
 
 /* exported GnomeShellOverride */
 
-const {Meta, Clutter, GObject} = imports.gi;
+import Clutter from 'gi://Clutter';
+import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 
 // Show desktop windows on workspace thumbnails
 const SHOW_ON_WORKSPACE_THUMBNAILS = true;
@@ -40,6 +42,7 @@ export {GnomeShellOverride};
 var GnomeShellOverride = class {
     constructor() {
         this._injectionManager = new InjectionManager();
+        this._desktopLayers = new Set();
     }
 
     enable() {
@@ -50,9 +53,18 @@ var GnomeShellOverride = class {
 
     disable() {
         this._injectionManager.clear();
+        for (const entry of [...this._desktopLayers]) {
+            this._desktopLayers.delete(entry);
+            entry.stateAdjustment?.disconnectObject?.(entry.desktopLayer);
+            for (const actor of entry.trackedActors)
+                actor.disconnectObject?.(entry.desktopLayer);
+            entry.desktopLayer.destroy();
+        }
+        this._desktopLayers.clear();
     }
 
     _newBackgroundInit(origninalMethod) {
+        const desktopLayers = this._desktopLayers;
         return function (...args) {
             origninalMethod.call(this, ...args);
 
@@ -66,9 +78,6 @@ var GnomeShellOverride = class {
             const opaque = 255;
             const transparent = 0;
 
-            const adjustment =
-                Main.overview._overview._controls._stateAdjustment;
-
             function _windowIsOnThisMonitor(metawindow, monitorIndex) {
                 const geometry =
                     global.display.get_monitor_geometry(monitorIndex);
@@ -80,6 +89,11 @@ var GnomeShellOverride = class {
             }
 
             function _modifyTransparency(value) {
+                const adjustment =
+                    Main.overview?._overview?._controls?._stateAdjustment;
+                if (!adjustment)
+                    return _setTransparency(value);
+
                 const {initialState, finalState} =
                     adjustment.getStateTransitionParams();
 
@@ -108,16 +122,19 @@ var GnomeShellOverride = class {
                     clip_to_allocation: true,
                 });
 
+                const trackedActors = new Set();
                 for (let windowActor of desktopWindows) {
                     const clone = new Clutter.Clone({
                         source: windowActor,
                     });
 
                     desktopLayer.add_child(clone);
+                    trackedActors.add(windowActor);
 
                     windowActor.connectObject('destroy', () => {
+                        trackedActors.delete(windowActor);
                         clone.destroy();
-                    }, this);
+                    }, desktopLayer);
                 }
 
                 const offset = 0;
@@ -128,20 +145,36 @@ var GnomeShellOverride = class {
                     offset);
 
                 desktopLayer.add_constraint(syncAll);
-                desktopLayer.opacity = _setTransparency(opaque);
 
-                this._stateAdjustment.connectObject('notify::value',
+                const stateAdjustment = this._stateAdjustment;
+                desktopLayer.opacity =
+                    _setTransparency(stateAdjustment?.value ?? 0);
+
+                stateAdjustment?.connectObject('notify::value',
                     stAdjustment => {
                         if (SHOW_ON_WORKSPACE_THUMBNAILS) {
                             desktopLayer.opacity =
-                                _setTransparency(this._stateAdjustment.value);
+                                _setTransparency(
+                                    this._stateAdjustment?.value ??
+                                    stAdjustment.value
+                                );
                         } else {
                             desktopLayer.opacity =
                                 _modifyTransparency(stAdjustment.value);
                         }
                     },
-                    this
+                    desktopLayer
                 );
+
+                const entry = {desktopLayer, stateAdjustment, trackedActors};
+                desktopLayers.add(entry);
+                desktopLayer.connect('destroy', () => {
+                    desktopLayers.delete(entry);
+                    stateAdjustment?.disconnectObject?.(desktopLayer);
+                    for (const actor of trackedActors)
+                        actor.disconnectObject?.(desktopLayer);
+                    trackedActors.clear();
+                });
 
                 this._backgroundGroup.insert_child_above(
                     desktopLayer,
@@ -167,14 +200,24 @@ class DesktopLayout extends Clutter.LayoutManager {
 
     vfunc_allocate(container, box) {
         const monitorIndex = Main.layoutManager.findIndexForActor(container);
-        const monitor = Main.layoutManager.monitors[monitorIndex];
+        const monitors = Main.layoutManager.monitors;
+        if (monitorIndex < 0 || monitorIndex >= monitors.length)
+            return;
+
+        const monitor = monitors[monitorIndex];
+        if (!monitor || monitor.width <= 0 || monitor.height <= 0)
+            return;
+
         const hscale = box.get_width() / monitor.width;
         const vscale = box.get_height() / monitor.height;
 
         for (const child of container) {
-            const childBox = new Clutter.ActorBox();
-            const frameRect = child.get_source()?.metaWindow.get_frame_rect();
+            const frameRect = child.get_source()?.metaWindow?.get_frame_rect?.();
+            if (!frameRect || !Number.isFinite(frameRect.width) ||
+                !Number.isFinite(frameRect.height))
+                continue;
 
+            const childBox = new Clutter.ActorBox();
             childBox.set_size(
                 Math.round(frameRect.width * hscale),
                 Math.round(frameRect.height * vscale)

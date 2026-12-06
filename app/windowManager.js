@@ -112,112 +112,135 @@ const WindowManager = class {
     }
 
     async updateGridWindows(updateData) {
+        if (updateData == null)
+            return;
+
         // Keep only the latest pending request while a grid update is already
         // running. That lets us serialize the actual work and skip bursty
         // intermediate geometry changes that would be replaced anyway.
         this._pendingGridWindowsUpdate = updateData;
 
         if (this._gridWindowsUpdatePromise != null) {
-            await this._gridWindowsUpdatePromise;
+            try {
+                await this._gridWindowsUpdatePromise;
+            } catch (e) {
+                if (this._pendingGridWindowsUpdate == null)
+                    throw e;
+            }
+            if (this._pendingGridWindowsUpdate != null)
+                await this.updateGridWindows(this._pendingGridWindowsUpdate);
             return;
         }
 
+        let finished = false;
         const updatePromise = (async () => {
             let lastError = null;
 
-            // Drain the newest pending request one at a time so bursty
-            // geometry changes collapse down to the latest state.
-            while (this._pendingGridWindowsUpdate != null) {
-                const nextUpdate = this._pendingGridWindowsUpdate;
-                this._pendingGridWindowsUpdate = null;
+            try {
+                // Drain the newest pending request one at a time so bursty
+                // geometry changes collapse down to the latest state.
+                while (this._pendingGridWindowsUpdate != null) {
+                    const nextUpdate = this._pendingGridWindowsUpdate;
+                    this._pendingGridWindowsUpdate = null;
 
-                try {
-                    // eslint-disable-next-line no-await-in-loop
-                    await this._desktopManager.runSerializedDesktopMutation(
-                        async () => {
-                            if (!this._geometryNeedsRecovery &&
-                                this._lastReceivedDesktopUpdate?.equal(nextUpdate))
-                                return;
+                    try {
+                        // eslint-disable-next-line no-await-in-loop
+                        await this._desktopManager.runSerializedDesktopMutation(
+                            async () => {
+                                if (!this._geometryNeedsRecovery &&
+                                    this._lastReceivedDesktopUpdate?.equal(nextUpdate))
+                                    return;
 
-                            const {geometry, monitorMembers} =
-                                this._decodeDesktopUpdate(nextUpdate);
-                            const desktopList = geometry.recursiveUnpack();
+                                const {geometry, monitorMembers} =
+                                    this._decodeDesktopUpdate(nextUpdate);
+                                const desktopList = geometry.recursiveUnpack();
 
-                            // No monitors (transient hot-plug state, or a
-                            // command line without -D): keep the current
-                            // windows, members and layout until monitors
-                            // return.
-                            if (!desktopList.length)
-                                return;
+                                // No monitors (transient hot-plug state, or a
+                                // command line without -D): keep the current
+                                // windows, members and layout until monitors
+                                // return.
+                                if (!desktopList.length)
+                                    return;
 
-                            // Keep member data even when geometry is unchanged.
-                            this._monitorMembers = monitorMembers;
-                            const geometryChanged = this._geometryNeedsRecovery ||
-                                !this._lastAppliedGeometry?.equal(geometry);
+                                // Keep member data even when geometry is unchanged.
+                                this._monitorMembers = monitorMembers;
+                                const geometryChanged = this._geometryNeedsRecovery ||
+                                    !this._lastAppliedGeometry?.equal(geometry);
 
-                            let profileChanged = false;
+                                let profileChanged = false;
 
-                            try {
-                                profileChanged =
-                                    this._desktopManager.layoutManager
-                                    .updateMonitorConfiguration(
-                                        desktopList, monitorMembers);
+                                try {
+                                    profileChanged =
+                                        this._desktopManager.layoutManager
+                                        .updateMonitorConfiguration(
+                                            desktopList, monitorMembers);
 
-                                if (profileChanged) {
-                                    this._desktopManager
-                                        .discardPendingDropDestinations();
-                                }
-                            } catch (error) {
-                                console.error(error,
-                                    'Failed to update layout profile');
-                            }
-
-                            if (!geometryChanged) {
-                                this._recordGeometryTransition(desktopList, {
-                                    profileChanged,
-                                });
-                                if (profileChanged) {
-                                    await this._desktopManager
-                                        .applyDesktopLayoutChange({
-                                            operationFlags: {redisplay: true},
-                                            geometryTransition:
-                                                this.geometryTransition,
-                                        });
+                                    if (profileChanged) {
+                                        this._desktopManager
+                                            .discardPendingDropDestinations();
+                                    }
+                                } catch (error) {
+                                    console.error(error,
+                                        'Failed to update layout profile');
                                 }
 
+                                if (!geometryChanged) {
+                                    this._recordGeometryTransition(desktopList, {
+                                        profileChanged,
+                                    });
+                                    if (profileChanged) {
+                                        await this._desktopManager
+                                            .applyDesktopLayoutChange({
+                                                operationFlags: {redisplay: true},
+                                                geometryTransition:
+                                                    this.geometryTransition,
+                                            });
+                                    }
+
+                                    this._lastReceivedDesktopUpdate = nextUpdate;
+                                    return;
+                                }
+                                try {
+                                    await this._applyGridWindowsUpdate(
+                                        desktopList, profileChanged
+                                    );
+                                } catch (e) {
+                                    this._lastAppliedGeometry = null;
+                                    this._geometryNeedsRecovery = true;
+                                    throw e;
+                                }
+                                this._geometryNeedsRecovery = false;
+                                this._lastAppliedGeometry = geometry;
                                 this._lastReceivedDesktopUpdate = nextUpdate;
-                                return;
                             }
-                            try {
-                                await this._applyGridWindowsUpdate(
-                                    desktopList, profileChanged
-                                );
-                            } catch (e) {
-                                this._lastAppliedGeometry = null;
-                                this._geometryNeedsRecovery = true;
-                                throw e;
-                            }
-                            this._geometryNeedsRecovery = false;
-                            this._lastAppliedGeometry = geometry;
-                            this._lastReceivedDesktopUpdate = nextUpdate;
-                        }
-                    );
-                    lastError = null;
-                } catch (e) {
-                    lastError = e;
+                        );
+                        lastError = null;
+                    } catch (e) {
+                        lastError = e;
+                    }
                 }
+            } finally {
+                finished = true;
+                if (this._gridWindowsUpdatePromise === updatePromise)
+                    this._gridWindowsUpdatePromise = null;
             }
 
             if (lastError != null)
                 throw lastError;
         })();
 
-        const flushPromise = updatePromise.finally(() => {
-            this._gridWindowsUpdatePromise = null;
-        });
+        if (!finished)
+            this._gridWindowsUpdatePromise = updatePromise;
 
-        this._gridWindowsUpdatePromise = flushPromise;
-        await flushPromise;
+        try {
+            await updatePromise;
+        } catch (e) {
+            if (this._pendingGridWindowsUpdate != null) {
+                await this.updateGridWindows(this._pendingGridWindowsUpdate);
+                return;
+            }
+            throw e;
+        }
 
         if (this._pendingGridWindowsUpdate != null)
             await this.updateGridWindows(this._pendingGridWindowsUpdate);
@@ -551,7 +574,7 @@ const WindowManager = class {
             const desktopName =
                 this._asDesktop
                     ? `@!${desktop.x},${desktop.y};BDHF`
-                    : `DING ${desktopIndex}`;
+                    : `DDING ${desktopIndex}`;
 
             this._desktops.push(
                 new DesktopGrid.DesktopGrid({
@@ -593,8 +616,9 @@ const WindowManager = class {
             await Promise.race([mapPromises, timeoutPromise]);
         } catch (e) {
             // if the windows fail to map, we should still proceed
-            // and poke the desktop windows later.
-            this.show();
+            // and poke the desktop windows later unless visibility is off.
+            if (!this._hidden)
+                this.show();
         } finally {
             if (safegaurd)
                 GLib.source_remove(safegaurd);

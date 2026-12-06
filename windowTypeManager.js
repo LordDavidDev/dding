@@ -17,18 +17,19 @@
  */
 /* global global */
 /* exported WindowTypeManager */
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
+import * as Enums from './app/enums.js';
 
 export {WindowTypeManager};
 
-const appID = 'io.github.lorddaviddev.dding';
-const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
+const appID = typeof Enums !== 'undefined'
+    ? Enums.APP_ID
+    : 'io.github.lorddaviddev.dding';
 
 class ManageWindow {
     /* This class is added to each managed window, and it's used to make it
@@ -343,7 +344,7 @@ class ManageWindow {
             !this._dockWindow
         )
             this._showWindowOnAllDesktops();
-        else if (this._window.on_all_workspaces)
+        else if (!this._showInAllDesktops && this._window.on_all_workspaces)
             this._window.unstick();
 
         if (raisedDesktopAsDockActive)
@@ -441,31 +442,35 @@ class ManageWindow {
             })
         );
 
+        const keepUnmaximizedAndPinned = () => {
+            if (!this._fixed)
+                return;
+
+            const isMaximized = Boolean(
+                this._window.maximized_vertically ||
+                this._window.maximized_horizontally ||
+                (typeof this._window.is_maximized === 'function' &&
+                    this._window.is_maximized())
+            );
+
+            if (isMaximized)
+                this._window.unmaximize?.();
+
+            if (this._hasValidPosition())
+                this._moveIntoPlace();
+        };
+
         this._signalIDs.push(
-            this._window.connect('notify::maximized-vertically',
-                () => {
-                    if (typeof this._window.is_maximized === 'function' &&
-                        !this._window.is_maximized()
-                    )
-                        this._window.maximize();
-                    else if (!this._window.maximized_vertically)
-                        this._window.maximize();
-                    this._moveIntoPlace();
-                }
+            this._window.connect(
+                'notify::maximized-vertically',
+                keepUnmaximizedAndPinned
             )
         );
 
         this._signalIDs.push(
-            this._window.connect('notify::maximized-horizontally',
-                () => {
-                    if (typeof this._window.is_maximized === 'function' &&
-                        !this._window.is_maximized()
-                    )
-                        this._window.maximize();
-                    else if (!this._window.maximized_horizontally)
-                        this._window.maximize();
-                    this._moveIntoPlace();
-                }
+            this._window.connect(
+                'notify::maximized-horizontally',
+                keepUnmaximizedAndPinned
             )
         );
 
@@ -615,10 +620,40 @@ class ManageWindow {
         if (windowStack.length === 0)
             return;
 
-        const bottomWindow = windowStack[0];
+        const ownIndex = windowStack.indexOf(this._window);
+        if (ownIndex <= 0)
+            return;
 
-        if (bottomWindow !== this._window)
+        // Lower beneath foreign windows (and lower-priority DING windows) in
+        // the same layer only. Peer bottom-ranked windows would lower
+        // themselves back, causing an endless restacking loop.
+        const ownRank = this.keepAtBottomRank;
+        const ownLayer = this._window.get_layer?.();
+        const windowsBelow = windowStack.slice(0, ownIndex);
+
+        if (windowsBelow.some(window => {
+            if (ownLayer !== undefined &&
+                window.get_layer?.() !== undefined &&
+                window.get_layer() < ownLayer)
+                return false;
+
+            return (window.customJS_ding?.keepAtBottomRank ?? -1) < ownRank;
+        }))
             this._moveDesktopWindowToBottom();
+    }
+
+    // -1 if not kept at bottom; desktop windows rank deeper than widgets/other B windows
+    get keepAtBottomRank() {
+        if (this._raiseDesktopAsDock || this._dockWindow)
+            return -1;
+
+        if (this._desktopWindow)
+            return this.windowInstanceId ? 0 : 1;
+
+        if (this._restackedBottomID)
+            return 0;
+
+        return -1;
     }
 
     _moveDesktopWindowToBottom() {
@@ -838,6 +873,10 @@ var WindowTypeManager = class {
         this._overviewHiding = true;
         this._waylandClient = null;
         this._remoteActionGroup = null;
+        this._pendingIdleAction = {
+            moveDesktopWindowToBottom: false,
+            activateTopWindowOnWorkspace: false,
+        };
     }
 
     set_wayland_client(client) {
@@ -918,6 +957,10 @@ var WindowTypeManager = class {
             GLib.source_remove(this._activate_window_ID);
             this._activate_window_ID = null;
         }
+        this._pendingIdleAction = {
+            moveDesktopWindowToBottom: false,
+            activateTopWindowOnWorkspace: false,
+        };
 
         for (let window of this._windowList)
             this._clearWindow(window);
@@ -928,11 +971,6 @@ var WindowTypeManager = class {
         if (this._idMap) {
             global.window_manager.disconnect(this._idMap);
             this._idMap = null;
-        }
-
-        if (this._idDestroy) {
-            global.window_manager.disconnect(this._idDestroy);
-            this._idDestroy = null;
         }
 
         if (this._showingId) {
@@ -963,7 +1001,12 @@ var WindowTypeManager = class {
             );
 
         window.actor = windowActor;
-        windowActor._delegate = new HandleDragActors(windowActor);
+        if (window.customJS_ding.desktopWindow) {
+            windowActor._delegate = new HandleDragActors(
+                windowActor,
+                () => this._remoteActionGroup
+            );
+        }
         this._windowList.add(window);
 
         window.customJS_ding.unmanagedID =
@@ -988,7 +1031,7 @@ var WindowTypeManager = class {
         window.customJS_ding.disconnect();
         window.customJS_ding = null;
 
-        if (window.actor)
+        if (window.actor?._delegate instanceof HandleDragActors)
             window.actor._delegate = null;
         window.actor = null;
     }
@@ -1015,20 +1058,39 @@ var WindowTypeManager = class {
     }
 
     onIdleReStackActivteWindows(action = {activateTopWindowOnWorkspace: true}) {
+        if (!this._pendingIdleAction) {
+            this._pendingIdleAction = {
+                moveDesktopWindowToBottom: false,
+                activateTopWindowOnWorkspace: false,
+            };
+        }
+
+        if (action.moveDesktopWindowToBottom)
+            this._pendingIdleAction.moveDesktopWindowToBottom = true;
+
+        if (action.activateTopWindowOnWorkspace)
+            this._pendingIdleAction.activateTopWindowOnWorkspace = true;
+
         if (!this._activate_window_ID) {
             this._activate_window_ID =
                 GLib.idle_add(
                     GLib.PRIORITY_LOW,
                     () => {
+                        const pending = this._pendingIdleAction;
+                        this._pendingIdleAction = {
+                            moveDesktopWindowToBottom: false,
+                            activateTopWindowOnWorkspace: false,
+                        };
+                        this._activate_window_ID = null;
+
                         if (this._overviewHiding) {
-                            if (action.moveDesktopWindowToBottom)
+                            if (pending.moveDesktopWindowToBottom)
                                 this._moveDesktopWindowToBottom();
 
-                            if (action.activateTopWindowOnWorkspace)
+                            if (pending.activateTopWindowOnWorkspace)
                                 this._activateTopWindowOnActiveWorkspace();
                         }
 
-                        this._activate_window_ID = null;
                         return GLib.SOURCE_REMOVE;
                     }
                 );
@@ -1058,18 +1120,14 @@ var WindowTypeManager = class {
 };
 
 class HandleDragActors {
-    /* This class is added to each managed windowActor, and it's used to
+    /* This class is added to each managed desktop windowActor, and it's used to
        make it behave like a shell Actor that can accept drops from
        Gnome Shell dnd.
     */
 
-    constructor(windowActor) {
+    constructor(windowActor, getRemoteActionGroup) {
         this.windowActor = windowActor;
-        this.remoteDingActions = Gio.DBusActionGroup.get(
-            Gio.DBus.session,
-            appID,
-            appPath
-        );
+        this._getRemoteActionGroup = getRemoteActionGroup;
     }
 
     _getModifierKeys() {
@@ -1108,8 +1166,10 @@ class HandleDragActors {
         if (appIsFavorite && !this.isShift)
             appFavorites.removeFavorite(sourceAppId);
 
-        if (sourceAppPath && (this.isControl || this.isShift)) {
-            this.remoteDingActions.activate_action('createDesktopShortcut',
+        const remoteDingActions = this._getRemoteActionGroup?.();
+        if (remoteDingActions && sourceAppPath &&
+            (this.isControl || this.isShift)) {
+            remoteDingActions.activate_action('createDesktopShortcut',
                 new GLib.Variant('a{sv}', {
                     uri: GLib.Variant.new_string(
                         GLib.filename_to_uri(sourceAppPath, null)

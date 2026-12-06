@@ -19,14 +19,15 @@ import {Gtk, Gdk, Gio, GLib, GObject, Adw} from '../dependencies/gi.js';
 import {DesktopWidgetCapability} from '../dependencies/gi.js';
 import {_} from '../dependencies/gettext.js';
 import {DesktopFolderUtils} from '../dependencies/localFiles.js';
+import * as Enums from './enums.js';
 
 export {AdwPreferencesWindow};
 
-const appID = 'io.github.lorddaviddev.dding';
-const appPath = GLib.build_filenamev(['/', ...appID.split('.')]);
+const appID = Enums.APP_ID;
+const appPath = Enums.APP_PATH;
 
 const ListObject = GObject.registerClass({
-    GTypeName: 'peferences-list',
+    GTypeName: 'DdingPreferencesList',
     Properties: {
         'indexkey': GObject.ParamSpec.string(
             'indexkey',
@@ -80,7 +81,7 @@ const ListObject = GObject.registerClass({
 });
 
 const ComboRowWithKey = GObject.registerClass({
-    GTypeName: 'ComboRowWithKey',
+    GTypeName: 'DdingComboRowWithKey',
     Properties: {
         'indexkey': GObject.ParamSpec.string(
             'indexkey',
@@ -93,15 +94,17 @@ const ComboRowWithKey = GObject.registerClass({
 }, class ComboRowWithKey extends Adw.ComboRow {
     constructor(constructProperties = {}) {
         super(constructProperties);
-        this._indexKey = '';
+        this._indexkey = '';
         this.connect('notify::selected-item', () => {
             let item = this.get_selected_item();
+            if (!item)
+                return;
             this.indexkey = item.indexkey;
         });
     }
 
     makeEnumn(enumexpression) {
-        const listStore = new Gio.ListStore(ListObject._$gtype);
+        const listStore = new Gio.ListStore({item_type: ListObject.$gtype});
         this.enumExpression = {};
         let i = 0;
         for (let key in enumexpression) {
@@ -123,6 +126,8 @@ const ComboRowWithKey = GObject.registerClass({
         listFactory.connect('bind', (_actor, listitem) => {
             let label = listitem.get_child();
             let item = listitem.get_item();
+            if (!item)
+                return;
             label.set_text(item.description);
         });
         this.set_factory(listFactory);
@@ -147,8 +152,9 @@ const ComboRowWithKey = GObject.registerClass({
 
         this._indexkey = value;
 
-        if (this.get_selected !== this.enumExpression[value])
-            this.set_selected(this.enumExpression[value]);
+        const targetIndex = this.enumExpression?.[value];
+        if (targetIndex !== undefined && this.get_selected() !== targetIndex)
+            this.set_selected(targetIndex);
 
         this.notify('indexkey');
     }
@@ -158,12 +164,19 @@ const CssOverrideGroup = GObject.registerClass(
 class CssOverrideGroup extends Adw.PreferencesGroup {
     constructor(params = {}) {
         super({});
+        this._appId = params.appId ?? appID;
         this.set_title(_('CSS Override'));
         this.set_description(_('Customise the appearance of desktop icons with CSS'));
-        const warningLabel = new Gtk.Label();
+        const warningLabel = new Gtk.Label({
+            wrap: true,
+            css_classes: ['error'],
+        });
         warningLabel.set_markup(
-            `<span style="italic" foreground="red">${
-                _('Warning: This can break the extension if done incorrectly')
+            `<span style="italic">${
+                GLib.markup_escape_text(
+                    _('Warning: This can break the extension if done incorrectly'),
+                    -1
+                )
             }</span>`
         );
         this.add(warningLabel);
@@ -181,7 +194,7 @@ class CssOverrideGroup extends Adw.PreferencesGroup {
             subtitle: _('Reload the CSS to apply changes immediately'),
 
         });
-        const button = Gtk.Button.new_with_label('Reload');
+        const button = Gtk.Button.new_with_label(_('Reload'));
         button.set_size_request(120, -1);
         button.set_halign(Gtk.Align.END);
         button.set_valign(Gtk.Align.CENTER);
@@ -208,7 +221,7 @@ class CssOverrideGroup extends Adw.PreferencesGroup {
 
     update(remoteActions) {
         this.remoteActions = remoteActions;
-        if (this.remoteActions?.list_actions())
+        if (this.remoteActions?.list_actions().length)
             this.reloadButtonRow.set_sensitive(true);
         else
             this.reloadButtonRow.set_sensitive(false);
@@ -218,7 +231,11 @@ class CssOverrideGroup extends Adw.PreferencesGroup {
     openUserCssOverrideFile() {
         const configDir = GLib.get_user_config_dir();
         const cssFile = Gio.File.new_for_path(
-            GLib.build_filenamev([configDir, appID, 'stylesheet-override.css'])
+            GLib.build_filenamev([
+                configDir,
+                this._appId,
+                'stylesheet-override.css',
+            ])
         );
 
         // Create directory if it doesn't exist
@@ -261,7 +278,7 @@ class ShortcutGroup extends Adw.PreferencesGroup {
 
     update(remoteActions) {
         this.remoteActions = remoteActions;
-        if (this.remoteActions?.list_actions()) {
+        if (this.remoteActions?.list_actions().length) {
             this.shortcutButton.set_sensitive(true);
             this.set_description(_('Edit Application Shortcuts'));
         } else {
@@ -288,13 +305,8 @@ const aboutApp = class AboutDialog {
     }
 
     init(aboutDialog) {
-        aboutDialog.modal = true;
         aboutDialog.set_application_icon(this.appID);
         aboutDialog.set_application_name('DDING');
-
-        aboutDialog.set_comments(
-            'An application to show Icons on the Gnome Desktop'
-        );
 
         aboutDialog.set_copyright('© 2026 LordDavidDev\n© 2025 Sundeep Mediratta');
         aboutDialog.set_developer_name('LordDavidDev');
@@ -312,10 +324,10 @@ const aboutApp = class AboutDialog {
             'to drop showing a "Desktop" with Icons!' +
             '\n\n' +
             'Many thanks to the original developers of Desktop Icons NG, ' +
-            'specially Sergio Costas for his work on ' +
-            'Meta.WaylandClient that makes this privileged window possible in' +
-            'the first place and to Florian Müllner for implementing ' +
-            'Meta.Windotype.DESKTOP through Meta.WaylandClient, which makes ' +
+            'especially Sergio Costas for his work on ' +
+            'Meta.WaylandClient that makes this privileged window possible ' +
+            'in the first place and to Florian Müllner for implementing ' +
+            'Meta.WindowType.DESKTOP through Meta.WaylandClient, which makes ' +
             'this so much easier!'
         );
 
@@ -338,7 +350,7 @@ const aboutApp = class AboutDialog {
         );
 
         aboutDialog.add_acknowledgement_section(
-            'Enabling Meta.Windowtype.DESKTOP\nthrough Meta.Waylandclient',
+            'Enabling Meta.WindowType.DESKTOP\nthrough Meta.WaylandClient',
             ['Florian Müllner']
         );
 
@@ -380,7 +392,11 @@ const aboutApp = class AboutDialog {
         aboutDialog.set_website('https://github.com/LordDavidDev/dding');
 
         aboutDialog.set_release_notes(
-            `<p>* DDING 1.1 for Gnome 50, 51</p>
+            `<p>* DDING 1.2 for Gnome 50, 51</p>
+<ul><li>Fixes deadlocks in widget confirmation dialogs, Wayland surface handle exports, desktop redraw snapshot waits, and rename shortcut handling.</li>
+<li>Fixes natural numeric sorting, Ctrl+click in single-click mode, desktop Menu key, folder drag-and-drop ASK/LINK handling, archive USTAR/password/error cleanup, thumbnail MIME detection, pinned widget window targeting, and widget z-order preservation on shutdown.</li>
+<li>Hardens WebKitGTK widget navigation/download policies, removes unsafe-inline from strict widget CSP, blocks untrusted .desktop icon spoofing, prevents MediaPlayer local file reads/SSRF and continuous widgets.json writes, stops leaking WAYLAND_SOCKET to child processes, and fixes .deb/.rpm/Arch packaging and CI workflows.</li></ul>
+            <p>* DDING 1.1 for Gnome 50, 51</p>
 <ul><li>Includes the upstream changes through Adw. Desktop Icons 100.32 and later: icon and widget glides on margin changes, desktop fades, Mutter layout mode and layout pruning.</li>
 <li>Files whose names are not valid UTF-8 are shown and can be opened, renamed and moved. WebKit is only loaded when desktop widgets are on. Startup no longer waits on D-Bus or starts file-roller, and the GNOME Shell service only answers DDING itself.</li>
 <li>Updated dialogs, stricter launcher permission checks, a fuller widget backend fingerprint, translations for all new strings, and GitHub releases with a ZIP and a small widget download.</li></ul>
@@ -539,8 +555,7 @@ const DingPreferencesWindow = class extends DesktopFolderUtils {
         if (subtitle) {
             actionRow.use_markup = false;
             actionRow.set_subtitle(subtitle);
-            if (Adw.get_minor_version() > 2)
-                actionRow.set_subtitle_selectable(true);
+            actionRow.set_subtitle_selectable(true);
         }
 
         if (buttonLabel && action) {
@@ -580,6 +595,8 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
         this.desktopSettings = desktopSettings;
         this.nautilusSettings = nautilusSettings;
         this.gtkSettings = gtkSettings;
+        this._mainApp = actiongroup;
+        this._remoteActionSignals = [];
 
         if (!actiongroup)
             this.getRemoteActions();
@@ -589,7 +606,47 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
         this.version = version;
     }
 
+    _clearWindowRefs() {
+        this.activeWindow = null;
+        this.prefsWindow = null;
+        this.desktopFolderGroup = null;
+        this.defaultDesktopRow = null;
+        this.shortcutGroup = null;
+        this.cssOverrideGroup = null;
+    }
+
+    _disconnectRemoteActionSignals() {
+        if (this.remoteActions && this._remoteActionSignals?.length) {
+            for (const id of this._remoteActionSignals) {
+                try {
+                    this.remoteActions.disconnect(id);
+                } catch {}
+            }
+        }
+        this._remoteActionSignals = [];
+    }
+
+    _connectRemoteActionSignals(actions) {
+        if (!actions || typeof actions.connect !== 'function')
+            return;
+
+        const refresh = () => {
+            if (this.remoteActions !== actions)
+                return;
+            this.shortcutGroup?.update(this.remoteActions);
+            this.cssOverrideGroup?.update(this.remoteActions);
+        };
+
+        this._remoteActionSignals = [
+            actions.connect('action-added', refresh),
+            actions.connect('action-removed', refresh),
+        ];
+    }
+
     destroy() {
+        this._stopMonitoring();
+        this._disconnectRemoteActionSignals();
+        this._clearWindowRefs();
         if (this.watchNameID)
             Gio.DBus.unwatch_name(this.watchNameID);
 
@@ -603,11 +660,17 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
             Gio.BusNameWatcherFlags.NONE,
             (_conn, _name, _nameOwner) => {
                 try {
-                    this.remoteActions = Gio.DBusActionGroup.get(
+                    this._disconnectRemoteActionSignals();
+                    const actions = Gio.DBusActionGroup.get(
                         Gio.DBus.session,
                         appID,
                         appPath
                     );
+                    this.remoteActions = actions;
+                    this._connectRemoteActionSignals(actions);
+                    // Trigger async DescribeAll on GDBusActionGroup; once
+                    // actions arrive, action-added re-runs update().
+                    actions.list_actions?.();
                     this.shortcutGroup?.update(this.remoteActions);
                     this.cssOverrideGroup?.update(this.remoteActions);
                 } catch (e) {
@@ -615,6 +678,7 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
                 }
             },
             (_conn, _name) => {
+                this._disconnectRemoteActionSignals();
                 this.remoteActions = null;
                 this.shortcutGroup?.update(this.remoteActions);
                 this.cssOverrideGroup?.update(this.remoteActions);
@@ -636,7 +700,6 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
         }
         if (parentWindow)
             prefsWindow.set_transient_for(parentWindow);
-        prefsWindow.set_can_navigate_back(true);
         prefsWindow.set_search_enabled(true);
 
         this.prefsWindow = prefsWindow;
@@ -670,7 +733,7 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
         prefsWindow.add(filesPrefsFrame);
         prefsWindow.add(tweaksFrame);
         prefsWindow.add(aboutFrame);
-        prefsWindow.set_visible(prefsFrame);
+        prefsWindow.set_visible_page(prefsFrame);
 
         const desktopGroup = new Adw.PreferencesGroup();
 
@@ -711,14 +774,15 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
 
         this.cssOverrideGroup = new CssOverrideGroup({
             remoteActions: this.remoteActions,
+            appId: this._mainApp?.get_application_id?.() ?? appID,
         });
         this.cssOverrideGroup.set_visible(false); // Initially hidden
         aboutFrame.add(this.cssOverrideGroup);
 
         const aboutGroup = new Adw.PreferencesGroup();
 
-        aboutGroup.set_title('About DDING');
-        let versiontitle = _(`Version ${this.version}`);
+        aboutGroup.set_title(_('About DDING'));
+        let versiontitle = _('Version {0}').replace('{0}', this.version ?? '');
         aboutGroup.set_description(versiontitle);
 
         aboutFrame.add(aboutGroup);
@@ -931,7 +995,7 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
         // Add click gesture controller to detect Alt+Click on tab
         const clickController = new Gtk.GestureClick();
         clickController.connect('pressed', (gesture, _nPress, _x, _y) => {
-            const state = gesture.get_current_event().get_modifier_state();
+            const state = gesture.get_current_event_state();
             this._altKeyPressed = (state & Gdk.ModifierType.ALT_MASK) !== 0;
         });
         prefsWindow.add_controller(clickController);
@@ -939,7 +1003,7 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
         // Show CSS Override group only when navigating to More tab with Alt held
         prefsWindow.connect('notify::visible-page', () => {
             if (prefsWindow.get_visible_page() === aboutFrame)
-                this.cssOverrideGroup.set_visible(this._altKeyPressed);
+                this.cssOverrideGroup?.set_visible(this._altKeyPressed);
         });
 
         prefsWindow.set_default_size(600, 650);
@@ -950,7 +1014,7 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
             'close-request',
             () => {
                 this._stopMonitoring();
-                this.activeWindow = null;
+                this._clearWindowRefs();
             }
         );
 
@@ -963,16 +1027,15 @@ const AdwPreferencesWindow = class extends DingPreferencesWindow {
     onDesktopFolderChanged(newDesktopDir) {
         super.onDesktopFolderChanged(newDesktopDir);
         const desktopPath = this._desktopDir.get_path();
-        this.desktopFolderGroup.set_description(
+        this.desktopFolderGroup?.set_description(
             `${this.FolderGroupDescription} ${desktopPath}`
         );
 
-        this.defaultDesktopRow.set_sensitive(!this.isDefaultDesktop);
+        this.defaultDesktopRow?.set_sensitive(!this.isDefaultDesktop);
     }
 
     launchWebTranslation() {
-        const translationUri =
-        'https://hosted.weblate.org/engage/gtk4-desktop-icons-ng';
+        const translationUri = 'https://github.com/LordDavidDev/dding';
         this.launchUri(translationUri);
     }
 };

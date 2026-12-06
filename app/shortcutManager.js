@@ -22,6 +22,12 @@ import {GlobalShortcuts} from '../dependencies/localFiles.js';
 
 export {ShortcutManager};
 
+const naturalCollator = new Intl.Collator(undefined, {
+    sensitivity: 'accent',
+    numeric: true,
+    localeMatcher: 'lookup',
+});
+
 // Accelerators that would steal keys from text entries while they are open.
 const TEXT_ENTRY_ACTIONS = [
     'previewAction',
@@ -122,6 +128,11 @@ const DisplayShortcutRow = GObject.registerClass(
             else if (typeof accels === 'string' && accels.length)
                 accelList = accels.split(',');
 
+            this._currentAccel = accelList
+                .map(a => a.trim())
+                .filter(Boolean)
+                .join(',');
+
             this.accelText = _('None');
             if (accelList.length)
                 this.accelText = accelList.map(a => a.trim()).join(', ');
@@ -152,8 +163,7 @@ const EditableShortcutRow = GObject.registerClass(
             super({actionname, actionmap, readaccel});
             this.writeaccel = writeaccel;
 
-            if (Adw.get_minor_version() > 2)
-                this.set_subtitle_selectable(false);
+            this.set_subtitle_selectable(false);
 
             this.addEditor();
         }
@@ -177,7 +187,7 @@ const EditableShortcutRow = GObject.registerClass(
 
         makeActive() {
             this.activatable = true;
-            this.set_sensitive = true;
+            this.set_sensitive(true);
             this.connect('activated', () => this.setShortcut());
         }
 
@@ -187,12 +197,6 @@ const EditableShortcutRow = GObject.registerClass(
 
             this.changingKey = true;
             this.accelLabel.set_label(_('Type new...'));
-
-            this.resetIcon = Gtk.Image.new_from_icon_name('revert');
-            this.resetIcon.margin_start = 10;
-
-            this.clearIcon = Gtk.Image.new_from_icon_name('no');
-            this.clearIcon.margin_start = 10;
 
             const shortcutEditor = new Gtk.Entry({
                 editable: false,
@@ -208,7 +212,8 @@ const EditableShortcutRow = GObject.registerClass(
                 has_frame: true,
                 primary_icon_name: 'ding-edit-undo-symbolic',
                 primary_icon_tooltip_text: _('Reset to Default'),
-                primary_icon_sensitive: this.defaultAccel !== this.accelText,
+                primary_icon_sensitive:
+                    (this.defaultAccel ?? '') !== this._currentAccel,
                 primary_icon_activatable: true,
                 secondary_icon_name: 'ding-edit-delete-symbolic',
                 secondary_icon_tooltip_text: _('No Accelerator'),
@@ -239,14 +244,14 @@ const EditableShortcutRow = GObject.registerClass(
                 const newaccelstring = '';
                 shortcutEditor.set_text('');
                 this.writeaccel(this.actionNamed, newaccelstring);
-                popover.popdown();
+                popover?.popdown();
             }); // on Enter
 
             shortcutEditor.connect('icon-press', (entry, position) => {
                 switch (position) {
                 case Gtk.EntryIconPosition.PRIMARY:
                     this.writeaccel(this.actionNamed, this.defaultAccel);
-                    popover.hide();
+                    popover?.popdown();
                     break;
                 case Gtk.EntryIconPosition.SECONDARY:
                     shortcutEditor.emit('activate');
@@ -255,11 +260,39 @@ const EditableShortcutRow = GObject.registerClass(
             });
 
 
-            // On popover close (via outside click)
-            popover.connect('hide', () => {
-                finishEditing();
-                popover.unparent();
+            let unparentIdleId = 0;
+            let labelDestroyId = 0;
+            const unparentPopover = closingPopover => {
+                if (unparentIdleId) {
+                    GLib.source_remove(unparentIdleId);
+                    unparentIdleId = 0;
+                }
+                if (this.accelLabel && labelDestroyId) {
+                    this.accelLabel.disconnect(labelDestroyId);
+                    labelDestroyId = 0;
+                }
+                if (closingPopover?.get_parent?.())
+                    closingPopover.unparent();
+            };
+
+            // On popover close (via outside click, Escape, or popdown)
+            popover.connect('closed', () => {
+                if (!popover)
+                    return;
+                const closingPopover = popover;
                 popover = null;
+                finishEditing();
+                if (this.accelLabel && typeof this.accelLabel.connect === 'function') {
+                    labelDestroyId = this.accelLabel.connect('destroy', () => {
+                        labelDestroyId = 0;
+                        unparentPopover(closingPopover);
+                    });
+                }
+                unparentIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    unparentIdleId = 0;
+                    unparentPopover(closingPopover);
+                    return GLib.SOURCE_REMOVE;
+                });
             });
 
             keyController.connect(
@@ -269,20 +302,27 @@ const EditableShortcutRow = GObject.registerClass(
                     const mask =
                         state & Gtk.accelerator_get_default_mod_mask();
 
-                    if (keyval === Gdk.KEY_Escape)
+                    if (keyval === Gdk.KEY_Escape) {
                         popover?.popdown();
+                        return true;
+                    }
 
                     if ((mask || isBindableWithoutModifier(keyval)) &&
                         !MODIFIER_KEYVALS.includes(keyval)
                     ) {
                         newaccelstring = Gtk.accelerator_name(keyval, mask);
                         shortcutEditor.set_text(newaccelstring);
-                        const oldaccelstring = this.readaccel(this.actionNamed);
+                        const oldAccels = this.readaccel(this.actionNamed);
+                        const oldaccelstring = Array.isArray(oldAccels)
+                            ? oldAccels.map(a => a.trim())
+                                .filter(Boolean)
+                                .join(',')
+                            : String(oldAccels ?? '');
 
                         if (oldaccelstring !== newaccelstring)
                             this.writeaccel(this.actionNamed, newaccelstring);
 
-                        popover?.hide();
+                        popover?.popdown();
                     }
 
                     return true;
@@ -314,17 +354,7 @@ class ShortcutViewer extends Adw.PreferencesGroup {
 
         const actions =
             this._actionMap.list_actions()
-            .sort((a, b) => {
-                return a
-                .localeCompare(
-                    b,
-                    {
-                        sensitivity: 'accent',
-                        numeric: 'true',
-                        localeMatcher: 'lookup',
-                    }
-                );
-            });
+            .sort((a, b) => naturalCollator.compare(a, b));
 
         for (const action of actions) {
             if (this._localShortcuts[action]?.Edit ||
@@ -373,17 +403,7 @@ class LocalShortcutEditor extends Adw.PreferencesGroup {
 
         const actions =
             this._actionMap.list_actions()
-            .sort((a, b) => {
-                return a
-                .localeCompare(
-                    b,
-                    {
-                        sensitivity: 'accent',
-                        numeric: 'true',
-                        localeMatcher: 'lookup',
-                    }
-                );
-            });
+            .sort((a, b) => naturalCollator.compare(a, b));
 
         for (const action of actions) {
             if (!this._localShortcuts[action]?.Edit)
@@ -435,17 +455,7 @@ const GlobalShortcutEditor = GObject.registerClass(
 
             const actions =
                 this._actionMap.list_actions()
-                .sort((a, b) => {
-                    return a
-                    .localeCompare(
-                        b,
-                        {
-                            sensitivity: 'accent',
-                            numeric: 'true',
-                            localeMatcher: 'lookup',
-                        }
-                    );
-                });
+                .sort((a, b) => naturalCollator.compare(a, b));
 
             for (const action of actions) {
                 if (!this._globalShortcuts[action]?.Global)
@@ -593,10 +603,11 @@ const ShortcutManager = class {
     }
 
     writeActionShortcut(actionName, accel) {
-        if (accel.length || accel === '')
-            this._overRideMap.set(actionName, accel);
-        else
+        const defaultAccel = this._localShortcuts[actionName]?.Accel ?? '';
+        if (accel == null || accel === defaultAccel)
             this._overRideMap.delete(actionName);
+        else
+            this._overRideMap.set(actionName, accel);
 
         this._desktopSettings.block_signal_handler(this._userShortcutMonitor);
         this._writeUserShortcuts();
@@ -662,7 +673,7 @@ const ShortcutManager = class {
             const accels = enabled
                 ? this._readOverRideActionShortcut(actionName).split(',')
                     .filter(Boolean)
-                : [''];
+                : [];
             this._mainApp.set_accels_for_action(`app.${actionName}`, accels);
         }
     }
@@ -677,7 +688,9 @@ const ShortcutManager = class {
 
     _resetLocalShortcuts() {
         this._overRideMap = new Map();
+        this._desktopSettings.block_signal_handler(this._userShortcutMonitor);
         this._writeUserShortcuts();
+        this._desktopSettings.unblock_signal_handler(this._userShortcutMonitor);
         this._refreshUserShortcuts();
         this.localShortcutGroup?.update();
     }
@@ -696,19 +709,19 @@ const ShortcutManager = class {
     }
 
     _showShortcutViewer() {
-        if (this._shortCutsWindow)
+        if (this._shortCutsWindow) {
+            this._shortCutsWindow.present();
             return;
+        }
 
         const shortcutsWindow = new Adw.PreferencesWindow();
 
-        shortcutsWindow.set_can_navigate_back(true);
         shortcutsWindow.set_search_enabled(true);
         shortcutsWindow.set_application(this._mainApp);
-        shortcutsWindow.set_default_size(400, 600);
         shortcutsWindow.set_decorated(true);
         shortcutsWindow.set_deletable(true);
         shortcutsWindow.set_name('shortcutsWindow');
-        shortcutsWindow.set_title('Shortcuts');
+        shortcutsWindow.set_title(_('Shortcuts'));
         shortcutsWindow.set_default_size(600, 650);
 
         // Do not make modal or skip-taskbar as we have a .desktop icon
@@ -740,7 +753,7 @@ const ShortcutManager = class {
         resetButton.add_suffix(icon);
         resetButton.set_activatable_widget(icon);
         resetButton.connect('activated', this._resetAllShortcuts.bind(this));
-        resetButton.get_style_context().add_class('destructive-action');
+        resetButton.add_css_class('destructive-action');
         resetGroup.add(resetButton);
         shortcutsFrame.add(resetGroup);
 
@@ -754,6 +767,6 @@ const ShortcutManager = class {
             this.localShortcutGroup = null;
         });
 
-        shortcutsWindow.show();
+        shortcutsWindow.present();
     }
 };
