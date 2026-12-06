@@ -1,40 +1,47 @@
 # Maintainer: LordDavidDev <341224562+LordDavidDev@users.noreply.github.com>
 # Contributor: Sundeep Mediratta <smedius@gmail.com>
 
-_basename='desktop-icons-ng'
-_extname="gtk4-${_basename}"
+_basename='dding'
 _shellextension='gnome-shell-extension'
 _uuid='dding@lorddaviddev.github.io'
 
-pkgname="${_shellextension}-${_extname}"
-pkgver=100.23
+pkgname="${_shellextension}-${_basename}"
+pkgver=1.2
 pkgrel=1
-_pkgver="Gtk4-${pkgver}"
-pkgdesc="GTK4 desktop icons extension fork for GNOME Shell 49, 50, with Desktop Widget support"
+pkgdesc="DDING (David's Desktop Icons NG) - desktop icons and widgets for GNOME Shell 50 and 51"
 arch=('any')
 url="https://github.com/LordDavidDev/dding"
-license=('GPL3')
-depends=('gnome-shell' 'file-roller' 'nautilus')
-makedepends=('git' 'meson' 'glib2')
+license=('GPL-3.0-or-later')
+depends=(
+  'gnome-shell'
+  'gjs'
+  'gtk4'
+  'libadwaita'
+  'gnome-desktop-4'
+  'libsoup3'
+  'nautilus'
+  'file-roller'
+)
+makedepends=('git' 'meson' 'glib2' 'gettext' 'desktop-file-utils')
 optdepends=(
+  'webkitgtk-6.0: HTML desktop widget support'
+  'gnome-autoar: built-in archive extraction'
   'nodejs: build-time JS tooling'
-  'webkit: HTML widget support'
 )
 
-conflicts=("${_shellextension}-${_basename}" "${_shellextension}-${_basename}-git" "${_shellextension}-desktop-icons")
-provides=("${_shellextension}-${_basename}" "${_shellextension}-${_basename}-git" "${_shellextension}-desktop-icons")
+conflicts=("${pkgname}-git")
 
-_commit=cc515100158f6666b4c844be0ca290d0b55e7b18 # tags/Gtk4-100.23
+_commit=HEAD # tags/v1.2
 source=("git+https://github.com/LordDavidDev/dding.git#commit=$_commit")
 sha256sums=('SKIP')
 
 pkgver() {
-  cd "$srcdir/desktop-icons-ng"
-  git describe --tags | sed 's/Gtk4-//;s/-/+/g'
+  cd "$srcdir/dding"
+  git describe --tags | sed -E 's/^v//;s/^[Gg]tk4-//;s/-/+/g'
 }
 
 build() {
-  arch-meson desktop-icons-ng build
+  arch-meson dding build
   meson compile -C build
 }
 

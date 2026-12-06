@@ -177,7 +177,7 @@ For more information, see [DEBUGGING.md](DEBUGGING.md), [Desktop_Widgets.md](Des
 ## Requirements
 
 Required:
-* GNOME Shell >= 40
+* GNOME Shell 50 or 51 (on Wayland)
 * Nautilus >= 3.38
 * File-roller >= 3.38 or Gnome AutoAr (including gir1.2 files)
 * Desktop folder already created (if missing, xdg-user-dirs/xdg-user-dirs-gtk can create it)
@@ -187,7 +187,7 @@ Optional:
 * xdg-desktop-utils and xdg-mime (xdg-mimetypes) are required for desktop integration and MIME handling.
 * xdg-email (from xdg-utils) is needed for emailing files.
 * GJS (Nix OS specifically needs this installed separately)
-* GIR files for cairo and poppler are optional. They are used for local thumbnailing if default GNOME thumbnailers are unavailable or not working with gnome-desktop3 GIR files.
+* GIR files for cairo and poppler are optional. They are used for local thumbnailing if default GNOME thumbnailers are unavailable or not working with gnome-desktop-4 GIR files.
 * WebKit is optional and used to display desktop widgets. The program works without it, but widgets will be unavailable and desktop functionality remains unaffected.
 * GSConnect extension is optional; the program can connect to your phone through it for file transfers.
 * Node.js is build-time tooling, optional for LibreTranslate automatic translations.
@@ -207,29 +207,29 @@ cd ~/.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io
 glib-compile-schemas schemas/
 ```
 
-SORCE LOCAL INSTALL
+SOURCE LOCAL INSTALL
 
-The easiest way of installing DING is to run the `scripts/local_install.sh` script from the source directory (after changing directory to the source directory). The script assumes that it is being called from the base of the source directory. It performs the build steps specified in the next sections. It installs in the local home directory of the user.
+The easiest way of installing DDING is to run the `scripts/local_install.sh` script from the source directory (after changing directory to the source directory). The script assumes that it is being called from the base of the source directory. It performs the build steps specified in the next sections. It installs in the local home directory of the user.
 
 If there are special steps to build and install the extension and app on your distribution, please submit an MR to this Readme.md to help other users on the same distribution. Some NIX Os users were very helpful in doing that. Also, local_install.sh in the scripts directory does read /etc/lsb-release, and any variables set there are imported into the script. Any variations necessary to install the extension and app on a particular distribution can then be easily coded, based on those variables, at the end of the script (See the Ubuntu example there already). I will be happy to include all changes necessary for your distribution in that script. Please submit an MR for that.
 
 SOURCE SYSTEM INSTALL
 
-`scripts/system-install.sh` is included for system wide installation. Again, execute from base of the source directory. It performs the meson setup and ninja build/install steps detailed in a following section. This will also install an AppArmor profile for the gtk4-ding in the system /usr location and restarts apparmor. Super user privilges will be required. This does allow userns for gtk4-ding, see ISSUES.md
+`scripts/system_install.sh` is included for system wide installation. It performs the meson setup and ninja build/install steps detailed in a following section. This will also install an AppArmor profile for DDING in the system /usr location and restarts apparmor. Superuser privileges will be required. This does allow userns for DDING, see ISSUES.md
 
 <b><u>Ubuntu</b></u>
 
 UBUNTU SYSTEM INSTALL
 
-By default, Ubuntu does not allow userns privileges. Only apparmor rules in Ubuntu, can grant userns to specefied programs. These default rules are not defined for bwrap binary, Bubblewrap. This does not allow gnome-desktop library thumbnailFacotry to make thumbnails, and errors are logged. Gtk4-ding bypasses this by creating thumbnails for common image formats and pdf files - dependencies include gdkpixbuf, cairo and poppler. However, other xdg-thumbnailers installed on the system, for example appimage, ffmpgeg, audio, files etc will not work to render thumbnails through the gnome-desktop library.
+By default, Ubuntu does not allow userns privileges. Only apparmor rules in Ubuntu, can grant userns to specefied programs. These default rules are not defined for bwrap binary, Bubblewrap. This does not allow gnome-desktop library thumbnailFacotry to make thumbnails, and errors are logged. DDING bypasses this by creating thumbnails for common image formats and pdf files - dependencies include gdkpixbuf, cairo and poppler. However, other xdg-thumbnailers installed on the system, for example appimage, ffmpgeg, audio, files etc will not work to render thumbnails through the gnome-desktop library.
 
-Gtk4-ding will however, not write failure thumbnails, allowing other apps with appropriate AppArmor permissions like Gnome Files to render thumbnails if the desktop is opened in Gnome Files. These thumbnails will be displayed by gtk4-ding, if available.
+DDING will however, not write failure thumbnails, allowing other apps with appropriate AppArmor permissions like Gnome Files to render thumbnails if the desktop is opened in Gnome Files. These thumbnails will be displayed by DDING, if available.
 
 A properly functioning version of apparmor-profiles that contains a new bwrap profile is still in the noble-proposed pocket. This should allow thumbnailing even for local installs. You can enable it by following the steps of this [wiki](https://wiki.ubuntu.com/Testing/EnableProposed).
 
 See ISSUES.md for more information with app-armor.
 
-System wide install for all users recommended as detailed in Manual install above, as Ubuntu has apparmor and userns restrictions enabled by default. The system install will install a apparmor policy for gtk4-ding allowing userns. This allows full functionality. See manual build and install with meson below or manual install with `scripts/system-install.sh`. Apparmor issue is detailed in ISSUES.md.
+System wide install for all users recommended as detailed in Manual install above, as Ubuntu has apparmor and userns restrictions enabled by default. The system install will install an AppArmor policy for DDING allowing userns. This allows full functionality. See manual build and install with meson below or manual install with `scripts/system_install.sh`. Apparmor issue is detailed in ISSUES.md.
 
 UBUNTU LOCAL INSTALL
 
@@ -345,7 +345,7 @@ If you want to install it in several machines using puppet, you must first creat
 
 ```bash
 mkdir install_folder
-meson --prefix=`pwd`/install_folder --localedir=share/locale .build
+meson setup --prefix=`pwd`/install_folder --localedir=share/locale .build
 ninja -C .build install
 rm -f install_folder/share/glib-2.0/schemas/gschemas.compiled
 rm -rf .build
@@ -361,7 +361,7 @@ To create a ZIP file with the extension, just run:
 ./scripts/export-zip.sh
 ```
 
-This will create the zip file `dding@lorddaviddev.github.io.zip` of the extension, following the publishing rules at extensions.gnome.org. Unzip it in `~/.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io` to install manually.
+This will create the zip file `dist/dding@lorddaviddev.github.io.zip` of the extension, following the publishing rules at extensions.gnome.org. Unzip it in `~/.local/share/gnome-shell/extensions/dding@lorddaviddev.github.io` to install manually.
 
 Because this ZIP is built for upload to extensions.gnome.org, it does not include the compiled GSettings schema file `schemas/gschemas.compiled` generated from `schemas/org.gnome.shell.extensions.dding.gschema.xml`. After unzipping for a manual install, compile the schemas manually with:
 
@@ -392,19 +392,19 @@ Typical path:
 
 Fixes are welcome. Please open a pull request or an issue on [GitHub](https://github.com/LordDavidDev/dding).
 
-There are ESLint rules in the repository, if able, please run ESLint on all contributions so that they follow GJS/Gnome guidelines. The ESLint.json is in the repository. The eslint-gjs.yml and eslint-shell.yml files are in the lint folder of the repository.
+There are ESLint rules in the repository; if able, please run ESLint on all contributions so that they follow GJS/GNOME guidelines. The configuration is in `.eslintrc.json`, extending `lint/eslintrc-gjs.yml` and `lint/eslintrc-shell.yml`.
 
 **Translations**
 
 It is 2025, Machine Translation(MT) and LLM's are pretty good at translating. I have decided to leverage MT to translate all strings in the program into as many languages as supported by free tools to make the app useful to users in multiple languages.  The project uses gettext/ngetext, there are PO/POT files in the repository.
 
-The project uses [LibreTranslate](https://libretranslate.org) to translate into all supported languages. Libretranslate is installed as a git sub-repository. The script po-autofill.js does the main job. The script generate-po.sh starts a docker container running libretranslate and then calls po-autofill.js, the docker container is killed at the end of the run. The script will not touch manually translated, confirmed strings, it only operates on fuzzy or manual-translation flagged strings.
+The project uses [LibreTranslate](https://libretranslate.org) to translate into all supported languages. Libretranslate is installed as a git sub-repository. The script `scripts/po-autofill.mjs` does the main job. The script `scripts/generate-autofill-po-files.sh` starts a Docker container running LibreTranslate and then invokes `scripts/po-autofill.mjs` (via Meson's `po-autofill` target), stopping the container at the end of the run. The script will not touch manually translated, confirmed strings, it only operates on fuzzy or manual-translation flagged strings.
 
 The upside is most strings should be translated, needing less time and effort from users to complete than manual translation process. Most translation strings should appear, there should be a very few marked fuzzy.
 
 The downside is that a lot of strings may have machine translation errors...
 
-DDING uses the translations of Gtk4 Desktop Icons NG, which are maintained upstream. You can help translate Gtk4 Desktop Icons NG on [Hosted Weblate](https://hosted.weblate.org/projects/gtk4-desktop-icons-ng/gtk4-ding-pot/). Translations are only accepted from that web site, it is crowd sourced. Also direct translations accepted to PO/POT files have broken the app and extension in the past and sometimes do not merge cleanly, the Weblate web sites creates clean PO/POT files that don't break gtk4-ding and merge without problems. If manually translating, remove both the manual translation "MT: Libretranslate" comment, as well as the machine-translated flag, otherwise the script will autogenerate the flag if the comment is present. This is because msmerge removes the manual-translation flag and marks strings fuzzy as it does not recognize the flag, in which case translations may not show up.
+DDING uses the translations of Gtk4 Desktop Icons NG, which are maintained upstream. You can help translate Gtk4 Desktop Icons NG on [Hosted Weblate](https://hosted.weblate.org/projects/gtk4-desktop-icons-ng/gtk4-ding-pot/). Translations are only accepted from that web site, it is crowd sourced. Also direct translations accepted to PO/POT files have broken the app and extension in the past and sometimes do not merge cleanly, the Weblate web sites creates clean PO/POT files that don't break DDING and merge without problems. If manually translating, remove both the manual translation "MT: Libretranslate" comment, as well as the machine-translated flag, otherwise the script will autogenerate the flag if the comment is present. This is because msmerge removes the manual-translation flag and marks strings fuzzy as it does not recognize the flag, in which case translations may not show up.
 <p style="text-align: center;">
 <a href="https://hosted.weblate.org/engage/gtk4-desktop-icons-ng/">
 <img src="https://hosted.weblate.org/widgets/gtk4-desktop-icons-ng/-/gtk4-ding-pot/horizontal-auto.svg" alt="Translation status" />

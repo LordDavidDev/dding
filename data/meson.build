@@ -16,8 +16,7 @@ gnome.post_install(
 gnome.compile_resources(
   app_id + '.data',
   app_id + '.data.gresource.xml',
-  source_dir: meson.current_source_dir(),
-  extra_args: ['--sourcedir=' + meson.current_build_dir()],
+  source_dir: [meson.current_build_dir(), meson.current_source_dir()],
   dependencies: [ desktop_merged ],
   gresource_bundle: true,
   install: true,

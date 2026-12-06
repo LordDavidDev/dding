@@ -14,9 +14,9 @@ jobs:
       - name: Install GJS, GNOME libraries and Node.js
         run: |
           pacman -Syu --noconfirm --needed git nodejs npm gjs gtk4 libadwaita \
-            gnome-desktop-4 libsoup3 evolution-data-server libical \
+            gnome-desktop-4 libsoup3 webkitgtk-6.0 evolution-data-server libical \
             gnome-autoar xorg-server-xvfb xorg-xauth
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install development dependencies
         run: npm ci
       - name: Lint
@@ -37,10 +37,10 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git meson ninja gettext glib2 gtk4 \
             desktop-file-utils zip
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the extension ZIP
         run: ./scripts/export-zip.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dding-extension
           path: dist/*.zip

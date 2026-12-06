@@ -21,7 +21,8 @@ fi
 
 # Local Distribution specefic methods can be coded here
 
-if [ "${DISTRIB_ID:-}" = "Ubuntu" ] && (($(bc <<< "${DISTRIB_RELEASE:-0} > 22"))); then
+ubuntu_release="${DISTRIB_RELEASE:-0}"
+if [ "${DISTRIB_ID:-}" = "Ubuntu" ] && [[ "${ubuntu_release%%.*}" =~ ^[0-9]+$ ]] && (( 10#${ubuntu_release%%.*} >= 22 )); then
     echo "Installing Locally for Ubuntu Jammy and later...."
     ubuntu_dir="$HOME/.local/share/gnome-shell/extensions/ddingubuntu@lorddaviddev.github.io"
     rm -rf -- "$ubuntu_dir"

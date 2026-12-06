@@ -1,28 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${VERSION:-100.23}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="${REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || (cd "$SCRIPT_DIR/.." && pwd))}"
+
+default_version() {
+  local metadata="$REPO_ROOT/metadata.json"
+  local ver=""
+  if [ -f "$metadata" ]; then
+    ver="$(sed -nE 's/.*"version-name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$metadata" | head -n1)"
+    if [ -z "$ver" ]; then
+      ver="$(sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p' "$metadata" | head -n1)"
+    fi
+  fi
+  printf '%s' "$ver"
+}
+
+VERSION="${VERSION:-$(default_version)}"
 COMMIT_SHA="${COMMIT_SHA:-$(git rev-parse HEAD)}"
 OUT_DIR="${OUT_DIR:-$PWD/archlinux}"
 MAKEPKG_FLAGS="${MAKEPKG_FLAGS:---force --cleanbuild --nodeps --nosign}"
-REPO_ROOT="${REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 DIST_DIR="${DIST_DIR:-$PWD/dist}"
-DEFAULT_AUR_REPO_DIR="$PWD/../gnome-shell-extension-gtk4-desktop-icons-ng"
+DEFAULT_AUR_REPO_DIR="$PWD/../gnome-shell-extension-dding"
 AUR_REPO_DIR="${AUR_REPO_DIR:-}"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUR_TEMPLATE="${AUR_TEMPLATE:-$SCRIPT_DIR/PKGBUILD.archlinux.template}"
 
 tag_version="${VERSION#refs/tags/}"
-pkgver="$(printf '%s' "$tag_version" | sed -E 's/^[Gg]tk4-//')"
+pkgver="$(printf '%s' "$tag_version" | sed -E 's/^[Gg]tk4-//; s/^v//')"
 
 if [ -z "$pkgver" ]; then
   echo "Could not derive pkgver from VERSION=$VERSION" >&2
   exit 1
 fi
 
-pkgname="gnome-shell-extension-gtk4-desktop-icons-ng"
+pkgname="gnome-shell-extension-dding"
 pkgrel="${PKGREL:-1}"
-pkgdesc="${PKGDESC:-GTK4 desktop icons extension fork for GNOME Shell 49, 50, with Desktop Widget support}"
+DEFAULT_PKGDESC="DDING (David's Desktop Icons NG) - desktop icons and widgets for GNOME Shell 50 and 51"
+pkgdesc="${PKGDESC:-$DEFAULT_PKGDESC}"
 pkgurl="${PKGURL:-https://github.com/LordDavidDev/dding}"
 source_repo="${SOURCE_REPO:-https://github.com/LordDavidDev/dding.git}"
 build_source_repo="${BUILD_SOURCE_REPO:-$source_repo}"
@@ -79,7 +93,7 @@ sed "s|git+${source_repo}#commit=\\\$_commit|git+${build_source_repo}#commit=\\\
 cat >>"$builddir/PKGBUILD" <<EOF
 
 pkgver() {
-  cd "\$srcdir/desktop-icons-ng"
+  cd "\$srcdir/dding"
   printf '%s+g%s\n' "${pkgver}" "\$(git rev-parse --short HEAD)"
 }
 EOF

@@ -1,5 +1,5 @@
 project('dding',
-  version: '1',
+  version: '1.2',
   license: 'GPL3'
 )
 
@@ -13,7 +13,7 @@ i18n = import('i18n')
 prefix = get_option('prefix')
 datadir = join_paths (prefix, get_option('datadir'))
 
-extensions_dir = join_paths(prefix, datadir, 'gnome-shell', 'extensions', extension_id)
+extensions_dir = join_paths(datadir, 'gnome-shell', 'extensions', extension_id)
 
 install_data([
     'dingManager.js',

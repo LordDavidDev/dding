@@ -1,6 +1,6 @@
-Adw. Desktop Icons
+DDING — David's Desktop Icons NG
 
-Libadwaita/Gtk4 port of Desktop Icons NG with multiple fixes and new features.
+A hard fork of Gtk4 Desktop Icons NG (Adw-DING) by Sundeep Mediratta (originally forked from Desktop Icons NG by Sergio Costas), with many bug fixes and improvements.
 
 Latest update (100.31): The new Layout Manager remembers icon and widget positions for each monitor configuration and restores them when that configuration returns. It adapts arrangements when monitors, resolutions, grid sizes, or margins change, preserving spatial relationships where possible. Individual icon positions are retained in stacks, and pinned widget positions are preserved. Weather preferences and translations have also been updated.
 
@@ -10,7 +10,7 @@ Earlier update: Pinned widgets can now be positioned below all applications. Ena
 
 Now has a widget layer that can run widgets- like KDE desklets, they are little HTML display apps that run in Webkit. Icons cover this layer, layers can be moved up or down for editing. Widgets can be snapped to a grid to maintain row/column alignment or free positioned.
 
-Widgets are discovered automatically at startup from specific directories. You can install them manually by downloading the widget folder you want from the GitLab `widgets` directory and placing it in `$XDG_DATA_HOME/com.desktop.ding/widgets/` (typically `~/.local/share/com.desktop.ding/widgets/`). You can also use the Add Widget dialog's `Download Latest` button to automatically fetch and install the current widget set from the repository.
+Widgets are discovered automatically at startup from specific directories. You can install them manually by downloading the widget folder you want from the GitHub `widgets` directory and placing it in `$XDG_DATA_HOME/io.github.lorddaviddev.dding/widgets/` (typically `~/.local/share/io.github.lorddaviddev.dding/widgets/`). You can also use the Add Widget dialog's `Download Latest` button to automatically fetch and install the current widget set from the repository.
 
 Icons can be positioned anywhere on desktop or are snapped to a grid. Can make links on the Desktop. GSconnect Integration, can send files to connected devices. Drag and Drop support on to Dock, Dash, or from Dock, Dash to the Desktop.
 
@@ -21,7 +21,7 @@ Translations available in-
 
 Translated using LibreTranslate, machine translation, not every string is verified manually. Although most strings in languages should be correct, errors are possible.
 
-Corrections, verification of translated strings, and new translations are welcome, all translations are on Weblate. You can help translate Adw. Desktop Icons NG on [Hosted Weblate](https://hosted.weblate.org/projects/gtk4-desktop-icons-ng/gtk4-ding-pot/).
+Corrections, verification of translated strings, and new translations are welcome; DDING shares upstream translations with Gtk4 Desktop Icons NG on [Hosted Weblate](https://hosted.weblate.org/projects/gtk4-desktop-icons-ng/gtk4-ding-pot/).
 
 Multiple fixes and new features-
 * Add Widget dialog now includes a `Download Latest` button to automatically fetch and install the current widget set.
@@ -33,11 +33,11 @@ Multiple fixes and new features-
 * Use GSK to draw instead of Cairo, optimizes GPU/CPU use.
 * Fixes to widget positioning, keyboard modifier selection of icons with arrow keys.
 * Fixes overview animation.
-* All widgets have been updated. Re-install from the widgets folder on GitLab Website, or use the Add Widget dialog's `Download Latest` button to install them automatically.
+* All widgets have been updated. Re-install from the `widgets` folder on GitHub, or use the Add Widget dialog's `Download Latest` button to install them automatically.
 * Widgets can now run backend processes for host side compute work. Added demo new metrics widget and Today(Calendar) view widget. Added helper classes for backend and widget for widget authors.
 * The program no explicitly asks for your permission prior to installing and running a widget and records this choice so you are not asked again.
 * Multiple fixes for the new widgets.
-* Widgets on desktop- little display desklets for Gnome. Demo widgets for weather and world clock available on Gitlab repo in the widgets subfolder.
+* Widgets on desktop- little display desklets for Gnome. Demo widgets for weather and world clock available in the GitHub repository's `widgets` subfolder.
 * Users can override CSS with their own CSS.
 * Uses LibreTranslate to automatically translate into 54 languages.
 * Right long click- launches shell background menu directly.
@@ -69,7 +69,7 @@ Multiple fixes and new features-
 * Proper integration for AppImage files, treat them like .desktop files. Integration with AppImageLauncher. Prefer that to open AppImage files if available.
 * For Gnome 47, change highlighting and rubber band selection colors with accent-colors in Gnome Settings.
 * Selection rectangle with rounded corners, similar to Gnome Files aesthetic.
-* The stock gnome shell background menu can now be shown from the Gtk4 DING desktop right click menu. All shell settings can be accessed from that menu.
+* The stock gnome shell background menu can now be shown from the DDING desktop right-click menu. All shell settings can be accessed from that menu.
 * Icons can be placed on any arbitrary position. Make a mess! - icons can overlap each other etc. Neat people can keep the default behavior and have the icons always snapped to a grid. Controlled in preferences, tweaks, 'Snap to grid'. Affects the shape of icons and drag and drop behavior as well. Free positioning has trapezoidal icons, drop only works with direct overlap. Grid positioning has rectangular icons, and drag and drop works on overlap with the grid holding the icon. This behavior is consistent with other desktop environments.
 * Icons on background on overview, improved gesture switching icons appear to be on all work spaces on the background with workspace switching, with no flashing.
 * Support for dragging icons onto the dock - Drag icons from desktop to and drop over application icon to open them with the app. Works with Dash to Dock and Dash to Panel.
@@ -97,4 +97,4 @@ Multiple fixes and new features-
 
 Please see the README for full details of new features. The current release requires Wayland.
 
-Please report all issues on the Gitlab link below, this page is not monitored. All known issues as well as all the features are detailed there.
+Please report all issues on GitHub (https://github.com/LordDavidDev/dding/issues); this page is not monitored. Known issues and features are documented in the repository.

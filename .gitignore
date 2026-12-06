@@ -1,6 +1,7 @@
 .vscode/settings.json
 *.gresource
 *gschemas.compiled
+data/io.github.lorddaviddev.dding.desktop
 
 debian/*
 rpmbuild/*

@@ -1,25 +1,28 @@
-pkgbase = gnome-shell-extension-gtk4-desktop-icons-ng
-	pkgdesc = GTK4 desktop icons extension fork for GNOME Shell 49, 50, with Desktop Widget support
-	pkgver = 100.23
+pkgbase = gnome-shell-extension-dding
+	pkgdesc = DDING (David's Desktop Icons NG) - desktop icons and widgets for GNOME Shell 50 and 51
+	pkgver = 1.2
 	pkgrel = 1
 	url = https://github.com/LordDavidDev/dding
 	arch = any
-	license = GPL3
+	license = GPL-3.0-or-later
 	makedepends = git
 	makedepends = meson
 	makedepends = glib2
+	makedepends = gettext
+	makedepends = desktop-file-utils
 	depends = gnome-shell
-	depends = file-roller
+	depends = gjs
+	depends = gtk4
+	depends = libadwaita
+	depends = gnome-desktop-4
+	depends = libsoup3
 	depends = nautilus
+	depends = file-roller
+	optdepends = webkitgtk-6.0: HTML desktop widget support
+	optdepends = gnome-autoar: built-in archive extraction
 	optdepends = nodejs: build-time JS tooling
-	optdepends = webkit: HTML widget support
-	provides = gnome-shell-extension-desktop-icons-ng
-	provides = gnome-shell-extension-desktop-icons-ng-git
-	provides = gnome-shell-extension-desktop-icons
-	conflicts = gnome-shell-extension-desktop-icons-ng
-	conflicts = gnome-shell-extension-desktop-icons-ng-git
-	conflicts = gnome-shell-extension-desktop-icons
-	source = git+https://github.com/LordDavidDev/dding.git#commit=cc515100158f6666b4c844be0ca290d0b55e7b18
+	conflicts = gnome-shell-extension-dding-git
+	source = git+https://github.com/LordDavidDev/dding.git#commit=HEAD
 	sha256sums = SKIP
 
-pkgname = gnome-shell-extension-gtk4-desktop-icons-ng
+pkgname = gnome-shell-extension-dding
