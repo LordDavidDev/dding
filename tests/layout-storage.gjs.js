@@ -311,22 +311,68 @@ try {
     }
 
     assert(malformedRejected, 'Malformed JSON was treated as first use');
+
+    // A corrupt primary file automatically recovers from its valid `~` backup
+    // without overwriting that backup with the corrupt primary bytes.
+    const backupFile = Gio.File.new_for_path(`${temporaryDirectory}/layouts.json~`);
+    const recoveredManager = new LayoutManager({
+        getLayoutsStateFile: () => stateFile,
+        readJsonFile: (file, cancellable, strict) =>
+            utilities.readJsonFile(file, cancellable, strict),
+        writeJsonFile: (file, state, cancellable, makeBackup) =>
+            utilities.writeJsonFile(file, state, cancellable, makeBackup),
+    });
+    await recoveredManager.waitForProfiles();
+    assert(recoveredManager._profiles.size === 4,
+        'Corrupt layouts.json did not recover from valid layouts.json~ backup');
+    await recoveredManager._savePendingProfiles();
+    const healedPrimary = await utilities.readJsonFile(stateFile, null, true);
+    const preservedBackup = await utilities.readJsonFile(backupFile, null, true);
+    assert(healedPrimary.profiles.length === 4 &&
+        preservedBackup.profiles.length === 4,
+    'Healing write failed or clobbered valid backup with corrupt primary');
+
+    // A missing primary file also recovers from a valid `~` backup.
+    stateFile.delete(null);
+    const missingPrimaryManager = new LayoutManager({
+        getLayoutsStateFile: () => stateFile,
+        readJsonFile: (file, cancellable, strict) =>
+            utilities.readJsonFile(file, cancellable, strict),
+        writeJsonFile: (file, state, cancellable, makeBackup) =>
+            utilities.writeJsonFile(file, state, cancellable, makeBackup),
+    });
+    await missingPrimaryManager.waitForProfiles();
+    assert(missingPrimaryManager._profiles.size === 4,
+        'Missing layouts.json did not recover from valid layouts.json~ backup');
+    await missingPrimaryManager._savePendingProfiles();
+    assert(stateFile.query_exists(null),
+        'Missing layouts.json was not healed from backup');
+
+    // When both primary and backup are invalid, start fresh without blindly
+    // queueing an empty overwrite save.
+    await utilities.replaceFileContentsAsync(stateFile, '{invalid', null);
     await utilities.replaceFileContentsAsync(stateFile, 'null', null);
     let nullRejected = false;
+    let unexpectedWrite = false;
 
     try {
         const nullManager = new LayoutManager({
             getLayoutsStateFile: () => stateFile,
             readJsonFile: (file, cancellable, strict) =>
                 utilities.readJsonFile(file, cancellable, strict),
+            writeJsonFile: async () => {
+                unexpectedWrite = true;
+            },
         });
         await nullManager.waitForProfiles();
-        nullRejected = nullManager._rememberedLayouts.size === 0;
+        nullRejected = nullManager._rememberedLayouts.size === 0 &&
+            nullManager._pendingSave === null &&
+            !unexpectedWrite;
     } catch (_error) {
         nullRejected = true;
     }
 
-    assert(nullRejected, 'JSON null was treated as a missing file');
+    assert(nullRejected, 'JSON null was treated as a missing file or queued an empty overwrite');
 } finally {
     const directory = Gio.File.new_for_path(temporaryDirectory);
     const children = directory.enumerate_children('standard::name',

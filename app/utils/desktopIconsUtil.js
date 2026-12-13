@@ -392,10 +392,11 @@ const DesktopIconsUtil = class {
     /**
      *
      * @param {Gio.File} file a file Gio
-     * @param {stirng} contents file contents
+     * @param {string} contents file contents
      * @param {Gio.Cancellable} cancellable gio cancellable
+     * @param {boolean} [makeBackup=true] whether to keep a backup file
      */
-    replaceFileContentsAsync(file, contents, cancellable) {
+    replaceFileContentsAsync(file, contents, cancellable, makeBackup = true) {
         /* Promisify doesn't work with this */
         const textCoder = new TextEncoder();
         const byteArray = new GLib.Bytes(textCoder.encode(contents));
@@ -404,7 +405,7 @@ const DesktopIconsUtil = class {
             file.replace_contents_bytes_async(
                 byteArray,
                 null,
-                true,
+                makeBackup,
                 Gio.FileCreateFlags.REPLACE_DESTINATION,
                 cancellable,
                 (sourceObject, res) => {
@@ -1108,8 +1109,9 @@ const DesktopIconsUtil = class {
      * @param {Gio.File} file File to write JSON into.
      * @param {object} data Plain object to serialize as JSON.
      * @param {Gio.Cancellable?} cancellable Optional cancellable for the write.
+     * @param {boolean} [makeBackup=true] Whether to keep a backup of the previous file.
      */
-    async writeJsonFile(file, data, cancellable = null) {
+    async writeJsonFile(file, data, cancellable = null, makeBackup = true) {
         const parent = file.get_parent();
 
         if (parent) {
@@ -1129,7 +1131,7 @@ const DesktopIconsUtil = class {
             throw e;
         }
 
-        await this.replaceFileContentsAsync(file, text, cancellable);
+        await this.replaceFileContentsAsync(file, text, cancellable, makeBackup);
     }
 
     /**

@@ -43,6 +43,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this._forcedExit = false;
         this._writableByOthers = false;
         this._lastReadFailed = false;
+        this._desktopDirUnavailable = false;
         this._mountAddedId = 0;
         this._mountRemovedId = 0;
         this._mountRemovedTimeoutIDs = new Set();
@@ -362,6 +363,7 @@ const DesktopMonitor = class extends DesktopFolderUtils {
                     fileList = await this._runSerializedRead();
                 } catch (e) {
                     if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+                        this._desktopDirUnavailable = true;
                         fileList = [];
                         break;
                     }
@@ -472,6 +474,17 @@ const DesktopMonitor = class extends DesktopFolderUtils {
         this._desktopEnumerateCancellable = cancellable;
         const fileList = [];
         this._lastReadFailed = false;
+
+        if (typeof this._desktopDir?.query_file_type === 'function' &&
+            Gio.FileQueryInfoFlags && Gio.FileType) {
+            const dirType = this._desktopDir.query_file_type(
+                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                null
+            );
+            this._desktopDirUnavailable = dirType !== Gio.FileType.DIRECTORY;
+        } else {
+            this._desktopDirUnavailable = false;
+        }
 
         try {
             const extraFoldersItems =
@@ -798,5 +811,9 @@ const DesktopMonitor = class extends DesktopFolderUtils {
 
     get desktopDir() {
         return this._desktopDir;
+    }
+
+    get desktopDirUnavailable() {
+        return Boolean(this._desktopDirUnavailable);
     }
 };

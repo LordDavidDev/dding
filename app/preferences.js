@@ -118,6 +118,12 @@ const Preferences = class {
         if (schemaGnomeSettings) {
             this.schemaGnomeThemeSettings =
                 new Gio.Settings({settings_schema: schemaGnomeSettings});
+            this._gnomeAccentColor =
+                schemaGnomeSettings.has_key?.('accent-color')
+                    ? this.schemaGnomeThemeSettings.get_string('accent-color')
+                    : null;
+        } else {
+            this._gnomeAccentColor = null;
         }
 
         this._adwPreferencesWindow =
@@ -211,6 +217,17 @@ const Preferences = class {
         this.desktopWidgetsEnabled =
             this.desktopSettings.get_boolean('show-desktop-widgets');
 
+        this._keepPinnedWidgetsBelowApps =
+            this.desktopSettings.get_boolean('keep-pinned-widgets-below-apps');
+        this._showHome = this.desktopSettings.get_boolean('show-home');
+        this._showTrash = this.desktopSettings.get_boolean('show-trash');
+        this._showVolumes = this.desktopSettings.get_boolean('show-volumes');
+        this._showNetworkVolumes =
+            this.desktopSettings.get_boolean('show-network-volumes');
+        this._terminalExec = this.schemaTerminalSettings?.get_string(
+            this._Enums.DCONF_TERMINAL_EXEC_KEY
+        ) ?? null;
+
         // GNOME Files settings may be missing; DesktopManager then reports it.
         this.CLICK_POLICY_SINGLE =
             this.nautilusSettings?.get_string('click-policy') === 'single';
@@ -259,6 +276,39 @@ const Preferences = class {
         return current > previous ? 'increased' : 'decreased';
     }
 
+    _snapshotSettingsVariants(settings) {
+        const variants = new Map();
+        const keys = settings?.settings_schema?.list_keys?.();
+        if (!keys || typeof settings.get_value !== 'function')
+            return variants;
+
+        for (const key of keys)
+            variants.set(key, settings.get_value(key));
+
+        return variants;
+    }
+
+    _hasSettingVariantChanged(settings, variants, key) {
+        if (!variants || typeof settings?.get_value !== 'function')
+            return true;
+
+        const current = settings.get_value(key);
+        const previous = variants.get(key);
+        variants.set(key, current);
+
+        if (!previous || typeof previous.equal !== 'function')
+            return true;
+
+        return !previous.equal(current);
+    }
+
+    _strvEqual(a, b) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+            return false;
+
+        return a.every((value, index) => value === b[index]);
+    }
+
     // Monitoring
     _updateFileManager() {
         this._fileManagerAppInfo =
@@ -302,16 +352,41 @@ const Preferences = class {
         if (!this._desktopManager)
             return;
 
+        this._desktopSettingVariants =
+            this._snapshotSettingsVariants?.(this.desktopSettings) ?? null;
+
         // Desktop Settings
+        // GSettings can emit "changed" for every key without any value change
+        // (e.g. `dconf update` during system upgrades broadcasts a root path
+        // change). Ignore no-op notifications so external reloads cannot sort,
+        // snap or overwrite the saved desktop layout.
         this.desktopSettings.connect('changed', (obj, key) => {
+            if (this._hasSettingVariantChanged?.(
+                this.desktopSettings,
+                this._desktopSettingVariants,
+                key
+            ) === false)
+                return;
+
             if (key === 'keep-pinned-widgets-below-apps') {
+                const keepBelow = this.desktopSettings.get_boolean(
+                    'keep-pinned-widgets-below-apps'
+                );
+                if (keepBelow === this._keepPinnedWidgetsBelowApps)
+                    return;
+
+                this._keepPinnedWidgetsBelowApps = keepBelow;
                 this._desktopManager.widgetManager?.refreshPinnedWindowStacking();
                 return;
             }
 
             if (key === 'dark-text-in-labels')  {
-                this.darkText =
+                const darkText =
                     this.desktopSettings.get_boolean('dark-text-in-labels');
+                if (darkText === this.darkText)
+                    return;
+
+                this.darkText = darkText;
 
                 this._desktopManager.redrawDesktop()
                 .catch(e => {
@@ -325,8 +400,12 @@ const Preferences = class {
             }
 
             if (key === 'show-link-emblem') {
-                this.showLinkEmblem =
+                const showLinkEmblem =
                     this.desktopSettings.get_boolean('show-link-emblem');
+                if (showLinkEmblem === this.showLinkEmblem)
+                    return;
+
+                this.showLinkEmblem = showLinkEmblem;
 
                 this._desktopManager.redrawDesktop()
                 .catch(e => {
@@ -384,24 +463,41 @@ const Preferences = class {
             }
 
             if (key === this._Enums.SortOrder.ORDER) {
-                this.sortOrder =
+                const nextSortOrder =
                     this.desktopSettings.get_enum(this._Enums.SortOrder.ORDER);
+                if (nextSortOrder === this.sortOrder)
+                    return;
 
-                const value =
-                    GLib.Variant.new_string(
-                        this.desktopSettings
-                        .get_string(this._Enums.SortOrder.ORDER)
-                    );
+                this.sortOrder = nextSortOrder;
 
+                const nextOrderName =
+                    this.desktopSettings.get_string(this._Enums.SortOrder.ORDER);
+                const value = GLib.Variant.new_string(nextOrderName);
                 const mainApp = this._desktopManager.mainApp;
-                mainApp.activate_action('arrangeaction', value);
+
+                if (this.keepArranged || this.keepStacked) {
+                    mainApp?.activate_action('arrangeaction', value);
+                } else {
+                    // In manual layout mode, sync the menu radio state without
+                    // sorting and overwriting the user's arranged positions.
+                    // Explicit menu/shortcut commands activate arrangeaction
+                    // directly.
+                    const arrangeAction = mainApp?.lookup_action?.('arrangeaction');
+                    if (arrangeAction &&
+                        arrangeAction.get_state?.()?.deep_unpack?.() !== nextOrderName)
+                        arrangeAction.set_state(value);
+                }
 
                 return;
             }
 
             if (key === 'unstackedtypes') {
-                this._UnstackList =
+                const nextUnstackList =
                     this.desktopSettings.get_strv('unstackedtypes');
+                if (this._strvEqual?.(this._UnstackList, nextUnstackList))
+                    return;
+
+                this._UnstackList = nextUnstackList;
 
                 this._desktopManager.onUnstackedTypesChanged()
                 .catch(e => {
@@ -413,8 +509,12 @@ const Preferences = class {
             }
 
             if (key === 'keep-stacked') {
-                this.keepStacked =
+                const keepStacked =
                     this.desktopSettings.get_boolean('keep-stacked');
+                if (keepStacked === this.keepStacked)
+                    return;
+
+                this.keepStacked = keepStacked;
 
                 this._desktopManager.onkeepStackedChanged()
                 .catch(e => {
@@ -426,8 +526,12 @@ const Preferences = class {
             }
 
             if (key === 'keep-arranged') {
-                this.keepArranged =
+                const keepArranged =
                     this.desktopSettings.get_boolean('keep-arranged');
+                if (keepArranged === this.keepArranged)
+                    return;
+
+                this.keepArranged = keepArranged;
 
                 this._desktopManager.onKeepArrangedChanged()
                 .catch(e => {
@@ -455,8 +559,12 @@ const Preferences = class {
             }
 
             if (key === 'free-position-icons') {
-                this.freePositionIcons =
+                const freePositionIcons =
                     this.desktopSettings.get_boolean('free-position-icons');
+                if (freePositionIcons === this.freePositionIcons)
+                    return;
+
+                this.freePositionIcons = freePositionIcons;
                 this._desktopManager.onFreePositionChanged().catch(error => {
                     console.error(error, 'Failed to change icon placement mode');
                 });
@@ -470,8 +578,12 @@ const Preferences = class {
                 return;
 
             if (key === 'show-desktop-widgets') {
-                this.desktopWidgetsEnabled =
+                const desktopWidgetsEnabled =
                     this.desktopSettings.get_boolean('show-desktop-widgets');
+                if (desktopWidgetsEnabled === this.desktopWidgetsEnabled)
+                    return;
+
+                this.desktopWidgetsEnabled = desktopWidgetsEnabled;
                 this._desktopManager.onWidgetDisplayChanged()
                 .catch(e => {
                     console.error(
@@ -481,6 +593,34 @@ const Preferences = class {
                 });
 
                 return;
+            }
+
+            if (key === 'show-home') {
+                const showHome = this.desktopSettings.get_boolean('show-home');
+                if (showHome === this._showHome)
+                    return;
+
+                this._showHome = showHome;
+            } else if (key === 'show-trash') {
+                const showTrash = this.desktopSettings.get_boolean('show-trash');
+                if (showTrash === this._showTrash)
+                    return;
+
+                this._showTrash = showTrash;
+            } else if (key === 'show-volumes') {
+                const showVolumes =
+                    this.desktopSettings.get_boolean('show-volumes');
+                if (showVolumes === this._showVolumes)
+                    return;
+
+                this._showVolumes = showVolumes;
+            } else if (key === 'show-network-volumes') {
+                const showNetworkVolumes =
+                    this.desktopSettings.get_boolean('show-network-volumes');
+                if (showNetworkVolumes === this._showNetworkVolumes)
+                    return;
+
+                this._showNetworkVolumes = showNetworkVolumes;
             }
 
             // fallthrough
@@ -495,7 +635,11 @@ const Preferences = class {
         // Gtk Settings
         this.gtkSettings.connect('changed', (obj, key) => {
             if (key === 'show-hidden') {
-                this.showHidden = this.gtkSettings.get_boolean('show-hidden');
+                const showHidden = this.gtkSettings.get_boolean('show-hidden');
+                if (showHidden === this.showHidden)
+                    return;
+
+                this.showHidden = showHidden;
 
                 this._desktopManager.onGtkSettingsChanged()
                 .catch(e => {
@@ -509,9 +653,13 @@ const Preferences = class {
         // Gnome Files Settings
         this.nautilusSettings?.connect('changed', (obj, key) => {
             if (key === 'show-image-thumbnails') {
-                this.showImageThumbnails =
+                const showImageThumbnails =
                     this.nautilusSettings
                     .get_string('show-image-thumbnails') !== 'never';
+                if (showImageThumbnails === this.showImageThumbnails)
+                    return;
+
+                this.showImageThumbnails = showImageThumbnails;
 
                 this._desktopManager.redrawDesktop()
                 .catch(e => {
@@ -563,7 +711,17 @@ const Preferences = class {
         });
 
         // Terminal settings Changes
-        this.schemaTerminalSettings?.connect('changed', () => {
+        this.schemaTerminalSettings?.connect('changed', (obj, key) => {
+            if (key !== this._Enums.DCONF_TERMINAL_EXEC_KEY)
+                return;
+
+            const terminalExec = this.schemaTerminalSettings.get_string(
+                this._Enums.DCONF_TERMINAL_EXEC_KEY
+            );
+            if (terminalExec === this._terminalExec)
+                return;
+
+            this._terminalExec = terminalExec;
             this._updateTerminalSettings()
             .catch(e => logError(e));
         });
@@ -574,6 +732,13 @@ const Preferences = class {
         // Gnome Theme Settings monitoring for older gnome and Adw versions
         this.schemaGnomeThemeSettings?.connect('changed', (obj, key) => {
             if (key === 'accent-color') {
+                const accentColor =
+                    this.schemaGnomeThemeSettings.get_string('accent-color');
+                if (accentColor === this._gnomeAccentColor)
+                    return;
+
+                this._gnomeAccentColor = accentColor;
+
                 // Color changes do not seem to be applied immediately, wait..
                 if (this.cssColorDefinitionChangeID)
                     GLib.source_remove(this.cssColorDefinitionChangeID);
@@ -1016,13 +1181,13 @@ const Preferences = class {
      * @param {any} order
      */
     set SortOrder(order) {
-        this._sortOrder = order;
         this.desktopSettings.set_enum(this._Enums.SortOrder.ORDER, order);
+        this.sortOrder = order;
     }
 
     set UnstackList(array) {
-        this._UnstackList = array;
         this.desktopSettings.set_strv('unstackedtypes', array);
+        this._UnstackList = [...array];
     }
 
     set widgetState(state = null) {

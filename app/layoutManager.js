@@ -59,6 +59,7 @@ export class LayoutManager {
         this._desktopUtilities = desktopUtilities;
         this._layoutsStateFile = desktopUtilities.getLayoutsStateFile();
         this._savingProfiles = null;
+        this._recoveredFromBackup = false;
         // Layout memory is not changed until the saved state has been read.
         this._profilesLoading = true;
         this._loadProfilesPromise = this._initializeProfiles();
@@ -787,36 +788,80 @@ export class LayoutManager {
             await this._savePendingProfiles();
     }
 
+    _getBackupStateFile() {
+        if (typeof this._layoutsStateFile?.get_parent !== 'function' ||
+            typeof this._layoutsStateFile?.get_basename !== 'function')
+            return null;
+
+        const parent = this._layoutsStateFile.get_parent();
+        const basename = this._layoutsStateFile.get_basename();
+        if (!parent || !basename)
+            return null;
+
+        return parent.get_child(`${basename}~`);
+    }
+
+    async _readAndValidateStateFile(file) {
+        const savedState = await this._desktopUtilities.readJsonFile(
+            file, null, true
+        );
+
+        if (savedState === null)
+            throw new Error('Invalid layout state');
+
+        return {
+            savedState,
+            loadedProfiles: this._validateSavedState(savedState),
+        };
+    }
+
     async _initializeProfiles() {
         try {
             await this._loadProfiles();
         } catch (error) {
             console.error(error, 'Failed to load layouts; starting fresh');
-            this._queueSave();
         } finally {
             this._profilesLoading = false;
         }
     }
 
     async _loadProfiles() {
-        let savedState;
+        let savedState = null;
+        let loadedProfiles = new Map();
+        let profilesChanged = false;
 
         try {
-            savedState = await this._desktopUtilities.readJsonFile(
-                this._layoutsStateFile, null, true
+            ({savedState, loadedProfiles} =
+                await this._readAndValidateStateFile(this._layoutsStateFile));
+        } catch (primaryError) {
+            const primaryMissing = Boolean(
+                primaryError.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)
             );
+            const backupFile = this._getBackupStateFile();
+            let recovered = false;
 
-            if (savedState === null)
-                throw new Error('Invalid layout state');
-        } catch (error) {
-            if (!error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
-                throw error;
+            if (backupFile) {
+                try {
+                    ({savedState, loadedProfiles} =
+                        await this._readAndValidateStateFile(backupFile));
+                    recovered = true;
+                    profilesChanged = true;
+                    this._recoveredFromBackup = true;
+                    console.error(
+                        primaryError,
+                        'Recovered layouts from backup after primary load error'
+                    );
+                } catch (backupError) {
+                    if (primaryMissing && !backupError.matches?.(
+                        Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND
+                    ))
+                        throw backupError;
+                }
+            }
 
-            savedState = null;
+            if (!recovered && !primaryMissing)
+                throw primaryError;
         }
-
-        const loadedProfiles = this._validateSavedState(savedState);
-        let profilesChanged = false;
 
         // Loaded authority wins on overlap, including future placements.
         // Configurations observed during the read remain in the registry.
@@ -1036,12 +1081,16 @@ export class LayoutManager {
                 ),
             };
 
+            const makeBackup = !this._recoveredFromBackup;
+
             // Profiles are immutable. A complete snapshot retains placement
             // data and cannot change underneath the asynchronous writer.
             // eslint-disable-next-line no-await-in-loop
             await this._desktopUtilities.writeJsonFile(
-                this._layoutsStateFile, savedState
+                this._layoutsStateFile, savedState, null, makeBackup
             );
+
+            this._recoveredFromBackup = false;
 
             // Clear only the request that completed. A newer request remains
             // queued. Failed writes retain the latest request for retry.

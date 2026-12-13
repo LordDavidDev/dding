@@ -1808,11 +1808,27 @@ var ShortcutManager = class {
     }
 
     _monitorShortcuts() {
+        this._bindingValues = new Map();
+        for (const actionName in this.keyBindings) {
+            const key = actionName.toLowerCase();
+            if (typeof this._settings.get_strv === 'function')
+                this._bindingValues.set(key, this._settings.get_strv(key));
+        }
+
         this._monitorID = this._settings.connect(
             'changed',
             (obj, key) => {
                 for (const actionName in this.keyBindings) {
                     if (actionName.toLowerCase() === key) {
+                        if (typeof this._settings.get_strv === 'function') {
+                            const nextValue = this._settings.get_strv(key);
+                            const prevValue = this._bindingValues.get(key);
+                            if (Array.isArray(prevValue) &&
+                                prevValue.length === nextValue.length &&
+                                prevValue.every((v, i) => v === nextValue[i]))
+                                break;
+                            this._bindingValues.set(key, nextValue);
+                        }
                         this._updatebinding(actionName);
                         break;
                     }

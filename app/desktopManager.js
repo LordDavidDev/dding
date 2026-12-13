@@ -911,9 +911,11 @@ const DesktopManager = class {
 
 
     _rememberSettledDesktopLayout(layoutRequest = null) {
-        // Nothing was drawn while startup windows are pending; remembering
-        // empty grids now would replace or shadow the saved arrangement.
-        if (this.windowsPromiseResolve || !this.allIconsOnGrid)
+        // Nothing was drawn while startup windows are pending, and an errored
+        // or unavailable desktop directory cannot supply a valid icon set;
+        // remembering empty grids now would replace or prune the saved layout.
+        if (this.windowsPromiseResolve || this._desktopHasErrorState ||
+            this.desktopMonitor?.desktopDirUnavailable || !this.allIconsOnGrid)
             return;
 
         const intentionalIconUris = this._displayList.filter(fileItem =>
@@ -1251,7 +1253,8 @@ const DesktopManager = class {
     }
 
     reconcileLayout(iconUris = [], widgetIds = [], authority = 'user') {
-        if (this.windowsPromiseResolve || !this.allIconsOnGrid)
+        if (this.windowsPromiseResolve || this._desktopHasErrorState ||
+            this.desktopMonitor?.desktopDirUnavailable || !this.allIconsOnGrid)
             return false;
 
         try {
@@ -1638,7 +1641,10 @@ const DesktopManager = class {
     }
 
     _rememberArrangedLayout() {
-        if (this.Prefs.keepStacked || this._compositeStackList || !this.allIconsOnGrid)
+        if (this.windowsPromiseResolve || this._desktopHasErrorState ||
+            this.desktopMonitor?.desktopDirUnavailable ||
+            this.Prefs.keepStacked || this._compositeStackList ||
+            !this.allIconsOnGrid)
             return;
 
         try {
